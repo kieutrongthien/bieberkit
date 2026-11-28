@@ -34,6 +34,7 @@ import { hasEncryptionKeys, useEncryptionKeys } from './encryption.ts';
 import type { EncryptionKeys } from './encryption.ts';
 import { frameworkEntities } from './framework.ts';
 import type { ReferenceVisibility } from './references.ts';
+import { readCompositeForeignKeys } from './sqlite-schema.ts';
 import { createSqliteDialect } from './sqlite.ts';
 import { DataSubscriber } from './subscriber.ts';
 import { openSystemScope } from './tenant.ts';
@@ -233,7 +234,9 @@ export async function initOrm(resolved: ResolvedConnection, common: CommonOrmSet
       driverOptions: createSqliteDialect(resolved.location),
     };
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    return Orm.init(settings as never) as Promise<Orm>;
+    const orm = await (Orm.init(settings as never) as Promise<Orm>);
+    readCompositeForeignKeys(orm.em.getPlatform());
+    return orm;
   }
   if (resolved.dialect === 'postgres') {
     const { MikroORM: Orm, PostgreSqlDriver } = await import('@mikro-orm/postgresql');
