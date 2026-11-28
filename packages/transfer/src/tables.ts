@@ -44,6 +44,8 @@ export interface TransferRow {
   kind: string;
   definition: string;
   format: string;
+  /** The language of the headers of the file, or none for English. */
+  language?: string | null;
   state: string;
   /** The query of the list, and the ids that were asked for, as JSON. */
   queryText: string;
@@ -77,6 +79,7 @@ export const Transfer: EntitySchema<TransferRow> = new EntitySchema<TransferRow>
     kind: { type: 'string', length: 20 },
     definition: { type: 'string', length: 200 },
     format: { type: 'string', length: 10 },
+    language: { type: 'string', length: 10, nullable: true },
     state: { type: 'string', length: 20 },
     queryText: { type: 'text', fieldName: 'query_text' },
     idsText: { type: 'text', fieldName: 'ids_text', nullable: true },
@@ -116,6 +119,7 @@ export const transferMigrationSteps: readonly PluginMigrationStep[] = [
       .addColumn('kind', 'varchar(20)', (column) => column.notNull())
       .addColumn('definition', 'varchar(200)', (column) => column.notNull())
       .addColumn('format', 'varchar(10)', (column) => column.notNull())
+      .addColumn('language', 'varchar(10)')
       .addColumn('state', 'varchar(20)', (column) => column.notNull())
       .addColumn('query_text', 'text', (column) => column.notNull())
       .addColumn('ids_text', 'text')

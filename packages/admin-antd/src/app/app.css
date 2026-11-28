@@ -1317,6 +1317,20 @@ input.bk-code-input {
 }
 
 /* The tools of a table stand at the right of its filters, and wrap under them when there is no room. */
+/* The choices of an export. A fieldset names its radios for a screen reader, without the frame that a browser draws around it. */
+.bk-export-choice {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bk-export-choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+
 .bk-table-tools {
   display: flex;
   flex-wrap: wrap;

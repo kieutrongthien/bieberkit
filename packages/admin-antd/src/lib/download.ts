@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        packages/admin-antd/src/lib/download.ts
- * @description Gives the person a CSV file from the browser (UI-40, IO-04).
+ * @description Saves a file that the server made, from its signed link.
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,12 +22,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/** The byte order mark in front makes a spreadsheet read the file as UTF-8, so Vietnamese and Chinese names stay whole. */
-export function downloadCsv(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([`\uFEFF${text}`], { type: 'text/csv;charset=utf-8' }));
+/** Saves the file of a link under a name. The server answers it as an attachment, so the page stays where it is. */
+export function downloadFrom(url: string, name: string): void {
   const link = document.createElement('a');
   link.href = url;
   link.download = name;
+  link.rel = 'noopener';
   link.click();
-  URL.revokeObjectURL(url);
 }

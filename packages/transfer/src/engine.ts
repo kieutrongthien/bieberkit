@@ -91,6 +91,13 @@ export function inTenant<T>(tenant: string | null | undefined, fn: () => T): T {
 export const storageOf = (storage: Storage, tenant: string | null | undefined): Storage =>
   tenant === null || tenant === undefined ? storage : storage.tenant;
 
+/** The words of a label in a language, or in the language without its region, or in English. */
+function wordIn(label: Readonly<Record<string, string>>, language: string | null | undefined): string | undefined {
+  for (const code of [language, language?.split('-')[0], 'en'])
+    if (code != null && Object.hasOwn(label, code)) return label[code];
+  return undefined;
+}
+
 export const mayExport = async (def: TransferExport, context: TransferContext): Promise<boolean> =>
   def.permits === undefined ? context.can(def.permission) : def.permits(context);
 
@@ -166,7 +173,16 @@ async function end(db: Database, id: string, code: string): Promise<void> {
 
 export type NewTransfer = Pick<
   TransferRow,
-  'tenant' | 'userId' | 'definition' | 'format' | 'queryText' | 'idsText' | 'principal' | 'createdAt' | 'expiresAt'
+  | 'tenant'
+  | 'userId'
+  | 'definition'
+  | 'format'
+  | 'language'
+  | 'queryText'
+  | 'idsText'
+  | 'principal'
+  | 'createdAt'
+  | 'expiresAt'
 >;
 
 /** Keeps a request for an export and queues it: after the commit, through the outbox (Q-06, MOD-18). */
@@ -199,12 +215,12 @@ async function produce(options: EngineOptions, row: TransferRow, job: JobContext
   const columns = await columnsFor(found, context);
   const rows = await rowsOf(def, context, row, options.maxRows ?? DEFAULT_MAX_ROWS);
   const reach = await def.reach?.(context);
-  const headers = columns.map((column) => column.label['en'] ?? column.key);
+  const headers = columns.map((column) => wordIn(column.label, row.language) ?? column.key);
   const values = rows.map((item) => columns.map((column) => item[column.key]));
   const file =
     row.format === 'xlsx'
       ? await options.xlsx.write({
-          sheet: found.label['en'] ?? found.name,
+          sheet: wordIn(found.label, row.language) ?? found.name,
           columns: columns.map((column, at) => ({ label: headers[at] ?? column.key, kind: column.kind })),
           rows: values,
         })

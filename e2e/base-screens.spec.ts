@@ -27,7 +27,7 @@ import { readFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Browser, Download, Page } from '@playwright/test';
-import { callApi, expectPalette, followSystem, settle, signIn } from './support.ts';
+import { callApi, expectPalette, exportFile, followSystem, settle, signIn } from './support.ts';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const PASSWORD = 'First-Passw0rd-of-a-person';
@@ -326,20 +326,69 @@ test.describe('UI-40 the table of the people', () => {
     await page.getByRole('checkbox', { name: `Choose ${prefix} Alpha` }).check();
     await page.getByRole('checkbox', { name: `Choose ${prefix} Bravo` }).check();
     await expect(page.getByText('2 selected')).toBeVisible();
-    const read = async (item: string): Promise<string> => {
-      const saving = page.waitForEvent('download');
-      await page.getByRole('button', { name: 'Export' }).click();
-      await page.getByRole('menuitem', { name: item }).click();
-      return readFileSync(await (await saving).path(), 'utf8');
+    const read = async (rows: RegExp): Promise<string> => {
+      const file = await exportFile(page, 'CSV', rows);
+      const text = readFileSync(await file.path(), 'utf8');
+      await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Done' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      return text;
     };
-    const chosen = await read('Chosen rows (CSV)');
-    expect(chosen.startsWith('\uFEFFPerson,Email,State,')).toBe(true);
+    const chosen = await read(/^Chosen rows \(2\)$/);
+    expect(chosen.startsWith('﻿Name,Email,State,')).toBe(true);
     expect(chosen.trimEnd().split('\r\n')).toHaveLength(3);
     expect(chosen).toContain(people[0]?.email);
     expect(chosen).not.toContain(people[2]?.email);
-    const all = await read('All matching rows (CSV)');
+    const all = await read(/^All rows that match the filters$/);
     expect(all.trimEnd().split('\r\n')).toHaveLength(4);
     for (const person of people) expect(all).toContain(person.email);
+  });
+
+  test('UI-40 UI-16 the box of an export is without violations while a person chooses and when the file is ready', async () => {
+    const page = admin;
+    await found(page);
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const box = page.getByRole('dialog', { name: 'Export' });
+    await expect(box.getByRole('radio', { name: /^Excel / })).toBeChecked();
+    await expect(box.getByText('every column that you may read')).toBeVisible();
+    await checkScreen(page, 'export-choose');
+    const saving = page.waitForEvent('download');
+    await box.getByRole('button', { name: 'Make the file' }).click();
+    await saving;
+    await expect(box.getByRole('status')).toContainText('The file is ready. Rows: 3.');
+    await checkScreen(page, 'export-ready');
+    // A new link is asked for each time, as the one before lives only some minutes.
+    const again = page.waitForEvent('download');
+    await box.getByRole('button', { name: 'Download the file' }).click();
+    expect((await again).suggestedFilename()).toMatch(/^users-people-.*\.xlsx$/);
+    await box.getByRole('button', { name: 'Done' }).click();
+  });
+
+  test('UI-40 an export that fails says why and can be tried again, and one that waits can be cancelled', async () => {
+    const page = admin;
+    await found(page);
+    const states = /\/api\/v1\/transfers\/[0-9a-f-]{36}$/;
+    let state: Record<string, unknown> = { state: 'failed', error: { code: 'TRANSFER_TOO_MANY_ROWS' } };
+    const cancelled: string[] = [];
+    await page.route(states, async (route) => {
+      if (route.request().method() === 'DELETE') {
+        cancelled.push(route.request().url());
+        await route.continue();
+      } else await route.fulfill({ json: { data: state } });
+    });
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const box = page.getByRole('dialog', { name: 'Export' });
+    await box.getByRole('button', { name: 'Make the file' }).click();
+    await expect(box.getByRole('alert')).toContainText('Narrow the filters.');
+    await checkScreen(page, 'export-failed');
+    await box.getByRole('button', { name: 'Try again' }).click();
+
+    state = { state: 'exporting' };
+    await box.getByRole('button', { name: 'Make the file' }).click();
+    await expect(box.getByRole('status')).toContainText('The file is being made');
+    await box.getByRole('button', { name: 'Cancel the export' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect.poll(() => cancelled.length).toBe(1);
+    await page.unroute(states);
   });
 
   test('UI-40 an action on the chosen people answers what was done, and names who was refused', async () => {

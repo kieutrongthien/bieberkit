@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        packages/admin-antd/src/components/ExportButton.tsx
- * @description The button that exports a table to CSV: every row that matches, or the chosen ones (UI-40, IO-04).
+ * @description The button that exports a table: it opens the box where the rows and the format are chosen (UI-40, IO-01).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,33 +22,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Button, Dropdown } from 'antd';
+import { Button } from 'antd';
+import { useState } from 'react';
 import type { JSX } from 'react';
 import { useT } from '../lib/language.tsx';
+import { ExportDialog } from './ExportDialog.tsx';
+import type { ExportSource } from './ExportDialog.tsx';
 import { Icon } from './icons.tsx';
 
-export function ExportButton(props: {
-  /** How many rows are chosen. */
-  readonly chosen?: number;
-  readonly busy?: boolean;
-  readonly onExport: (what: 'all' | 'chosen') => void;
-}): JSX.Element {
+export function ExportButton(props: ExportSource): JSX.Element {
   const t = useT();
+  const [open, setOpen] = useState(false);
   return (
-    <Dropdown
-      trigger={['click']}
-      placement="bottomRight"
-      menu={{
-        items: [
-          { key: 'all', label: t('table.exportAll') },
-          ...((props.chosen ?? 0) === 0 ? [] : [{ key: 'chosen', label: t('table.exportSelected') }]),
-        ],
-        onClick: ({ key }) => props.onExport(key === 'chosen' ? 'chosen' : 'all'),
-      }}
-    >
-      <Button aria-haspopup="menu" loading={props.busy === true} icon={<Icon names={['download']} size={16} />}>
+    <>
+      <Button aria-haspopup="dialog" icon={<Icon names={['download']} size={16} />} onClick={() => setOpen(true)}>
         {t('table.export')}
       </Button>
-    </Dropdown>
+      <ExportDialog {...props} open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }

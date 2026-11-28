@@ -47,6 +47,8 @@ export const TRANSFERS_PATH = '/api/v1/transfers';
 const LINK_MS = 5 * 60_000;
 const HOUR_MS = 3_600_000;
 const MAX_IDS = 1000;
+/** A language of two letters, with a region or without. */
+const LANGUAGE = '^[a-z]{2}(-[A-Z]{2})?$';
 
 export interface RouteOptions extends EngineOptions {
   readonly retentionHours?: number;
@@ -111,6 +113,7 @@ const ownedBy = (principal: Principal, tenantId: string | undefined): Record<str
 const asBody = z.object({
   definition: z.string(),
   format: z.enum(['csv', 'xlsx']),
+  language: z.optional(z.string()),
   query: z.optional(z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))),
   ids: z.optional(z.array(z.string())),
 });
@@ -211,6 +214,7 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
         properties: {
           definition: { type: 'string', maxLength: 200 },
           format: { type: 'string', enum: ['csv', 'xlsx'] },
+          language: { type: 'string', pattern: LANGUAGE },
           query: {
             type: 'object',
             maxProperties: 30,
@@ -245,6 +249,7 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
         userId,
         definition: body.definition,
         format: body.format,
+        language: body.language ?? null,
         queryText: JSON.stringify(query),
         idsText: body.ids === undefined ? null : JSON.stringify(body.ids),
         // What the authorizer reads, and no session: a session id is a credential in spirit.

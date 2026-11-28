@@ -26,7 +26,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Download, Page } from '@playwright/test';
 
 export const EMAIL = 'admin@example.com';
 export const PASSWORD = 'Playwright-Admin-Passw0rd!';
@@ -97,7 +97,8 @@ export function recordOf(value: unknown): Record<string, unknown> {
 export function mailedLink(email: string, port = 4310): string {
   const database = new DatabaseSync(join(tmpdir(), `bk-e2e-${String(port)}.db`), { readOnly: true });
   try {
-    const rows = database.prepare('select * from bk_outbox').all();
+    // The copies that the server of the tests keeps: the worker removes a record of the outbox once it is sent.
+    const rows = database.prepare('select * from e2e_outbox').all();
     const found = rows
       .map((row) => JSON.stringify(row))
       .filter((text) => text.includes(email))
@@ -140,4 +141,18 @@ export async function followSystem(page: Page): Promise<void> {
 /** The palette that is drawn now: a case for one must not pass on the other. */
 export async function expectPalette(page: Page, mode: 'light' | 'dark'): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+}
+
+/**
+ * Asks the open table for its file: the format is chosen in the box that the button opens, and the file is saved when the worker has
+ * made it (IO-01, UI-40).
+ */
+export async function exportFile(page: Page, format: 'CSV' | 'Excel', rows?: RegExp): Promise<Download> {
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const box = page.getByRole('dialog', { name: 'Export' });
+  if (rows !== undefined) await box.getByRole('radio', { name: rows }).check();
+  await box.getByRole('radio', { name: new RegExp(`^${format} `) }).check();
+  const saving = page.waitForEvent('download');
+  await box.getByRole('button', { name: 'Make the file' }).click();
+  return saving;
 }

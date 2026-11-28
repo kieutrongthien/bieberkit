@@ -91,6 +91,8 @@ export { shortcutOf } from './shortcuts.ts';
 export type { KeyPress, Shortcut } from './shortcuts.ts';
 export { dedupe, errorReport, ratingOf, routeShape, sampled, vitalReport } from './reporting.ts';
 export type { ErrorReport, Vital, VitalReport } from './reporting.ts';
+export { askExport, cancelExport, exportProblem, MOST_CHOSEN, pollDelay, readExport } from './transfers.ts';
+export type { ExportAnswer, ExportAsked, ExportedFile, ExportFormat } from './transfers.ts';
 export {
   bulkSummary,
   csvOf,

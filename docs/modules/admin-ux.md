@@ -88,8 +88,8 @@ Chosen by the maintainer on 2026-11-28, after the first review of the Users pilo
 - **Columns:** show, hide and move them; two densities; 20, 50 or 100 rows a page; the header stays in view. The browser keeps the layout of each person for each table (`bk-table:<user>:<table>`). The first column cannot be hidden or moved.
 - **Saved views:** the filters and the sort under a name, kept in the browser.
 - **Choice of rows,** also across pages, with a bar of the actions that apply to them. An action runs for each row that takes it and answers what was done and, for each row that was refused, why. A change of the filters clears the choice.
-- **Export** to CSV of every row that matches the filters (at most 10,000, and the person is told when there are more) or of the chosen rows, with every column that has a text. The file starts with a byte order mark, so that a spreadsheet reads Vietnamese and Chinese, and a cell that would run as a formula is escaped (IO-04). The browser reads the pages of the list, as the generic list does today; the export of the server in the worker (IO-01, PERF-05) takes its place with the import and export work.
-- **Import** and the export to XLSX are a work of their own (IO-01 to IO-03, PERF-05, RT-01), with a design that the maintainer approves before it is built: the maintainer chose the whole of the spec. Until then no table has an import button.
+- **Export** to Excel or CSV of every row that matches the filters or of the chosen rows, with every column that the person may read. The server makes the file in the worker, with its limits and its entry in the audit log (IO-01, IO-05, PERF-05; `docs/modules/transfer.md`).
+- **Import** is a work of its own (IO-02, IO-03, RT-01), with a design that the maintainer approves before it is built: the maintainer chose the whole of the spec. Until then no table has an import button.
 
 For Users: filters of state, role, verified email and when added; bulk disable, enable, invitation, a role and delete; export.
 

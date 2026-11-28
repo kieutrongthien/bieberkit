@@ -323,9 +323,6 @@ declare const en: {
   readonly "list.bulkDone": "{count} rows done";
   readonly "list.bulkFailed": "{count} rows were not changed: {why}";
   readonly "list.bulkQueued": "This is a large change. It runs in the background.";
-  readonly "list.export": "Export CSV";
-  readonly "list.exportTruncated": "The file holds the first {limit} rows only. Narrow the filters to get the rest.";
-  readonly "list.exportError": "The export failed";
   readonly "list.moves": "Move to";
   readonly "list.moved": "{name} done";
   readonly "list.notMoved": "The move was not made";
@@ -397,9 +394,29 @@ declare const en: {
   readonly "table.viewName": "Name of the view";
   readonly "table.viewDelete": "Delete the view {name}";
   readonly "table.export": "Export";
-  readonly "table.exportAll": "All matching rows (CSV)";
-  readonly "table.exportSelected": "Chosen rows (CSV)";
-  readonly "table.exportCut": "The file holds the first {limit} rows only. Narrow the filters to get the rest.";
+  readonly "export.title": "Export";
+  readonly "export.what": "Rows to export";
+  readonly "export.all": "All rows that match the filters";
+  readonly "export.chosen": "Chosen rows ({count})";
+  readonly "export.tooManyChosen": "At most {limit} chosen rows can be exported at once.";
+  readonly "export.format": "File format";
+  readonly "export.xlsx": "Excel (.xlsx)";
+  readonly "export.csv": "CSV (.csv)";
+  readonly "export.holds": "The file holds every column that you may read, also those that the table does not show.";
+  readonly "export.start": "Make the file";
+  readonly "export.preparing": "The file is being made…";
+  readonly "export.slow": "This is taking longer than usual. Keep this window open to download the file.";
+  readonly "export.stop": "Cancel the export";
+  readonly "export.ready": "The file is ready. Rows: {count}.";
+  readonly "export.download": "Download the file";
+  readonly "export.done": "Done";
+  readonly "export.retry": "Try again";
+  readonly "export.failed.rows": "There are more rows than one export holds. Narrow the filters.";
+  readonly "export.failed.forbidden": "You may not export this data.";
+  readonly "export.failed.cell": "A value is too long for a cell of Excel. Choose CSV.";
+  readonly "export.failed.large": "This is too much for an Excel file. Choose CSV, or narrow the filters.";
+  readonly "export.failed.query": "These filters cannot be exported. Change them and try again.";
+  readonly "export.failed.other": "The file could not be made. Try again in a moment.";
   readonly "table.selected": "{count} selected";
   readonly "table.clear": "Clear the choice";
   readonly "table.chooseRow": "Choose {name}";
@@ -601,6 +618,34 @@ export declare function dedupe(seen: Set<string>, report: {
   readonly message: string;
   readonly route: string;
 }, max?: number): boolean;
+export declare const MOST_CHOSEN = 1e3;
+type ExportFormat = "csv" | "xlsx";
+interface ExportAsked {
+  readonly definition: string;
+  readonly format: ExportFormat;
+  readonly query: Readonly<Record<string, string | number | boolean | undefined>>;
+  readonly ids?: readonly string[];
+  readonly language?: string;
+}
+interface ExportedFile {
+  readonly url: string;
+  readonly name: string;
+}
+type ExportAnswer = {
+  readonly state: "exporting";
+} | {
+  readonly state: "done";
+  readonly rows: number;
+  readonly file: ExportedFile;
+} | {
+  readonly state: "failed";
+  readonly code: string;
+};
+export declare function askExport(client: Pick<AdminClient, "request">, asked: ExportAsked): Promise<string>;
+export declare function readExport(client: Pick<AdminClient, "request">, id: string): Promise<ExportAnswer>;
+export declare function cancelExport(client: Pick<AdminClient, "request">, id: string): Promise<void>;
+export declare const pollDelay: (asked: number) => number;
+export declare function exportProblem(reason: unknown): MessageKey;
 export declare function stateKeyOf(entity: MetaEntity): string | undefined;
 export declare function transitionsFor(entity: MetaEntity, row: Row): readonly MetaTransition[];
 export declare function commonTransitions(entity: MetaEntity, rows: readonly Row[]): readonly MetaTransition[];
@@ -709,5 +754,5 @@ export declare function currentEntry(groups: readonly MenuGroup[], path: string)
   readonly entry: MenuEntry;
 } | undefined;
 export declare const packageName = "@bieberkit/admin-core";
-export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
+export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
 ```

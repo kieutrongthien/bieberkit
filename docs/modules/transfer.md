@@ -76,18 +76,18 @@ Subpaths: `@bieberkit/transfer` (declarations, CSV, engine, routes, jobs, tables
 
 Every route needs a signed-in principal. The permission of the transfer is asked in the handler (`ctx.can`). A transfer is read and changed only by the person and the tenant that made it; for anyone else it does not exist (404).
 
-| Route                                                      | Does                                                                                                                                                                                   |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/transfers/definitions`                        | What the caller may export or import, with the columns that they may read or write                                                                                                     |
-| `GET /api/v1/transfers/definitions/:name/template?format=` | An empty file with the headers                                                                                                                                                         |
-| `POST /api/v1/transfers/exports`                           | `{ definition, format, query?, ids? }` → 202 `{ data: { id } }`. `query` is the query of the list (its filters, search and sort); one that the list refuses the caller is refused here |
-| `POST /api/v1/transfers/imports`                           | `{ definition, filename, size }` → 201 `{ id, upload }`, a signed upload (S-01)                                                                                                        |
-| `POST /api/v1/transfers/imports/:id/uploaded`              | Checks the file and answers its headers, 20 sample rows and a suggested mapping                                                                                                        |
-| `POST /api/v1/transfers/imports/:id/check`                 | `{ mapping, policy }` → 202; the dry run of every row                                                                                                                                  |
-| `POST /api/v1/transfers/imports/:id/run`                   | → 202; only after a dry run of the same file, mapping and policy, with at least one row that passed                                                                                    |
-| `GET /api/v1/transfers/:id`                                | State, counts, the first 50 problems, signed links to the result or the file of failed rows                                                                                            |
-| `GET /api/v1/transfers`                                    | The transfers of the caller, newest first, paged                                                                                                                                       |
-| `DELETE /api/v1/transfers/:id`                             | Cancels one that waits or runs, and removes its files                                                                                                                                  |
+| Route                                                      | Does                                                                                                                                                                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/transfers/definitions`                        | What the caller may export or import, with the columns that they may read or write                                                                                                                |
+| `GET /api/v1/transfers/definitions/:name/template?format=` | An empty file with the headers                                                                                                                                                                    |
+| `POST /api/v1/transfers/exports`                           | `{ definition, format, query?, ids?, language? }` → 202 `{ data: { id } }`. `query` is the query of the list (its filters, search and sort); one that the list refuses the caller is refused here |
+| `POST /api/v1/transfers/imports`                           | `{ definition, filename, size }` → 201 `{ id, upload }`, a signed upload (S-01)                                                                                                                   |
+| `POST /api/v1/transfers/imports/:id/uploaded`              | Checks the file and answers its headers, 20 sample rows and a suggested mapping                                                                                                                   |
+| `POST /api/v1/transfers/imports/:id/check`                 | `{ mapping, policy }` → 202; the dry run of every row                                                                                                                                             |
+| `POST /api/v1/transfers/imports/:id/run`                   | → 202; only after a dry run of the same file, mapping and policy, with at least one row that passed                                                                                               |
+| `GET /api/v1/transfers/:id`                                | State, counts, the first 50 problems, signed links to the result or the file of failed rows                                                                                                       |
+| `GET /api/v1/transfers`                                    | The transfers of the caller, newest first, paged                                                                                                                                                  |
+| `DELETE /api/v1/transfers/:id`                             | Cancels one that waits or runs, and removes its files                                                                                                                                             |
 
 States: `uploading`, `uploaded`, `checking`, `checked`, `running`, `exporting`, `done`, `failed`, `cancelled`.
 
@@ -136,7 +136,7 @@ States: `uploading`, `uploaded`, `checking`, `checked`, `running`, `exporting`, 
 
 ## Screens (`@bieberkit/admin-antd`)
 
-- `ExportButton` asks the server: format and what (matching or chosen rows); it shows the progress and gives the file. The CSV of the browser goes.
+- `ExportButton` opens a box: the rows (the chosen ones when there are some, at most 1,000, or all that match the filters) and the format (Excel, which is chosen at first, or CSV). It sends the language of the admin, which the headers and the name of the sheet follow, in English where the data has no word. It asks for the state after 0.7 s and then less often, at most every 5 s, saves the file as soon as it is there, and offers it again by a new link. After 30 s it says that this takes longer than usual. A failure shows what the person can do, by its code, with a way back. Closing the box while it waits cancels the transfer. The CSV of the browser is gone.
 - `ImportWizard` in a drawer: 1 file (drop zone, template), 2 columns (suggested mapping, what to do with a record that exists), 3 result of the dry run (how many pass and fail, the first problems, the file of failed rows), 4 the run with its progress and the answer. A person may close it and open it again: the state is the server's.
 - The generic list and `users` get both buttons; the import button shows only to who may import.
 

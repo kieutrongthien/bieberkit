@@ -25,9 +25,8 @@
 import {
   allows,
   columnsOf,
-  csvOf,
   deleteView,
-  exportPages,
+  filterParams,
   filterProblem,
   labelOf,
   includeOf,
@@ -54,15 +53,12 @@ import type { JSX } from 'react';
 import { useClient, useEntity, useMeta } from '../lib/context.ts';
 import { RelationSelect } from './RelationSelect.tsx';
 import { useLanguage, useT } from '../lib/language.tsx';
-import { downloadCsv } from '../lib/download.ts';
 import { BulkBar, RowMoves, useRowChanges } from './moves.tsx';
 import type { ScreenProps } from '../slots/slot-props.ts';
 import { Slot, useAllowed, useRegistry } from '../slots/slots.tsx';
 import { CardRows } from './CardRows.tsx';
+import { ExportButton } from '../components/ExportButton.tsx';
 import { useShortcuts } from '../lib/shortcuts.ts';
-
-const EXPORT_PAGE_SIZE = 100;
-const EXPORT_LIMIT = 10_000;
 
 const isSession = (value: unknown): value is { readonly id: string } =>
   typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string';
@@ -301,7 +297,6 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
   // Under 768 px a table does not fit, and the rows are cards (UI-16). The first answer of the browser has no width yet, and that is the wide layout.
   const compact = Grid.useBreakpoint().md === false;
   const [selected, setSelected] = useState<readonly Row[]>([]);
-  const [exporting, setExporting] = useState(false);
   const where = entity.path.replace('/api/v1/', '');
   const session = queries.getQueryData(['session']);
   const storageKey = viewsKey(entity.name, isSession(session) ? session.id : 'anonymous');
@@ -353,46 +348,6 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
     if (await changes.change(selected, { operation: 'delete' })) setSelected([]);
   };
 
-  const exportCsv = async (): Promise<void> => {
-    setExporting(true);
-    try {
-      const first = await client.list(entity, {
-        page: 1,
-        pageSize: EXPORT_PAGE_SIZE,
-        fields: listFields(entity),
-        filters,
-        ...(sort === undefined ? {} : { sort }),
-      });
-      const rows = [...first.rows];
-      const { pages, truncated } = exportPages(first.total ?? first.rows.length, EXPORT_PAGE_SIZE, EXPORT_LIMIT);
-      for (let next = 2; next <= pages; next += 1) {
-        rows.push(
-          ...(
-            await client.list(entity, {
-              page: next,
-              pageSize: EXPORT_PAGE_SIZE,
-              fields: listFields(entity),
-              filters,
-              ...(sort === undefined ? {} : { sort }),
-            })
-          ).rows,
-        );
-      }
-      downloadCsv(
-        `${entity.name}.csv`,
-        csvOf(
-          columnsOf(entity).map((field) => ({ key: field.key, title: field.key })),
-          rows,
-        ),
-      );
-      if (truncated) void message.warning(t('list.exportTruncated', { limit: EXPORT_LIMIT }));
-    } catch (error) {
-      void message.error(error instanceof Error ? error.message : t('list.exportError'));
-    } finally {
-      setExporting(false);
-    }
-  };
-
   // A relation shows the name of the row that it points at (asked for with `include=`), and the id when there is none.
   const cell = (row: Row, field: MetaField, value: unknown): string =>
     relationLabel(meta.data?.entities ?? [], field, row) ?? show(value, t);
@@ -436,9 +391,11 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
       title={<h1 className="bk-card-title">{labelOf(entity, locale)}</h1>}
       extra={
         <Space>
-          <Button loading={exporting} onClick={() => void exportCsv()}>
-            {t('list.export')}
-          </Button>
+          <ExportButton
+            definition={entity.name}
+            query={{ ...filterParams(entity, filters), ...(sort === undefined ? {} : { sort }) }}
+            chosen={selected.map((row) => String(row['id']))}
+          />
           {allows(entity, 'create') ? (
             <Link to={`/${where}/new`}>
               <Button type="primary">{t('list.new')}</Button>

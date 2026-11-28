@@ -26,6 +26,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 // Two servers run in one test: the admin at /admin of the application, and the admin at the root of a host of its own.
@@ -155,17 +156,40 @@ node(REPOSITORY, [join(REPOSITORY, 'tools', 'check-admin-size.ts'), join(admin, 
 
 run(root, ['migrate:make']);
 run(root, ['migrate']);
+// The worker sends what waits in the outbox and removes it. The tests read the mailed links, so the database of the tests alone
+// keeps a copy of each record as it is written.
+const kept = new DatabaseSync(DATABASE);
+kept.exec(`
+  create table e2e_outbox as select * from bk_outbox where 0;
+  create trigger e2e_keep_outbox after insert on bk_outbox
+  begin insert into e2e_outbox select * from bk_outbox where id = new.id; end;
+`);
+kept.close();
 run(root, ['db:seed']);
 
-const server = spawn(process.execPath, [join(root, 'apps', 'server', 'src', 'main.ts'), 'web'], {
+const main = join(root, 'apps', 'server', 'src', 'main.ts');
+const server = spawn(process.execPath, [main, 'web'], { cwd: root, env, stdio: 'inherit' });
+// A worker beside the web process, as a deployment has one: it makes the files of the exports. It serves nothing but its metrics.
+const worker = spawn(process.execPath, [main, 'worker'], {
   cwd: root,
-  env,
+  env: { ...env, METRICS_PORT: String(PORT + 5) },
   stdio: 'inherit',
 });
 const stop = () => {
   server.kill('SIGTERM');
+  worker.kill('SIGTERM');
   rmSync(parent, { recursive: true, force: true });
 };
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
-server.on('exit', (code) => process.exit(code ?? 1));
+server.on('exit', (code) => {
+  worker.kill('SIGTERM');
+  process.exit(code ?? 1);
+});
+worker.on('exit', (code) => {
+  // Without it the tests of the exports would wait for a file that nobody makes.
+  if (code !== 0 && code !== null) {
+    process.stderr.write(`The worker ended with ${String(code)}.\n`);
+    server.kill('SIGTERM');
+  }
+});

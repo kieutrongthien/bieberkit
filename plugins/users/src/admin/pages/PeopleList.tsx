@@ -39,7 +39,6 @@ import {
   useAdminNavigate,
   useCan,
   useCursorList,
-  useExport,
   useSelection,
   useTableLayout,
   useText,
@@ -99,7 +98,6 @@ export function PeopleList(): JSX.Element {
     read: readPerson,
   });
   const selection = useSelection<Person>(keyOf, JSON.stringify(filters));
-  const exported = useExport<Person>();
   const { actionsOf, disabling, cancelDisable, disable, failure } = usePersonActions(list.refresh);
   const add = manages ? (
     <Button type="primary" onClick={() => setAdding(true)}>
@@ -246,18 +244,7 @@ export function PeopleList(): JSX.Element {
               }}
             />
             <TableSettings columns={columns} layout={layout} onChange={setLayout} onReset={reset} />
-            <ExportButton
-              chosen={selection.rows.length}
-              busy={exported.busy}
-              onExport={(what) =>
-                void exported.run({
-                  name: 'users',
-                  columns,
-                  ...(what === 'chosen' ? { rows: selection.rows } : {}),
-                  list: { path: USERS, query, read: readPerson },
-                })
-              }
-            />
+            <ExportButton definition="users.people" query={query} chosen={selection.rows.map(keyOf)} />
           </div>
         }
       />

@@ -22,9 +22,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ACCOUNTS, callApi, makeRow, recordOf, signIn } from './support.ts';
+import { unpack } from '../packages/transfer/src/adapters/xlsx/unpack.ts';
+import { ACCOUNTS, callApi, exportFile, makeRow, recordOf, signIn } from './support.ts';
 
 /** Opens an Ant Design select by its name and takes one option of it. */
 async function pick(page: Page, select: string | RegExp, option: string): Promise<void> {
@@ -121,7 +123,7 @@ test('UI-03 selected rows are deleted in one call, and the list shows what is le
   await expect(page.getByRole('link', { name: 'BLK-2' })).toBeVisible();
 });
 
-test('UI-03, IO-04 the export is a CSV of the filtered list, and a formula in a cell is made harmless', async () => {
+test('UI-03, IO-01, IO-04 the export is a file of the filtered list, and a formula in a cell is made harmless', async () => {
   const page = shared;
   await page.goto('/admin/');
   await makeRow(page, ACCOUNTS, { code: 'CSV-1', name: '=HYPERLINK("http://x.test")', tier: 'vip' });
@@ -131,17 +133,33 @@ test('UI-03, IO-04 the export is a CSV of the filtered list, and a formula in a 
   await page.getByRole('button', { name: 'Add filter' }).click();
   await expect(page.getByRole('link', { name: 'CSV-1' })).toBeVisible();
 
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export CSV' }).click();
-  const file = await download;
-  expect(file.suggestedFilename()).toBe('crm.Account.csv');
-  const stream = await file.createReadStream();
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-  const text = Buffer.concat(chunks).toString('utf8');
+  const asked = page.waitForRequest((request) => request.url().endsWith('/api/v1/transfers/exports'));
+  const csv = await exportFile(page, 'CSV');
+  expect((await asked).postDataJSON()).toMatchObject({
+    definition: 'crm.Account',
+    format: 'csv',
+    query: { 'filter[tier][eq]': 'vip' },
+    language: 'en',
+  });
+  expect(csv.suggestedFilename()).toMatch(/^crm-account-\d{4}-\d{2}-\d{2}\.csv$/);
+  const text = readFileSync(await csv.path(), 'utf8');
   expect(text.split('\r\n')[0]).toContain('code,name,tier,visits,active');
   expect(text).toContain('CSV-1,"\'=HYPERLINK(""http://x.test"")",vip');
   expect(text).not.toContain('FLT-1');
+  await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Done' }).click();
+
+  const sheet = await exportFile(page, 'Excel');
+  expect(sheet.suggestedFilename()).toMatch(/^crm-account-\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const unpacked = unpack(readFileSync(await sheet.path()), 10_000_000);
+  const xml = unpacked.ok
+    ? [...unpacked.parts.values()].map((part) => Buffer.from(part).toString('utf8')).join('\n')
+    : '';
+  expect(xml).toContain('CSV-1');
+  // The text of the cell starts with the quote that keeps it a text.
+  expect(xml).toContain("<t>'=HYPERLINK");
+  expect(xml).not.toContain('<t>=HYPERLINK');
+  expect(xml).not.toContain('FLT-1');
+  expect(xml).not.toMatch(/<f[ >/]/);
 });
 
 /** The language is a choice of the menu of the account (UI-24). */
