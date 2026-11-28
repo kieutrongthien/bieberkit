@@ -99,6 +99,16 @@ This repository uses the Superpowers plugin. Start every task with the skill `bi
 8. Do not create git worktrees unless the maintainer asks for one. Work in the current checkout, on a branch if needed. This overrides the worktree step of `bieberkit-implement-task` and `superpowers:using-git-worktrees`.
 9. If a Superpowers skill conflicts with this file, this file wins.
 
+## Fix small problems without being asked
+
+A small problem that you meet while working is yours to fix: a bug, a warning of the linter, the console or the browser, a deprecated API, a failing or flaky check (also one that your change did not cause), a setting that has no effect, a misleading message, a wrong or stale line of the documentation, a step that a template or a generator leaves out. Do not leave it as a note for the maintainer, and do not ask first.
+
+- It is small when the fix is clear and needs none of these: an area of Workflow 6, a file under "Do not touch without being asked", a new runtime dependency, a breaking change of a public API or of stored data, or a choice between designs that the spec does not settle.
+- A problem that needs one of these is not small. Never leave it unsaid: report it with the fix that you recommend and why.
+- Reproduce it first. "Seen by reading the code" is not a result: show it with a test or a run, then fix it, or say what you saw and what you could not show.
+- Fix it test-first, in a commit of its own, with a changeset when a published package changes behavior. In the report, list what you found and fixed apart from the task that was asked, and say what a project that exists must change.
+- This changes nothing about merging, pushing, releasing or the other actions that are hard to take back. They stay with the maintainer.
+
 ## Commits
 
 - Conventional Commits, for example `feat(core): add lifecycle hooks`.
