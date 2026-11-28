@@ -230,6 +230,37 @@ describe('UI-07 the default theme meets level AA', () => {
     }
   });
 
+  it('UI-07 a color reads while the pointer is on it and while it is pressed, as text and under the text of a button', () => {
+    const roles = ['Primary', 'Success', 'Warning', 'Error', 'Info'];
+    const names = [
+      ...roles.flatMap((role) => [
+        `color${role}Hover`,
+        `color${role}Active`,
+        `color${role}TextHover`,
+        `color${role}TextActive`,
+      ]),
+      'colorLinkHover',
+      'colorLinkActive',
+    ];
+    for (const mode of ['light', 'dark'] as const) {
+      const token = compileAntdTheme(DEFAULT_THEME, mode).token;
+      const background = mode === 'dark' ? DEFAULT_THEME.dark.background : DEFAULT_THEME.colors.background;
+      const onFill = mode === 'dark' ? background : '#ffffff';
+      for (const name of names) {
+        expect(token[name], `${name} in ${mode}`).toBeDefined();
+        expect(
+          contrastRatio(String(token[name]), background),
+          `${name} on the background in ${mode}`,
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(contrastRatio(onFill, String(token[name])), `button text on ${name} in ${mode}`).toBeGreaterThanOrEqual(
+          4.5,
+        );
+      }
+      // The pointer and the press must still show: each state is a color of its own.
+      expect(new Set([token['colorPrimary'], token['colorPrimaryHover'], token['colorPrimaryActive']]).size).toBe(3);
+    }
+  });
+
   it('UI-07 the dark palette reads on its own background, and the text of a button on its fill', () => {
     const { dark } = DEFAULT_THEME;
     for (const key of ['primary', 'success', 'warning', 'danger', 'info', 'text'] as const) {

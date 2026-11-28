@@ -34,6 +34,33 @@ export interface AntdTheme {
   readonly token: Readonly<Record<string, string | number>>;
 }
 
+/**
+ * The colors under the pointer and while pressed. Ant Design makes them lighter than the color at rest in the light and darker in
+ * the dark, so their text falls under level AA (UI-07). Here both move toward the text of the palette, which only adds contrast.
+ */
+function stateColors(colors: ThemeColors): Record<string, string> {
+  const hover = (color: string): string => mixColors(color, colors.text, 0.85);
+  const active = (color: string): string => mixColors(color, colors.text, 0.7);
+  const roles = {
+    Primary: colors.primary,
+    Success: colors.success,
+    Warning: colors.warning,
+    Error: colors.danger,
+    Info: colors.info,
+  };
+  const tokens: Record<string, string> = {
+    colorLinkHover: hover(colors.primary),
+    colorLinkActive: active(colors.primary),
+  };
+  for (const [role, color] of Object.entries(roles)) {
+    tokens[`color${role}Hover`] = hover(color);
+    tokens[`color${role}Active`] = active(color);
+    tokens[`color${role}TextHover`] = hover(color);
+    tokens[`color${role}TextActive`] = active(color);
+  }
+  return tokens;
+}
+
 export function compileAntdTheme(theme: Theme, mode: 'light' | 'dark'): AntdTheme {
   const colors = mode === 'dark' ? theme.dark : theme.colors;
   return {
@@ -44,6 +71,7 @@ export function compileAntdTheme(theme: Theme, mode: 'light' | 'dark'): AntdThem
       colorWarning: colors.warning,
       colorError: colors.danger,
       colorInfo: colors.info,
+      ...stateColors(colors),
       colorBgBase: colors.background,
       colorBgLayout: colors.surface,
       // Ant Design derives its surfaces from the base, which turns a tinted dark background into a bright blue. A card is the

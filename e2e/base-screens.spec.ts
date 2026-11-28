@@ -57,8 +57,6 @@ async function checkScreen(page: Page, name: string): Promise<void> {
     { width: 1280, height: 800, scheme: 'dark' },
     { width: 360, height: 740, scheme: 'light' },
   ] as const;
-  // A button that was just clicked keeps its hover color, which is of the theme and not of this screen.
-  await page.mouse.move(0, 0);
   for (const view of views) {
     await page.setViewportSize({ width: view.width, height: view.height });
     await page.emulateMedia({ colorScheme: view.scheme, reducedMotion: 'reduce' });
