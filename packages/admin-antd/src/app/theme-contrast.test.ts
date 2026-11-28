@@ -46,4 +46,21 @@ describe('UI-07 the colors as Ant Design draws them', () => {
       expect(poor).toEqual([]);
     },
   );
+
+  it('UI-40 the background of a state is a pale tint on which its text reads, in the light palette', () => {
+    const drawn = theme.getDesignToken({
+      token: compileAntdTheme(DEFAULT_THEME, 'light').token,
+      algorithm: theme.defaultAlgorithm,
+    });
+    const wrong: string[] = [];
+    for (const state of ['Success', 'Warning', 'Error', 'Info'] as const) {
+      const background = drawn[`color${state}Bg`];
+      const depth = contrastRatio(background, drawn.colorBgContainer);
+      // A box of a message is a tint of the page, not a block of color: a deep color reads as a different, muddy one.
+      if (depth > 1.35) wrong.push(`${state} ${background} is deep: ${depth.toFixed(2)}`);
+      const ratio = contrastRatio(drawn[`color${state}`], background);
+      if (ratio < 4.5) wrong.push(`${state} text on ${background}: ${ratio.toFixed(2)}`);
+    }
+    expect(wrong).toEqual([]);
+  });
 });

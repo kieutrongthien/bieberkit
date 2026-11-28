@@ -61,6 +61,20 @@ function stateColors(colors: ThemeColors): Record<string, string> {
   return tokens;
 }
 
+/**
+ * The backgrounds and borders of the boxes of a state, in the light palette: a pale tint of its color. Ant Design derives them from
+ * the color itself, and a deep one, which a text needs to read, gives a muddy block on which that text does not read (UI-07).
+ */
+function stateSurfaces(colors: ThemeColors): Record<string, string> {
+  const tokens: Record<string, string> = {};
+  const roles = { Success: colors.success, Warning: colors.warning, Error: colors.danger, Info: colors.info };
+  for (const [role, color] of Object.entries(roles)) {
+    tokens[`color${role}Bg`] = mixColors(color, colors.background, 0.08);
+    tokens[`color${role}Border`] = mixColors(color, colors.background, 0.35);
+  }
+  return tokens;
+}
+
 export function compileAntdTheme(theme: Theme, mode: 'light' | 'dark'): AntdTheme {
   const colors = mode === 'dark' ? theme.dark : theme.colors;
   return {
@@ -72,6 +86,7 @@ export function compileAntdTheme(theme: Theme, mode: 'light' | 'dark'): AntdThem
       colorError: colors.danger,
       colorInfo: colors.info,
       ...stateColors(colors),
+      ...(mode === 'dark' ? {} : stateSurfaces(colors)),
       colorBgBase: colors.background,
       colorBgLayout: colors.surface,
       // Ant Design derives its surfaces from the base, which turns a tinted dark background into a bright blue. A card is the
