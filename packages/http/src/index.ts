@@ -38,8 +38,14 @@ export { BULK_JOB, createBulkJob, JOBS_PATH, registerJobRoutes } from './bulk-jo
 export type { BulkJob, BulkJobOptions } from './bulk-job.ts';
 export { MAX_BULK, MAX_BULK_INLINE } from './bulk.ts';
 export type { BulkInput, BulkQueue } from './bulk.ts';
-export { entityRoutes, pathOf as entityPath, registerEntityRoutes, permissionOf } from './entity-routes.ts';
-export type { EntityRoutesContext } from './entity-routes.ts';
+export {
+  entityRoutes,
+  entityWriter,
+  pathOf as entityPath,
+  registerEntityRoutes,
+  permissionOf,
+} from './entity-routes.ts';
+export type { EntityRoutesContext, EntityWriter } from './entity-routes.ts';
 export { META_SCHEMA, registerMeta } from './meta.ts';
 export { openApiDocument, registerOpenApi } from './openapi.ts';
 export type { OpenApiDocument, OpenApiInfo } from './openapi.ts';
@@ -55,8 +61,8 @@ export type {
   RequestInfo,
   TenantResolver,
 } from './ports.ts';
-export { HttpError, ValidationFailed } from './problem.ts';
-export type { Problem } from './problem.ts';
+export { describeError, HttpError, ValidationFailed } from './problem.ts';
+export type { Described, Problem, ProblemContext } from './problem.ts';
 export { serveStatic } from './static.ts';
 export type { StaticOptions } from './static.ts';
 export { defineRoute, METHODS } from './route.ts';

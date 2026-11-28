@@ -29,7 +29,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { BkError, ErrorReporter, Lifecycle, Logger, Metrics, ServiceRegistry, Tracer } from "@bieberkit/core";
-import { Database, OrmSchema, emitEvent } from "@bieberkit/data/orm";
+import { Database, OrmSchema, emitEvent, runInUnitOfWork } from "@bieberkit/data/orm";
 import { EntityDef, JsonSchema } from "@bieberkit/data/schema";
 import { JobDef, Queue } from "@bieberkit/queue";
 import { ValidationIssue } from "@bieberkit/data/build";
@@ -309,15 +309,27 @@ export declare function createBulkJob(options: BulkJobOptions): BulkJob;
 export declare function registerJobRoutes(server: HttpServer, options: {
   readonly queue: Queue;
 }): void;
+type Row = Record<string, unknown>;
+type EntityManager = Parameters<Parameters<typeof runInUnitOfWork>[1]>[0];
 interface EntityRoutesContext {
   readonly db: Database;
   readonly schemas: readonly OrmSchema[];
   readonly bulk?: BulkQueue;
   readonly background?: true;
 }
+interface EntityWriter {
+  prepare(ctx: RouteContext, mode: "create" | "update", body: Readonly<Record<string, unknown>>): Promise<Row>;
+  find(ctx: RouteContext, em: EntityManager, field: string, value: unknown): Promise<{
+    readonly id: string;
+    readonly version: number;
+  } | undefined>;
+  create(ctx: RouteContext, em: EntityManager, body: Row): Promise<string>;
+  update(ctx: RouteContext, em: EntityManager, id: string, version: number, body: Row): Promise<void>;
+}
 declare function pathOf(def: EntityDef<string>): string;
 export declare function permissionOf(def: EntityDef<string>, action: "read" | "create" | "update" | "delete"): string;
 export declare function entityRoutes(schema: OrmSchema, context: EntityRoutesContext): RouteDef[];
+export declare function entityWriter(schema: OrmSchema, context: EntityRoutesContext): EntityWriter;
 export declare function registerEntityRoutes(server: HttpServer, schemas: readonly OrmSchema[], options: {
   db: Database;
   bulk?: BulkQueue;
@@ -369,6 +381,18 @@ interface Problem {
   }[];
   readonly [extension: string]: unknown;
 }
+interface ProblemContext {
+  readonly traceId: string;
+  readonly instance: string;
+  readonly showFix: boolean;
+}
+interface Described {
+  readonly problem: Problem;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly bug: boolean;
+  readonly source: unknown;
+}
+export declare function describeError(error: unknown, context: ProblemContext): Described;
 interface StaticOptions {
   readonly prefix: string;
   readonly host?: string;
@@ -411,5 +435,5 @@ declare module "@bieberkit/core" {
     fragments?: readonly Fragment[];
   }
 }
-export { type AccessAnswer, type Authenticator, type Authorization, type Authorizer, type BulkInput, type BulkJob, type BulkJobOptions, type BulkQueue, type CorsOptions, type CsrfProtection, type EntityRoutesContext, type Fragment, type FragmentCache, type FragmentInput, type FragmentValue, type HttpEnv, type HttpFetch, type HttpFetchInit, type HttpFetchOptions, type HttpServer, type HttpServerOptions, type IdempotencyBegin, type IdempotencyStore, type InjectOptions, type InjectResponse, type MemoryIdempotencyOptions, type Method, type MountDef, type OpenApiDocument, type OpenApiInfo, type Principal, type Problem, type RateLimitResult, type RateLimiter, type RegisterHttpOptions, type RequestInfo, type ResolvedAddress, type RouteContext, type RouteDef, type RouteSchema, type StageContext, type StageHook, type StageName, type StaticOptions, type StoredResponse, type TenantResolver, pathOf as entityPath };
+export { type AccessAnswer, type Authenticator, type Authorization, type Authorizer, type BulkInput, type BulkJob, type BulkJobOptions, type BulkQueue, type CorsOptions, type CsrfProtection, type Described, type EntityRoutesContext, type EntityWriter, type Fragment, type FragmentCache, type FragmentInput, type FragmentValue, type HttpEnv, type HttpFetch, type HttpFetchInit, type HttpFetchOptions, type HttpServer, type HttpServerOptions, type IdempotencyBegin, type IdempotencyStore, type InjectOptions, type InjectResponse, type MemoryIdempotencyOptions, type Method, type MountDef, type OpenApiDocument, type OpenApiInfo, type Principal, type Problem, type ProblemContext, type RateLimitResult, type RateLimiter, type RegisterHttpOptions, type RequestInfo, type ResolvedAddress, type RouteContext, type RouteDef, type RouteSchema, type StageContext, type StageHook, type StageName, type StaticOptions, type StoredResponse, type TenantResolver, pathOf as entityPath };
 ```

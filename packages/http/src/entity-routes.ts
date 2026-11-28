@@ -46,7 +46,8 @@ import type { Database, OrmSchema } from '@bieberkit/data/orm';
 import type { AccessAnswer } from './ports.ts';
 import { MAX_BULK, MAX_BULK_INLINE } from './bulk.ts';
 import type { BulkQueue } from './bulk.ts';
-import { apiFields, toJsonSchema } from '@bieberkit/data/schema';
+import { createAjv, issuesOf } from '@bieberkit/data/build';
+import { apiFields, normalizeInput, toJsonSchema } from '@bieberkit/data/schema';
 import type { ApiField, EntityDef, JsonSchema } from '@bieberkit/data/schema';
 import { enforceConditions } from './conditions.ts';
 import { checkFiles } from './files.ts';
@@ -71,6 +72,29 @@ export interface EntityRoutesContext {
   readonly bulk?: BulkQueue;
   /** True for the routes that a queued job runs: a bulk call is then run whatever its size, as the principal that queued it. */
   readonly background?: true;
+}
+
+/**
+ * The create and update of the routes of one entity, as steps of a transaction of the caller, for what writes records without a
+ * request: an import (IO-01). A route and the writer refuse the same and leave the same events and audit entries.
+ */
+export interface EntityWriter {
+  /**
+   * What the server does with a body before the handler of a create or update runs: the permission of the route, text in NFC, the
+   * check against the schema, and the files that it names. Answers the body to write. Call it outside the transaction.
+   */
+  prepare(ctx: RouteContext, mode: 'create' | 'update', body: Readonly<Record<string, unknown>>): Promise<Row>;
+  /** The record with this value of a field, within the rows that the caller may read. */
+  find(
+    ctx: RouteContext,
+    em: EntityManager,
+    field: string,
+    value: unknown,
+  ): Promise<{ readonly id: string; readonly version: number } | undefined>;
+  /** Writes a record of a body that `prepare` answered, in the transaction of `em`, and gives its id. */
+  create(ctx: RouteContext, em: EntityManager, body: Row): Promise<string>;
+  /** Changes a record that the caller may change, which is at `version` still (API-13). */
+  update(ctx: RouteContext, em: EntityManager, id: string, version: number, body: Row): Promise<void>;
 }
 
 const MAX_PAGE_ROWS = 10_000;
@@ -401,6 +425,15 @@ const allowLines =
 
 /** The routes of one entity, for the operations that its `api` turns on. */
 export function entityRoutes(schema: OrmSchema, context: EntityRoutesContext): RouteDef[] {
+  return buildEntity(schema, context).routes;
+}
+
+/** The writer of one entity, whatever routes its `api` has. */
+export function entityWriter(schema: OrmSchema, context: EntityRoutesContext): EntityWriter {
+  return buildEntity(schema, context).writer;
+}
+
+function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes: RouteDef[]; writer: EntityWriter } {
   const def = entityOfSchema(schema);
   const reader = readerOf(def, context);
   const base = pathOf(def);
@@ -494,6 +527,106 @@ export function entityRoutes(schema: OrmSchema, context: EntityRoutesContext): R
       select = [...props];
     }
     return { fields, include, select };
+  };
+
+  // The write of a create and of an update, in the unit of work or the transaction of `em`.
+  const createIn = async (ctx: RouteContext, em: EntityManager, input: Row) => {
+    const write = await need(ctx, 'create');
+    const { rest: sent, lines } = takeInline(links, input);
+    checkWritable(write, sent, 'create');
+    // A field that its condition hides is not part of the write, and one that its condition requires must have a value (UI-11).
+    const body = enforceConditions(def, defaultsOf(def), sent);
+    const split = splitWrite(schema, body, 'create');
+    if (!(await ctx.allows(def.name, 'create', { ...defaultsOf(def), ...split.all })))
+      throw authzDenied(def.name, 'create', 'no-permission');
+    const created = em.create(schema, split.own);
+    await writeExtensions(em, created, split.extensions);
+    for (const [link, items] of lines) await writeInline(em, link, created, items, 'create', allowLines(ctx));
+    const id = String(created['id']);
+    emitEvent(em, { name: event('created'), payload: { id }, record: { entity: def.name, id, version: 1 } });
+    recordAudit(em, { action: `${def.name}.create`, entity: def.name, recordId: id });
+    await em.flush();
+    return created;
+  };
+
+  const updateIn = async (ctx: RouteContext, em: EntityManager, id: string, expected: string | number, input: Row) => {
+    const write = await need(ctx, 'update');
+    const { rest: sent, lines } = takeInline(links, input);
+    checkWritable(write, sent, 'update');
+    const found = await findScoped(em, schema, id, write.scope);
+    if (found === null) throw recordNotFound();
+    expectVersion(found, expected);
+    const body = enforceConditions(def, snapshotOf(def, found), sent);
+    const split = splitWrite(schema, body, 'update');
+    // The new state must be one that the caller may write: a row cannot be moved out of the rows that the caller owns.
+    if (!(await ctx.allows(def.name, 'update', { ...snapshotOf(def, found), ...split.all })))
+      throw authzDenied(def.name, 'update', 'no-permission');
+    // A change of the extension fields only still changes the record, so its version moves (API-13).
+    // A change of the lines is a change of the record too: its version moves, so that a stale editor is told and the ETag is new.
+    em.assign(
+      found,
+      Object.keys(split.own).length === 0 || lines.size > 0 ? { ...split.own, updatedAt: new Date() } : split.own,
+    );
+    await writeExtensions(em, found, split.extensions);
+    for (const [link, items] of lines) await writeInline(em, link, found, items, 'update', allowLines(ctx));
+    const next = (typeof found['version'] === 'number' ? found['version'] : 0) + 1;
+    const fields = [...Object.keys(body), ...[...lines.keys()].map((link) => link.name)];
+    emitEvent(em, {
+      name: event('updated'),
+      payload: { id, fields },
+      record: { entity: def.name, id, version: next },
+    });
+    recordAudit(em, { action: `${def.name}.update`, entity: def.name, recordId: id, data: { fields } });
+    await em.flush();
+    return found;
+  };
+
+  const ajv = createAjv();
+  const checks = new Map<string, ReturnType<typeof ajv.compile>>();
+  /** The check of a body, as the server makes it of the body of the create and the update route (stage 7). */
+  const checkBody = (mode: 'create' | 'update', body: unknown): void => {
+    let check = checks.get(mode);
+    if (check === undefined) {
+      check = ajv.compile(withInline(toJsonSchema(def, mode), links, 'write'));
+      checks.set(mode, check);
+    }
+    if (check(body)) return;
+    throw new ValidationFailed(
+      issuesOf(check.errors).map((issue) => ({
+        ...issue,
+        path: issue.path === '' ? 'body' : `body.${issue.path}`,
+      })),
+    );
+  };
+
+  const writer: EntityWriter = {
+    async prepare(ctx, mode, input) {
+      const permission = permissionOf(def, mode);
+      if (!(await ctx.can(permission))) {
+        throw new HttpError('HTTP_FORBIDDEN', 403, 'You may not do this.', `The permission ${permission} is needed.`);
+      }
+      const body = asRow(normalizeInput(input));
+      checkBody(mode, body);
+      await checkFiles(def, ctx, body);
+      return body;
+    },
+    async find(ctx, em, field, value) {
+      const read = await need(ctx, 'read');
+      refuseNames(closedOf(read.readable), [field], 'read');
+      const page = await listPage(em, schema, {
+        where: { [field]: value },
+        ...(read.scope === undefined ? {} : { scope: read.scope }),
+        limit: 1,
+      });
+      const row = page.rows[0];
+      return row === undefined ? undefined : { id: String(row['id']), version: Number(row['version']) };
+    },
+    async create(ctx, em, body) {
+      return String((await createIn(ctx, em, body))['id']);
+    },
+    async update(ctx, em, id, version, body) {
+      await updateIn(ctx, em, id, version, body);
+    },
   };
 
   const routes: RouteDef[] = [];
@@ -692,21 +825,8 @@ export function entityRoutes(schema: OrmSchema, context: EntityRoutesContext): R
         // The files that the body names are checked first: the media service opens a transaction of its own (UI-11).
         await checkFiles(def, ctx, asRow(ctx.body));
         return runInUnitOfWork(db, async (em) => {
-          const write = await need(ctx, 'create');
-          const { rest: sent, lines } = takeInline(links, asRow(ctx.body));
-          checkWritable(write, sent, 'create');
-          // A field that its condition hides is not part of the write, and one that its condition requires must have a value (UI-11).
-          const body = enforceConditions(def, defaultsOf(def), sent);
-          const split = splitWrite(schema, body, 'create');
-          if (!(await ctx.allows(def.name, 'create', { ...defaultsOf(def), ...split.all })))
-            throw authzDenied(def.name, 'create', 'no-permission');
-          const created = em.create(schema, split.own);
-          await writeExtensions(em, created, split.extensions);
-          for (const [link, items] of lines) await writeInline(em, link, created, items, 'create', allowLines(ctx));
+          const created = await createIn(ctx, em, asRow(ctx.body));
           const id = String(created['id']);
-          emitEvent(em, { name: event('created'), payload: { id }, record: { entity: def.name, id, version: 1 } });
-          recordAudit(em, { action: `${def.name}.create`, entity: def.name, recordId: id });
-          await em.flush();
           ctx.status(201);
           ctx.header('location', `${base}/${id}`);
           return {
@@ -737,40 +857,7 @@ export function entityRoutes(schema: OrmSchema, context: EntityRoutesContext): R
         await checkFiles(def, ctx, asRow(ctx.body));
         return withCurrent(db, schema, id, () =>
           runInUnitOfWork(db, async (em) => {
-            const write = await need(ctx, 'update');
-            const { rest: sent, lines } = takeInline(links, asRow(ctx.body));
-            checkWritable(write, sent, 'update');
-            const found = await findScoped(em, schema, id, write.scope);
-            if (found === null) throw recordNotFound();
-            expectVersion(found, expected);
-            const body = enforceConditions(def, snapshotOf(def, found), sent);
-            const split = splitWrite(schema, body, 'update');
-            // The new state must be one that the caller may write: a row cannot be moved out of the rows that the caller owns.
-            if (!(await ctx.allows(def.name, 'update', { ...snapshotOf(def, found), ...split.all })))
-              throw authzDenied(def.name, 'update', 'no-permission');
-            // A change of the extension fields only still changes the record, so its version moves (API-13).
-            // A change of the lines is a change of the record too: its version moves, so that a stale editor is told and the ETag is new.
-            em.assign(
-              found,
-              Object.keys(split.own).length === 0 || lines.size > 0
-                ? { ...split.own, updatedAt: new Date() }
-                : split.own,
-            );
-            await writeExtensions(em, found, split.extensions);
-            for (const [link, items] of lines) await writeInline(em, link, found, items, 'update', allowLines(ctx));
-            const next = (typeof found['version'] === 'number' ? found['version'] : 0) + 1;
-            emitEvent(em, {
-              name: event('updated'),
-              payload: { id, fields: [...Object.keys(body), ...[...lines.keys()].map((link) => link.name)] },
-              record: { entity: def.name, id, version: next },
-            });
-            recordAudit(em, {
-              action: `${def.name}.update`,
-              entity: def.name,
-              recordId: id,
-              data: { fields: [...Object.keys(body), ...[...lines.keys()].map((link) => link.name)] },
-            });
-            await em.flush();
+            const found = await updateIn(ctx, em, id, expected, asRow(ctx.body));
             return {
               data: {
                 ...(await respond(ctx, await writtenRow(em, schema, found))),
@@ -1085,7 +1172,7 @@ export function entityRoutes(schema: OrmSchema, context: EntityRoutesContext): R
     });
   }
 
-  return routes;
+  return { routes, writer };
 }
 
 /** Adds the routes of every entity in `schemas` to the server. */
