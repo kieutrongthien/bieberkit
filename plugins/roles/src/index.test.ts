@@ -236,3 +236,32 @@ it('POL-03 a role is made ip-restricted, shown, changed and duplicated with the 
   expect(changed.body['ipRestricted']).toBe(false);
   await app.close();
 });
+
+it('DATA-19 the PATCH of a role of another tenant is not found, and changes nothing', async () => {
+  const { app, admin } = await world();
+  const other = app.withTenant('01900000-0000-7000-8000-00000000000b');
+  const stranger = await other.actingAs(other.newUser(), ['manager']);
+  const made = async (client: typeof admin, name: string): Promise<string> =>
+    String((await client.post(ROLES, { name, permissions: ['roles.read'] })).body['id']);
+  const nil = await made(admin, 'of-nil');
+  const theirs = await made(stranger, 'of-b');
+  // A change of the name or of a rule passes no check of permissions, so only the tenant stops it.
+  for (const [client, id] of [
+    [stranger, nil],
+    [admin, theirs],
+  ] as const) {
+    for (const change of [{ name: 'taken', requireMfa: true }, { permissions: ['roles.manage'] }]) {
+      const answer = await client.patch(`${ROLES}/${id}`, change, 0);
+      expect([change, answer.status, answer.body['code']]).toEqual([change, 404, 'AUTH_ROLE_NOT_FOUND']);
+    }
+  }
+  const unchanged = async (client: typeof admin, id: string): Promise<unknown> =>
+    (await client.get(`${ROLES}/${id}`)).body;
+  expect(await unchanged(admin, nil)).toMatchObject({ name: 'of-nil', requireMfa: false, permissions: ['roles.read'] });
+  expect(await unchanged(stranger, theirs)).toMatchObject({
+    name: 'of-b',
+    requireMfa: false,
+    permissions: ['roles.read'],
+  });
+  await app.close();
+});

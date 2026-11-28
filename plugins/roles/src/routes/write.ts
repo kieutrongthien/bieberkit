@@ -83,10 +83,11 @@ export const writeRoutes: readonly RouteDef[] = [
       const requireMfa = field(ctx.body, 'requireMfa');
       const ipRestricted = field(ctx.body, 'ipRestricted');
       const wanted = field(ctx.body, 'permissions');
+      // The role of another tenant is not found, whatever the change: the services take an id only (DATA-19).
+      const found = await getRole(database, id, { tenantId: tenantOf(ctx) });
       // A system role refuses permissions, so they go first for it: a request that is refused writes nothing, and not the
       // `requireMfa` that it would have taken (ROL-06).
-      if (wanted !== undefined && (await getRole(database, id)).system)
-        await setRolePermissions(database, id, toList(wanted));
+      if (wanted !== undefined && found.system) await setRolePermissions(database, id, toList(wanted));
       if (typeof name === 'string' || typeof requireMfa === 'boolean' || typeof ipRestricted === 'boolean') {
         await updateRole(database, id, {
           ...(typeof name === 'string' ? { name } : {}),
