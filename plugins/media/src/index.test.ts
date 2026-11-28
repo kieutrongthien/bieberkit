@@ -641,6 +641,74 @@ describeDialects('MED the media plugin', ({ open }) => {
     await app.close();
   });
 
+  it('UI-31 gives the thumbnails of many pictures in one call: the smallest copy, and nothing for what is not a ready picture', async () => {
+    const { app, uploader } = await world({
+      pluginEnv: { MEDIA_IMAGE_WIDTHS: [16, 32] },
+      disk: { signing: true, publicBaseUrl: 'https://cdn.example.test' },
+    });
+    const wide = await uploaded(
+      app,
+      uploader,
+      { filename: 'wide.png', contentType: 'image/png', visibility: 'public' },
+      await picture(64, 32),
+    );
+    await variantsOf(app, uploader, wide);
+    const small = await uploaded(app, uploader, { filename: 'small.png', contentType: 'image/png' }, PNG);
+    const text = await uploaded(app, uploader, { filename: 'notes.txt', contentType: 'text/plain' }, TEXT);
+    const pending = String(
+      dataOf((await uploader.post(MEDIA, { filename: 'later.png', contentType: 'image/png', size: 9 })).body)['id'],
+    );
+    const other = app.withTenant('0190a0a0-0000-7000-8000-000000000002');
+    const stranger = await other.actingAs(other.newUser(), ['uploader']);
+    const theirs = await uploaded(other, stranger, { filename: 'theirs.png', contentType: 'image/png' }, PNG);
+    const ids = [wide, small, text, pending, theirs, '0190a0a0-0000-7000-8000-00000000dead'];
+    const answer = await uploader.get(`${MEDIA}/thumbnails?ids=${ids.join(',')}`);
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    const found = new Map(listOf(answer.body).map((row) => [row['id'], row]));
+    expect([...found.keys()].toSorted()).toEqual([wide, small].toSorted());
+    expect(found.get(wide)).toEqual({
+      id: wide,
+      url: `https://cdn.example.test/public/${app.tenant}/media/${wide}/variants/16.webp`,
+      expiresAt: null,
+    });
+    // A picture with no copy is itself, by a signed address as it is private.
+    expect(String(found.get(small)?.['url'])).toMatch(/^memory:\/\/.*small\.png/);
+    expect(found.get(small)?.['expiresAt']).toEqual(expect.any(Number));
+    await app.close();
+  });
+
+  it('UI-31 asks for the right to read, and takes at most 100 ids', async () => {
+    const { app, uploader } = await world();
+    const id = await uploaded(app, uploader, { filename: 'logo.png', contentType: 'image/png' }, PNG);
+    const stranger = await app.actingAs(app.newUser());
+    expect((await stranger.get(`${MEDIA}/thumbnails?ids=${id}`)).status).toBe(403);
+    const many = Array.from({ length: 101 }, () => '0190a0a0-0000-7000-8000-00000000dead').join(',');
+    expect((await uploader.get(`${MEDIA}/thumbnails?ids=${many}`)).status).toBe(400);
+    expect((await uploader.get(`${MEDIA}/thumbnails?ids=not-an-id`)).status).toBe(400);
+    expect((await uploader.get(`${MEDIA}/thumbnails`)).status).toBe(400);
+    await app.close();
+  });
+
+  it('OPS-04 a private thumbnail is audited as a download when downloads are, and a public one never', async () => {
+    const { app, uploader } = await world({
+      pluginEnv: { MEDIA_AUDIT_DOWNLOADS: true },
+      disk: { signing: true, publicBaseUrl: 'https://cdn.example.test' },
+    });
+    const secret = await uploaded(app, uploader, { filename: 'secret.png', contentType: 'image/png' }, PNG);
+    const shown = await uploaded(
+      app,
+      uploader,
+      { filename: 'open.png', contentType: 'image/png', visibility: 'public' },
+      PNG,
+    );
+    await uploader.get(`${MEDIA}/thumbnails?ids=${secret},${shown}`);
+    const entries = await runInUnitOfWork(app.db, (em) => em.find(AuditLog, { action: 'media.file.downloaded' }));
+    expect(entries.map((entry) => [entry.recordId, JSON.parse(String(entry.data))])).toEqual([
+      [secret, { filename: 'secret.png', via: 'thumbnail' }],
+    ]);
+    await app.close();
+  });
+
   it('DATA-09 a file or folder of another tenant is not found', async () => {
     const { app, uploader, manager } = await world();
     const id = await uploaded(app, uploader, { filename: 'logo.png', contentType: 'image/png' }, PNG);

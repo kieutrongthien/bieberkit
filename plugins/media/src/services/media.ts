@@ -167,6 +167,20 @@ export function createMediaService(input: {
 }): MediaService {
   const { db, storage, limits } = input;
 
+  /** An address that gives a file, or its copy of a width, for a while; the content route where the disk cannot sign. */
+  async function addressOf(row: Row, contentUrl: string, width: number | undefined) {
+    const path = width === undefined ? pathOfRow(row) : variantOf(row, width).path;
+    if (read(row, 'visibility') === 'public') return { url: await storage.url(path), expiresAt: null };
+    try {
+      const expiresAt = Date.now() + SIGNED_TTL_MS;
+      return { url: await storage.signedUrl(path, { ttlMs: SIGNED_TTL_MS }), expiresAt };
+    } catch (error) {
+      if (isCode(error, 'STORAGE_SIGNING_UNSUPPORTED'))
+        return { url: width === undefined ? contentUrl : `${contentUrl}?width=${String(width)}`, expiresAt: null };
+      throw error;
+    }
+  }
+
   /** Records who read a private file, when the project asks for it. A public file has a URL that nobody sees used (OPS-04). */
   async function auditDownload(row: Row, via: 'url' | 'content'): Promise<void> {
     if (input.auditDownloads !== true || read(row, 'visibility') !== 'private') return;
@@ -368,17 +382,41 @@ export function createMediaService(input: {
 
     async readUrl(id, contentUrl, width) {
       const row = await ready(id);
-      const path = width === undefined ? pathOfRow(row) : variantOf(row, width).path;
+      // A width that was not made is refused before the read is recorded.
+      if (width !== undefined) variantOf(row, width);
       await auditDownload(row, 'url');
-      if (read(row, 'visibility') === 'public') return { url: await storage.url(path), expiresAt: null };
-      try {
-        const expiresAt = Date.now() + SIGNED_TTL_MS;
-        return { url: await storage.signedUrl(path, { ttlMs: SIGNED_TTL_MS }), expiresAt };
-      } catch (error) {
-        if (isCode(error, 'STORAGE_SIGNING_UNSUPPORTED'))
-          return { url: width === undefined ? contentUrl : `${contentUrl}?width=${String(width)}`, expiresAt: null };
-        throw error;
-      }
+      return addressOf(row, contentUrl, width);
+    },
+
+    async thumbnails(ids, contentUrlOf) {
+      const wanted = [...new Set(ids.filter((id) => isUuid(id)))];
+      // The filters of the unit of work keep the rows of this tenant, as for one file.
+      const rows = await runInUnitOfWork(db, async (em) => {
+        const found: unknown[] = await em.find(classOf(em, Media.name), {
+          id: { $in: wanted },
+          status: 'ready',
+          kind: 'image',
+        });
+        return found.map((row) => Object(row) as Row);
+      });
+      const audited = input.auditDownloads === true ? rows.filter((row) => read(row, 'visibility') === 'private') : [];
+      // One transaction for all that are read, as a list of pictures is one thing that a person does (OPS-04).
+      if (audited.length > 0)
+        await runInTransaction(db, async (em) => {
+          for (const row of audited)
+            audit(em, 'media.file.downloaded', Media.name, String(read(row, 'id')), {
+              filename: read(row, 'filename'),
+              via: 'thumbnail',
+            });
+          await em.flush();
+        });
+      return Promise.all(
+        rows.map(async (row) => {
+          const id = String(read(row, 'id'));
+          const smallest = keptOf(row)?.sizes.toSorted((a, b) => a.width - b.width)[0]?.width;
+          return { id, ...(await addressOf(row, contentUrlOf(id), smallest)) };
+        }),
+      );
     },
 
     async content(id, width) {

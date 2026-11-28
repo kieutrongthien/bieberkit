@@ -128,6 +128,14 @@ export interface MediaService {
     contentUrl: string,
     width?: number,
   ): Promise<{ readonly url: string; readonly expiresAt: number | null }>;
+  /**
+   * Addresses of the thumbnails of the ready pictures of the tenant among `ids`, each its smallest copy or itself, so that a grid
+   * of pictures is one call (UI-31). What is not such a picture is left out. `contentUrlOf` is for a disk that cannot sign.
+   */
+  thumbnails(
+    ids: readonly string[],
+    contentUrlOf: (id: string) => string,
+  ): Promise<readonly { readonly id: string; readonly url: string; readonly expiresAt: number | null }[]>;
   content(
     id: string,
     width?: number,

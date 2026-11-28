@@ -94,6 +94,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         'GET /api/v1/media/media/:id',
         'GET /api/v1/media/media/:id/content',
         'GET /api/v1/media/media/:id/url',
+        'GET /api/v1/media/media/thumbnails',
         'PATCH /api/v1/media/folders/:id',
         'PATCH /api/v1/media/media/:id',
         'POST /api/v1/media/folders',

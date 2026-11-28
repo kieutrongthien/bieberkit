@@ -44,6 +44,9 @@ const widthOf = (value: unknown): number | undefined => (typeof value === 'numbe
 
 const nullableText = (max: number) => ({ type: ['string', 'null'], minLength: 1, maxLength: max }) as const;
 
+const ID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+const THUMBNAIL_IDS = `^${ID}(,${ID}){0,99}$`;
+
 const nullableId = { type: ['string', 'null'], format: 'uuid' } as const;
 
 const file = {
@@ -133,6 +136,44 @@ export const fileRoutes: readonly RouteDef[] = [
       ctx.status(201);
       return { data };
     },
+  }),
+  // Before the route of one file, whose id this is not.
+  defineRoute({
+    method: 'GET',
+    url: `${MEDIA}/thumbnails`,
+    permission: 'media.read',
+    schema: {
+      query: {
+        type: 'object',
+        // At most 100 ids, as a page of the list holds.
+        properties: { ids: { type: 'string', pattern: THUMBNAIL_IDS } },
+        required: ['ids'],
+        additionalProperties: false,
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  url: { type: 'string' },
+                  expiresAt: { type: ['number', 'null'] },
+                },
+                required: ['id', 'url', 'expiresAt'],
+              },
+            },
+          },
+          required: ['data'],
+        },
+      },
+    },
+    handler: async (ctx) => ({
+      data: await ctx.services.media.thumbnails(String(ctx.query['ids']).split(','), (id) => `${MEDIA}/${id}/content`),
+    }),
   }),
   defineRoute({
     method: 'GET',
