@@ -131,6 +131,31 @@ jobs:
           ghcr.io/zizmorcore/zizmor@sha256:3014cc8f68f663935f69b3c3e0e41f5ce102b268d97db13db0f62208747f860d
           --no-online-audits --persona pedantic --format plain .github/workflows
 
+  acceptance:
+    name: Acceptance with packed packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # What a person gets from the registry (UI-38): every package is packed, a project is made outside the repository with its own
+    # plugin, and a browser sees the screen of the plugin in dev and in the build. This is where a missing export, file or peer shows.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@26
+          cache: true
+          install: false
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+      # The browser of the version that the lockfile pins, with the system libraries that it needs.
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm test:acceptance
+
   integration:
     name: Integration tests
     runs-on: ubuntu-latest
