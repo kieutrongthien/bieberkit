@@ -38,8 +38,14 @@ import { createContainer, createLifecycle, exitCode, loadEnv, parseRole, registe
 import type { EnvSource, Role, SettingDef } from '@bieberkit/core';
 import { compileEntities, createDatabase, createOutboxDispatcher, setDefaultTenant } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
-import { createHttpServer, registerEntityRoutes, registerMeta, registerOpenApi } from '@bieberkit/http';
-import type { HttpServer, RouteDef } from '@bieberkit/http';
+import {
+  compositionRoutes,
+  createHttpServer,
+  registerEntityRoutes,
+  registerMeta,
+  registerOpenApi,
+} from '@bieberkit/http';
+import type { Fragment, HttpServer, RouteDef } from '@bieberkit/http';
 import { createScheduler, schedulesOf } from '@bieberkit/queue';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { registerClientReports } from './client-reports.ts';
@@ -53,6 +59,7 @@ import { runMigrations } from './migrations.ts';
 import { allModules, contributed, contributedRecord, entitiesOf } from './modules.ts';
 import { observe } from './observe.ts';
 import { envOwnersOf, loadProject } from './project.ts';
+import { fragmentCacheOf } from './site.ts';
 import { defaultTenantOf } from './tenancy.ts';
 
 /** `dev` is web, worker and scheduler in one process, with the tables made first (section 5.2). */
@@ -215,6 +222,12 @@ export async function boot(options: BootOptions): Promise<Running> {
       // What the admin tells about itself: its errors and its Core Web Vitals (UI-21).
       registerClientReports(server, { reporter, metrics });
       for (const route of contributed<RouteDef>(modules, 'routes')) server.route(route);
+      // The composition endpoints, when a module has a fragment for them (API-10).
+      for (const route of compositionRoutes({
+        fragments: contributed<Fragment>(modules, 'fragments'),
+        cache: fragmentCacheOf(platform.cache),
+      }))
+        server.route(route);
       registerOpenApi(server, { title: project.config.name, version: '0.0.0' });
       registerAdmin(
         server,

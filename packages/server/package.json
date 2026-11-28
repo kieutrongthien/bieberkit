@@ -65,7 +65,8 @@
     "@bieberkit/mail": "workspace:*",
     "@bieberkit/queue": "workspace:*",
     "@bieberkit/storage": "workspace:*",
-    "@bieberkit/tokens": "workspace:*"
+    "@bieberkit/tokens": "workspace:*",
+    "zod": "4.6.7"
   },
   "engines": {
     "node": ">=24.12"

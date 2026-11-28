@@ -142,6 +142,10 @@ interface CoreEnvValues {
   OTEL_EXPORTER_OTLP_ENDPOINT: string | undefined;
   METRICS_PORT: number;
   API_DOCS_PUBLIC: boolean;
+  CDN_PURGE: "none" | "webhook" | "cloudflare";
+  CDN_PURGE_URL: string | undefined;
+  CDN_PURGE_ZONE: string | undefined;
+  CDN_PURGE_TOKEN: string | undefined;
   SITE_URL: string | undefined;
   SITE_API_URL: string | undefined;
   SITE_SERVICE_TOKEN: string | undefined;

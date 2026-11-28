@@ -39,6 +39,16 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
+    "./purge-webhook": {
+      "@bieberkit/source": "./src/adapters/purge-webhook/index.ts",
+      "types": "./dist/purge-webhook.d.ts",
+      "default": "./dist/purge-webhook.js"
+    },
+    "./purge-cloudflare": {
+      "@bieberkit/source": "./src/adapters/purge-cloudflare/index.ts",
+      "types": "./dist/purge-cloudflare.d.ts",
+      "default": "./dist/purge-cloudflare.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -54,6 +64,14 @@
       "./testing": {
         "types": "./dist/testing.d.ts",
         "default": "./dist/testing.js"
+      },
+      "./purge-webhook": {
+        "types": "./dist/purge-webhook.d.ts",
+        "default": "./dist/purge-webhook.js"
+      },
+      "./purge-cloudflare": {
+        "types": "./dist/purge-cloudflare.d.ts",
+        "default": "./dist/purge-cloudflare.js"
       },
       "./package.json": "./package.json"
     },

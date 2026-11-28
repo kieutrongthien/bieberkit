@@ -39,8 +39,8 @@ import { createCache, createMemoryEngine } from '@bieberkit/cache';
 import { createMailer, createMemoryTransport, MAIL_JOB, prepareMessage } from '@bieberkit/mail';
 import type { Message, PreparedMessage } from '@bieberkit/mail';
 import type { Database, OrmSchema } from '@bieberkit/data/orm';
-import { createHttpServer, registerEntityRoutes } from '@bieberkit/http';
-import type { HttpServer, Principal, RouteDef } from '@bieberkit/http';
+import { compositionRoutes, createHttpServer, registerEntityRoutes } from '@bieberkit/http';
+import type { Fragment, HttpServer, Principal, RouteDef } from '@bieberkit/http';
 import { applySubscriptions, createQueue } from '@bieberkit/queue';
 import { createMemoryDisk, createStorage } from '@bieberkit/storage';
 import type { MemoryDisk, MemoryDiskOptions } from '@bieberkit/storage';
@@ -277,6 +277,11 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     authorizer.install(server);
     registerEntityRoutes(server, schemas, { db });
     for (const route of contributed<RouteDef>(modules, 'routes')) server.route(route);
+    for (const route of compositionRoutes({
+      fragments: contributed<Fragment>(modules, 'fragments'),
+      cache: { remember: (key, tags, ttlMs, load) => cache.tags(tags).remember(key, ttlMs, load) },
+    }))
+      server.route(route);
 
     const catalog = new Map<string, readonly string[]>(Object.entries(options.roles ?? {}));
     catalog.set('admin', everything);

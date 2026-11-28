@@ -75,6 +75,10 @@ export interface CoreEnvValues {
   OTEL_EXPORTER_OTLP_ENDPOINT: string | undefined;
   METRICS_PORT: number;
   API_DOCS_PUBLIC: boolean;
+  CDN_PURGE: 'none' | 'webhook' | 'cloudflare';
+  CDN_PURGE_URL: string | undefined;
+  CDN_PURGE_ZONE: string | undefined;
+  CDN_PURGE_TOKEN: string | undefined;
   SITE_URL: string | undefined;
   SITE_API_URL: string | undefined;
   SITE_SERVICE_TOKEN: string | undefined;
@@ -186,6 +190,13 @@ export const coreEnv: EnvSchema<CoreEnvValues> = defineEnv({
   OTEL_EXPORTER_OTLP_ENDPOINT: env.url().optional().describe('OpenTelemetry endpoint. Tracing is off when empty'),
   METRICS_PORT: env.int({ min: 1, max: 65535 }).default(9464).describe('Prometheus endpoint, on its own port'),
   API_DOCS_PUBLIC: env.boolean().default(false).describe('Serve openapi.json publicly in production'),
+  CDN_PURGE: env
+    .enum(['none', 'webhook', 'cloudflare'])
+    .default('none')
+    .describe('How a publish tells the CDN in front of the site what to drop'),
+  CDN_PURGE_URL: env.url().optional().describe('The address that the webhook purge posts the changed tags to'),
+  CDN_PURGE_ZONE: env.string().optional().describe('The Cloudflare zone of the site'),
+  CDN_PURGE_TOKEN: env.string().secret().optional().describe('A Cloudflare token that may purge the cache of the zone'),
   SITE_URL: env.url().optional().describe('Public address of the site'),
   SITE_API_URL: env.url().optional().describe('Internal address of the API, called by the site'),
   SITE_SERVICE_TOKEN: env.string().secret().optional().describe('Site to API authentication, 32 or more random bytes'),
@@ -258,6 +269,23 @@ export function readCoreEnv(source: EnvSource, options: ReadCoreEnvOptions = {})
         fix: `Set ${name}. Generate one with: openssl rand -base64 32`,
       });
     }
+  }
+  // What the chosen purge driver needs, in every environment: without it a publish would fail in the worker.
+  const purge = source['CDN_PURGE'];
+  const needed =
+    purge === 'webhook'
+      ? ['CDN_PURGE_URL', 'SITE_REVALIDATE_SECRET']
+      : purge === 'cloudflare'
+        ? ['CDN_PURGE_ZONE', 'CDN_PURGE_TOKEN']
+        : [];
+  for (const name of needed) {
+    if (isSet(source, name) || problems.some((problem) => problem.key === name)) continue;
+    problems.push({
+      key: name,
+      code: 'CFG_ENV_MISSING',
+      message: `${name} is required when CDN_PURGE=${String(purge)}.`,
+      fix: `Set ${name}, or set CDN_PURGE=none.`,
+    });
   }
   if (problems.length > 0 || values === undefined || extraValues === undefined) throw new EnvValidationError(problems);
 

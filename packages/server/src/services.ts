@@ -22,6 +22,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { SITE_PURGE_EVENT } from '@bieberkit/http';
+import { purgeDriverOf, purgeJob } from './site.ts';
 import { buildPermissionRegistry, createAuth } from '@bieberkit/auth';
 import type { Container, CoreEnv, Logger, ModuleDef, SettingDef } from '@bieberkit/core';
 import type { Cache } from '@bieberkit/cache';
@@ -73,9 +75,11 @@ export async function createRuntimePlatform(
     acquired.push(() => mailer.close());
     const cache = createCacheFromConfig(env, options);
     acquired.push(() => cache.close());
-    const queue = await createQueueFromConfig(env, { ...options, jobs: [...options.jobs, mailer.job] });
+    const purge = purgeJob(cache, await purgeDriverOf(env));
+    const queue = await createQueueFromConfig(env, { ...options, jobs: [...options.jobs, mailer.job, purge] });
     acquired.push(() => queue.close());
     queue.subscribe(MAIL_JOB, mailer.job);
+    queue.subscribe(SITE_PURGE_EVENT, purge);
     applySubscriptions(queue, options.subscriptions ?? []);
     return {
       mail: mailer.over(queue),

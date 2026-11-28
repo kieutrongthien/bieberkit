@@ -25,7 +25,13 @@
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', bentocache: 'src/adapters/bentocache/index.ts', testing: 'src/testing/index.ts' },
+  entry: {
+    index: 'src/index.ts',
+    bentocache: 'src/adapters/bentocache/index.ts',
+    testing: 'src/testing/index.ts',
+    'purge-webhook': 'src/adapters/purge-webhook/index.ts',
+    'purge-cloudflare': 'src/adapters/purge-cloudflare/index.ts',
+  },
   format: 'esm',
   platform: 'node',
   target: 'node24.12',

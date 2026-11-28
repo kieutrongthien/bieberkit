@@ -74,11 +74,16 @@ export type {
   StageName,
 } from './server.ts';
 
+export { compositionRoutes, defineFragment, purgeSite, SITE_PURGE_EVENT } from './composition.ts';
+export type { Fragment, FragmentCache, FragmentInput, FragmentValue } from './composition.ts';
+import type { Fragment as ModuleFragment } from './composition.ts';
 import type { RouteDef as ModuleRouteDef } from './route.ts';
 
 declare module '@bieberkit/core' {
   interface ModuleContributions {
     /** The routes of the module that no entity makes. They are added to the server with the routes of the entities (MOD-02). */
     routes?: readonly ModuleRouteDef[];
+    /** The parts of a public page that the module answers, for the composition endpoints (COMP-01). */
+    fragments?: readonly ModuleFragment[];
   }
 }

@@ -1,0 +1,90 @@
+<!--
+  BieberKit
+
+  @file        docs/modules/composition.md
+  @description Module spec of the site composition endpoints, their fragments, and purging what a publish changed (API-10, COMP-01 to COMP-03, SEO-07).
+  @author      Bieber Kieu <kieutrongthien@gmail.com>
+  @copyright   Copyright (c) 2026 Bieber Kieu
+  @license     Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+
+  SPDX-License-Identifier: Apache-2.0
+-->
+
+# Site composition and purging
+
+- Spec sections: API-09, API-10, COMP-01 to COMP-03, SEO-07
+- Status: **Approved on 2026-11-28 by delegation of the maintainer** ("every proposal, decide yourself").
+
+## Approaches
+
+- **A. A module contributes `fragments`, as it contributes routes** (picked). One way to extend (P1), typed through `ModuleContributions`.
+- B. A `site` service that a module calls at boot (`site.fragment(name, loader)`). A second way to extend, and fragments would not be known before the services are made.
+
+COMP-01 names `site.fragment`; its meaning is kept by `defineFragment({ name, … })`.
+
+## Fragments
+
+```ts
+defineFragment({
+  name: 'pages.content', // <module>.<what>, unique
+  on: 'page', // 'page' | 'layout'
+  primary: true, // a page exists when a primary fragment finds something
+  tags: ({ slug }) => [`page:${slug}`],
+  load: async ({ slug, locale }, services) => (found ? data : undefined),
+  ttlSeconds: 300, // default 300
+});
+```
+
+A loader gets no principal: a fragment returns public data only (COMP-03), whoever asks.
+
+## Endpoints (`@bieberkit/http`)
+
+| Route                                             | Answers                                                    |
+| ------------------------------------------------- | ---------------------------------------------------------- |
+| `GET /api/v1/site/pages/:slug?locale=&fragments=` | `{ data: { '<name>': value } }` of the fragments of `page` |
+| `GET /api/v1/site/layout?locale=&fragments=`      | the same for `layout`                                      |
+
+- Without `fragments`, every fragment of that kind runs; with it, those named, and an unknown name is `SITE_FRAGMENT_UNKNOWN` (400).
+- Fragments run in parallel (COMP-02). Each is kept in the cache under its own tags, for its tenant, locale and slug. A loader that throws fails the request.
+- A page whose primary fragments find nothing is `SITE_PAGE_NOT_FOUND` (404), which is not cached.
+- Both are public, `s-maxage=60, stale-while-revalidate=300`, with `cache-tag` the union of the tags of what ran (API-09).
+- The routes exist only when a module contributes a fragment.
+
+## Purging
+
+`purgeSite(em, tags)` writes an outbox event with the change that publishes. After commit, a job of the server drops the cached fragments of those tags, then tells the CDN. Nothing is called inside the transaction.
+
+The CDN is a `PurgeDriver { purge(tags) }` of `@bieberkit/cache`, chosen by `CDN_PURGE`:
+
+| `CDN_PURGE`      | Subpath                             | Needs                                     | Does                                                                                    |
+| ---------------- | ----------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `none` (default) |                                     |                                           | nothing at the CDN                                                                      |
+| `webhook`        | `@bieberkit/cache/purge-webhook`    | `CDN_PURGE_URL`, `SITE_REVALIDATE_SECRET` | `POST { tags }`, signed: `x-bk-signature: t=<seconds>,v1=<hex HMAC-SHA256 of "t.body">` |
+| `cloudflare`     | `@bieberkit/cache/purge-cloudflare` | `CDN_PURGE_ZONE`, `CDN_PURGE_TOKEN`       | purge by tag, 30 tags a call                                                            |
+
+A failed purge fails the job, which the queue tries again.
+
+## Not in this work
+
+- A tenant of a public call by domain (DATA-19): in a `shared-schema` project the composition endpoints have no tenant yet, so a fragment of a tenant entity is refused there. A `single` project is not affected.
+- The `pages`, `menus` and `seo` plugins that give real fragments (M2.5).
+
+## Tests
+
+| What                                                                   | Proof                                               |
+| ---------------------------------------------------------------------- | --------------------------------------------------- |
+| Which fragments run, tags, headers, 404, 400, the cache and its tenant | `packages/http/src/composition.test.ts`             |
+| A purge drops the cache after commit and calls the driver              | `packages/server/src/site.test.ts`                  |
+| The two drivers                                                        | `packages/cache/src/adapters/purge-*/index.test.ts` |

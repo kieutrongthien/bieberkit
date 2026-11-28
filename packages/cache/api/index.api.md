@@ -32,6 +32,7 @@ import { IdempotencyStore } from "@bieberkit/http";
 import { ReadYourWrites } from "@bieberkit/data/orm";
 import { a as Lock, c as createCache, i as CacheReader, n as Cache, o as LockOptions, r as CacheOptions, s as TaggedCache, t as AtomicCache } from "./cache-CvFo_4dY.js";
 import { i as CacheValue, n as CacheEngine, r as CacheError, t as Atomic } from "./contract--ExGYgOW.js";
+import { n as PurgeFetch, r as noPurge, t as PurgeDriver } from "./purge-DxkzGf0l.js";
 interface CacheIdempotencyOptions {
   readonly ttlMs?: number;
   readonly pendingTtlMs?: number;
@@ -57,5 +58,5 @@ declare module "@bieberkit/core" {
     cache: Cache;
   }
 }
-export { type Atomic, type AtomicCache, type Cache, type CacheEngine, CacheError, type CacheIdempotencyOptions, type CacheOptions, type CacheReadYourWritesOptions, type CacheReader, type CacheValue, type LayeredEngineOptions, type Lock, type LockOptions, type MemoryEngineOptions, type TaggedCache, createCache };
+export { type Atomic, type AtomicCache, type Cache, type CacheEngine, CacheError, type CacheIdempotencyOptions, type CacheOptions, type CacheReadYourWritesOptions, type CacheReader, type CacheValue, type LayeredEngineOptions, type Lock, type LockOptions, type MemoryEngineOptions, type PurgeDriver, type PurgeFetch, type TaggedCache, createCache, noPurge };
 ```

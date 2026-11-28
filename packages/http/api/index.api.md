@@ -29,7 +29,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { BkError, ErrorReporter, Lifecycle, Logger, Metrics, ServiceRegistry, Tracer } from "@bieberkit/core";
-import { Database, OrmSchema } from "@bieberkit/data/orm";
+import { Database, OrmSchema, emitEvent } from "@bieberkit/data/orm";
 import { EntityDef, JsonSchema } from "@bieberkit/data/schema";
 import { JobDef, Queue } from "@bieberkit/queue";
 import { ValidationIssue } from "@bieberkit/data/build";
@@ -374,11 +374,37 @@ interface StaticOptions {
   readonly transformPage?: (html: string) => string;
 }
 export declare function serveStatic(server: HttpServer, options: StaticOptions): void;
+type FragmentValue = null | boolean | number | string | readonly FragmentValue[] | {
+  readonly [key: string]: FragmentValue;
+};
+interface FragmentInput {
+  readonly slug: string | undefined;
+  readonly locale: string | undefined;
+}
+interface Fragment {
+  readonly name: string;
+  readonly on: "page" | "layout";
+  readonly primary?: true;
+  tags(input: FragmentInput): readonly string[];
+  load(input: FragmentInput, services: ServiceRegistry): Promise<FragmentValue | undefined>;
+  readonly ttlSeconds?: number;
+}
+interface FragmentCache {
+  remember(key: string, tags: readonly string[], ttlMs: number, load: () => Promise<FragmentValue>): Promise<FragmentValue>;
+}
+export declare const SITE_PURGE_EVENT = "site.purge";
+export declare function purgeSite(em: Parameters<typeof emitEvent>[0], tags: readonly string[]): void;
+export declare function defineFragment(fragment: Fragment): Fragment;
+export declare function compositionRoutes(options: {
+  readonly fragments: readonly Fragment[];
+  readonly cache: FragmentCache;
+}): readonly RouteDef[];
 export declare const packageName = "@bieberkit/http";
 declare module "@bieberkit/core" {
   interface ModuleContributions {
     routes?: readonly RouteDef[];
+    fragments?: readonly Fragment[];
   }
 }
-export { type AccessAnswer, type Authenticator, type Authorization, type Authorizer, type BulkInput, type BulkJob, type BulkJobOptions, type BulkQueue, type CorsOptions, type CsrfProtection, type EntityRoutesContext, type HttpEnv, type HttpFetch, type HttpFetchInit, type HttpFetchOptions, type HttpServer, type HttpServerOptions, type IdempotencyBegin, type IdempotencyStore, type InjectOptions, type InjectResponse, type MemoryIdempotencyOptions, type Method, type MountDef, type OpenApiDocument, type OpenApiInfo, type Principal, type Problem, type RateLimitResult, type RateLimiter, type RegisterHttpOptions, type RequestInfo, type ResolvedAddress, type RouteContext, type RouteDef, type RouteSchema, type StageContext, type StageHook, type StageName, type StaticOptions, type StoredResponse, type TenantResolver, pathOf as entityPath };
+export { type AccessAnswer, type Authenticator, type Authorization, type Authorizer, type BulkInput, type BulkJob, type BulkJobOptions, type BulkQueue, type CorsOptions, type CsrfProtection, type EntityRoutesContext, type Fragment, type FragmentCache, type FragmentInput, type FragmentValue, type HttpEnv, type HttpFetch, type HttpFetchInit, type HttpFetchOptions, type HttpServer, type HttpServerOptions, type IdempotencyBegin, type IdempotencyStore, type InjectOptions, type InjectResponse, type MemoryIdempotencyOptions, type Method, type MountDef, type OpenApiDocument, type OpenApiInfo, type Principal, type Problem, type RateLimitResult, type RateLimiter, type RegisterHttpOptions, type RequestInfo, type ResolvedAddress, type RouteContext, type RouteDef, type RouteSchema, type StageContext, type StageHook, type StageName, type StaticOptions, type StoredResponse, type TenantResolver, pathOf as entityPath };
 ```

@@ -466,6 +466,7 @@ All runtime configuration comes from environment variables, validated once at bo
 | API\_DOCS\_PUBLIC | boolean | false | Serves openapi.json publicly in production (API-06) |
 | SITE\_URL, SITE\_API\_URL | URLs | empty | Public site address and the internal API address it calls |
 | SITE\_SERVICE\_TOKEN, SITE\_REVALIDATE\_SECRET | 32+ random bytes | generated | Secrets. Site to API authentication (API-12) and cache purge calls |
+| CDN\_PURGE, CDN\_PURGE\_URL, CDN\_PURGE\_ZONE, CDN\_PURGE\_TOKEN | `none`, `webhook` or `cloudflare`, with the keys of the one chosen | `none` | How a publish purges the CDN (SEO-07) |
 | CACHE\_REDIS\_URL | URL | REDIS\_URL in development only | Secret. Separate Valkey instance with allkeys-lru for cache. REDIS\_URL keeps noeviction for queue, sessions, locks and rate limits |
 | MIGRATE\_DATABASE\_URL | connection URL | DATABASE\_URL in development only | Secret. Schema-owning role used only by the migrate role (DATA-25) |
 
@@ -1013,7 +1014,7 @@ Every request passes the same stages in the same order. Core implements them as 
 
 ### 13.5 Site composition
 
-- **COMP-01** Plugins register composition fragments with `site.fragment(name, loader)`: menus from `menus`, SEO fields from `seo`, page content from `pages`.
+- **COMP-01** Plugins contribute composition fragments (`fragments` of a module, made with `defineFragment({ name, on, tags, load })`): menus from `menus`, SEO fields from `seo`, page content from `pages`.
 - **COMP-02** A composition endpoint (API-10) runs only the fragments a route asks for, in parallel, each with its own cache tags.
 - **COMP-03** Fragments return public data only and declare their tags, so a publish event purges exactly the pages that used the changed data.
 
@@ -1748,6 +1749,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.46 | 2026-11-28 | COMP-01, SEO-07: fragments are a contribution of a module; the CDN purge keys (`docs/modules/composition.md`) |
 | 0.8.45 | 2026-11-28 | DATA-19, USR-03, USR-07, NTF-01, NTF-07 and ADR 0042 (accepted the same day): what a request of a tenant reaches |
 | 0.8.44 | 2026-11-28 | CFG-11 and ADR 0041 (accepted the same day): a `single` project keeps the tenant columns and has one default tenant |
 | 0.8.43 | 2026-11-28 | MED-07: `GET /api/v1/media/limits` for the media screen (UI-31) |

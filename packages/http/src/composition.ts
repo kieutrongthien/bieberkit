@@ -1,0 +1,211 @@
+/**
+ * BieberKit
+ *
+ * @file        packages/http/src/composition.ts
+ * @description The site composition endpoints: modules contribute fragments, and one call answers all that a page or the layout needs (API-10, COMP-01 to COMP-03).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { JsonSchema } from '@bieberkit/data/schema';
+import type { ServiceRegistry } from '@bieberkit/core';
+import { emitEvent } from '@bieberkit/data/orm';
+import { HttpError } from './problem.ts';
+import type { RouteContext, RouteDef } from './route.ts';
+
+/** What a fragment answers: JSON, since it is kept in a cache. */
+export type FragmentValue =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly FragmentValue[]
+  | { readonly [key: string]: FragmentValue };
+
+export interface FragmentInput {
+  /** The slug of the page; `undefined` for the layout. */
+  readonly slug: string | undefined;
+  readonly locale: string | undefined;
+}
+
+/** A part of a page or of the layout (COMP-01). A loader gets no caller: a fragment answers public data only (COMP-03). */
+export interface Fragment {
+  /** `<module>.<what>`, such as `menus.main`. */
+  readonly name: string;
+  readonly on: 'page' | 'layout';
+  /** A page exists when a primary fragment finds something. */
+  readonly primary?: true;
+  /** The tags under which the value is kept, here and at the CDN, and which a publish purges. */
+  tags(input: FragmentInput): readonly string[];
+  /** `undefined` when there is nothing to show. */
+  load(input: FragmentInput, services: ServiceRegistry): Promise<FragmentValue | undefined>;
+  /** How long the value is kept when nothing purges it. 300 by default. */
+  readonly ttlSeconds?: number;
+}
+
+/** Where the values of fragments are kept: one entry for a key, readable until one of its tags is dropped. */
+export interface FragmentCache {
+  remember(
+    key: string,
+    tags: readonly string[],
+    ttlMs: number,
+    load: () => Promise<FragmentValue>,
+  ): Promise<FragmentValue>;
+}
+
+/** The event of a publish: the server drops what is cached under its tags, then tells the CDN. */
+export const SITE_PURGE_EVENT = 'site.purge';
+
+/**
+ * Says that what is kept under `tags` is out of date. It is written by the flush of the change, in its transaction, and acted on
+ * after the commit (SEO-07, COMP-03).
+ */
+export function purgeSite(em: Parameters<typeof emitEvent>[0], tags: readonly string[]): void {
+  if (tags.length > 0) emitEvent(em, { name: SITE_PURGE_EVENT, payload: { tags: [...new Set(tags)] } });
+}
+
+const NAME = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+const TTL_SECONDS = 300;
+
+const invalid = (message: string): never => {
+  throw new HttpError(
+    'SITE_FRAGMENT_INVALID',
+    500,
+    message,
+    'Give a fragment a name of its own, as <module>.<what> in lower case.',
+  );
+};
+
+export function defineFragment(fragment: Fragment): Fragment {
+  if (!NAME.test(fragment.name)) invalid(`"${fragment.name}" is not the name of a fragment.`);
+  return fragment;
+}
+
+const slug = { type: 'string', minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9._-]+$' } as const;
+
+const query: JsonSchema = {
+  type: 'object',
+  properties: {
+    locale: { type: 'string', pattern: '^[a-z]{2}(-[A-Z]{2})?$' },
+    fragments: { type: 'string', maxLength: 1000 },
+  },
+  additionalProperties: false,
+};
+
+const response: JsonSchema = {
+  type: 'object',
+  properties: { data: { type: 'object', additionalProperties: true } },
+  required: ['data'],
+};
+
+const textOf = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined);
+
+function wantedOf(fragments: readonly Fragment[], asked: string | undefined): readonly Fragment[] {
+  if (asked === undefined) return fragments;
+  return asked.split(',').map((name) => {
+    const found = fragments.find((fragment) => fragment.name === name);
+    if (found === undefined) {
+      throw new HttpError(
+        'SITE_FRAGMENT_UNKNOWN',
+        400,
+        `There is no fragment ${name} here.`,
+        `Ask for some of ${fragments.map((fragment) => fragment.name).join(', ')}.`,
+      );
+    }
+    return found;
+  });
+}
+
+/** The two routes, or none when no module contributes a fragment (API-10). */
+export function compositionRoutes(options: {
+  readonly fragments: readonly Fragment[];
+  readonly cache: FragmentCache;
+}): readonly RouteDef[] {
+  const { fragments, cache } = options;
+  const names = new Set<string>();
+  for (const fragment of fragments) {
+    if (names.has(fragment.name)) invalid(`Two fragments are named ${fragment.name}.`);
+    names.add(fragment.name);
+  }
+  if (fragments.length === 0) return [];
+
+  const compose = async (ctx: RouteContext, on: Fragment['on']): Promise<unknown> => {
+    const input: FragmentInput = {
+      slug: textOf(ctx.params['slug']),
+      locale: textOf(ctx.query['locale']),
+    };
+    const wanted = wantedOf(
+      fragments.filter((fragment) => fragment.on === on),
+      textOf(ctx.query['fragments']),
+    );
+    const found = await Promise.all(
+      wanted.map(async (fragment) => {
+        const tags = fragment.tags(input);
+        const key = `site:${ctx.tenantId ?? '-'}:${input.locale ?? '-'}:${fragment.name}:${input.slug ?? '-'}`;
+        // A list of none or one, so that "nothing found" is kept too, and is not a value that a fragment could answer.
+        const kept = await cache.remember(key, tags, (fragment.ttlSeconds ?? TTL_SECONDS) * 1000, async () => {
+          const value = await fragment.load(input, ctx.services);
+          return value === undefined ? [] : [value];
+        });
+        const value = Array.isArray(kept) ? kept : [];
+        return { fragment, tags, value };
+      }),
+    );
+    const primary = found.filter((entry) => entry.fragment.primary === true);
+    if (
+      on === 'page' &&
+      (found.length === 0 || (primary.length > 0 && primary.every((entry) => entry.value.length === 0)))
+    ) {
+      throw new HttpError(
+        'SITE_PAGE_NOT_FOUND',
+        404,
+        'There is no page at this slug.',
+        'Check the address of the page.',
+      );
+    }
+    const tags = [...new Set(found.flatMap((entry) => entry.tags))];
+    if (tags.length > 0) ctx.header('cache-tag', tags.join(','));
+    return {
+      data: Object.fromEntries(
+        found.flatMap((entry) => (entry.value.length === 0 ? [] : [[entry.fragment.name, entry.value[0]]])),
+      ),
+    };
+  };
+
+  const shared = { public: true as const, cache: { sMaxAge: 60, staleWhileRevalidate: 300 } };
+  return [
+    {
+      method: 'GET',
+      url: '/api/v1/site/pages/:slug',
+      ...shared,
+      schema: {
+        params: { type: 'object', properties: { slug }, required: ['slug'] },
+        query,
+        response: { 200: response },
+      },
+      handler: (ctx) => compose(ctx, 'page'),
+    },
+    {
+      method: 'GET',
+      url: '/api/v1/site/layout',
+      ...shared,
+      schema: { query, response: { 200: response } },
+      handler: (ctx) => compose(ctx, 'layout'),
+    },
+  ];
+}

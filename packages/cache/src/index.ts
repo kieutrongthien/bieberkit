@@ -33,6 +33,8 @@ export type { CacheReadYourWritesOptions } from './read-your-writes.ts';
 export { createLayeredEngine } from './layered-engine.ts';
 export type { LayeredEngineOptions } from './layered-engine.ts';
 export { createMemoryEngine } from './memory-engine.ts';
+export { noPurge } from './purge.ts';
+export type { PurgeDriver, PurgeFetch } from './purge.ts';
 export type { MemoryEngineOptions } from './memory-engine.ts';
 import type { Cache as ServiceCache } from './cache.ts';
 

@@ -269,3 +269,16 @@ describe('CFG-05 and CFG-06 on the core keys', () => {
     expect(rows.every((row) => row.description !== '')).toBe(true);
   });
 });
+
+describe('SEO-07 the CDN purge keys', () => {
+  it('SEO-07 asks for what the chosen driver needs, in every environment', () => {
+    expect(readCoreEnv({}, { random }).env.CDN_PURGE).toBe('none');
+    const keys = (source: EnvSource): string[] =>
+      failureOf(() => readCoreEnv(source, { random })).problems.map((p) => p.key);
+    expect(keys({ CDN_PURGE: 'webhook' })).toEqual(['CDN_PURGE_URL', 'SITE_REVALIDATE_SECRET']);
+    expect(keys({ CDN_PURGE: 'cloudflare' })).toEqual(['CDN_PURGE_ZONE', 'CDN_PURGE_TOKEN']);
+    expect(
+      readCoreEnv({ CDN_PURGE: 'cloudflare', CDN_PURGE_ZONE: 'z', CDN_PURGE_TOKEN: 't' }, { random }).env.CDN_PURGE,
+    ).toBe('cloudflare');
+  });
+});
