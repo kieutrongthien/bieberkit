@@ -267,6 +267,16 @@ Rules:
 - Read the environment only through the validated config of \`@bieberkit/core\`, never the global environment object.
 - Files marked \`@generated\` are never edited by hand: change their source and run \`bieberkit generate\`.
 - Plugins are dependencies, never copied into the project.
+
+## Fix small problems without being asked
+
+A small problem that you meet while working is yours to fix: a bug, a warning of the linter, the console or the browser, a deprecated API, a failing or flaky check (also one that your change did not cause), a setting that has no effect, a misleading message, a wrong or stale line of the documentation. Do not leave it as a note, and do not ask first.
+
+- It is small when the fix is clear and needs none of these: a change to authentication, authorization or what a tenant can reach, a file that deploys the project or runs its CI, a new dependency, a breaking change of an API or of stored data, or a choice between designs. A problem that needs one of these is not small: report it with the fix that you recommend and why.
+- Reproduce it first, with a test or a run. If you cannot, say what you saw and what you could not show.
+- Fix it with a test, in a commit of its own. In the report, list it apart from the task that was asked.
+- A problem inside a BieberKit package is not fixed in \`node_modules\`: report it, with the steps that show it.
+- This changes nothing about merging, pushing, releasing, deploying or the other actions that are hard to take back.
 `;
 }
 

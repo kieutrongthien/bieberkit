@@ -308,6 +308,26 @@ describe('section 6 the files of a new project', () => {
       expect(agents).toContain(command);
   });
 
+  it('MOD-19 AGENTS.md of a new project says to fix small problems unasked, and what is not small', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
+    const agents = read(cwd, 'demo/AGENTS.md');
+    const section = agents.slice(agents.indexOf('## Fix small problems without being asked'));
+    expect(section.startsWith('## Fix')).toBe(true);
+    for (const kept of [
+      'authentication',
+      'authorization',
+      'tenant',
+      'deploy',
+      'dependency',
+      'stored data',
+      'Reproduce it first',
+      'node_modules',
+      'merging, pushing',
+    ])
+      expect(section).toContain(kept);
+  });
+
   it('6 a scoped name makes a folder without the scope, and the packages pin the version of the framework', async () => {
     const cwd = workdir();
     await create(cwd, ['@team/crm-app', '--yes', '--no-install', '--no-git']);
