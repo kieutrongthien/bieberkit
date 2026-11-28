@@ -66,6 +66,10 @@ export const en = {
   'audit-log.hold.release.named': 'Release: {name}',
   'audit-log.hold.releaseAsk': 'Release this hold? What it keeps may be deleted.',
   'audit-log.hold.releasedNote': 'The hold was released',
+  'audit-log.codes.module.audit-log': 'Audit log',
+  'audit-log.codes.permission.audit-log.read': 'View the audit log',
+  'audit-log.codes.permission.audit-log.export': 'Export the audit log',
+  'audit-log.codes.permission.audit-log.hold': 'Place and release holds',
 } as const;
 
 export type MessageKey = keyof typeof en;

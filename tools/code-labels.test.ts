@@ -1,0 +1,87 @@
+/**
+ * BieberKit
+ *
+ * @file        tools/code-labels.test.ts
+ * @description Every permission of the base plugins, and every group of them, has a name that a person reads, in each language of the admin (UI-39).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createTestApp } from '../packages/testing/src/index.ts';
+import type { TestApp } from '../packages/testing/src/index.ts';
+import audit from '../plugins/audit-log/src/index.ts';
+import media from '../plugins/media/src/index.ts';
+import notifications from '../plugins/notifications/src/index.ts';
+import roles from '../plugins/roles/src/index.ts';
+import settings from '../plugins/settings/src/index.ts';
+import users from '../plugins/users/src/index.ts';
+
+const PLUGINS = ['users', 'roles', 'settings', 'media', 'notifications', 'audit-log'];
+const LANGUAGES = ['en', 'vi', 'zh'];
+
+interface Permission {
+  readonly name: string;
+  readonly module: string;
+}
+
+let app: TestApp;
+let catalog: readonly Permission[] = [];
+
+beforeAll(async () => {
+  app = await createTestApp({
+    modules: [users.module, roles.module, settings.module, notifications.module, media.module, audit.module],
+  });
+  const admin = await app.actingAs(app.newUser(), ['admin']);
+  const reply = await admin.get('/api/v1/roles/permissions');
+  const found: unknown = reply.body['data'];
+  catalog = (Array.isArray(found) ? found : []).map((row: unknown) => ({
+    name: String(Reflect.get(Object(row), 'name')),
+    module: String(Reflect.get(Object(row), 'module')),
+  }));
+});
+
+afterAll(async () => {
+  await app.close();
+});
+
+async function textsOf(language: string): Promise<Record<string, string>> {
+  let texts: Record<string, string> = {};
+  for (const plugin of PLUGINS) {
+    const found: unknown = await import(`../plugins/${plugin}/src/admin/messages/${language}.ts`);
+    texts = { ...texts, ...Object(Reflect.get(Object(found), language)) };
+  }
+  return texts;
+}
+
+describe('UI-39 the names of the codes of the base plugins', () => {
+  it.each(LANGUAGES)('UI-39 every permission and every group has a name in %s', async (language) => {
+    const texts = await textsOf(language);
+    const written = new Set(
+      Object.entries(texts)
+        .filter(([, text]) => text !== '')
+        .map(([key]) => key.replace(/^[^.]+\.codes\./, '')),
+    );
+    const wanted = [
+      ...catalog.map((entry) => `permission.${entry.name}`),
+      ...new Set(catalog.map((entry) => `module.${entry.module}`)),
+    ];
+    expect(catalog.length).toBeGreaterThan(15);
+    expect(wanted.filter((key) => !written.has(key))).toEqual([]);
+  });
+});

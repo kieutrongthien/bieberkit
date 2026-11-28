@@ -68,4 +68,8 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'audit-log.hold.release.named': 'Gỡ: {name}',
   'audit-log.hold.releaseAsk': 'Gỡ lệnh này? Dữ liệu được giữ có thể bị xoá.',
   'audit-log.hold.releasedNote': 'Đã gỡ lệnh lưu giữ',
+  'audit-log.codes.module.audit-log': 'Nhật ký hoạt động',
+  'audit-log.codes.permission.audit-log.read': 'Xem nhật ký hoạt động',
+  'audit-log.codes.permission.audit-log.export': 'Xuất nhật ký hoạt động',
+  'audit-log.codes.permission.audit-log.hold': 'Đặt và gỡ lệnh giữ bản ghi',
 };

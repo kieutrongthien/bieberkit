@@ -87,6 +87,10 @@ export const en = {
   'media.saved': 'Saved',
   'media.upload.held': '{used} of {quota} used.',
   'media.upload.quota': 'It does not fit in the quota',
+  'media.codes.module.media': 'Media',
+  'media.codes.permission.media.read': 'View and download files',
+  'media.codes.permission.media.upload': 'Upload files',
+  'media.codes.permission.media.manage': 'Organize and delete files',
 } as const;
 
 export type MessageKey = keyof typeof en;

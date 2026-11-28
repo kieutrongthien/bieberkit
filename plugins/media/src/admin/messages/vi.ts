@@ -89,4 +89,8 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'media.saved': 'Đã lưu',
   'media.upload.held': 'Đã dùng {used} trên {quota}.',
   'media.upload.quota': 'Vượt quá hạn mức',
+  'media.codes.module.media': 'Thư viện tệp',
+  'media.codes.permission.media.read': 'Xem và tải tệp xuống',
+  'media.codes.permission.media.upload': 'Tải tệp lên',
+  'media.codes.permission.media.manage': 'Sắp xếp và xóa tệp',
 };

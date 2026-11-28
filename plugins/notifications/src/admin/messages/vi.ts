@@ -67,4 +67,11 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'notifications.send.go': 'Gửi',
   'notifications.send.done': 'Đã gửi: {count} thông báo.',
   'notifications.send.queued': 'Đã xếp hàng, worker sẽ ghi thông báo.',
+  'notifications.codes.module.notifications': 'Thông báo',
+  'notifications.codes.permission.notifications.read': 'Xem mọi thông báo đã gửi',
+  'notifications.codes.permission.notifications.manage': 'Quản lý thông báo đã gửi',
+  'notifications.codes.permission.notifications.send': 'Gửi thông báo',
+  'notifications.codes.permission.notifications.read-own': 'Xem thông báo của chính mình',
+  'notifications.codes.permission.notifications.update-own': 'Đánh dấu đã đọc thông báo của mình',
+  'notifications.codes.permission.notifications.delete-own': 'Xóa thông báo của chính mình',
 };

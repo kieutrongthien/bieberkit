@@ -23,12 +23,14 @@
  */
 
 import { fillText } from '@bieberkit/admin-core';
-import type { AdminClient, Locale, Meta, SessionUser } from '@bieberkit/admin-core';
+import type { AdminClient, Locale, MessageKey, Meta, SessionUser } from '@bieberkit/admin-core';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 import { adminBase } from './base.ts';
+import { codeLabel } from './codes.ts';
+import type { CodeKind } from './codes.ts';
 import { useClient, useMeta as useMetaQuery, useSession as useSessionQuery } from './context.ts';
-import { useLanguage as useShellLanguage } from './language.tsx';
+import { useLanguage as useShellLanguage, useT } from './language.tsx';
 import { useNotice as useShellNotice } from './notice.ts';
 
 /** The client of the API of the admin: it carries the session and reads a refusal as an `AdminApiError`. */
@@ -62,6 +64,36 @@ export function usePluginText(): Text {
 export interface AdminLanguage {
   readonly locale: Locale;
   readonly setLocale: (locale: Locale) => void;
+}
+
+/** The standard verbs of a permission, whose words the library translates. */
+const VERBS: Readonly<Record<string, MessageKey>> = {
+  read: 'verb.read',
+  create: 'verb.create',
+  update: 'verb.update',
+  delete: 'verb.delete',
+  write: 'verb.write',
+  manage: 'verb.manage',
+  export: 'verb.export',
+};
+
+/** The name that a person reads for a code, such as a permission (UI-39). */
+export function useCodeLabel(): (kind: CodeKind, code: string) => string {
+  const { texts, locale } = useShellLanguage();
+  const t = useT();
+  const entities = useMetaQuery().data?.entities;
+  return useMemo(() => {
+    const sources = {
+      texts,
+      locale,
+      entities: entities ?? [],
+      verb: (name: string): string | undefined => {
+        const key = VERBS[name];
+        return key === undefined ? undefined : t(key);
+      },
+    };
+    return (kind, code) => codeLabel(sources, kind, code);
+  }, [texts, locale, entities, t]);
 }
 
 /** The language that is on the screen. */

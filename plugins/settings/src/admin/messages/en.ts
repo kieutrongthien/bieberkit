@@ -62,6 +62,9 @@ export const en = {
   'settings.import.result.invalid': 'invalid',
   'settings.import.apply': 'Apply',
   'settings.import.done': 'The settings were imported',
+  'settings.codes.module.settings': 'Settings',
+  'settings.codes.permission.settings.read': 'View settings',
+  'settings.codes.permission.settings.manage': 'Change settings',
 } as const;
 
 export type MessageKey = keyof typeof en;

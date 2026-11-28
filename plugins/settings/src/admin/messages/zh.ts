@@ -64,4 +64,7 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'settings.import.result.invalid': '无效',
   'settings.import.apply': '应用',
   'settings.import.done': '设置已导入',
+  'settings.codes.module.settings': '设置',
+  'settings.codes.permission.settings.read': '查看设置',
+  'settings.codes.permission.settings.manage': '修改设置',
 };

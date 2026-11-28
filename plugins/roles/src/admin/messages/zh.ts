@@ -79,4 +79,7 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'roles.result.unchanged': '无变化',
   'roles.result.not_found': '未找到',
   'roles.result.refused': '被拒绝',
+  'roles.codes.module.roles': '角色',
+  'roles.codes.permission.roles.read': '查看角色',
+  'roles.codes.permission.roles.manage': '添加、修改和分配角色',
 };

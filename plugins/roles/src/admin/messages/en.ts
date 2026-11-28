@@ -77,6 +77,9 @@ export const en = {
   'roles.result.unchanged': 'no change',
   'roles.result.not_found': 'not found',
   'roles.result.refused': 'refused',
+  'roles.codes.module.roles': 'Roles',
+  'roles.codes.permission.roles.read': 'View roles',
+  'roles.codes.permission.roles.manage': 'Add, change and give roles',
 } as const;
 
 export type MessageKey = keyof typeof en;

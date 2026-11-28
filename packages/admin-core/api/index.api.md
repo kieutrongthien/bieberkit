@@ -384,6 +384,13 @@ declare const en: {
   readonly "technical.copy": "Copy {name}";
   readonly "technical.copyShort": "Copy";
   readonly "technical.copied": "Copied";
+  readonly "verb.read": "view";
+  readonly "verb.create": "create";
+  readonly "verb.update": "edit";
+  readonly "verb.delete": "delete";
+  readonly "verb.write": "edit";
+  readonly "verb.manage": "manage";
+  readonly "verb.export": "export";
   readonly "error.updated": "The application was updated. Reload the page to continue.";
   readonly "error.reload": "Reload";
   readonly "form.leave": "You have unsaved changes. Leave this page?";

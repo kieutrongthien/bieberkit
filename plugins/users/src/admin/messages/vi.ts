@@ -195,4 +195,10 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'users.person.ended': 'Đã đăng xuất',
   'users.person.noPermissions': 'Chưa có quyền nào.',
   'users.confirm': 'Xác nhận',
+  'users.codes.module.users': 'Người dùng',
+  'users.codes.permission.users.read': 'Xem người dùng',
+  'users.codes.permission.users.manage': 'Thêm, sửa và xóa người dùng',
+  'users.codes.permission.users.revoke-sessions': 'Kết thúc phiên đăng nhập của người dùng',
+  'users.codes.permission.users.reset-mfa': 'Đặt lại xác thực hai lớp của người dùng',
+  'users.codes.permission.users.override-external': 'Sửa người dùng của nhà cung cấp danh tính',
 };

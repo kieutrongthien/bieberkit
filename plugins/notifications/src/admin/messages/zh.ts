@@ -67,4 +67,11 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'notifications.send.go': '发送',
   'notifications.send.done': '已发送，共 {count} 条通知。',
   'notifications.send.queued': '已排队，将由后台任务写入通知。',
+  'notifications.codes.module.notifications': '通知',
+  'notifications.codes.permission.notifications.read': '查看所有已发送的通知',
+  'notifications.codes.permission.notifications.manage': '管理已发送的通知',
+  'notifications.codes.permission.notifications.send': '发送通知',
+  'notifications.codes.permission.notifications.read-own': '查看自己的通知',
+  'notifications.codes.permission.notifications.update-own': '将自己的通知标为已读',
+  'notifications.codes.permission.notifications.delete-own': '删除自己的通知',
 };

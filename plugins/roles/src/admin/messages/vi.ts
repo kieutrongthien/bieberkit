@@ -79,4 +79,7 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'roles.result.unchanged': 'không đổi',
   'roles.result.not_found': 'không tìm thấy',
   'roles.result.refused': 'bị từ chối',
+  'roles.codes.module.roles': 'Vai trò',
+  'roles.codes.permission.roles.read': 'Xem vai trò',
+  'roles.codes.permission.roles.manage': 'Thêm, sửa và gán vai trò',
 };

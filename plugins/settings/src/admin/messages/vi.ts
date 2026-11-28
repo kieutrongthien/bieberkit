@@ -64,4 +64,7 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'settings.import.result.invalid': 'không hợp lệ',
   'settings.import.apply': 'Áp dụng',
   'settings.import.done': 'Đã nhập cài đặt',
+  'settings.codes.module.settings': 'Cài đặt',
+  'settings.codes.permission.settings.read': 'Xem cài đặt',
+  'settings.codes.permission.settings.manage': 'Thay đổi cài đặt',
 };

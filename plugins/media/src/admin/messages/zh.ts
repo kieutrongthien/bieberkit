@@ -89,4 +89,8 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'media.saved': '已保存',
   'media.upload.held': '已用 {used}，共 {quota}。',
   'media.upload.quota': '超出配额',
+  'media.codes.module.media': '媒体库',
+  'media.codes.permission.media.read': '查看和下载文件',
+  'media.codes.permission.media.upload': '上传文件',
+  'media.codes.permission.media.manage': '整理和删除文件',
 };

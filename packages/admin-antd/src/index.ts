@@ -34,6 +34,7 @@ export {
   useAdminNavigate,
   useAdminSearch,
   useCan,
+  useCodeLabel,
   useLanguage,
   useMeta,
   useNotice,
@@ -57,6 +58,7 @@ export { SaveBar } from './components/SaveBar.tsx';
 export { Technical } from './components/Technical.tsx';
 export type { TechnicalItem } from './components/Technical.tsx';
 export { When } from './components/When.tsx';
+export type { CodeKind } from './lib/codes.ts';
 export { useConfirm } from './lib/useConfirm.ts';
 export type { Question } from './lib/useConfirm.ts';
 export { Pager } from './components/Pager.tsx';

@@ -194,4 +194,10 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'users.person.ended': '已退出',
   'users.person.noPermissions': '暂无权限。',
   'users.confirm': '确认',
+  'users.codes.module.users': '用户',
+  'users.codes.permission.users.read': '查看用户',
+  'users.codes.permission.users.manage': '添加、修改和删除用户',
+  'users.codes.permission.users.revoke-sessions': '结束用户的会话',
+  'users.codes.permission.users.reset-mfa': '重置用户的两步验证',
+  'users.codes.permission.users.override-external': '修改身份提供方的用户',
 };

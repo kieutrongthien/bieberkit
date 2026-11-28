@@ -66,6 +66,13 @@ export const en = {
   'notifications.send.go': 'Send',
   'notifications.send.done': 'Sent. {count} notifications were written.',
   'notifications.send.queued': 'Queued. The worker writes the notifications.',
+  'notifications.codes.module.notifications': 'Notifications',
+  'notifications.codes.permission.notifications.read': 'View all sent notifications',
+  'notifications.codes.permission.notifications.manage': 'Manage sent notifications',
+  'notifications.codes.permission.notifications.send': 'Send notifications',
+  'notifications.codes.permission.notifications.read-own': 'View their own notifications',
+  'notifications.codes.permission.notifications.update-own': 'Mark their own notifications as read',
+  'notifications.codes.permission.notifications.delete-own': 'Delete their own notifications',
 } as const;
 
 export type MessageKey = keyof typeof en;

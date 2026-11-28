@@ -192,6 +192,12 @@ export const en = {
   'users.person.ended': 'Signed out',
   'users.person.noPermissions': 'No permissions.',
   'users.confirm': 'Confirm',
+  'users.codes.module.users': 'People',
+  'users.codes.permission.users.read': 'View people',
+  'users.codes.permission.users.manage': 'Add, change and remove people',
+  'users.codes.permission.users.revoke-sessions': 'End the sessions of people',
+  'users.codes.permission.users.reset-mfa': 'Reset the second factor of people',
+  'users.codes.permission.users.override-external': 'Change people of an identity provider',
 } as const;
 
 export type MessageKey = keyof typeof en;

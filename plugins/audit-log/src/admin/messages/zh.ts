@@ -68,4 +68,8 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'audit-log.hold.release.named': '解除：{name}',
   'audit-log.hold.releaseAsk': '解除此保留令？其保留的内容可能被删除。',
   'audit-log.hold.releasedNote': '保留令已解除',
+  'audit-log.codes.module.audit-log': '审计日志',
+  'audit-log.codes.permission.audit-log.read': '查看审计日志',
+  'audit-log.codes.permission.audit-log.export': '导出审计日志',
+  'audit-log.codes.permission.audit-log.hold': '设置和解除保留',
 };
