@@ -26,8 +26,9 @@ import { definePlugin, env } from '@bieberkit/core';
 import type { PluginDef } from '@bieberkit/core';
 import type { MediaService } from './services/types.ts';
 import pkg from '../package.json' with { type: 'json' };
-import { MIME, numberOf, typesOf } from './services/limits.ts';
-import { DEFAULT_ALLOWED_TYPES } from './services/content.ts';
+import { DEFAULT_TYPES } from '@bieberkit/storage';
+import { numberOf, typesOf } from './services/limits.ts';
+import { DEFAULT_ALLOWED_TYPES, mediaType } from './services/content.ts';
 import { Media } from './entities/media.ts';
 import { Folder } from './entities/folder.ts';
 import { routes } from './routes/index.ts';
@@ -53,6 +54,11 @@ declare module '@bieberkit/core' {
 
 const MB = 1024 * 1024;
 
+/** The types whose content the storage can tell from the bytes of a file (S-02). */
+const CHECKED_TYPES: readonly string[] = [
+  ...new Set(Object.values(DEFAULT_TYPES).map((rule) => mediaType(rule.contentType))),
+];
+
 /** The test app hands values over as they were given, so a list that is not one counts as none. */
 const widthsOf = (value: unknown): readonly number[] =>
   Array.isArray(value) ? value.filter((width): width is number => typeof width === 'number') : [];
@@ -68,10 +74,15 @@ const plugin: PluginDef = definePlugin({
       .default(25)
       .describe('The largest file, in MB, checked before a signed upload URL is given (MED-07)'),
     MEDIA_ALLOWED_TYPES: env
-      .custom<readonly string[]>('a comma-separated list of MIME types', (text) => {
-        const types = typesOf(text);
-        return types.length > 0 && types.every((type) => MIME.test(type)) ? { value: types } : undefined;
-      })
+      .custom<readonly string[]>(
+        `a comma-separated list of MIME types, each one of ${CHECKED_TYPES.join(', ')}`,
+        (text) => {
+          // A type that the storage cannot check would be refused at the upload: it is said at start (S-02). SVG and HTML run script,
+          // so the storage has no rule for them on purpose.
+          const types = typesOf(text);
+          return types.length > 0 && types.every((type) => CHECKED_TYPES.includes(type)) ? { value: types } : undefined;
+        },
+      )
       .default(DEFAULT_ALLOWED_TYPES)
       .describe('The MIME types that may be uploaded (MED-07). Defaults to images, PDF, text, CSV and Office files'),
     MEDIA_TENANT_QUOTA_MB: env

@@ -37,5 +37,3 @@ export const typesOf = (value: unknown): readonly string[] =>
           .map((type) => type.trim().toLowerCase())
           .filter((type) => type !== '')
       : DEFAULT_ALLOWED_TYPES;
-
-export const MIME: RegExp = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/;

@@ -66,6 +66,8 @@ export const DEFAULT_TYPES: Readonly<Record<string, TypeRule>> = {
 };
 
 export const DEFAULT_MAX_BYTES: number = 25 * 1024 * 1024;
+/** The largest file that any signed upload carries: what S3 takes in one PUT. */
+export const MAX_UPLOAD_BYTES: number = 5 * 1024 * 1024 * 1024;
 /** How many bytes are enough to know what a file is: 64 KiB, because an Office file names its type in the entries of a zip. */
 export const SNIFF_BYTES: number = 65_536;
 

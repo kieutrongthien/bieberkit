@@ -120,8 +120,6 @@ export interface LocalFiles {
   readonly storage: Storage;
   /** Answers below the prefix of the URLs. A server mounts it there, with the body of a request as a stream. */
   readonly handler: (request: Request) => Promise<Response>;
-  /** The largest body that the handler takes, which is the largest file of the policy. */
-  readonly maxBytes: number;
 }
 
 /**
@@ -141,6 +139,5 @@ export function createLocalFiles(
       ...(options.publicBaseUrl === undefined ? {} : { publicBaseUrl: options.publicBaseUrl }),
     }),
     handler: localHandler({ ...options, root: resolve(config.STORAGE_LOCAL_ROOT), policy }),
-    maxBytes: policy.maxBytes,
   };
 }

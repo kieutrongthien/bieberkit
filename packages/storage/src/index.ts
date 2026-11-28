@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export { DEFAULT_MAX_BYTES, DEFAULT_TYPES } from './content.ts';
+export { DEFAULT_MAX_BYTES, DEFAULT_TYPES, MAX_UPLOAD_BYTES } from './content.ts';
 export type { StoragePolicy, TypeRule } from './content.ts';
 export { StorageError } from './contract.ts';
 export type { Disk, DiskBody, DiskObject, SignedUpload, StoredFile, Visibility } from './contract.ts';

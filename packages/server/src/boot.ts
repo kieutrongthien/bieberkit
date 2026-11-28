@@ -47,7 +47,7 @@ import {
 } from '@bieberkit/http';
 import type { Fragment, HttpServer, RouteDef } from '@bieberkit/http';
 import { createScheduler, schedulesOf } from '@bieberkit/queue';
-import { DEFAULT_MAX_BYTES } from '@bieberkit/storage';
+import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { registerClientReports } from './client-reports.ts';
 import { ServerError } from './errors.ts';
@@ -234,7 +234,9 @@ export async function boot(options: BootOptions): Promise<Running> {
       if (localFiles !== undefined) {
         server.mount({
           prefix: LOCAL_STORAGE_PREFIX,
-          bytes: { limit: DEFAULT_MAX_BYTES },
+          // Each upload is held to the size that was signed, which the one who signed it limited; a request without a signature is
+          // refused before its body is read.
+          bytes: { limit: MAX_UPLOAD_BYTES },
           handler: (request) => localFiles().handler(request),
         });
       }

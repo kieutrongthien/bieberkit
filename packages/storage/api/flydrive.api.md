@@ -30,7 +30,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 ```ts
 import { DriverContract } from "flydrive/types";
 import { Logger } from "@bieberkit/core";
-import { s as StoragePolicy, t as Storage } from "./storage-mmKfH8I0.js";
+import { c as StoragePolicy, t as Storage } from "./storage-DmRwFJYm.js";
 import { t as Disk } from "./contract-BmeHIf6u.js";
 import { t as StorageConfig } from "./config-DfRc-h_1.js";
 interface LocalUrlOptions {
@@ -55,7 +55,6 @@ export declare function createStorageFromConfig(config: StorageConfig, options?:
 export interface LocalFiles {
   readonly storage: Storage;
   readonly handler: (request: Request) => Promise<Response>;
-  readonly maxBytes: number;
 }
 export declare function createLocalFiles(config: StorageConfig, options: LocalUrlOptions & StorageFromConfigOptions): LocalFiles;
 export type { FlydriveDiskOptions, LocalUrlOptions, StorageConfig };

@@ -58,10 +58,19 @@ export interface Storage {
   /** A URL that lets a browser send one file straight to the disk (S-01). Call `confirmUpload` when it is done. */
   signedUploadUrl(
     path: string,
-    options: { readonly contentType: string; readonly size: number; readonly ttlMs?: number },
+    options: {
+      readonly contentType: string;
+      readonly size: number;
+      readonly ttlMs?: number;
+      /** The largest file of this upload, in the place of `policy.maxBytes`, for a caller with a limit of its own. */
+      readonly maxBytes?: number;
+    },
   ): Promise<SignedUpload>;
   /** Checks what the browser sent, keeps it, or deletes it and throws `STORAGE_UPLOAD_REJECTED` (S-01, S-02). */
-  confirmUpload(path: string, options?: { readonly visibility?: Visibility }): Promise<StoredFile>;
+  confirmUpload(
+    path: string,
+    options?: { readonly visibility?: Visibility; readonly maxBytes?: number },
+  ): Promise<StoredFile>;
   /** The same storage inside the folder of the tenant of the request. Without a tenant each call throws `STORAGE_TENANT_REQUIRED`. */
   readonly tenant: Storage;
   close(): Promise<void>;
@@ -118,6 +127,10 @@ export function createStorage(options: StorageOptions): Storage {
   const { disk } = options;
   const policy = resolvePolicy(options.policy);
   const baseUrl = options.publicBaseUrl?.replace(/\/+$/, '');
+
+  /** The limit of one upload: that of whoever signs it, or that of the policy. */
+  const limitOf = (own: number | undefined): number =>
+    own === undefined ? policy.maxBytes : resolvePolicy({ maxBytes: own }).maxBytes;
 
   /** The visibility under which `path` exists, or `undefined`. */
   async function locate(
@@ -385,7 +398,8 @@ export function createStorage(options: StorageOptions): Storage {
             'Give the size in bytes.',
           );
         }
-        if (uploadOptions.size > policy.maxBytes) throw tooLarge(policy.maxBytes);
+        const limit = limitOf(uploadOptions.maxBytes);
+        if (uploadOptions.size > limit) throw tooLarge(limit);
         const signed = await disk.signedUploadUrl(keyOf('private', scopeOf(), path), {
           ttlMs,
           contentType: rule.contentType,
@@ -396,6 +410,7 @@ export function createStorage(options: StorageOptions): Storage {
 
       async confirmUpload(path, confirmOptions = {}) {
         checkPath(path);
+        const limit = limitOf(confirmOptions.maxBytes);
         const scope = scopeOf();
         const visibility = confirmOptions.visibility ?? 'private';
         const key = keyOf('private', scope, path);
@@ -403,7 +418,7 @@ export function createStorage(options: StorageOptions): Storage {
         if (found === undefined) throw notFound(path);
         try {
           const rule = ruleFor(policy, path);
-          if (found.size > policy.maxBytes) throw tooLarge(policy.maxBytes);
+          if (found.size > limit) throw tooLarge(limit);
           const head = await readHead(key, found.size);
           await checkContent(rule, head, found.size <= SNIFF_BYTES);
         } catch (error) {

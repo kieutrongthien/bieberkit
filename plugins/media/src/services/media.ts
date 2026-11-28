@@ -312,6 +312,8 @@ export function createMediaService(input: {
       const signed = await storage.signedUploadUrl(pathOfRow(row), {
         contentType: String(read(row, 'contentType')),
         size: Number(read(row, 'size')),
+        // MEDIA_MAX_SIZE_MB is the limit of a file of the library, and not the default of the storage (MED-07).
+        maxBytes: limits.maxBytes,
       });
       return { url: signed.url, method: signed.method, headers: signed.headers, expiresAt: signed.expiresAt };
     },
@@ -324,7 +326,7 @@ export function createMediaService(input: {
       // and the checksum read the bucket, so they run before the transaction, never inside it.
       let stored: Awaited<ReturnType<Storage['confirmUpload']>>;
       try {
-        stored = await storage.confirmUpload(path, { visibility });
+        stored = await storage.confirmUpload(path, { visibility, maxBytes: limits.maxBytes });
       } catch (error) {
         if (isCode(error, 'STORAGE_UPLOAD_REJECTED')) await reject(id, 'content');
         throw error;

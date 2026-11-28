@@ -568,3 +568,30 @@ describe('lifecycle', () => {
     expect(disk.files.size).toBe(0);
   });
 });
+
+describe('S-02 the limit of one upload', () => {
+  const MB = 1024 * 1024;
+
+  it('S-02 whoever signs an upload may name its limit, above or below that of the storage, and the confirm holds it', async () => {
+    const disk = createMemoryDisk({ signing: true });
+    const storage = createStorage({ disk, policy: { maxBytes: 8 } });
+    const bytes = new TextEncoder().encode('0123456789');
+    const options = { contentType: 'text/plain', size: bytes.length };
+    await expect(storage.signedUploadUrl('a.txt', options)).rejects.toMatchObject({ code: 'STORAGE_TOO_LARGE' });
+    const signed = await storage.signedUploadUrl('a.txt', { ...options, maxBytes: 10 });
+    await disk.upload(signed.url, { ...signed.headers }, bytes);
+    await expect(storage.confirmUpload('a.txt', { maxBytes: 10 })).resolves.toMatchObject({ size: 10 });
+    await expect(storage.signedUploadUrl('b.txt', { ...options, maxBytes: 9 })).rejects.toMatchObject({
+      code: 'STORAGE_TOO_LARGE',
+    });
+    const again = await storage.signedUploadUrl('c.txt', { ...options, maxBytes: MB });
+    await disk.upload(again.url, { ...again.headers }, bytes);
+    // Without a limit of its own the confirm holds that of the storage, and deletes what passes it.
+    await expect(storage.confirmUpload('c.txt')).rejects.toMatchObject({ code: 'STORAGE_UPLOAD_REJECTED' });
+    for (const bad of [0, -1, 1.5, Number.POSITIVE_INFINITY])
+      await expect(storage.signedUploadUrl('d.txt', { ...options, maxBytes: bad })).rejects.toMatchObject({
+        code: 'STORAGE_CONFIG_INVALID',
+      });
+    await storage.close();
+  });
+});

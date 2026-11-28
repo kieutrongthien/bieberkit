@@ -599,6 +599,27 @@ describeDialects('MED the media plugin', ({ open }) => {
       expect(() => declaredWidths(bad)).toThrow(/MEDIA_IMAGE_WIDTHS/);
   });
 
+  it('MED-07 MEDIA_MAX_SIZE_MB above the 25 MB of the storage is the limit of an upload, from the record to the confirm', async () => {
+    const { app, uploader } = await world({ pluginEnv: { MEDIA_MAX_SIZE_MB: 27 } });
+    const bytes = new Uint8Array(26 * 1024 * 1024).fill(97);
+    const id = await uploaded(app, uploader, { filename: 'large.txt', contentType: 'text/plain' }, bytes);
+    expect(dataOf((await uploader.get(`${MEDIA}/${id}`)).body)).toMatchObject({ status: 'ready', size: bytes.length });
+    const over = await uploader.post(MEDIA, {
+      filename: 'over.txt',
+      contentType: 'text/plain',
+      size: 28 * 1024 * 1024,
+    });
+    expect(over.body['code']).toBe('MEDIA_TOO_LARGE');
+    await app.close();
+  }, 30_000);
+
+  it('MED-07 S-02 refuses at start a type that the storage has no way to check, such as SVG, which can run script', () => {
+    const read = (text: string): unknown => readEnv(plugin.envSchema, { MEDIA_ALLOWED_TYPES: text });
+    expect(() => read('image/png,video/mp4,application/zip')).not.toThrow();
+    for (const unchecked of ['image/png,image/svg+xml', 'text/html', 'audio/wav'])
+      expect(() => read(unchecked)).toThrow(/MEDIA_ALLOWED_TYPES/);
+  });
+
   it('BPL-05 each change writes its audit entry in its transaction', async () => {
     const { app, uploader, manager } = await world();
     const folder = String(dataOf((await manager.post(FOLDERS, { name: 'One' })).body)['id']);

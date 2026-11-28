@@ -122,7 +122,8 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         secret: false,
         description:
           'The MIME types that may be uploaded (MED-07). Defaults to images, PDF, text, CSV and Office files',
-        expected: 'a comma-separated list of MIME types',
+        expected:
+          'a comma-separated list of MIME types, each one of image/jpeg, image/png, image/gif, image/webp, image/avif, application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.openxmlformats-officedocument.presentationml.presentation, application/zip, video/mp4, video/webm, audio/mpeg, text/plain, text/csv, application/json',
       },
       {
         key: 'MEDIA_TENANT_QUOTA_MB',

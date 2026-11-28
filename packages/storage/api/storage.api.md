@@ -44,6 +44,7 @@ interface StoragePolicy {
 }
 declare const DEFAULT_TYPES: Readonly<Record<string, TypeRule>>;
 declare const DEFAULT_MAX_BYTES: number;
+declare const MAX_UPLOAD_BYTES: number;
 interface StorageOptions {
   readonly disk: Disk;
   readonly policy?: StoragePolicy;
@@ -76,13 +77,15 @@ interface Storage {
     readonly contentType: string;
     readonly size: number;
     readonly ttlMs?: number;
+    readonly maxBytes?: number;
   }): Promise<SignedUpload>;
   confirmUpload(path: string, options?: {
     readonly visibility?: Visibility;
+    readonly maxBytes?: number;
   }): Promise<StoredFile>;
   readonly tenant: Storage;
   close(): Promise<void>;
 }
 declare function createStorage(options: StorageOptions): Storage;
-export { DEFAULT_MAX_BYTES as a, TypeRule as c, createStorage as i, StorageOptions as n, DEFAULT_TYPES as o, StoreBody as r, StoragePolicy as s, Storage as t };
+export { DEFAULT_MAX_BYTES as a, StoragePolicy as c, createStorage as i, TypeRule as l, StorageOptions as n, DEFAULT_TYPES as o, StoreBody as r, MAX_UPLOAD_BYTES as s, Storage as t };
 ```
