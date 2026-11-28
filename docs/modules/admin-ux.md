@@ -27,7 +27,7 @@
 - Packages: `@bieberkit/tokens`, `@bieberkit/admin-antd`, the admin part of each plugin
 - Layer: product
 - Spec sections: UI-03, UI-06, UI-07, UI-16, UI-23, UI-24, UI-27 to UI-32, UI-36, UI-38, section 18.1
-- Status: Draft
+- Status: **Approved by the maintainer on 2026-11-28.**
 
 ## Purpose
 
