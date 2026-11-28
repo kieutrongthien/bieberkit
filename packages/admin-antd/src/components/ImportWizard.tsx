@@ -26,13 +26,13 @@ import { importFileProblem, importProblem, importStep, templateAddress } from '@
 import type { ImportRights, ImportView, MessageKey } from '@bieberkit/admin-core';
 import { Alert, Button, Drawer, Flex, Progress, Spin, Steps, Typography } from 'antd';
 import { useState } from 'react';
-import type { DragEvent, JSX } from 'react';
+import type { JSX } from 'react';
 import { downloadFrom } from '../lib/download.ts';
 import { useLanguage, useT } from '../lib/language.tsx';
 import { useConfirm } from '../lib/useConfirm.ts';
 import { useImport } from '../lib/useImport.ts';
 import type { ImportFollow } from '../lib/useImport.ts';
-import { Icon } from './icons.tsx';
+import { FileDrop } from './FileDrop.tsx';
 import { columnName, ImportColumns } from './ImportColumns.tsx';
 
 const ACCEPT = '.csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -64,47 +64,21 @@ function ChooseFile(props: { readonly definition: string; readonly follow: Impor
   const t = useT();
   const { locale } = useLanguage();
   const [refused, setRefused] = useState<MessageKey>();
-  const [over, setOver] = useState(false);
   const take = (file: File | undefined): void => {
     if (file === undefined) return;
     const wrong = importFileProblem(file);
     setRefused(wrong);
     if (wrong === undefined) props.follow.send(file, locale);
   };
-  const drop = (event: DragEvent): void => {
-    event.preventDefault();
-    setOver(false);
-    take(event.dataTransfer.files[0]);
-  };
   if (props.follow.acting) return <Busy text={t('import.sending')} />;
   return (
     <Flex vertical gap={16}>
-      <label
-        className={over ? 'bk-import-drop bk-import-drop-over' : 'bk-import-drop'}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={drop}
-      >
-        <Icon names={['upload']} size={24} />
-        <span>{t('import.drop')}</span>
-        {/* What is seen. The input under it is what a keyboard and a screen reader reach. */}
-        <span className="bk-import-pick" aria-hidden="true">
-          {t('import.choose')}
-        </span>
-        <input
-          type="file"
-          accept={ACCEPT}
-          aria-label={t('import.choose')}
-          onChange={(event) => {
-            take(event.target.files?.[0]);
-            // The same file may be chosen again after it was fixed.
-            event.target.value = '';
-          }}
-        />
-      </label>
+      <FileDrop
+        label={t('import.drop')}
+        choose={t('import.choose')}
+        accept={ACCEPT}
+        onFiles={(files) => take(files[0])}
+      />
       {refused === undefined ? null : <Alert type="error" showIcon title={t(refused)} />}
       <Flex vertical align="flex-start">
         {(['xlsx', 'csv'] as const).map((format) => (

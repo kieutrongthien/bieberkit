@@ -71,6 +71,7 @@ export { FilterBar } from './components/FilterBar.tsx';
 export type { FilterChoice, FilterSearch } from './components/FilterBar.tsx';
 export { FormSection } from './components/FormSection.tsx';
 export { SaveBar } from './components/SaveBar.tsx';
+export { FileDrop } from './components/FileDrop.tsx';
 export { Technical } from './components/Technical.tsx';
 export type { TechnicalItem } from './components/Technical.tsx';
 export { When } from './components/When.tsx';

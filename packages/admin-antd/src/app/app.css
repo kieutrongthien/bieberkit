@@ -1332,7 +1332,7 @@ input.bk-code-input {
 }
 
 /* The window of an import. The drop area is a label, so that a click anywhere on it opens the choice of a file. */
-.bk-import-drop {
+.bk-file-drop {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1345,25 +1345,25 @@ input.bk-code-input {
   cursor: pointer;
 }
 
-.bk-import-drop-over,
-.bk-import-drop:focus-within {
+.bk-file-drop-over,
+.bk-file-drop:focus-within {
   border-color: var(--bk-color-primary);
 }
 
-.bk-import-drop:focus-within {
+.bk-file-drop:focus-within {
   outline: 2px solid var(--bk-color-primary);
   outline-offset: 2px;
 }
 
 /* Out of sight and still there: it takes the focus, and the label around it opens it. */
-.bk-import-drop input {
+.bk-file-drop input {
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
 }
 
-.bk-import-pick {
+.bk-file-pick {
   padding: 6px 16px;
   border: 1px solid var(--bk-color-border);
   border-radius: var(--bk-radius);
