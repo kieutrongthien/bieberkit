@@ -22,7 +22,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DataList, Refusal, useAction, useAdminClient, useCan, useText } from '@bieberkit/admin-antd';
+import {
+  DataList,
+  EmptyState,
+  Refusal,
+  useAction,
+  useAdminClient,
+  useCan,
+  useCodeLabel,
+  useText,
+} from '@bieberkit/admin-antd';
 import { listOf } from '@bieberkit/admin-core';
 import { useQuery } from '@tanstack/react-query';
 import { Switch, Typography } from 'antd';
@@ -32,6 +41,7 @@ import { useInboxApi } from '../lib/useInbox.ts';
 
 export function Preferences(): JSX.Element {
   const t = useText();
+  const label = useCodeLabel();
   const api = useInboxApi();
   const client = useAdminClient();
   const changes = useCan('notifications.update-own');
@@ -45,7 +55,6 @@ export function Preferences(): JSX.Element {
         typeof row['category'] === 'string' ? row['category'] : undefined,
       ).rows,
   });
-  if (choices.isError) return <Refusal error={choices.error} />;
   const made = choices.data ?? [];
   const set = async (category: string, channel: string, enabled: boolean): Promise<void> => {
     if (await run(() => api.choose({ category, channel, enabled }), t('notifications.saved'))) await choices.refetch();
@@ -59,16 +68,23 @@ export function Preferences(): JSX.Element {
         rows={categoriesOf(made, received.data ?? [])}
         rowKey={(category) => category}
         loading={choices.isPending}
-        empty={t('notifications.none')}
+        error={choices.error ?? undefined}
+        onRetry={() => void choices.refetch()}
+        empty={<EmptyState title={t('notifications.none')} text={t('notifications.noneText')} />}
         columns={[
-          { key: 'category', title: t('notifications.column.category'), render: (category) => category },
+          {
+            key: 'category',
+            title: t('notifications.column.category'),
+            // A category is a word that whoever sends chooses: it is said as a name, and written by a part where it wants one.
+            render: (category) => <span title={category}>{label('value', category)}</span>,
+          },
           ...CHANNELS.map((channel) => ({
             key: channel,
             title: t(`notifications.channel.${channel}`),
             render: (category: string) => (
               <Switch
                 aria-label={t('notifications.choice.named', {
-                  category,
+                  category: label('value', category),
                   channel: t(`notifications.channel.${channel}`),
                 })}
                 checked={isOn(made, category, channel)}

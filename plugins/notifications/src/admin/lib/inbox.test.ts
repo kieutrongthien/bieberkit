@@ -24,7 +24,7 @@
 
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
-import { categoriesOf, countText, inboxApi, isOn, readNote, safeLink, toSend } from './inbox.ts';
+import { categoriesOf, countText, inboxApi, isOn, readNote, safeLink, toneOf, toSend } from './inbox.ts';
 
 const json = (body: unknown, status = 200): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), {
@@ -51,6 +51,26 @@ function api(answer: (path: string) => Response = () => json({})) {
   };
   return { inbox: inboxApi(createAdminClient({ fetch: fetcher })), calls };
 }
+
+describe('UI-30 the bell and the levels', () => {
+  it('UI-30 reads the last notifications for the bell, by the route of the inbox', async () => {
+    const { inbox, calls } = api(() =>
+      json({ data: [{ id: 'n1', title: 'Hi', createdAt: 'x' }], meta: { pageSize: 5, nextCursor: null } }),
+    );
+    expect((await inbox.latest(5)).map((note) => note.title)).toEqual(['Hi']);
+    expect(calls.map((call) => [call.method, call.path])).toEqual([['GET', '/api/v1/notifications/me?pageSize=5']]);
+  });
+
+  it('UI-40 gives each level a tone, an error the one of danger, and an unknown one none of alarm', () => {
+    expect(['info', 'success', 'warning', 'error', 'other'].map(toneOf)).toEqual([
+      'info',
+      'success',
+      'warning',
+      'danger',
+      'neutral',
+    ]);
+  });
+});
 
 describe('UI-30 a notification', () => {
   it('NTF-01 reads what the inbox shows, and whether it was read', () => {

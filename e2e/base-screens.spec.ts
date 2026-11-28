@@ -592,7 +592,10 @@ test.describe('UI-29 the settings screen', () => {
   });
 });
 
+const bell = (page: Page) => page.getByRole('button', { name: /^Inbox, / });
+
 test.describe('UI-30 the notification screens', () => {
+  test.describe.configure({ timeout: 60_000 });
   const title = `Screens message ${randomUUID().slice(0, 8)}`;
 
   test('UI-30 NTF-06 a message is sent to a person, who sees the count in the header', async () => {
@@ -603,7 +606,10 @@ test.describe('UI-30 the notification screens', () => {
     await page.keyboard.press('Escape');
     await page.getByLabel('Title').fill(title);
     await page.getByLabel('Message').fill('Sent by the browser test.');
+    // The link and the category are under "More".
+    await page.getByText('More', { exact: true }).click();
     await page.getByLabel('Link').fill('https://example.com/news');
+    await expect(page.getByRole('figure', { name: 'What they get' })).toContainText(title);
     await checkScreen(page, 'notifications-send');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Sent.' })).toBeVisible();
@@ -617,10 +623,25 @@ test.describe('UI-30 the notification screens', () => {
   test('UI-30 NTF-01 to NTF-03 the inbox shows it, it is marked as read and deleted', async () => {
     const page = admin;
     await page.goto('/admin/');
+    // A second one, so that one can be marked by itself and the rest all at once.
+    const found = await callApi(page, 'GET', '/api/v1/users/users?q=admin@example.com');
+    const people: unknown = Reflect.get(Object(found.body), 'data');
+    const me = String(Reflect.get(Object(Array.isArray(people) ? people[0] : undefined), 'id'));
+    await callApi(page, 'POST', '/api/v1/notifications/send', {
+      to: [me],
+      title: 'Another one',
+      level: 'warning',
+      channels: ['in-app'],
+    });
+    await page.reload();
     await expect(bell(page)).not.toHaveAccessibleName('Inbox, 0 unread');
+    // The bell shows the last ones, and leads to the inbox.
     await bell(page).click();
+    await expect(page.getByRole('menuitem', { name: new RegExp(title) })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Open the inbox' }).click();
     await expect(page).toHaveURL(/\/admin\/inbox$/);
-    await expect(page.getByText(title)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Inbox' }).getByText(title)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Open the link' }).first()).toHaveAttribute(
       'href',
       'https://example.com/news',
@@ -630,15 +651,17 @@ test.describe('UI-30 the notification screens', () => {
     await expect(page.getByRole('button', { name: `Mark as read: ${title}` })).toHaveCount(0);
     await page.getByRole('button', { name: 'Mark all as read' }).click();
     await expect(bell(page)).toHaveAccessibleName('Inbox, 0 unread');
+    await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
     await page.getByRole('button', { name: `Delete: ${title}` }).click();
-    await expect(page.getByText(title)).toHaveCount(0);
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('button', { name: `Delete: ${title}` })).toHaveCount(0);
   });
 
   test('UI-30 NTF-04 a choice of what is received is kept', async () => {
     const page = admin;
     await page.goto('/admin/inbox');
     await page.getByRole('tab', { name: 'Preferences' }).click();
-    const choice = page.getByRole('switch', { name: 'general, By email' });
+    const choice = page.getByRole('switch', { name: 'General, By email' });
     await expect(choice).toBeChecked();
     await checkScreen(page, 'notifications-preferences');
     await choice.click();

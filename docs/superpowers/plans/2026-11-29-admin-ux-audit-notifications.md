@@ -44,7 +44,7 @@
 
 ## Tasks
 
-- [ ] **1. Labels.** `writtenLabel` and `useWrittenLabel` in `@bieberkit/admin-antd`; the name of an entity from the metadata for the kind `entity`; `FilterChoice.searchable`. A guard in `tools/code-labels.test.ts`: every action that the framework and the base plugins record has a written label in en, vi and zh, and so has each kind of record.
-- [ ] **2. Audit log.** `lib/sentence.ts` (phrase, name of the record, rows of before and after, days, periods) with tests. Entries by day as sentences; filters by person, action, kind of record and period, ids under "More filters"; one export with a choice of format; the detail with facts, a table of changes and "Technical details"; holds and the history tab in words.
-- [ ] **3. Notifications.** Inbox with level, unread mark, time as `When` and an empty state; the bell shows the last ones; send in sections with a preview, category and link under "More"; preferences as a table of switches.
-- [ ] **4. Verify:** unit tests of what changed, static checks, UI-30 and UI-32 with a check that no code is text, screenshots looked at, spec, changesets.
+- [x] **1. Labels.** `writtenLabel` and `useWrittenLabel` in `@bieberkit/admin-antd`; the name of an entity from the metadata for the kind `entity`; `FilterChoice.searchable`. A guard in `tools/code-labels.test.ts`: every action that the framework and the base plugins record has a written label in en, vi and zh, and so has each kind of record.
+- [x] **2. Audit log.** `lib/sentence.ts` (phrase, name of the record, rows of before and after, days, periods) with tests. Entries by day as sentences; filters by person, action, kind of record and period, ids under "More filters"; one export with a choice of format; the detail with facts, a table of changes and "Technical details"; holds and the history tab in words.
+- [x] **3. Notifications.** Inbox with level, unread mark, time as `When` and an empty state; the bell shows the last ones; send in sections with a preview, category and link under "More"; preferences as a table of switches.
+- [x] **4. Verify:** unit tests of what changed, static checks, UI-30 and UI-32 with a check that no code is text, screenshots looked at, spec, changesets.

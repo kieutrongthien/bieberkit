@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/notifications/src/admin/tabs/NoteList.tsx
- * @description The notifications of the person, all or the unread ones, marked as read or deleted (UI-30, NTF-01 to NTF-03).
+ * @description The inbox of a person: their notifications, newest first, marked as read or deleted (UI-30).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,21 +22,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DataList, Pager, Refusal, useAction, useCursorList, useLanguage, useText } from '@bieberkit/admin-antd';
-import { Button, Flex, Segmented, Tag, Typography } from 'antd';
+import { EmptyState, Pager, Refusal, useAction, useConfirm, useCursorList, useText } from '@bieberkit/admin-antd';
+import { Button, Flex, Segmented, Skeleton } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
+import { NoteItem } from '../components/NoteItem.tsx';
 import { INBOX, readNote } from '../lib/inbox.ts';
 import type { Note } from '../lib/inbox.ts';
-import { useCountChanged, useInboxApi } from '../lib/useInbox.ts';
-
-const COLORS: Readonly<Record<string, string>> = { success: 'green', warning: 'gold', error: 'red' };
+import { useCountChanged, useInboxApi, useUnread } from '../lib/useInbox.ts';
 
 export function NoteList(): JSX.Element {
   const t = useText();
-  const { locale } = useLanguage();
   const api = useInboxApi();
   const counted = useCountChanged();
+  const confirm = useConfirm();
+  const waiting = useUnread().data ?? 0;
   const { run, busy, failure } = useAction();
   const [unread, setUnread] = useState(false);
   const list = useCursorList<Note>({
@@ -49,7 +49,10 @@ export function NoteList(): JSX.Element {
     list.refresh();
     counted();
   };
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const remove = async (note: Note): Promise<void> => {
+    const asked = { title: t('notifications.delete.ask', { name: note.title }), confirm: t('notifications.delete') };
+    if (await confirm({ ...asked, danger: true })) await change(() => api.remove(note.id));
+  };
   return (
     <>
       <Flex gap="small" wrap justify="space-between" style={{ marginBottom: 12 }}>
@@ -62,73 +65,60 @@ export function NoteList(): JSX.Element {
             { value: 'unread', label: t('notifications.show.unread') },
           ]}
         />
-        <Button loading={busy} onClick={() => void change(() => api.markAllRead())}>
-          {t('notifications.readAll')}
-        </Button>
+        {waiting === 0 ? null : (
+          <Button loading={busy} onClick={() => void change(() => api.markAllRead())}>
+            {t('notifications.readAll')}
+          </Button>
+        )}
       </Flex>
       {failure === undefined ? null : <Refusal error={failure} />}
-      {list.error === undefined ? null : <Refusal error={list.error} title={t('notifications.loadError')} />}
-      <DataList<Note>
-        label={t('notifications.nav')}
-        rows={list.rows}
-        rowKey={(note) => note.id}
-        loading={list.loading}
-        empty={t(unread ? 'notifications.noneUnread' : 'notifications.none')}
-        columns={[
-          {
-            key: 'title',
-            title: t('notifications.column.message'),
-            render: (note) => (
-              <>
-                <Typography.Text strong={!note.read}>{note.title}</Typography.Text>
-                {note.read ? null : <Tag style={{ marginInlineStart: 8 }}>{t('notifications.unread')}</Tag>}
-                {note.body === '' ? null : <div style={{ whiteSpace: 'pre-line' }}>{note.body}</div>}
-                {note.link === undefined ? null : (
-                  <div>
-                    <a href={note.link} target="_blank" rel="noreferrer">
-                      {t('notifications.open')}
-                    </a>
-                  </div>
-                )}
-              </>
-            ),
-          },
-          {
-            key: 'level',
-            title: t('notifications.column.level'),
-            render: (note) => (
-              <Tag color={COLORS[note.level] ?? 'default'}>{t(`notifications.level.${note.level}`)}</Tag>
-            ),
-          },
-          {
-            key: 'received',
-            title: t('notifications.column.received'),
-            render: (note) => (note.createdAt === '' ? '' : date.format(new Date(note.createdAt))),
-          },
-        ]}
-        actions={(note) => (
-          <Flex gap="small" wrap>
-            {note.read ? null : (
-              <Button
-                size="small"
-                disabled={busy}
-                aria-label={t('notifications.read.named', { name: note.title })}
-                onClick={() => void change(() => api.markRead(note.id))}
-              >
-                {t('notifications.read')}
-              </Button>
-            )}
-            <Button
-              size="small"
-              disabled={busy}
-              aria-label={t('notifications.delete.named', { name: note.title })}
-              onClick={() => void change(() => api.remove(note.id))}
-            >
-              {t('notifications.delete')}
-            </Button>
-          </Flex>
-        )}
-      />
+      {list.error === undefined ? null : (
+        <>
+          <Refusal error={list.error} title={t('notifications.loadError')} />
+          <Button onClick={list.refresh}>{t('notifications.retry')}</Button>
+        </>
+      )}
+      {list.loading ? <Skeleton active paragraph={{ rows: 6 }} /> : null}
+      {!list.loading && list.error === undefined && list.rows.length === 0 ? (
+        <EmptyState
+          title={t(unread ? 'notifications.noneUnread' : 'notifications.none')}
+          text={t(unread ? 'notifications.noneUnreadText' : 'notifications.noneText')}
+        />
+      ) : null}
+      {list.rows.length === 0 ? null : (
+        <div className="bk-feed">
+          <ol aria-label={t('notifications.nav')}>
+            {list.rows.map((note) => (
+              <NoteItem
+                key={note.id}
+                note={note}
+                actions={
+                  <>
+                    {note.read ? null : (
+                      <Button
+                        size="small"
+                        disabled={busy}
+                        aria-label={t('notifications.read.named', { name: note.title })}
+                        onClick={() => void change(() => api.markRead(note.id))}
+                      >
+                        {t('notifications.read')}
+                      </Button>
+                    )}
+                    <Button
+                      size="small"
+                      disabled={busy}
+                      aria-label={t('notifications.delete.named', { name: note.title })}
+                      onClick={() => void remove(note)}
+                    >
+                      {t('notifications.delete')}
+                    </Button>
+                  </>
+                }
+              />
+            ))}
+          </ol>
+        </div>
+      )}
       <Pager list={list} />
     </>
   );

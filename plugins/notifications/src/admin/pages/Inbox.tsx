@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/notifications/src/admin/pages/Inbox.tsx
- * @description The inbox at `/inbox`: the notifications of the person, and what they receive (UI-30, UI-35 slot 2).
+ * @description The page of the inbox of a person and of how notifications reach them (UI-30).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminNavigate, useAdminSearch, useText } from '@bieberkit/admin-antd';
+import { PageHeader, useAdminNavigate, useAdminSearch, useText } from '@bieberkit/admin-antd';
 import { Tabs } from 'antd';
 import type { JSX } from 'react';
 import { NoteList } from '../tabs/NoteList.tsx';
@@ -33,16 +33,19 @@ export default function Inbox(): JSX.Element {
   const navigate = useAdminNavigate();
   const { tab } = useAdminSearch();
   return (
-    <Tabs
-      type="card"
-      className="bk-tabs bk-tabs-wrap"
-      destroyOnHidden
-      activeKey={tab === 'preferences' ? 'preferences' : 'inbox'}
-      onChange={(next) => navigate('/inbox', { search: { tab: next }, replace: true })}
-      items={[
-        { key: 'inbox', label: t('notifications.tab.inbox'), children: <NoteList /> },
-        { key: 'preferences', label: t('notifications.tab.preferences'), children: <Preferences /> },
-      ]}
-    />
+    <>
+      <PageHeader title={t('notifications.nav')} description={t('notifications.description')} />
+      <Tabs
+        type="card"
+        className="bk-tabs bk-tabs-wrap"
+        destroyOnHidden
+        activeKey={tab === 'preferences' ? 'preferences' : 'inbox'}
+        onChange={(next) => navigate('/inbox', { search: { tab: next }, replace: true })}
+        items={[
+          { key: 'inbox', label: t('notifications.tab.inbox'), children: <NoteList /> },
+          { key: 'preferences', label: t('notifications.tab.preferences'), children: <Preferences /> },
+        ]}
+      />
+    </>
   );
 }

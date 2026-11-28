@@ -1310,6 +1310,69 @@ input.bk-code-input {
   white-space: normal;
 }
 
+/* A notification that was not read yet has a bar at its side as well as its badge, so that color is not the only sign. */
+.bk-feed-new {
+  border-inline-start: 3px solid var(--bk-color-primary);
+  padding-inline-start: 9px;
+}
+
+.bk-feed-title,
+.bk-feed-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bk-feed-text {
+  margin: 4px 0;
+  white-space: pre-line;
+}
+
+.bk-feed-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+
+@media (max-width: 575px) {
+  .bk-feed-item {
+    flex-wrap: wrap;
+  }
+
+  .bk-feed-actions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}
+
+.bk-preview {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px dashed var(--bk-color-border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.bk-preview figcaption {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-background));
+}
+
+.bk-send-more > :not(summary) {
+  margin-top: 12px;
+}
+
+.bk-bell-item {
+  display: flex;
+  flex-direction: column;
+  width: min(320px, 70vw);
+  white-space: normal;
+}
+
 .bk-feed-sentence {
   margin: 0 0 16px;
   font-size: 16px;

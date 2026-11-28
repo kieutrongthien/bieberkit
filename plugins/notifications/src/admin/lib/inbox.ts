@@ -99,6 +99,13 @@ export function readNote(row: Record<string, unknown>): Note | undefined {
   };
 }
 
+export type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
+
+const TONES: Readonly<Record<string, Tone>> = { info: 'info', success: 'success', warning: 'warning', error: 'danger' };
+
+/** The tone of the badge of a level. */
+export const toneOf = (level: string): Tone => TONES[level] ?? 'neutral';
+
 export const countText = (count: number): string => (count > 99 ? '99+' : String(count));
 
 export const isOn = (choices: readonly Choice[], category: string, channel: string): boolean =>
@@ -140,6 +147,8 @@ export const readPerson = (row: Record<string, unknown>): PersonRef | undefined 
 
 export interface InboxApi {
   unread(): Promise<number>;
+  /** The newest notifications, for the bell. */
+  latest(count: number): Promise<readonly Note[]>;
   markRead(id: string): Promise<void>;
   markAllRead(): Promise<void>;
   remove(id: string): Promise<void>;
@@ -156,6 +165,9 @@ export function inboxApi(client: Pick<AdminClient, 'request'>): InboxApi {
     async unread() {
       const body = await client.request('GET', `${INBOX}/unread-count`);
       return isRecord(body) && typeof body['count'] === 'number' ? body['count'] : 0;
+    },
+    async latest(count) {
+      return listOf(await client.request('GET', `${INBOX}${queryOf({ pageSize: count })}`), readNote).rows;
     },
     async markRead(id) {
       await client.request('POST', `${one(id)}/read`);
