@@ -23,8 +23,10 @@
  */
 
 import type { JsonSchema } from '@bieberkit/data/schema';
-import { createUserService, manageScope } from '@bieberkit/auth';
+import { AuthUserRole, createUserService, manageScope, NIL_TENANT } from '@bieberkit/auth';
 import type { UserService } from '@bieberkit/auth';
+import { runInUnitOfWork } from '@bieberkit/data/orm';
+import { HttpError } from '@bieberkit/http';
 import type { RouteContext } from '@bieberkit/http';
 
 /** A schema of an object whose parts another schema takes over. */
@@ -126,6 +128,36 @@ export async function lookupOf(ctx: RouteContext): Promise<{ tenantId?: string; 
       ? await manageScope(ctx.services.database, { userId: principal.id, prefix: 'users.', tenantId: ctx.tenantId })
       : undefined;
   return { ...tenantOf(ctx), ...(groupIds === undefined ? {} : { groupIds }) };
+}
+
+/** The tenant that the request names; none for a request of the whole system. */
+export const namedTenantOf = (ctx: RouteContext): string | undefined => {
+  const tenant = ctx.tenantId?.toLowerCase();
+  return tenant === NIL_TENANT ? undefined : tenant;
+};
+
+/**
+ * What every route that changes an account does first: the person is looked up as by every by-id route, and in a tenant the account
+ * must be of that tenant alone. An account is one for the whole system, so a change from one tenant would reach the others, such as
+ * a new email followed by a password reset (DATA-19, ADR 0042).
+ */
+export async function ownAccountOf(ctx: RouteContext): Promise<{ tenantId?: string; groupIds?: readonly string[] }> {
+  const lookup = await lookupOf(ctx);
+  await usersOf(ctx).get(idOf(ctx), lookup);
+  const tenant = namedTenantOf(ctx);
+  if (tenant === undefined) return lookup;
+  const elsewhere = await runInUnitOfWork(ctx.services.database, (em) =>
+    em.count(AuthUserRole, { userId: idOf(ctx).toLowerCase(), tenant: { $ne: tenant } }),
+  );
+  if (elsewhere > 0) {
+    throw new HttpError(
+      'USERS_SHARED_ACCOUNT',
+      403,
+      'This account has roles outside this tenant.',
+      'Ask an administrator of the whole system to change it, or take the role of this tenant from the person.',
+    );
+  }
+  return lookup;
 }
 
 /** Whether the caller may change a user that a provider manages (IDN-02). */

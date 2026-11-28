@@ -23,6 +23,7 @@
  */
 
 import type { ScopedPermission } from '@bieberkit/auth';
+import { NIL_TENANT } from '@bieberkit/auth';
 import { definePlugin, env } from '@bieberkit/core';
 import type { PluginDef } from '@bieberkit/core';
 import type { Notifier } from './services/types.ts';
@@ -47,8 +48,18 @@ declare module '@bieberkit/core' {
   }
 }
 
-/** What a user may do with their own notifications. The routes of the person also filter by the user of the request. */
+/**
+ * The support list is of the whole system: a notification belongs to no tenant, so a request that names one reaches no row of it
+ * (NTF-07, ADR 0042). A user id is never empty.
+ */
+const supportRows = ({ tenantId }: { readonly tenantId?: string }) => ({
+  userId: tenantId === undefined || tenantId === NIL_TENANT ? { $ne: '' } : { $eq: '' },
+});
+
+/** What a user may do with their own notifications, and the limit of the support list. */
 export const scopedPermissions: Readonly<Record<string, ScopedPermission>> = {
+  'notifications.read': { subject: 'notifications.Notification', action: 'read', when: supportRows },
+  'notifications.manage': { subject: 'notifications.Notification', action: 'delete', when: supportRows },
   'notifications.read-own': {
     subject: 'notifications.Notification',
     action: 'read',

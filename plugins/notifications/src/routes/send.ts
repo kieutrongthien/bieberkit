@@ -22,11 +22,32 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { defineRoute } from '@bieberkit/http';
-import type { RouteDef } from '@bieberkit/http';
+import { AuthUserRole, NIL_TENANT } from '@bieberkit/auth';
+import { runInUnitOfWork } from '@bieberkit/data/orm';
+import { defineRoute, HttpError } from '@bieberkit/http';
+import type { RouteContext, RouteDef } from '@bieberkit/http';
 import { LEVELS } from '../entities/notification.ts';
 import { CHANNELS } from '../entities/preference.ts';
 import type { Channel, Level, SendInput } from '../services/types.ts';
+
+/** In a tenant, the people who are named must hold a role in it: its sender reaches no one else (DATA-19, ADR 0042). */
+async function refuseOutsiders(ctx: RouteContext, to: SendInput['to']): Promise<void> {
+  const tenant = ctx.tenantId?.toLowerCase();
+  const named = typeof to === 'string' ? [to] : Array.isArray(to) ? to : [];
+  if (tenant === undefined || tenant === NIL_TENANT || named.length === 0) return;
+  const wanted = [...new Set(named.map((id) => id.toLowerCase()))];
+  const held = await runInUnitOfWork(ctx.services.database, (em) =>
+    em.find(AuthUserRole, { tenant, userId: { $in: wanted } }),
+  );
+  if (new Set(held.map((row) => row.userId.toLowerCase())).size < wanted.length) {
+    throw new HttpError(
+      'NOTIFICATIONS_RECIPIENT_UNKNOWN',
+      422,
+      'A recipient has no role in this tenant.',
+      'Send to the people of the tenant, or send from a request with no tenant.',
+    );
+  }
+}
 
 export const sendRoutes: readonly RouteDef[] = [
   defineRoute({
@@ -75,6 +96,7 @@ export const sendRoutes: readonly RouteDef[] = [
       // The schema checked every field; the body is the input of the notifier, with the tenant of the request for a role.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       const body = ctx.body as SendInput & { readonly level?: Level; readonly channels?: readonly Channel[] };
+      await refuseOutsiders(ctx, body.to);
       const to =
         typeof body.to === 'object' && !Array.isArray(body.to) && 'role' in body.to
           ? { role: body.to.role, ...(ctx.tenantId === undefined ? {} : { tenantId: ctx.tenantId }) }

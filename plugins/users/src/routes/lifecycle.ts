@@ -24,7 +24,19 @@
 
 import { defineRoute } from '@bieberkit/http';
 import type { RouteDef } from '@bieberkit/http';
-import { BASE, actorOf, byId, detail, field, idOf, lookupOf, none, overridesExternal, usersOf } from './shared.ts';
+import {
+  BASE,
+  actorOf,
+  byId,
+  detail,
+  field,
+  idOf,
+  lookupOf,
+  none,
+  overridesExternal,
+  ownAccountOf,
+  usersOf,
+} from './shared.ts';
 
 export const lifecycleRoutes: readonly RouteDef[] = [
   defineRoute({
@@ -43,7 +55,7 @@ export const lifecycleRoutes: readonly RouteDef[] = [
     },
     async handler(ctx) {
       const users = usersOf(ctx);
-      await users.get(idOf(ctx), await lookupOf(ctx));
+      await ownAccountOf(ctx);
       await users.disable({
         userId: idOf(ctx),
         reason: String(field(ctx.body, 'reason')),
@@ -60,7 +72,7 @@ export const lifecycleRoutes: readonly RouteDef[] = [
     schema: { params: byId, response: { 200: detail } },
     async handler(ctx) {
       const users = usersOf(ctx);
-      await users.get(idOf(ctx), await lookupOf(ctx));
+      await ownAccountOf(ctx);
       await users.enable({ userId: idOf(ctx), actorId: actorOf(ctx), overrideExternal: await overridesExternal(ctx) });
       return users.get(idOf(ctx), await lookupOf(ctx));
     },
@@ -73,7 +85,7 @@ export const lifecycleRoutes: readonly RouteDef[] = [
     schema: { params: byId, response: { 204: none } },
     async handler(ctx) {
       const users = usersOf(ctx);
-      await users.get(idOf(ctx), await lookupOf(ctx));
+      await ownAccountOf(ctx);
       await users.remove({ userId: idOf(ctx), actorId: actorOf(ctx) });
       ctx.status(204);
       return undefined;

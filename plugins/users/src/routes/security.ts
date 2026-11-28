@@ -25,7 +25,7 @@
 import { defineRoute } from '@bieberkit/http';
 import type { RouteDef } from '@bieberkit/http';
 import { effectivePermissions } from '@bieberkit/auth';
-import { BASE, actorOf, byId, idOf, lookupOf, none, role, tenantOf, usersOf } from './shared.ts';
+import { BASE, actorOf, byId, idOf, lookupOf, none, ownAccountOf, role, tenantOf, usersOf } from './shared.ts';
 
 const accepted = { type: 'object', properties: {}, additionalProperties: false } as const;
 
@@ -44,7 +44,7 @@ export const securityRoutes: readonly RouteDef[] = [
       schema: { params: byId, response: { 202: accepted } },
       async handler(ctx) {
         const users = usersOf(ctx);
-        await users.get(idOf(ctx), await lookupOf(ctx));
+        await ownAccountOf(ctx);
         await users[action]({ userId: idOf(ctx), actorId: actorOf(ctx) });
         ctx.status(202);
         return {};
@@ -59,7 +59,7 @@ export const securityRoutes: readonly RouteDef[] = [
     schema: { params: byId, response: { 204: none } },
     async handler(ctx) {
       const users = usersOf(ctx);
-      await users.get(idOf(ctx), await lookupOf(ctx));
+      await ownAccountOf(ctx);
       await users.resetMfa({ userId: idOf(ctx), actorId: actorOf(ctx) });
       ctx.status(204);
       return undefined;

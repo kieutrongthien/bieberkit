@@ -27,6 +27,7 @@
 The users of the application: a list, an invitation with a password, and the administrator account of the seed.
 
 - In the admin it gives the people at `/users` (the list, adding and inviting, a person with their roles, groups, sessions and permissions), the sign in, the pages of a forgotten and of a new password, the second factor, and the tabs of one's own account, through its export `./admin` (UI-34). React and Ant Design are optional peers, so a server installs it without them.
+- In a request that names a tenant, an account is changed only when its roles are of that tenant (`USERS_SHARED_ACCOUNT`), and a new person needs a role of it (`USERS_ROLE_REQUIRED`), ADR 0042.
 - A first-party plugin of the `blank` template (spec section 12). It is a dependency of the project and is never copied into it (PLG-01).
 - Status: in progress (M1.8). The design is in [the specification](../../docs/spec/SPEC.md) and in [docs/modules/plugins.md](../../docs/modules/plugins.md).
 

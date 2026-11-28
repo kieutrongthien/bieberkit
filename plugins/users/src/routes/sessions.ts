@@ -24,7 +24,7 @@
 
 import { defineRoute } from '@bieberkit/http';
 import type { RouteDef } from '@bieberkit/http';
-import { BASE, actorOf, byId, idOf, lookupOf, none, usersOf, uuid } from './shared.ts';
+import { BASE, actorOf, byId, idOf, lookupOf, none, ownAccountOf, usersOf, uuid } from './shared.ts';
 
 const params = (
   properties: Record<string, unknown>,
@@ -78,7 +78,7 @@ export const sessionRoutes: readonly RouteDef[] = [
     schema: { params: params({ id: uuid, sessionId: uuid }), response: { 204: none } },
     async handler(ctx) {
       const users = usersOf(ctx);
-      await users.get(idOf(ctx), await lookupOf(ctx));
+      await ownAccountOf(ctx);
       await users.revokeSession({
         userId: idOf(ctx),
         sessionId: String(ctx.params['sessionId']),
@@ -96,7 +96,7 @@ export const sessionRoutes: readonly RouteDef[] = [
     schema: { params: byId, response: { 204: none } },
     async handler(ctx) {
       const users = usersOf(ctx);
-      await users.get(idOf(ctx), await lookupOf(ctx));
+      await ownAccountOf(ctx);
       await users.revokeSessions({ userId: idOf(ctx), actorId: actorOf(ctx) });
       ctx.status(204);
       return undefined;

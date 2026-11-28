@@ -23,7 +23,7 @@
  */
 
 import type { UserListQuery, UserSort, UserStatus } from '@bieberkit/auth';
-import { defineRoute } from '@bieberkit/http';
+import { defineRoute, HttpError } from '@bieberkit/http';
 import type { RouteContext, RouteDef } from '@bieberkit/http';
 import {
   BASE,
@@ -34,6 +34,8 @@ import {
   groupsSchema,
   idOf,
   lookupOf,
+  namedTenantOf,
+  ownAccountOf,
   overridesExternal,
   record,
   required,
@@ -156,6 +158,15 @@ export const userRoutes: readonly RouteDef[] = [
       const password = text(field(body, 'password'));
       const roles = field(body, 'roles');
       const groups = field(body, 'groups');
+      // A tenant sees the people who hold a role in it: without one the account would be made and then not found (DATA-19).
+      if (namedTenantOf(ctx) !== undefined && !(Array.isArray(roles) && roles.length > 0)) {
+        throw new HttpError(
+          'USERS_ROLE_REQUIRED',
+          422,
+          'A person added in a tenant needs a role of that tenant.',
+          'Send at least one role in roles.',
+        );
+      }
       const { groupIds } = await lookupOf(ctx);
       const made = await usersOf(ctx).create({
         name: String(field(body, 'name')),
@@ -191,7 +202,7 @@ export const userRoutes: readonly RouteDef[] = [
     handler: async (ctx) => {
       const name = text(field(ctx.body, 'name'));
       const email = text(field(ctx.body, 'email'));
-      await usersOf(ctx).get(idOf(ctx), await lookupOf(ctx));
+      await ownAccountOf(ctx);
       return usersOf(ctx).update({
         overrideExternal: await overridesExternal(ctx),
         userId: idOf(ctx),
@@ -212,7 +223,7 @@ export const userRoutes: readonly RouteDef[] = [
       response: { 200: detail },
     },
     async handler(ctx) {
-      const { groupIds } = await lookupOf(ctx);
+      const { groupIds } = await ownAccountOf(ctx);
       const groups = field(ctx.body, 'groups');
       return usersOf(ctx).setGroups({
         userId: idOf(ctx),
