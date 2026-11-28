@@ -52,6 +52,14 @@ const MEDIA = '/api/v1/media/media';
 const FOLDERS = '/api/v1/media/folders';
 const AUDIT = '/api/v1/audit-log';
 
+/** A one pixel PNG: only a picture that is uploaded has a thumbnail. */
+const PNG = Uint8Array.from(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    'base64',
+  ),
+);
+
 /** A setting that a tenant has a value of its own for, so that the settings routes have something of a tenant to keep. */
 const probe = defineModule({
   name: 'probe',
@@ -62,6 +70,8 @@ interface Ids {
   readonly victim: string;
   readonly role: string;
   readonly media: string;
+  /** A picture that is uploaded, which `media` is not: that one is still waiting for its bytes. */
+  readonly picture: string;
   readonly folder: string;
   readonly note: string;
   readonly entry: string;
@@ -161,6 +171,7 @@ const CASES: Readonly<Record<string, Case>> = {
 
   'GET /api/v1/media/media': blind((b) => b.get(MEDIA)),
   'GET /api/v1/media/limits': blind((b) => b.get('/api/v1/media/limits')),
+  'GET /api/v1/media/media/thumbnails': blind((b, ids) => b.get(`${MEDIA}/thumbnails?ids=${ids.picture}`)),
   'POST /api/v1/media/media': refused((b, ids) =>
     b.post(MEDIA, { filename: 'in.png', contentType: 'image/png', size: 1, folderId: ids.folder }),
   ),
@@ -284,6 +295,12 @@ beforeAll(async () => {
   const file = String(
     data(await owner.post(MEDIA, { filename: 'zzmark-file.png', contentType: 'image/png', size: 9 }))['id'],
   );
+  const picture = String(
+    data(await owner.post(MEDIA, { filename: 'zzmark-picture.png', contentType: 'image/png', size: PNG.length }))['id'],
+  );
+  const signed = await owner.post(`${MEDIA}/${picture}/upload-url`, {});
+  await app.disk.upload(String(signed.body['url']), Object(signed.body['headers']), PNG);
+  await owner.post(`${MEDIA}/${picture}/confirm`, {});
   await owner.post(`${NOTES}/send`, { to: [victim], title: 'zzmark-note' });
   await owner.put(`${SETTINGS}/probe.note`, { value: 'zzmark-setting' });
   const hold = String((await owner.post(`${AUDIT}/holds`, { recordId: role, reason: 'zzmark-hold' })).body['id']);
@@ -292,7 +309,7 @@ beforeAll(async () => {
   const transfer = String(
     data(await owner.post('/api/v1/transfers/exports', { definition: 'users.people', format: 'csv' }))['id'],
   );
-  ids = { victim, role, media: file, folder, note, entry, hold, transfer };
+  ids = { victim, role, media: file, picture, folder, note, entry, hold, transfer };
 });
 
 afterAll(async () => {
@@ -314,7 +331,7 @@ describe('DATA-19 no route of a plugin reaches another tenant', () => {
   it('DATA-09 a person with every permission in tenant B sees and changes nothing of tenant A', async () => {
     const before = await ofA();
     const mails = app.mailbox.length;
-    const marks = ['zzmark', ids.victim, ids.role, ids.media, ids.note, ids.hold, ids.transfer];
+    const marks = ['zzmark', ids.victim, ids.role, ids.media, ids.picture, ids.note, ids.hold, ids.transfer];
     const failures: string[] = [];
     for (const [route, one] of Object.entries(CASES)) {
       if ('open' in one) continue;
@@ -351,6 +368,10 @@ describe('DATA-19 no route of a plugin reaches another tenant', () => {
   });
 
   it('DATA-19 what is allowed stays allowed: in the own tenant, and for the whole system', async () => {
+    // The picture has a thumbnail for its own tenant, so the empty answer to the other one means something.
+    expect(rows(await owner.get(`${MEDIA}/thumbnails?ids=${ids.picture}`)).map((row) => row['id'])).toEqual([
+      ids.picture,
+    ]);
     // Its own person, whose account is of tenant A alone.
     const own = await owner.put(`${USERS}/${ids.victim}/groups`, { groups: ['zzmark-other'] });
     expect([own.status, own.body['code']]).toEqual([200, undefined]);
