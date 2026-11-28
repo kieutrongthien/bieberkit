@@ -449,7 +449,8 @@ describe('UI-38 make:plugin in a project with an admin', () => {
       return { code, answer: JSON.parse(out.join('')) };
     };
     expect((await make(NOTES)).code).toBe(0);
-    expect(calls).toEqual([['pnpm', 'install', root]]);
+    // The install changes the lockfile on purpose, which pnpm refuses by itself where CI is set.
+    expect(calls).toEqual([['pnpm', 'install', '--no-frozen-lockfile', root]]);
     exit.code = 1;
     const failed = await make('bieberkit-plugin-tags');
     expect(failed.code).toBe(0);

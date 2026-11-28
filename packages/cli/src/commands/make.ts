@@ -167,7 +167,8 @@ export function pluginMaker(deps: MakePluginDeps = {}): Command {
       let installed = false;
       if (application && todo.length === 0 && flags['install'] !== false) {
         context.log('pnpm install');
-        installed = (await supervise(spawn('pnpm', ['install'], { cwd: root }))) === 0;
+        // It adds a dependency, so the lockfile changes on purpose: where CI is set, pnpm would refuse that by itself.
+        installed = (await supervise(spawn('pnpm', ['install', '--no-frozen-lockfile'], { cwd: root }))) === 0;
         if (!installed) todo.push('Run pnpm install in the project, and read its message: the one here failed.');
       }
       const next = application
