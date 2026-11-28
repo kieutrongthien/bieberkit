@@ -68,7 +68,9 @@ function fromText(kind: ColumnKind, text: string): CellValue {
   }
   if (kind === 'date') return isDay(trimmed) ? { value: trimmed } : refused;
   const found = INSTANT.exec(trimmed);
-  return found !== null && isDay(found[1] ?? '') && !Number.isNaN(Date.parse(trimmed)) ? { value: trimmed } : refused;
+  if (found === null || !isDay(found[1] ?? '') || Number.isNaN(Date.parse(trimmed))) return refused;
+  // An instant is taken in UTC (the schema of a `dateTime` asks for a `Z`).
+  return { value: new Date(trimmed).toISOString() };
 }
 
 export function valueOf(kind: ColumnKind, cell: XlsxValue): CellValue {

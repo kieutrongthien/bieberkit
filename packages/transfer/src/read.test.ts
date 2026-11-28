@@ -104,7 +104,9 @@ describe('IO-02 the value of a cell', () => {
     ])
       expect(valueOf('boolean', String(text)), `of ${String(text)}`).toEqual({ value });
     expect(valueOf('date', '2026-03-09')).toEqual({ value: '2026-03-09' });
-    expect(valueOf('dateTime', '2026-03-09T08:30:00+07:00')).toEqual({ value: '2026-03-09T08:30:00+07:00' });
+    // The entity takes an instant in UTC, so the offset that the file has is applied.
+    expect(valueOf('dateTime', '2026-03-09T08:30:00+07:00')).toEqual({ value: '2026-03-09T01:30:00.000Z' });
+    expect(valueOf('dateTime', '2026-03-09T08:30Z')).toEqual({ value: '2026-03-09T08:30:00.000Z' });
     expect(valueOf('choice', 'gold')).toEqual({ value: 'gold' });
     for (const kind of ['text', 'integer', 'boolean', 'date'] as const) expect(valueOf(kind, '')).toEqual({});
     expect(valueOf('integer', '  ')).toEqual({});
