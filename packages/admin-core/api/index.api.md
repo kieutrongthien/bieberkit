@@ -290,6 +290,9 @@ declare const en: {
   readonly "common.no": "No";
   readonly "common.close": "Close";
   readonly "common.cancel": "Cancel";
+  readonly "pager.previous": "Previous";
+  readonly "pager.next": "Next";
+  readonly "pager.page": "Page {page}";
   readonly "common.delete": "Delete";
   readonly "list.new": "New";
   readonly "list.deleted": "Deleted";
@@ -595,6 +598,20 @@ export declare function lineProblems(inline: MetaInline, line: Readonly<Line>): 
 export declare function linesChanged(inline: MetaInline, start: readonly Line[], now: readonly Line[]): boolean;
 export declare const newLine: (inline: MetaInline) => Line;
 export declare function labelText(label: MetaLabel | undefined, locale: string, fallback?: string): string;
+interface CursorPages {
+  readonly trail: readonly (string | undefined)[];
+}
+export declare const firstPage: CursorPages;
+export declare const cursorOf: (pages: CursorPages) => string | undefined;
+export declare const nextPage: (pages: CursorPages, cursor: string | null | undefined) => CursorPages;
+export declare const previousPage: (pages: CursorPages) => CursorPages;
+interface ListAnswer<T> {
+  readonly rows: readonly T[];
+  readonly nextCursor?: string;
+  readonly total?: number;
+}
+export declare function listOf<T>(body: unknown, read: (row: Record<string, unknown>) => T | undefined): ListAnswer<T>;
+export declare function queryOf(values: Readonly<Record<string, string | number | boolean | undefined>>): string;
 interface BrandSettings {
   readonly name?: string;
   readonly logo?: string;
@@ -645,5 +662,5 @@ export declare function currentEntry(groups: readonly MenuGroup[], path: string)
   readonly entry: MenuEntry;
 } | undefined;
 export declare const packageName = "@bieberkit/admin-core";
-export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type KeyPress, type Line, type ListParams, type Load, type Locale, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
+export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
 ```

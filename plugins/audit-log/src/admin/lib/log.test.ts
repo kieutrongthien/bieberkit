@@ -42,7 +42,7 @@ const json = (body: unknown, status = 200): Response =>
 const isRoute = (call: Call): boolean =>
   pkg.bieberkit.routes.some((route) => {
     const [method, path] = route.split(' ');
-    const pattern = new RegExp(`^${String(path).replaceAll(/:[a-z]+/gi, '[^/?]+')}(\\?.*)?$`);
+    const pattern = new RegExp(`^${(path ?? '').replaceAll(/:[a-z]+/gi, '[^/?]+')}(\\?.*)?$`);
     return method === call.method && pattern.test(call.path);
   });
 

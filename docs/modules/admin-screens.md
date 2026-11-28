@@ -35,13 +35,16 @@ A page of a plugin has one segment (`/users`). What is opened on it is in the ad
 
 ## Shared pieces (`@bieberkit/admin-antd`)
 
-| Piece                       | What it does                                                                              |
-| --------------------------- | ----------------------------------------------------------------------------------------- |
-| `useAdminSearch()`          | The query of the address, as texts                                                        |
-| `useRefusal()`, `<Refusal>` | A refusal of the server with its text and its fix (UI-25)                                 |
-| `<DataList>`                | Rows as a table on a wide screen and as cards under 768 px, with the same actions (UI-16) |
-| `useCursorList()`           | A list that is read page by page with the cursor of the API, with "previous" and "next"   |
-| `<UserPicker>`              | Not shared: a plugin that needs people asks `/api/v1/users/users` itself                  |
+| Piece                                  | What it does                                                                              |
+| -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `useAdminSearch()`                     | The query of the address, as texts                                                        |
+| `<Refusal>`, `refusalOf()`             | A refusal of the server with its text and its fix (UI-25)                                 |
+| `useAction()`                          | Runs a change: busy, the refusal, and a note when it went through                         |
+| `<DataList>`                           | Rows as a table on a wide screen and as cards under 768 px, with the same actions (UI-16) |
+| `useCursorList()`, `<Pager>`           | A list that is read page by page with the cursor of the API, with "previous" and "next"   |
+| `listOf()`, `queryOf()` (`admin-core`) | The answer of a list route, and a query string without its empty parts                    |
+
+Choosing people is not shared: a plugin that needs it asks `/api/v1/users/users` itself, since the shared packages know no first-party plugin (UI-34). Without `users.read` the ids are typed.
 
 ## Pages
 
@@ -60,6 +63,12 @@ Each menu entry and page needs the permission shown. Each action is drawn only w
 ## Backend
 
 One addition: `GET /api/v1/media/limits` (`media.upload`) answers `maxBytes`, `allowedTypes`, `quotaBytes` and `usedBytes`, so that the screen says the limits before a file is refused. No other route, table or permission changes.
+
+## Known gap: media in a `single` project
+
+CFG-11 says that `tenancy.mode: 'single'` has no `tenant_id` columns. The server compiles entities without the mode of the project (`compileEntities` is called without `tenancy` in `server/src/{boot,migrations,seed}.ts` and `cli/src/app.ts`), so an entity with `tenant: true` still wants a tenant, and a request of a `single` project has none. Among the first-party plugins this is `media`: its routes answer `DATA_TENANT_REQUIRED` in a new project, so the library and the file fields do not work there.
+
+The tests of the plugin run with a tenant and pass; the browser tests of the file field and of the library play the media API. The fix is in tenant isolation and changes the schema of existing projects, so it is the maintainer's to design. UI-31 stays open until then.
 
 ## Tests
 

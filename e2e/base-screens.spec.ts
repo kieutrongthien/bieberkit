@@ -341,6 +341,10 @@ test.describe('UI-30 the notification screens', () => {
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Sent.' })).toBeVisible();
     await expect(page.getByLabel('Title')).toHaveValue('');
+    // The list for support is the generic list of the entity, for a person who may read all notifications.
+    await menu(page).getByRole('menuitem', { name: 'Notification', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/notifications\/notifications$/);
+    await expect(page.getByRole('cell', { name: title, exact: true })).toBeVisible();
   });
 
   test('UI-30 NTF-01 to NTF-03 the inbox shows it, it is marked as read and deleted', async () => {

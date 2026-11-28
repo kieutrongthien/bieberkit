@@ -353,7 +353,7 @@ Execution order: M2.1 through M2.7, then the reviewed npm release, then M1.10 Pi
 - [x] Mobile layout to 360 px, unsaved-change guard, local drafts, shortcuts, 412 conflict view, error boundaries, offline banner (UI-16 to UI-19). Evidence: the UI-16 to UI-19 and UI-22 cases of `e2e/screens.spec.ts` (360 px with no sideways scroll, `n` and `/`, a draft, the 412 view, the offline banner, a missing chunk, a list that fails) and the unit tests of `admin-core`
 - [x] Languages en, vi, zh; font stack; theme tokens (UI-05, UI-06, TOK-01 to TOK-03). Evidence: `admin-core/src/i18n.test.ts`, `tokens/src/theme.test.ts`, the `UI-06` cases of `server/src/admin.test.ts`; the screens are typechecked and built, and the Playwright run needs the browser of the pinned version, which this machine does not have
 - [x] Hashed assets kept 24 hours after deploy; reload on chunk error (UI-22). Evidence: `server/src/admin-assets.test.ts`, the UI-22 cases of `http/src/static.test.ts` and `server/src/boot.test.ts`; the reload on a missing chunk is `admin-antd/src/app/chunk.ts`
-- [x] Custom widgets, replacement pages, plugin pages and dashboard widgets (UI-04). Evidence: `http/src/admin-extensions.test.ts`, the UI-04 cases of `http/src/meta.test.ts`, `server/src/plugin-admin.test.ts`, and the UI-04 cases of `e2e/screens.spec.ts` and `e2e/accessibility.spec.ts`; ADR 0037. Open: `bieberkit build` for the folder `admin`
+- [x] Custom widgets, replacement pages, plugin pages and dashboard widgets (UI-04). Evidence since ADR 0040, which superseded the loader of ADR 0037: `admin-core/src/{part,compose}.test.ts` and `e2e/slots.spec.ts`
 - [x] `@bieberkit/tokens` compiling to Ant Design theme and CSS variables. Also a Tailwind theme and the `theme` key of the config; evidence: `tokens/src/theme.test.ts`, the `UI-06` cases of `server/src/admin.test.ts`
 - [x] Second small adapter as a test fixture to prove the contract (§26). Evidence: `admin-core/src/fixtures/text-adapter.ts` and `adapter.test.ts`
 - [x] Axe checks on generic screens at WCAG 2.2 AA, admin initial JS under 400 KB (UI-07, §18.1). Evidence: `e2e/accessibility.spec.ts` (nine pages, light and dark, wide and 360 px), `pnpm check:admin-size` (320 kB compressed), ADR 0035 for the dev dependency
@@ -380,12 +380,12 @@ The identity, the frame and the account screens:
 
 **Screens of the base plugins**, which M1.11 left to this milestone (`docs/modules/base-plugins-complete.md`, non-goals). Each is the admin part of its plugin and ships with the rules of UI-25 (in `blank` by default, lazy chunks, three languages, permissions, browser tests with axe):
 
-- [ ] **[D]** Users screens, in `plugin-users` (UI-27, UI-25)
-- [ ] **[D]** Roles screens and permission editor, in `plugin-roles` (UI-28, UI-25)
-- [ ] Settings screens, with security policies, export and import, in `plugin-settings` (UI-29, UI-25)
-- [ ] Notification screens, in `plugin-notifications`: inbox, unread count in the header, preferences, sending and support list (UI-30, UI-25)
-- [ ] Media library, in `plugin-media` (UI-31, UI-25)
-- [ ] Audit log screens, with export and holds, in `plugin-audit-log` (UI-32, UI-25)
+- [x] **[D]** Users screens, in `plugin-users` (UI-27, UI-25). Design `docs/modules/admin-screens.md` (approved by delegation, with the test review). Evidence: `plugins/users/src/admin/lib/people.test.ts`, the UI-27 cases of `e2e/base-screens.spec.ts` with axe in both palettes and at 360 px. Not in a browser test: invitation, password link, reset of the second factor, an identity of a provider
+- [x] **[D]** Roles screens and permission editor, in `plugin-roles` (UI-28, UI-25). Evidence: `plugins/roles/src/admin/lib/roles.test.ts`, the UI-28 cases of `e2e/base-screens.spec.ts`. Not in a browser test: giving a role in a group
+- [x] Settings screens, with security policies, export and import, in `plugin-settings` (UI-29, UI-25). Evidence: `plugins/settings/src/admin/lib/settings.test.ts`, the UI-29 cases of `e2e/base-screens.spec.ts`. Not in a browser test: a secret setting (no base plugin declares one)
+- [x] Notification screens, in `plugin-notifications`: inbox, unread count in the header, preferences, sending and support list (UI-30, UI-25). Evidence: `plugins/notifications/src/admin/lib/inbox.test.ts`, the UI-30 cases of `e2e/base-screens.spec.ts`; the support list is the generic list of the entity. The count is read each minute: realtime is M2.5
+- [ ] Media library, in `plugin-media` (UI-31, UI-25). Built: the screen, `GET /media/limits`, and the real paths of the file field; `plugins/media/src/{index.test.ts,admin/lib/{api,library}.test.ts}`, the UI-31 case of `e2e/base-screens.spec.ts` against a played API. Open: in a `single` project the media routes answer `DATA_TENANT_REQUIRED`, since the server does not compile entities by `tenancy.mode` (CFG-11, `docs/modules/admin-screens.md`); the fix is the maintainer's. Not in a browser test: preview, download, filters, an upload to a storage
+- [x] Audit log screens, with export and holds, in `plugin-audit-log` (UI-32, UI-25). Evidence: `plugins/audit-log/src/admin/lib/log.test.ts`, the UI-32 cases of `e2e/base-screens.spec.ts`
 
 ### M2.3 Content and public site
 

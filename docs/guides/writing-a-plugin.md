@@ -135,6 +135,10 @@ All from `@bieberkit/admin-antd`:
 - `useText()`: the texts of your plugin, as `text('notes.title', { count })`.
 - `useAdminNavigate()`, `useAdminAddress()`, `<AdminLink to="/notes">`.
 - `useNotice()`: one sentence for the sign in that follows.
+- `useAdminSearch()`: the query of the address. A page has one segment, so what is open on it is in the query (`/notes?note=<id>`).
+- `<DataList>`: rows as a table on a wide screen and as cards on a narrow one. `useCursorList()` with `<Pager>` reads a list route page by page.
+- `useAction()` runs a change; `<Refusal>` shows what the server refused, with its fix.
+- `listOf()`, `queryOf()` and `AdminApiError` from `@bieberkit/admin-core`.
 - `<AuthShell>`, `<AuthLinks>`, `<CodeInput>`, `<GateShell>`, `<FolderArt>`, `<Icon>`, and the prop types of the slots.
 
 Draw with Ant Design, so that the `theme` of the project changes your screens too. For styles of your own, use a CSS module (`*.module.css`) and the variables of the theme, such as `var(--bk-color-border)`. For data, use `@tanstack/react-query`: the admin has one cache.

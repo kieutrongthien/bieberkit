@@ -26,6 +26,7 @@
 
 Notifications for a user: a title, a text and a read time, with the read-own permission.
 
+- In the admin it gives the inbox at `/inbox` with its count in the header, the preferences, and sending at `/send-notification`, through its export `./admin` (UI-34). React and Ant Design are optional peers, so a server installs it without them.
 - A first-party plugin of the `blank` template (spec section 12). It is a dependency of the project and is never copied into it (PLG-01).
 - Status: in progress (M1.8). The design is in [the specification](../../docs/spec/SPEC.md) and in [docs/modules/plugins.md](../../docs/modules/plugins.md).
 

@@ -33,7 +33,10 @@ import type { Folder, LibraryApi } from './library.ts';
 
 export function useLibraryApi(): LibraryApi & Pick<MediaApi, 'uploadFile'> {
   const client = useAdminClient();
-  return useMemo(() => ({ ...libraryApi(client), uploadFile: mediaApi(client).uploadFile }), [client]);
+  return useMemo(() => {
+    const files = mediaApi(client);
+    return { ...libraryApi(client), uploadFile: (file, options) => files.uploadFile(file, options) };
+  }, [client]);
 }
 
 export const foldersKey = (parentId: string | undefined): readonly string[] => ['media', 'folders', parentId ?? ''];

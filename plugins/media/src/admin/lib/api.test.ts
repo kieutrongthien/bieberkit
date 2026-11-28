@@ -54,7 +54,7 @@ function fake(answer: (call: Call) => Response): { fetch: typeof fetch; calls: C
 const isRoute = (call: Call): boolean =>
   pkg.bieberkit.routes.some((route) => {
     const [method, path] = route.split(' ');
-    return method === call.method && new RegExp(`^${String(path).replaceAll(/:[a-z]+/gi, '[^/]+')}$`).test(call.url);
+    return method === call.method && new RegExp(`^${(path ?? '').replaceAll(/:[a-z]+/gi, '[^/]+')}$`).test(call.url);
   });
 
 const json = (body: unknown, status = 200): Response =>
