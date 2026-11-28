@@ -170,6 +170,12 @@ export function pluginMaker(deps: MakePluginDeps = {}): Command {
         // It adds a dependency, so the lockfile changes on purpose: where CI is set, pnpm would refuse that by itself.
         installed = (await supervise(spawn('pnpm', ['install', '--no-frozen-lockfile'], { cwd: root }))) === 0;
         if (!installed) todo.push('Run pnpm install in the project, and read its message: the one here failed.');
+        else {
+          // The entity of the plugin is in the committed client, which bieberkit check compares (GEN-01).
+          context.log('pnpm exec bieberkit generate');
+          const code = await supervise(spawn('pnpm', ['exec', 'bieberkit', 'generate'], { cwd: root }));
+          if (code !== 0) todo.push('Run pnpm exec bieberkit generate, and read its message: the one here failed.');
+        }
       }
       const next = application
         ? [

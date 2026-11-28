@@ -713,6 +713,8 @@ describe('section 6 steps 8 and 11: install and the first commit', () => {
     const { calls, data } = await create(cwd, ['demo', '--yes', '--author', AUTHOR, '--json']);
     expect(calls.map((call) => `${call.file} ${call.args.join(' ')}`)).toEqual([
       'pnpm install',
+      // The generated client is committed, so it is made before the first commit; without it bieberkit check fails (GEN-01).
+      'pnpm exec bieberkit generate',
       'git init -b main',
       'git add -A',
       `git -c user.name=Ada Lovelace -c user.email=ada@example.com commit -q -m chore: initial commit from create-bieberkit`,
@@ -730,6 +732,19 @@ describe('section 6 steps 8 and 11: install and the first commit', () => {
     expect(existsSync(join(cwd, 'demo/bieberkit.config.ts'))).toBe(true);
     // The progress goes to stderr, and a problem of install is data on stdout and not an error document.
     expect(err).not.toContain('error[');
+  });
+
+  it('GEN-01 a generate that fails is a problem that says how to run it, and nothing is generated without an install', async () => {
+    const cwd = workdir();
+    const failingGenerate: Exec = async (_file, args) => {
+      if (args.includes('generate')) throw new Error('the config cannot be read\nmore');
+    };
+    const { code, data } = await create(cwd, ['demo', '--yes', '--json'], { deps: { exec: failingGenerate } });
+    expect(code).toBe(1);
+    expect(data).toMatchObject({ installed: true, git: 'committed' });
+    expect(data.problems[0]).toContain('bieberkit generate failed: the config cannot be read');
+    const skipped = await create(workdir(), ['demo', '--yes', '--no-install', '--no-git', '--json']);
+    expect(skipped.calls).toEqual([]);
   });
 
   it('6 a git that fails is a problem, and does not remove the files', async () => {

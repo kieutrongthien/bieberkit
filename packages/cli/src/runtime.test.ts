@@ -217,6 +217,14 @@ describe('section 5.2 test', () => {
     expect((await run(root, { spawn: fake({ pnpm: 1 }).spawn }, ['test', '--watch'])).code).toBe(1);
   });
 
+  it('UI-38 the preset runs the tests of the plugins of the project too, and a project with no test yet passes', async () => {
+    const { root } = project();
+    await run(root, { spawn: fake().spawn }, ['test']);
+    const config = readFileSync(join(root, '.bieberkit/vitest.config.ts'), 'utf8');
+    expect(config).toContain("include: ['apps/**/*.test.ts', 'packages/**/*.test.ts', 'plugins/**/*.test.ts'],");
+    expect(config).toContain('passWithNoTests: true,');
+  });
+
   it('TST-03 the preset installs the guard on the network and provides the urls of the test databases', async () => {
     const { root } = project();
     await run(root, { spawn: fake().spawn }, ['test']);

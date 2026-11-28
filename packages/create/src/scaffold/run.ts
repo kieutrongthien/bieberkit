@@ -104,6 +104,18 @@ export async function scaffold(
       problems.push(`pnpm install failed: ${failureOf(error)}\nRun it in the folder of the project.`);
     }
   }
+  // The client of the project is generated and committed: without it a new project fails bieberkit check (GEN-01).
+  if (installed) {
+    try {
+      await step('Generating the client', 'Client generated', (signal) =>
+        exec('pnpm', ['exec', 'bieberkit', 'generate'], planned.target, signal),
+      );
+    } catch (error) {
+      problems.push(
+        `bieberkit generate failed: ${failureOf(error)}\nRun pnpm exec bieberkit generate in the folder of the project.`,
+      );
+    }
+  }
   // An object, so that the step below can record how far git got before it failed.
   const state: { git: Scaffolded['git'] } = { git: 'skipped' };
   if (choices.git) {

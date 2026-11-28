@@ -94,8 +94,10 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   root: resolve(import.meta.dirname, '..'),
   test: {
-    include: ['apps/**/*.test.ts', 'packages/**/*.test.ts'],
+    include: ['apps/**/*.test.ts', 'packages/**/*.test.ts', 'plugins/**/*.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**'],
+    // A new project has no test of its own yet, which is not a failure.
+    passWithNoTests: true,
     setupFiles: ['./.bieberkit/vitest.setup.ts'],
     provide: {
       dialectUrls: {

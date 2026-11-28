@@ -450,7 +450,11 @@ describe('UI-38 make:plugin in a project with an admin', () => {
     };
     expect((await make(NOTES)).code).toBe(0);
     // The install changes the lockfile on purpose, which pnpm refuses by itself where CI is set.
-    expect(calls).toEqual([['pnpm', 'install', '--no-frozen-lockfile', root]]);
+    // The entity of the plugin changes the committed client, so it is generated again, or bieberkit check fails (GEN-01).
+    expect(calls).toEqual([
+      ['pnpm', 'install', '--no-frozen-lockfile', root],
+      ['pnpm', 'exec', 'bieberkit', 'generate', root],
+    ]);
     exit.code = 1;
     const failed = await make('bieberkit-plugin-tags');
     expect(failed.code).toBe(0);
