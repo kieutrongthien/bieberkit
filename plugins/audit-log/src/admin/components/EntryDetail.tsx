@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/audit-log/src/admin/components/EntryDetail.tsx
- * @description One entry: who did what to which record, why, the fields that changed, and all that it holds (UI-32, AUD-02).
+ * @description One entry of the audit log: its sentence, who and when, what it changed and its technical details (UI-32, UI-39).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,54 +22,51 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Refusal, useText } from '@bieberkit/admin-antd';
+import { Refusal, Technical, useLanguage, useText } from '@bieberkit/admin-antd';
+import { formatDateTime } from '@bieberkit/admin-core';
 import { useQuery } from '@tanstack/react-query';
-import { Descriptions, Drawer, Result, Skeleton, Typography } from 'antd';
+import { Drawer, Result, Skeleton } from 'antd';
 import type { JSX } from 'react';
-import { changedFields } from '../lib/log.ts';
 import type { LogEntry } from '../lib/log.ts';
-import { useLogApi, useTime } from '../lib/useLog.ts';
+import { useLogApi } from '../lib/useLog.ts';
+import { useWords } from '../lib/useSentence.ts';
+import { Changes } from './Changes.tsx';
 
 function Facts(props: { readonly entry: LogEntry }): JSX.Element {
   const { entry } = props;
   const t = useText();
-  const time = useTime();
-  const fields = changedFields(entry.data);
-  const rows: readonly (readonly [string, string])[] = [
-    ['audit-log.column.at', time(entry.at)],
-    ['audit-log.column.who', entry.who || t('audit-log.system')],
-    ['audit-log.actorId', entry.actorId],
-    ['audit-log.column.entity', entry.entity],
-    ['audit-log.recordId', entry.recordId],
+  const { locale } = useLanguage();
+  const words = useWords();
+  const facts: readonly (readonly [string, string])[] = [
+    ['audit-log.column.at', formatDateTime(locale, entry.at, Intl.DateTimeFormat().resolvedOptions().timeZone)],
+    ['audit-log.column.who', words.who(entry)],
+    ['audit-log.column.entity', entry.entity === '' ? '' : words.kind(entry.entity)],
     ['audit-log.reason', entry.reason],
+  ];
+  const technical: readonly (readonly [string, string])[] = [
+    ['audit-log.column.action', entry.action],
+    ['audit-log.entityCode', entry.entity],
+    ['audit-log.recordId', entry.recordId],
+    ['audit-log.actorId', entry.actorId],
     ['audit-log.requestId', entry.requestId],
-    ['audit-log.changed', fields.join(', ')],
+    ['audit-log.data', entry.data === null || entry.data === undefined ? '' : JSON.stringify(entry.data)],
   ];
   return (
     <>
-      <Descriptions
-        column={1}
-        size="small"
-        items={rows
+      <dl className="bk-facts">
+        {facts
           .filter(([, value]) => value !== '')
-          .map(([key, value]) => ({
-            key,
-            label: t(key),
-            children: <span style={{ overflowWrap: 'anywhere' }}>{value}</span>,
-          }))}
+          .map(([key, value]) => (
+            <div key={key}>
+              <dt>{t(key)}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+      </dl>
+      <Changes entry={entry} />
+      <Technical
+        items={technical.filter(([, value]) => value !== '').map(([key, value]) => ({ label: t(key), value }))}
       />
-      {entry.data === null || entry.data === undefined ? null : (
-        <>
-          <Typography.Title level={3}>{t('audit-log.data')}</Typography.Title>
-          <pre
-            tabIndex={0}
-            aria-label={t('audit-log.data')}
-            style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 360, overflow: 'auto' }}
-          >
-            {JSON.stringify(entry.data, null, 2)}
-          </pre>
-        </>
-      )}
     </>
   );
 }
@@ -77,16 +74,22 @@ function Facts(props: { readonly entry: LogEntry }): JSX.Element {
 export function EntryDetail(props: { readonly id: string; readonly onClose: () => void }): JSX.Element {
   const t = useText();
   const api = useLogApi();
+  const words = useWords();
   const found = useQuery({
     queryKey: ['audit-log', 'entry', props.id],
     queryFn: async () => (await api.entry(props.id)) ?? null,
   });
   return (
-    <Drawer open size="large" title={found.data?.action ?? t('audit-log.entry')} onClose={props.onClose}>
+    <Drawer open size="large" title={t('audit-log.entry')} onClose={props.onClose}>
       {found.isPending ? <Skeleton active /> : null}
       {found.isError ? <Refusal error={found.error} /> : null}
       {found.data === null ? <Result status="404" title={t('audit-log.missing')} /> : null}
-      {found.data ? <Facts entry={found.data} /> : null}
+      {found.data ? (
+        <>
+          <p className="bk-feed-sentence">{words.sentence(found.data)}</p>
+          <Facts entry={found.data} />
+        </>
+      ) : null}
     </Drawer>
   );
 }

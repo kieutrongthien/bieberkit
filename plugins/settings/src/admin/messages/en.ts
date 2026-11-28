@@ -72,6 +72,9 @@ export const en = {
   'settings.codes.module.settings': 'Settings',
   'settings.codes.permission.settings.read': 'View settings',
   'settings.codes.permission.settings.manage': 'Change settings',
+  'settings.codes.audit.settings.setting.updated': 'changed a setting',
+  'settings.codes.audit.settings.setting.reset': 'reset a setting to its default',
+  'settings.codes.entity.settings.Setting': 'Setting',
 } as const;
 
 export type MessageKey = keyof typeof en;

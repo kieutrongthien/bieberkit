@@ -73,6 +73,13 @@ export const en = {
   'notifications.codes.permission.notifications.read-own': 'View their own notifications',
   'notifications.codes.permission.notifications.update-own': 'Mark their own notifications as read',
   'notifications.codes.permission.notifications.delete-own': 'Delete their own notifications',
+  'notifications.codes.audit.notifications.notification.sent': 'sent a notification',
+  'notifications.codes.audit.notifications.notification.read': 'read a notification',
+  'notifications.codes.audit.notifications.notification.read-all': 'marked all notifications as read',
+  'notifications.codes.audit.notifications.notification.deleted': 'deleted a notification',
+  'notifications.codes.audit.notifications.notification.pruned': 'removed old notifications',
+  'notifications.codes.audit.notifications.preferences.updated': 'changed which notifications reach them',
+  'notifications.codes.entity.notifications.Notification': 'Notification',
 } as const;
 
 export type MessageKey = keyof typeof en;

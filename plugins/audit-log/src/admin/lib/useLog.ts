@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useLanguage } from '@bieberkit/admin-antd';
+import { useAdminClient } from '@bieberkit/admin-antd';
 import { useMemo } from 'react';
 import { logApi } from './log.ts';
 import type { LogApi } from './log.ts';
@@ -30,12 +30,4 @@ import type { LogApi } from './log.ts';
 export function useLogApi(): LogApi {
   const client = useAdminClient();
   return useMemo(() => logApi(client), [client]);
-}
-
-export function useTime(): (value: string) => string {
-  const { locale } = useLanguage();
-  return useMemo(() => {
-    const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
-    return (value) => (value === '' ? '' : format.format(new Date(value)));
-  }, [locale]);
 }

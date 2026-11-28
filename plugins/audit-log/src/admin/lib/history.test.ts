@@ -24,7 +24,8 @@
 
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
-import { historyLine, historyOf, historyQuery, readHistory } from './history.ts';
+import { historyOf, historyQuery, readHistory } from './history.ts';
+import { changedFields } from './log.ts';
 
 interface Call {
   url: string;
@@ -57,7 +58,7 @@ describe('UI-03 the history of a row', () => {
     expect(historyQuery('crm.Account', 'a 1')).toBe('?entity=crm.Account&recordId=a%201&pageSize=20');
   });
 
-  it('UI-03 reads the entries of the answer, with the name of the actor, and the fields that changed', () => {
+  it('UI-03 reads the entries of the answer, with the name of the actor, and leaves out what is no entry', () => {
     const entries = historyOf({
       data: [
         {
@@ -72,10 +73,10 @@ describe('UI-03 the history of a row', () => {
         { nothing: true },
       ],
     });
-    expect(entries.map((entry) => [entry.id, entry.who, historyLine(entry)])).toEqual([
-      ['e1', 'Ann', 'update (name, note)'],
-      ['e2', 'b@x.co', 'create'],
-      ['e3', '-', 'delete'],
+    expect(entries.map((entry) => [entry.id, entry.who, changedFields(entry.data)])).toEqual([
+      ['e1', 'Ann', ['name', 'note']],
+      ['e2', 'b@x.co', []],
+      ['e3', '', []],
     ]);
     expect(historyOf(undefined)).toEqual([]);
     expect(historyOf({ data: 'x' })).toEqual([]);
@@ -99,6 +100,6 @@ describe('UI-03 the call of the history', () => {
     );
     const entries = await readHistory(createAdminClient({ fetch: fetcher }), 'settings.Setting', '1');
     expect(calls[0]?.url).toBe('/api/v1/audit-log/entries?entity=settings.Setting&recordId=1&pageSize=20');
-    expect(entries.map((entry) => [entry.who, entry.fields])).toEqual([['Ann', ['value']]]);
+    expect(entries.map((entry) => [entry.who, changedFields(entry.data)])).toEqual([['Ann', ['value']]]);
   });
 });

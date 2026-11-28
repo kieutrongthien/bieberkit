@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { queryOf } from '@bieberkit/admin-core';
+import { listOf, queryOf } from '@bieberkit/admin-core';
 import type { AdminClient } from '@bieberkit/admin-core';
 
 const BASE = '/api/v1/audit-log';
@@ -33,7 +33,7 @@ export interface LogEntry {
   readonly id: string;
   readonly at: string;
   readonly action: string;
-  /** The name, the email or the id of who did it; empty for the system. */
+  /** The name or the email of who did it; empty when neither is known, and for the system. */
   readonly who: string;
   readonly actorId: string;
   readonly entity: string;
@@ -73,7 +73,7 @@ export function readEntry(row: Record<string, unknown>): LogEntry | undefined {
     id: row['id'],
     at: text(row['at']),
     action: text(row['action']),
-    who: text(actor['name']) || text(actor['email']) || text(row['actorId']),
+    who: text(actor['name']) || text(actor['email']),
     actorId: text(row['actorId']),
     entity: text(row['entity']),
     recordId: text(row['recordId']),
@@ -118,8 +118,16 @@ export function filterQuery(filters: Filters): Record<string, string> {
 export const exportAddress = (format: 'csv' | 'ndjson', query: Readonly<Record<string, string>>): string =>
   `${BASE}/export${queryOf({ format, ...query })}`;
 
+export interface PersonRef {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+}
+
 export interface LogApi {
   entry(id: string): Promise<LogEntry | undefined>;
+  /** People by name or email, by the route of the `users` plugin, for who may read them. */
+  findPeople(q: string): Promise<readonly PersonRef[]>;
   actions(): Promise<readonly string[]>;
   place(hold: HoldInput): Promise<void>;
   release(id: string): Promise<void>;
@@ -130,6 +138,13 @@ export function logApi(client: Pick<AdminClient, 'request'>): LogApi {
     async entry(id) {
       const body = await client.request('GET', `${ENTRIES}/${encodeURIComponent(id)}`);
       return isRecord(body) && isRecord(body['data']) ? readEntry(body['data']) : undefined;
+    },
+    async findPeople(q) {
+      return listOf(await client.request('GET', `/api/v1/users/users${queryOf({ q, pageSize: 10 })}`), (row) =>
+        typeof row['id'] === 'string'
+          ? { id: row['id'], name: text(row['name']), email: text(row['email']) }
+          : undefined,
+      ).rows;
     },
     async actions() {
       const body = await client.request('GET', `${BASE}/actions`);

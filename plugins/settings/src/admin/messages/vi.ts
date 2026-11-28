@@ -74,4 +74,7 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'settings.codes.module.settings': 'Cài đặt',
   'settings.codes.permission.settings.read': 'Xem cài đặt',
   'settings.codes.permission.settings.manage': 'Thay đổi cài đặt',
+  'settings.codes.audit.settings.setting.updated': 'đã đổi một cài đặt',
+  'settings.codes.audit.settings.setting.reset': 'đã đặt một cài đặt về mặc định',
+  'settings.codes.entity.settings.Setting': 'Cài đặt',
 };

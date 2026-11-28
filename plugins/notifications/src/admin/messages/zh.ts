@@ -74,4 +74,11 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'notifications.codes.permission.notifications.read-own': '查看自己的通知',
   'notifications.codes.permission.notifications.update-own': '将自己的通知标为已读',
   'notifications.codes.permission.notifications.delete-own': '删除自己的通知',
+  'notifications.codes.audit.notifications.notification.sent': '发送了通知',
+  'notifications.codes.audit.notifications.notification.read': '阅读了通知',
+  'notifications.codes.audit.notifications.notification.read-all': '将所有通知标为已读',
+  'notifications.codes.audit.notifications.notification.deleted': '删除了通知',
+  'notifications.codes.audit.notifications.notification.pruned': '清除了旧通知',
+  'notifications.codes.audit.notifications.preferences.updated': '更改了接收通知的方式',
+  'notifications.codes.entity.notifications.Notification': '通知',
 };

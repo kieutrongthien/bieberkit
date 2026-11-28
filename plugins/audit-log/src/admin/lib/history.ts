@@ -23,6 +23,8 @@
  */
 
 import type { AdminClient } from '@bieberkit/admin-core';
+import { readEntry } from './log.ts';
+import type { LogEntry } from './log.ts';
 
 /** The path of the audit log for one row, newest first. */
 export const HISTORY_PATH = '/api/v1/audit-log/entries';
@@ -30,50 +32,23 @@ export const HISTORY_PATH = '/api/v1/audit-log/entries';
 export const historyQuery = (entity: string, id: string, pageSize = 20): string =>
   `?entity=${encodeURIComponent(entity)}&recordId=${encodeURIComponent(id)}&pageSize=${String(pageSize)}`;
 
-/** One entry of the history of a row, as the screen shows it. */
-export interface HistoryEntry {
-  readonly id: string;
-  readonly at: string;
-  readonly action: string;
-  readonly who: string;
-  /** The fields that the entry says changed, when it says. */
-  readonly fields: readonly string[];
-}
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The entries of an answer of the audit log. What is not an entry is left out, and a missing actor is `-`. */
-export function historyOf(body: unknown): HistoryEntry[] {
+/** The entries of an answer of the audit log. What is not an entry is left out. */
+export function historyOf(body: unknown): LogEntry[] {
   const data = isRecord(body) && Array.isArray(body['data']) ? body['data'] : [];
-  return data.filter(isRecord).flatMap((entry) => {
-    const { id, at, action } = entry;
-    if (typeof id !== 'string' || typeof at !== 'string' || typeof action !== 'string') return [];
-    const actor = isRecord(entry['actor']) ? entry['actor'] : undefined;
-    const name =
-      typeof actor?.['name'] === 'string' ? actor['name'] : typeof actor?.['email'] === 'string' ? actor['email'] : '-';
-    const detail = isRecord(entry['data']) ? entry['data']['fields'] : undefined;
-    return [
-      {
-        id,
-        at,
-        action,
-        who: name,
-        fields: Array.isArray(detail) ? detail.filter((item): item is string => typeof item === 'string') : [],
-      },
-    ];
+  return data.filter(isRecord).flatMap((row) => {
+    const entry = typeof row['at'] === 'string' && typeof row['action'] === 'string' ? readEntry(row) : undefined;
+    return entry === undefined ? [] : [entry];
   });
 }
-
-/** A short line for an entry: what was done, and the fields that changed. */
-export const historyLine = (entry: HistoryEntry): string =>
-  `${entry.action.split('.').at(-1) ?? entry.action}${entry.fields.length === 0 ? '' : ` (${entry.fields.join(', ')})`}`;
 
 /** What the audit log says about one row, newest first. A person without the permission of the audit log gets the error of the API. */
 export async function readHistory(
   client: Pick<AdminClient, 'request'>,
   entity: string,
   id: string,
-): Promise<readonly HistoryEntry[]> {
+): Promise<readonly LogEntry[]> {
   return historyOf(await client.request('GET', `${HISTORY_PATH}${historyQuery(entity, id)}`));
 }

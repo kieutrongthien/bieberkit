@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/audit-log/src/admin/tabs/Holds.tsx
- * @description The holds: what is kept from being deleted, and placing and releasing one (UI-32, AUD-05).
+ * @description The holds that keep entries of the audit log from being removed: what each keeps, in words, and placing and releasing one (UI-32, AUD-05).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,19 +22,36 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DataList, Pager, Refusal, useAction, useCan, useCursorList, useText } from '@bieberkit/admin-antd';
-import { Button, Drawer, Flex, Form, Input, Popconfirm, Segmented, Tag } from 'antd';
+import {
+  DataList,
+  EmptyState,
+  Pager,
+  Refusal,
+  StatusBadge,
+  useAction,
+  useCan,
+  useConfirm,
+  useCursorList,
+  useText,
+  When,
+} from '@bieberkit/admin-antd';
+import { Button, Drawer, Flex, Form, Input, Segmented, Select } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
+import { PersonFilter } from '../components/PersonFilter.tsx';
 import { HOLDS, readHold } from '../lib/log.ts';
 import type { Hold, HoldInput } from '../lib/log.ts';
-import { useLogApi, useTime } from '../lib/useLog.ts';
+import { useKinds } from '../lib/useKinds.ts';
+import { useLogApi } from '../lib/useLog.ts';
+import { useWords } from '../lib/useSentence.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function NewHold(props: { readonly onClose: () => void; readonly placed: () => void }): JSX.Element {
   const t = useText();
   const api = useLogApi();
+  const kinds = useKinds();
+  const readsPeople = useCan('users.read');
   const { run, busy, failure } = useAction();
   const place = async (values: HoldInput): Promise<void> => {
     if (!(await run(() => api.place(values), t('audit-log.hold.placed')))) return;
@@ -47,14 +64,20 @@ function NewHold(props: { readonly onClose: () => void; readonly placed: () => v
       {failure === undefined ? null : <Refusal error={failure} />}
       <Form<HoldInput> name="bk-hold" layout="vertical" requiredMark={false} onFinish={(values) => void place(values)}>
         <Form.Item label={t('audit-log.column.entity')} name="entity" extra={t('audit-log.hold.help')}>
-          <Input />
+          <Select allowClear showSearch={{ optionFilterProp: 'label' }} options={[...kinds]} />
         </Form.Item>
         <Form.Item label={t('audit-log.recordId')} name="recordId" rules={[id]}>
           <Input />
         </Form.Item>
-        <Form.Item label={t('audit-log.actorId')} name="actorId" rules={[id]}>
-          <Input />
-        </Form.Item>
+        {readsPeople ? (
+          <Form.Item label={t('audit-log.hold.person')} name="actorId">
+            <PersonFilter label={t('audit-log.hold.person')} />
+          </Form.Item>
+        ) : (
+          <Form.Item label={t('audit-log.actorId')} name="actorId" rules={[id]}>
+            <Input />
+          </Form.Item>
+        )}
         <Form.Item
           label={t('audit-log.reason')}
           name="reason"
@@ -73,15 +96,37 @@ function NewHold(props: { readonly onClose: () => void; readonly placed: () => v
 export function Holds(): JSX.Element {
   const t = useText();
   const api = useLogApi();
-  const time = useTime();
+  const words = useWords();
   const holds = useCan('audit-log.hold');
+  const confirm = useConfirm();
   const { run, busy, failure } = useAction();
   const [status, setStatus] = useState('active');
   const [placing, setPlacing] = useState(false);
   const list = useCursorList<Hold>({ path: HOLDS, query: { pageSize: 20, status }, read: readHold });
-  const release = async (id: string): Promise<void> => {
-    if (await run(() => api.release(id), t('audit-log.hold.releasedNote'))) list.refresh();
+  const release = async (hold: Hold): Promise<void> => {
+    const asked = {
+      title: t('audit-log.hold.releaseAsk', { name: hold.reason }),
+      text: t('audit-log.hold.releaseText'),
+      confirm: t('audit-log.hold.release'),
+      danger: true,
+    };
+    if (!(await confirm(asked))) return;
+    if (await run(() => api.release(hold.id), t('audit-log.hold.releasedNote'))) list.refresh();
   };
+  /** What a hold keeps, in words. The ids that narrow it are for the developer, in the tooltip (UI-39). */
+  const keeps = (hold: Hold): string =>
+    [
+      hold.entity === '' ? '' : t('audit-log.hold.kind', { kind: words.kind(hold.entity) }),
+      hold.recordId === '' ? '' : t('audit-log.hold.oneRecord'),
+      hold.actorId === '' ? '' : t('audit-log.hold.onePerson'),
+    ]
+      .filter((part) => part !== '')
+      .join(', ');
+  const place = holds ? (
+    <Button type="primary" onClick={() => setPlacing(true)}>
+      {t('audit-log.hold.place')}
+    </Button>
+  ) : undefined;
   return (
     <>
       <Flex gap="small" wrap justify="space-between" style={{ marginBottom: 12 }}>
@@ -91,51 +136,51 @@ export function Holds(): JSX.Element {
           onChange={setStatus}
           options={['active', 'released', 'all'].map((value) => ({ value, label: t(`audit-log.hold.${value}`) }))}
         />
-        {holds ? (
-          <Button type="primary" onClick={() => setPlacing(true)}>
-            {t('audit-log.hold.place')}
-          </Button>
-        ) : null}
+        {place}
       </Flex>
       {failure === undefined ? null : <Refusal error={failure} />}
-      {list.error === undefined ? null : <Refusal error={list.error} title={t('audit-log.loadError')} />}
       <DataList<Hold>
         label={t('audit-log.tab.holds')}
         rows={list.rows}
         rowKey={(hold) => hold.id}
         loading={list.loading}
-        empty={t('audit-log.hold.none')}
+        error={list.error}
+        onRetry={list.refresh}
+        empty={<EmptyState title={t('audit-log.hold.none')} text={t('audit-log.hold.noneText')} />}
         columns={[
           { key: 'reason', title: t('audit-log.reason'), render: (hold) => hold.reason },
           {
             key: 'what',
             title: t('audit-log.hold.what'),
             render: (hold) => (
-              <span style={{ overflowWrap: 'anywhere' }}>
-                {[hold.entity, hold.recordId, hold.actorId].filter((part) => part !== '').join(' · ')}
+              <span title={[hold.entity, hold.recordId, hold.actorId].filter((part) => part !== '').join(' ')}>
+                {keeps(hold)}
               </span>
             ),
           },
-          { key: 'since', title: t('audit-log.hold.since'), render: (hold) => time(hold.createdAt) },
+          { key: 'since', title: t('audit-log.hold.since'), render: (hold) => <When at={hold.createdAt} /> },
           {
             key: 'state',
             title: t('audit-log.hold.state'),
-            render: (hold) => <Tag>{t(hold.released ? 'audit-log.hold.released' : 'audit-log.hold.active')}</Tag>,
+            render: (hold) => (
+              <StatusBadge tone={hold.released ? 'neutral' : 'info'}>
+                {t(hold.released ? 'audit-log.hold.released' : 'audit-log.hold.active')}
+              </StatusBadge>
+            ),
           },
         ]}
         {...(holds
           ? {
               actions: (hold: Hold) =>
                 hold.released ? null : (
-                  <Popconfirm title={t('audit-log.hold.releaseAsk')} onConfirm={() => void release(hold.id)}>
-                    <Button
-                      size="small"
-                      disabled={busy}
-                      aria-label={t('audit-log.hold.release.named', { name: hold.reason })}
-                    >
-                      {t('audit-log.hold.release')}
-                    </Button>
-                  </Popconfirm>
+                  <Button
+                    size="small"
+                    disabled={busy}
+                    aria-label={t('audit-log.hold.release.named', { name: hold.reason })}
+                    onClick={() => void release(hold)}
+                  >
+                    {t('audit-log.hold.release')}
+                  </Button>
                 ),
             }
           : {})}

@@ -444,8 +444,8 @@ test('UI-11 a row has its child tables as tabs, a new child starts pointing at t
   await expect(page.getByRole('link', { name: 'CHILD-3' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'History' }).click();
-  await expect(page.getByText('create', { exact: true })).toBeVisible();
-  await expect(page.getByText('Administrator')).toBeVisible();
+  // The history is sentences: who did what to which kind of record (UI-39).
+  await expect(page.getByText('Administrator added Account', { exact: true })).toBeVisible();
 });
 
 test('UI-11 the fields that the server fills are shown beside the form, and a move can be taken from the row', async () => {

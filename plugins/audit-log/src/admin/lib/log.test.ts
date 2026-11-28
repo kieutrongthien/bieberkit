@@ -61,11 +61,12 @@ function api(answer: (path: string) => Response = () => json({ data: {} })) {
 }
 
 describe('UI-32 an entry of the log', () => {
-  it('AUD-02 names the actor by name, else by email, else by id, else as nobody', () => {
+  it('AUD-02 UI-39 names the actor by name, else by email, and never by their id', () => {
     const entry = { id: 'e1', at: '2026-01-01T00:00:00.000Z', action: 'users.user.created', actorId: 'u1' };
     expect(readEntry({ ...entry, actor: { id: 'u1', name: 'Ada', email: 'a@x.co' } })?.who).toBe('Ada');
     expect(readEntry({ ...entry, actor: { id: 'u1', name: '', email: 'a@x.co' } })?.who).toBe('a@x.co');
-    expect(readEntry({ ...entry, actor: null })?.who).toBe('u1');
+    expect(readEntry({ ...entry, actor: null })?.who).toBe('');
+    expect(readEntry({ ...entry, actor: null })?.actorId).toBe('u1');
     expect(readEntry({ ...entry, actor: null, actorId: null })?.who).toBe('');
     expect(readEntry({ action: 'x' })).toBeUndefined();
   });

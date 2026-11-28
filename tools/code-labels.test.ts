@@ -22,6 +22,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { securitySettings } from '../packages/auth/src/index.ts';
 import { createTestApp } from '../packages/testing/src/index.ts';
@@ -114,5 +116,90 @@ describe('UI-05 the settings that the framework and the base plugins declare', (
         .map((word) => `${setting.key}: ${word}`),
     );
     expect(words).toEqual([]);
+  });
+});
+
+const ROOT = join(import.meta.dirname, '..');
+
+/** The sources that write to the audit log: the framework and the base plugins, without their tests and their screens. */
+function sources(): string[] {
+  const folders = [
+    ...['auth', 'data', 'http', 'transfer'].map((name) => `packages/${name}/src`),
+    ...PLUGINS.map((name) => `plugins/${name}/src`),
+  ];
+  return folders.flatMap((folder) =>
+    readdirSync(join(ROOT, folder), { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))
+      .filter((file) => !file.startsWith('admin/') && !file.startsWith('testing/'))
+      .map((file) => readFileSync(join(ROOT, folder, file), 'utf8')),
+  );
+}
+
+/** How the code names an action that it records. A new way of writing one is added here, with its action in `KNOWN`. */
+const WAYS: readonly RegExp[] = [
+  /\baction: '([a-z-]+(?:\.[a-z-]+)+)'/g,
+  /\baudit\(em, (?:[\w.]+, )?'([a-z-]+(?:\.[a-z-]+)+)'/g,
+  /\bchanged\(em, '([a-z-]+(?:\.[a-z-]+)+)'/g,
+  /\bremoveWithObject\([^;]*?'([a-z-]+(?:\.[a-z-]+)+)'\)/g,
+  // The tables of the sign in routes: the path of a call and the action that it leaves.
+  /'\/[a-z0-9/-]+': '(auth\.[a-z-]+\.[a-z-]+)'/g,
+  /\baction: '(transfer\.[a-z]+)'/g,
+];
+
+/** The actions that are not written as one text: both ends of an impersonation. */
+const BUILT = ['auth.impersonation.start', 'auth.impersonation.end'];
+
+/** A sample of each way, so that this test notices when it stops seeing one. */
+const KNOWN = [
+  'users.user.created',
+  'auth.role.assigned',
+  'auth.session.created',
+  'auth.signin.failed',
+  'media.file.expired',
+  'media.folder.renamed',
+  'notifications.notification.sent',
+  'settings.setting.updated',
+  'audit-log.hold.placed',
+  'audit.pruned',
+  'transfer.import',
+  'authz.denied',
+];
+
+/** The kinds of record that these actions are about. */
+const RECORDS = [
+  'authUser',
+  'auth.User',
+  'authRole',
+  'authApiKey',
+  'settings.Setting',
+  'media.Media',
+  'media.Folder',
+  'notifications.Notification',
+  'bieberkit.AuditHold',
+];
+
+function recorded(): string[] {
+  const found = new Set(BUILT);
+  for (const text of sources())
+    for (const way of WAYS) for (const match of text.matchAll(way)) found.add(match[1] ?? '');
+  return [...found].toSorted((a, b) => a.localeCompare(b));
+}
+
+describe('UI-39 the names of what the audit log holds', () => {
+  const actions = recorded();
+
+  it('UI-39 finds the actions that it guards', () => {
+    expect(actions).toEqual(expect.arrayContaining(KNOWN));
+  });
+
+  it.each(LANGUAGES)('UI-39 every recorded action and kind of record has a name in %s', async (language) => {
+    const texts = await textsOf(language);
+    const written = new Set(
+      Object.entries(texts)
+        .filter(([, text]) => text !== '')
+        .map(([key]) => key.replace(/^[^.]+\.codes\./, '')),
+    );
+    const wanted = [...actions.map((action) => `audit.${action}`), ...RECORDS.map((entity) => `entity.${entity}`)];
+    expect(wanted.filter((key) => !written.has(key))).toEqual([]);
   });
 });

@@ -741,31 +741,45 @@ test.describe('UI-31 the media screen', () => {
 });
 
 test.describe('UI-32 the audit log screen', () => {
+  // Several screens, each checked at both widths and both palettes.
+  test.describe.configure({ timeout: 60_000 });
   const reason = `Screens hold ${randomUUID().slice(0, 8)}`;
 
-  test('UI-32 AUD-02 to AUD-04 entries are filtered, opened with their data, and exported', async () => {
+  test('UI-32 AUD-02 to AUD-04 entries read as sentences, are filtered, opened and exported', async () => {
     const page = admin;
-    // An entry of its own: a setting that is saved and reset.
+    // Entries of its own: a setting that is saved and reset.
     await callApi(page, 'PUT', '/api/v1/settings/settings/settings.site.name', { value: 'Audited' });
     await callApi(page, 'DELETE', '/api/v1/settings/settings/settings.site.name', {});
     await page.goto('/admin/');
     await menu(page).getByRole('menuitem', { name: 'Audit log' }).click();
     await expect(page).toHaveURL(/\/admin\/audit-log$/);
-    await page.getByLabel('Entity').fill('settings.Setting');
-    await page.getByRole('button', { name: 'Filter', exact: true }).click();
-    await expect(page.getByRole('cell', { name: /^settings\./ }).first()).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', /entity=settings\.Setting/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Today' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Administrator reset a setting to its default' }).first(),
+    ).toBeVisible();
+
+    await pick(page, 'Kind of record', 'Setting');
+    await pick(page, 'Kind of action', 'Changed a setting');
+    const changed = page.getByRole('button', { name: 'Administrator changed a setting' });
+    await expect(page.getByRole('button', { name: 'Administrator reset a setting to its default' })).toHaveCount(0);
+    await expect(changed.first()).toBeVisible();
+    await expectNoCodes(page, ['settings.setting.updated', 'settings.Setting', 'settings.site.name']);
     await checkScreen(page, 'audit-log-entries');
+
     const saved = page.waitForEvent('download');
-    await page.getByRole('link', { name: 'Export CSV' }).click();
-    expect((await saved).suggestedFilename()).toMatch(/\.csv$/);
-    await page
-      .getByRole('cell', { name: /^settings\./ })
-      .first()
-      .getByRole('button')
-      .click();
-    await expect(page.getByRole('dialog').getByText('Administrator')).toBeVisible();
-    await expect(page.getByRole('dialog').getByText('Recorded data').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Export' }).click();
+    await page.getByRole('menuitem', { name: 'CSV, for a spreadsheet' }).click();
+    const file = await saved;
+    expect(file.suggestedFilename()).toMatch(/\.csv$/);
+    // The export has the filters of the list.
+    expect(file.url()).toContain('entity=settings.Setting');
+
+    await changed.first().click();
+    const detail = page.getByRole('dialog', { name: 'Entry' });
+    await expect(detail.getByText('Administrator changed a setting')).toBeVisible();
+    await expect(detail.getByRole('columnheader', { name: 'Before' })).toBeVisible();
+    await expect(detail.getByRole('cell', { name: 'Audited' })).toBeVisible();
     await checkScreen(page, 'audit-log-entry');
   });
 
@@ -775,13 +789,14 @@ test.describe('UI-32 the audit log screen', () => {
     await page.getByRole('tab', { name: 'Holds' }).click();
     await page.getByRole('button', { name: 'Place a hold' }).click();
     const drawer = page.getByRole('dialog');
-    await drawer.getByLabel('Entity').fill('users.User');
+    await pick(page, 'Kind of record', 'Role');
     await drawer.getByLabel('Reason').fill(reason);
     await drawer.getByRole('button', { name: 'Place a hold' }).click();
     await expect(page.getByRole('cell', { name: reason, exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Entries about: Role' }).first()).toBeVisible();
     await checkScreen(page, 'audit-log-holds');
     await page.getByRole('button', { name: `Release: ${reason}` }).click();
-    await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Release' }).click();
     await expect(page.getByRole('cell', { name: reason, exact: true })).toHaveCount(0);
   });
 });

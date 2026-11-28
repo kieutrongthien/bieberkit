@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/audit-log/src/admin/tabs/History.tsx
- * @description The tab of the history of a record: what the audit log says about the row, newest first (UI-03, UI-35, slot 5).
+ * @description The history of one record on its page: what was done to it, as sentences, newest first (UI-03, UI-39).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,20 +22,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useLanguage, useText } from '@bieberkit/admin-antd';
+import { EmptyState, useAdminClient, useCodeLabel, useText } from '@bieberkit/admin-antd';
 import type { RecordTabProps } from '@bieberkit/admin-antd';
-import { formatDateTime } from '@bieberkit/admin-core';
 import { useQuery } from '@tanstack/react-query';
-import { Empty, Result, Skeleton, Timeline } from 'antd';
+import { Result, Skeleton } from 'antd';
 import type { JSX } from 'react';
-import { historyLine, readHistory } from '../lib/history.ts';
+import { EntryList } from '../components/EntryList.tsx';
+import { readHistory } from '../lib/history.ts';
+import { changedFields } from '../lib/log.ts';
 
 /** A person who may not read the audit log is told so and nothing else. */
 export function History(props: RecordTabProps): JSX.Element {
   const { entity, id } = props;
   const client = useAdminClient();
   const t = useText();
-  const { locale } = useLanguage();
+  const label = useCodeLabel();
   const history = useQuery({
     queryKey: ['audit-log', entity.name, id],
     queryFn: () => readHistory(client, entity.name, id),
@@ -46,19 +47,16 @@ export function History(props: RecordTabProps): JSX.Element {
   if (history.isPending) return <Skeleton active />;
   if (history.isError)
     return <Result status="warning" title={t('audit-log.denied')} subTitle={history.error.message} />;
-  if (history.data.length === 0) return <Empty description={t('audit-log.none')} />;
+  if (history.data.length === 0) return <EmptyState title={t('audit-log.none')} />;
   return (
-    <Timeline
-      items={history.data.map((entry) => ({
-        key: entry.id,
-        content: (
-          <>
-            <strong>{historyLine(entry)}</strong>
-            <br />
-            <span>{`${entry.who} · ${formatDateTime(locale, entry.at)}`}</span>
-          </>
-        ),
-      }))}
+    <EntryList
+      entries={history.data}
+      note={(entry) => {
+        const fields = changedFields(entry.data);
+        return fields.length === 0
+          ? ''
+          : t('audit-log.history.fields', { fields: fields.map((field) => label('value', field)).join(', ') });
+      }}
     />
   );
 }

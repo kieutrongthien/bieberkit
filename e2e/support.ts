@@ -113,7 +113,8 @@ export function mailedLink(email: string, port = 4310): string {
 
 /**
  * Waits for the animations that end. Ant Design fades its colors when the palette or a panel changes, whatever the person asked about
- * motion, and axe would read a color half way. An animation that never ends, such as a spinner, is not waited for.
+ * motion, and axe would read a color half way. An animation that never ends, such as a spinner, is not waited for, and neither
+ * is one inside a part that is closed: the browser does not draw it, and never says that it finished.
  */
 export const settle = (page: Page): Promise<unknown> =>
   page.evaluate(async () => {
@@ -123,6 +124,11 @@ export const settle = (page: Page): Promise<unknown> =>
       document
         .getAnimations()
         .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .filter((animation) => {
+          const { effect } = animation;
+          const target = effect instanceof KeyframeEffect ? effect.target : null;
+          return target?.closest('details:not([open]) > :not(summary)') == null;
+        })
         .map((animation) => animation.finished.catch(() => undefined)),
     );
   });

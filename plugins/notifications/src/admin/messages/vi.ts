@@ -74,4 +74,11 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'notifications.codes.permission.notifications.read-own': 'Xem thông báo của chính mình',
   'notifications.codes.permission.notifications.update-own': 'Đánh dấu đã đọc thông báo của mình',
   'notifications.codes.permission.notifications.delete-own': 'Xóa thông báo của chính mình',
+  'notifications.codes.audit.notifications.notification.sent': 'đã gửi một thông báo',
+  'notifications.codes.audit.notifications.notification.read': 'đã đọc một thông báo',
+  'notifications.codes.audit.notifications.notification.read-all': 'đã đánh dấu mọi thông báo là đã đọc',
+  'notifications.codes.audit.notifications.notification.deleted': 'đã xoá một thông báo',
+  'notifications.codes.audit.notifications.notification.pruned': 'đã xoá các thông báo cũ',
+  'notifications.codes.audit.notifications.preferences.updated': 'đã đổi cách nhận thông báo',
+  'notifications.codes.entity.notifications.Notification': 'Thông báo',
 };

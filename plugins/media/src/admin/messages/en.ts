@@ -91,6 +91,19 @@ export const en = {
   'media.codes.permission.media.read': 'View and download files',
   'media.codes.permission.media.upload': 'Upload files',
   'media.codes.permission.media.manage': 'Organize and delete files',
+  'media.codes.audit.media.file.created': 'added a file',
+  'media.codes.audit.media.file.confirmed': 'finished uploading a file',
+  'media.codes.audit.media.file.rejected': 'had an upload refused',
+  'media.codes.audit.media.file.downloaded': 'downloaded a file',
+  'media.codes.audit.media.file.updated': 'changed a file',
+  'media.codes.audit.media.file.deleted': 'deleted a file',
+  'media.codes.audit.media.file.expired': 'removed an upload that was never finished',
+  'media.codes.audit.media.file.resized': 'made smaller sizes of a picture',
+  'media.codes.audit.media.folder.created': 'added a folder',
+  'media.codes.audit.media.folder.renamed': 'renamed a folder',
+  'media.codes.audit.media.folder.deleted': 'deleted a folder',
+  'media.codes.entity.media.Media': 'File',
+  'media.codes.entity.media.Folder': 'Folder',
 } as const;
 
 export type MessageKey = keyof typeof en;

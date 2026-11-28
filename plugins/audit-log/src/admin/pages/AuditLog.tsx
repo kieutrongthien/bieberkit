@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/audit-log/src/admin/pages/AuditLog.tsx
- * @description The audit log at `/audit-log`: its entries, and the holds that keep some of them (UI-32, UI-35 slot 2).
+ * @description The audit log: what was done, as sentences, and the holds that keep entries (UI-32).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminNavigate, useAdminSearch, useText } from '@bieberkit/admin-antd';
+import { PageHeader, useAdminNavigate, useAdminSearch, useText } from '@bieberkit/admin-antd';
 import { Tabs } from 'antd';
 import type { JSX } from 'react';
 import { Entries } from '../tabs/Entries.tsx';
@@ -33,16 +33,19 @@ export default function AuditLog(): JSX.Element {
   const navigate = useAdminNavigate();
   const { tab } = useAdminSearch();
   return (
-    <Tabs
-      type="card"
-      className="bk-tabs bk-tabs-wrap"
-      destroyOnHidden
-      activeKey={tab === 'holds' ? 'holds' : 'entries'}
-      onChange={(next) => navigate('/audit-log', { search: { tab: next }, replace: true })}
-      items={[
-        { key: 'entries', label: t('audit-log.tab.entries'), children: <Entries /> },
-        { key: 'holds', label: t('audit-log.tab.holds'), children: <Holds /> },
-      ]}
-    />
+    <>
+      <PageHeader title={t('audit-log.nav')} description={t('audit-log.description')} />
+      <Tabs
+        type="card"
+        className="bk-tabs bk-tabs-wrap"
+        destroyOnHidden
+        activeKey={tab === 'holds' ? 'holds' : 'entries'}
+        onChange={(next) => navigate('/audit-log', { search: { tab: next }, replace: true })}
+        items={[
+          { key: 'entries', label: t('audit-log.tab.entries'), children: <Entries /> },
+          { key: 'holds', label: t('audit-log.tab.holds'), children: <Holds /> },
+        ]}
+      />
+    </>
   );
 }

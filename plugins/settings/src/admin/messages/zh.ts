@@ -74,4 +74,7 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'settings.codes.module.settings': '设置',
   'settings.codes.permission.settings.read': '查看设置',
   'settings.codes.permission.settings.manage': '修改设置',
+  'settings.codes.audit.settings.setting.updated': '修改了一项设置',
+  'settings.codes.audit.settings.setting.reset': '将一项设置恢复为默认值',
+  'settings.codes.entity.settings.Setting': '设置',
 };

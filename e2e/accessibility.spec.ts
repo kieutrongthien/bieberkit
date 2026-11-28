@@ -122,7 +122,8 @@ test('UI-07 a detail with its tabs, its child table and its history has no viola
   await page.getByRole('tab', { name: 'Ticket' }).click();
   expect(await violations(page)).toEqual([]);
   await page.getByRole('tab', { name: 'History' }).click();
-  await expect(page.getByText('create', { exact: true })).toBeVisible();
+  // The history is sentences: who did what to which kind of record (UI-39).
+  await expect(page.getByText('Administrator added Account', { exact: true })).toBeVisible();
   expect(await violations(page)).toEqual([]);
 
   await page.goto('/admin/crm/tickets');
