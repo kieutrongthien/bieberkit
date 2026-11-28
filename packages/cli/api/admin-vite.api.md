@@ -31,6 +31,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 import { AdminProblem } from "@bieberkit/admin-core";
 import { Plugin } from "vite";
 export declare const SINGLE_COPY: readonly string[];
+export declare function prePackedOf(adminDir: string, root: string): Promise<readonly string[]>;
 export interface AdminPartRef {
   readonly name: string;
   readonly specifier: string;

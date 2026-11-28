@@ -707,6 +707,10 @@ const failingGit: Exec = async (file) => {
   if (file === 'git') throw new Error('git is not installed');
 };
 
+const failingGenerate: Exec = async (_file, args) => {
+  if (args.includes('generate')) throw new Error('the config cannot be read\nmore');
+};
+
 describe('section 6 steps 8 and 11: install and the first commit', () => {
   it('6 installs in the project, then makes the first commit signed by the author of the project, in this order', async () => {
     const cwd = workdir();
@@ -736,9 +740,6 @@ describe('section 6 steps 8 and 11: install and the first commit', () => {
 
   it('GEN-01 a generate that fails is a problem that says how to run it, and nothing is generated without an install', async () => {
     const cwd = workdir();
-    const failingGenerate: Exec = async (_file, args) => {
-      if (args.includes('generate')) throw new Error('the config cannot be read\nmore');
-    };
     const { code, data } = await create(cwd, ['demo', '--yes', '--json'], { deps: { exec: failingGenerate } });
     expect(code).toBe(1);
     expect(data).toMatchObject({ installed: true, git: 'committed' });

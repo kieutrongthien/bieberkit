@@ -22,9 +22,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { composeAdmin, messageProblems } from '@bieberkit/admin-core';
 import type { AdminPart, AdminProblem } from '@bieberkit/admin-core';
@@ -46,6 +46,41 @@ export const SINGLE_COPY: readonly string[] = [
   '@tanstack/react-query',
   '@tanstack/react-router',
 ];
+
+/** What a screen imports of the shared packages, by the name that Vite packs it under. */
+const SHARED_ENTRIES: readonly string[] = [
+  ...SINGLE_COPY,
+  'react-dom/client',
+  'react/jsx-runtime',
+  'react/jsx-dev-runtime',
+];
+
+const packageOf = (specifier: string): string =>
+  specifier
+    .split('/')
+    .slice(0, specifier.startsWith('@') ? 2 : 1)
+    .join('/');
+
+/** A package that was installed, and not one that the project holds as source and links to. */
+function isInstalled(adminDir: string, name: string): boolean {
+  const link = join(adminDir, 'node_modules', name);
+  return existsSync(link) && realpathSync(link).split(sep).includes('node_modules');
+}
+
+/**
+ * What Vite packs before the first page of dev: the shared packages and the admin parts that are installed. The parts are behind a
+ * virtual module that Vite does not scan, so it would meet them only when the page asks for them, pack again, and answer 504 for
+ * the files that the page asked for before. A plugin that is source of the project is left out: Vite serves it as it is.
+ */
+export async function prePackedOf(adminDir: string, root: string): Promise<readonly string[]> {
+  // A project that cannot be read is told about by the build, which reads it again and names every problem.
+  const parts = await adminPartsOf(root).then(
+    (found) => found.parts,
+    () => [],
+  );
+  const wanted = [...SHARED_ENTRIES, ...parts.filter((item) => item.name !== 'app').map((item) => item.specifier)];
+  return wanted.filter((specifier) => isInstalled(adminDir, packageOf(specifier)));
+}
 
 export interface AdminPartRef {
   /** The npm name of the plugin, or `app` for the part of the project itself. */
@@ -184,12 +219,14 @@ export function bieberkitAdmin(): Plugin {
 
   return {
     name: 'bieberkit-admin',
-    config(user, environment) {
+    async config(user, environment) {
       adminDir = resolve(user.root ?? process.cwd());
       root = findProjectRoot(adminDir) ?? adminDir;
       serving = environment.command === 'serve';
       const port = serving ? loadEnv({ envFile: join(root, '.env') }).env.APP_PORT : undefined;
+      const include = serving ? [...(await prePackedOf(adminDir, root))] : undefined;
       return {
+        ...(include === undefined ? {} : { optimizeDeps: { include } }),
         // Relative, so that the web role decides where the application is: it writes the address of each file (UI-14).
         base: serving ? '/' : './',
         resolve: { dedupe: [...SINGLE_COPY] },

@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -204,6 +204,45 @@ describe('UI-37 the admin of a project is built from its plugins', () => {
       /bieberkit-plugin-a[\s\S]*pnpm --filter \.\/apps\/admin add bieberkit-plugin-a/,
     );
   }, 60_000);
+});
+
+const included = async (admin: string, command: 'serve' | 'build'): Promise<unknown> => {
+  const hook: unknown = bieberkitAdmin().config;
+  if (typeof hook !== 'function') throw new Error('Expected the config hook.');
+  const made: unknown = await Reflect.apply(hook, undefined, [{ root: admin }, { command, mode: 'development' }]);
+  return Reflect.get(Object(Reflect.get(Object(made), 'optimizeDeps')), 'include');
+};
+
+describe('UI-37 what dev tells Vite before the first page', () => {
+  // A part that Vite only meets when the page asks for it is packed again, and the files that the page has already asked for are
+  // gone: the first load of a new project answered 504 and loaded itself again, twice.
+  it('UI-37 names the installed admin parts and the shared packages, so that nothing is packed again while a page loads', async () => {
+    const { root, admin } = project([{ name: 'bieberkit-plugin-a', admin: part('bieberkit-plugin-a', SIGN_IN) }]);
+    for (const name of ['react', 'antd']) {
+      mkdirSync(join(root, 'node_modules', name), { recursive: true });
+      symlinkSync(join(root, 'node_modules', name), join(admin, 'node_modules', name), 'dir');
+    }
+    const found = await included(admin, 'serve');
+    expect(Array.isArray(found) ? found.map(String).toSorted() : found).toEqual([
+      'antd',
+      'bieberkit-plugin-a/admin',
+      'react',
+      'react/jsx-dev-runtime',
+      'react/jsx-runtime',
+    ]);
+    expect(await included(admin, 'build')).toBeUndefined();
+  });
+
+  it('UI-37 packs no plugin that the project holds as source: an edit of it must show at once', async () => {
+    const { root, admin } = project([{ name: 'bieberkit-plugin-a', admin: part('bieberkit-plugin-a', SIGN_IN) }]);
+    expect(await included(admin, 'serve')).toContain('bieberkit-plugin-a/admin');
+    // The same plugin as a folder of the project, which its packages link to, as pnpm links a package of the workspace.
+    const source = join(root, 'plugins/a');
+    mkdirSync(join(root, 'plugins'), { recursive: true });
+    renameSync(join(root, 'node_modules/bieberkit-plugin-a'), source);
+    symlinkSync(source, join(root, 'node_modules/bieberkit-plugin-a'), 'dir');
+    expect(await included(admin, 'serve')).not.toContain('bieberkit-plugin-a/admin');
+  });
 });
 
 describe('UI-37 the admin in dev', () => {
