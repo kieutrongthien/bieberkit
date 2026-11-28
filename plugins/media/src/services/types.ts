@@ -42,6 +42,11 @@ export interface MediaUsage {
 }
 
 export interface MediaView {
+  /** The size of a picture as it is shown; `null` until its variants are made. */
+  readonly width: number | null;
+  readonly height: number | null;
+  /** The copies that can be asked for by their width (SEO-08). */
+  readonly variants: readonly { readonly width: number; readonly height: number }[];
   readonly id: string;
   readonly filename: string;
   readonly contentType: string;
@@ -117,8 +122,16 @@ export interface MediaService {
   }>;
   confirm(id: string): Promise<{ readonly id: string; readonly status: string; readonly size: number }>;
   /** A URL to read a ready file: public, signed, or `contentUrl` on a disk that cannot sign (MED-02). */
-  readUrl(id: string, contentUrl: string): Promise<{ readonly url: string; readonly expiresAt: number | null }>;
-  content(id: string): Promise<{ readonly stream: Readable; readonly contentType: string; readonly filename: string }>;
+  /** With `width`, the URL of that variant; a width that was not made is `MEDIA_VARIANT_NOT_FOUND`. */
+  readUrl(
+    id: string,
+    contentUrl: string,
+    width?: number,
+  ): Promise<{ readonly url: string; readonly expiresAt: number | null }>;
+  content(
+    id: string,
+    width?: number,
+  ): Promise<{ readonly stream: Readable; readonly contentType: string; readonly filename: string }>;
   folders(query: {
     readonly parentId?: string;
     readonly pageSize?: unknown;

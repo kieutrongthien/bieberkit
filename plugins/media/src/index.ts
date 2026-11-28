@@ -33,6 +33,7 @@ import { Folder } from './entities/folder.ts';
 import { routes } from './routes/index.ts';
 import { deleteObjectJob } from './jobs/delete-object.ts';
 import { prunePendingJob } from './jobs/prune-pending.ts';
+import { resizeJob } from './jobs/resize.ts';
 import { subscriptions } from './events/subscriptions.ts';
 import { createMediaService } from './services/media.ts';
 export { Folder } from './entities/folder.ts';
@@ -40,6 +41,7 @@ export { Media } from './entities/media.ts';
 export { DEFAULT_ALLOWED_TYPES, kindOf, pathOf } from './services/content.ts';
 export { deleteObjectJob } from './jobs/delete-object.ts';
 export { prunePendingJob } from './jobs/prune-pending.ts';
+export { resizeJob } from './jobs/resize.ts';
 export type { FolderView, MediaLimits, MediaService, MediaUsage, MediaView } from './services/types.ts';
 
 declare module '@bieberkit/core' {
@@ -50,6 +52,10 @@ declare module '@bieberkit/core' {
 }
 
 const MB = 1024 * 1024;
+
+/** The test app hands values over as they were given, so a list that is not one counts as none. */
+const widthsOf = (value: unknown): readonly number[] =>
+  Array.isArray(value) ? value.filter((width): width is number => typeof width === 'number') : [];
 
 const plugin: PluginDef = definePlugin({
   name: '@bieberkit/plugin-media',
@@ -76,6 +82,21 @@ const plugin: PluginDef = definePlugin({
       .int({ min: 1, max: 8760 })
       .default(24)
       .describe('Hours that a file may wait for its upload before the prune job deletes it (MED-03)'),
+    MEDIA_IMAGE_WIDTHS: env
+      .custom<readonly number[]>('a comma-separated list of at most 8 widths from 16 to 8192', (text) => {
+        const widths = text
+          .split(',')
+          .map((width) => width.trim())
+          .filter((width) => width !== '')
+          .map(Number);
+        const fits = widths.every((width) => Number.isInteger(width) && width >= 16 && width <= 8192);
+        return fits && widths.length <= 8 ? { value: widths } : undefined;
+      })
+      .default([])
+      .describe(
+        'The widths of the copies of a picture, made after its upload (SEO-08). Empty makes none. Needs the package sharp',
+      ),
+    MEDIA_IMAGE_FORMAT: env.enum(['webp', 'avif']).default('webp').describe('The format of the copies of a picture'),
     MEDIA_AUDIT_DOWNLOADS: env
       .boolean()
       .default(false)
@@ -84,7 +105,7 @@ const plugin: PluginDef = definePlugin({
   permissions: ['media.read', 'media.upload', 'media.manage'],
   entities: [Media, Folder],
   routes,
-  jobs: [deleteObjectJob, prunePendingJob],
+  jobs: [deleteObjectJob, prunePendingJob, resizeJob],
   subscriptions,
   schedules: [{ job: prunePendingJob, cron: '41 * * * *' }],
   services: {
@@ -104,6 +125,10 @@ const plugin: PluginDef = definePlugin({
           },
           pendingTtlHours: numberOf(values['MEDIA_PENDING_TTL_HOURS'], 24) ?? 24,
           auditDownloads: values['MEDIA_AUDIT_DOWNLOADS'] === true,
+          images: {
+            widths: widthsOf(values['MEDIA_IMAGE_WIDTHS']),
+            format: values['MEDIA_IMAGE_FORMAT'] === 'avif' ? 'avif' : 'webp',
+          },
         });
       },
     },

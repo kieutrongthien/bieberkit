@@ -33,6 +33,15 @@ const MEDIA = '/api/v1/media/media';
 /** A name that is one safe segment of a storage path, with an extension (S-05). */
 const FILENAME = '^[A-Za-z0-9_.-]+(?: [A-Za-z0-9_.-]+)*\\.[A-Za-z0-9]+$';
 
+/** `?width=` asks for one variant of a picture. */
+const widthQuery = {
+  type: 'object',
+  properties: { width: { type: 'integer', minimum: 1 } },
+  additionalProperties: false,
+} as const;
+
+const widthOf = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined);
+
 const nullableText = (max: number) => ({ type: ['string', 'null'], minLength: 1, maxLength: max }) as const;
 
 const nullableId = { type: ['string', 'null'], format: 'uuid' } as const;
@@ -51,6 +60,16 @@ const file = {
     description: { type: ['string', 'null'] },
     folderId: { type: ['string', 'null'] },
     checksum: { type: ['string', 'null'] },
+    width: { type: ['integer', 'null'] },
+    height: { type: ['integer', 'null'] },
+    variants: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { width: { type: 'integer' }, height: { type: 'integer' } },
+        required: ['width', 'height'],
+      },
+    },
     createdAt: { type: 'string' },
     updatedAt: { type: 'string' },
   },
@@ -194,6 +213,7 @@ export const fileRoutes: readonly RouteDef[] = [
     permission: 'media.read',
     schema: {
       params: byId,
+      query: widthQuery,
       response: {
         200: {
           type: 'object',
@@ -202,16 +222,17 @@ export const fileRoutes: readonly RouteDef[] = [
         },
       },
     },
-    handler: (ctx) => ctx.services.media.readUrl(idOf(ctx), `${MEDIA}/${idOf(ctx)}/content`),
+    handler: (ctx) =>
+      ctx.services.media.readUrl(idOf(ctx), `${MEDIA}/${idOf(ctx)}/content`, widthOf(ctx.query['width'])),
   }),
   defineRoute({
     method: 'GET',
     url: `${MEDIA}/:id/content`,
     permission: 'media.read',
-    schema: { params: byId, response: { 200: {} } },
+    schema: { params: byId, query: widthQuery, response: { 200: {} } },
     async handler(ctx) {
       // For a disk that cannot sign URLs (MED-02): the bytes, after the permission check, never shown as a page.
-      const found = await ctx.services.media.content(idOf(ctx));
+      const found = await ctx.services.media.content(idOf(ctx), widthOf(ctx.query['width']));
       ctx.header('content-type', found.contentType);
       ctx.header('x-content-type-options', 'nosniff');
       ctx.header('content-disposition', `attachment; filename="${found.filename}"`);

@@ -23,6 +23,8 @@
  */
 
 import { createHash } from 'node:crypto';
+import { crc32, deflateSync } from 'node:zlib';
+import { readEnv } from '@bieberkit/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { addTag, AuditLog, entityOfSchema, listTags, runAsTenant, runInUnitOfWork } from '@bieberkit/data/orm';
 import { createTestApp, describeDialects, TENANT_HEADER, USER_HEADER } from '@bieberkit/testing';
@@ -84,6 +86,42 @@ async function uploaded(app: TestApp, client: Client, file: NewFile, bytes: Uint
   const confirmed = await client.post(`${MEDIA}/${id}/confirm`, {});
   expect(confirmed.status).toBe(200);
   return id;
+}
+
+const declaredWidths = (text: string): unknown =>
+  Reflect.get(readEnv(plugin.envSchema, { MEDIA_IMAGE_WIDTHS: text }), 'MEDIA_IMAGE_WIDTHS');
+
+/** One chunk of a PNG: its length, type, data and checksum. */
+const chunk = (type: string, data: Buffer): Buffer => {
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  const framed = Buffer.alloc(body.length + 8);
+  framed.writeUInt32BE(data.length, 0);
+  body.copy(framed, 4);
+  framed.writeUInt32BE(crc32(body), body.length + 4);
+  return framed;
+};
+
+/** A real picture of one color, written as the PNG format says. */
+function picture(width: number, height: number): Promise<Uint8Array> {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  // Eight bits for each of red, green and blue.
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, 90)]);
+  return Promise.resolve(
+    Buffer.concat([
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      chunk('IHDR', header),
+      chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: height }, () => row)))),
+      chunk('IEND', Buffer.alloc(0)),
+    ]),
+  );
+}
+
+async function variantsOf(app: TestApp, client: Client, id: string): Promise<Record<string, unknown>> {
+  while ((await app.runOutbox()) > 0);
+  return dataOf((await client.get(`${MEDIA}/${id}`)).body);
 }
 
 afterEach(() => {
@@ -261,9 +299,10 @@ describeDialects('MED the media plugin', ({ open }) => {
     expect(keys(app)).toHaveLength(1);
     while ((await app.runOutbox()) > 0);
     expect(keys(app)).toEqual([]);
-    expect(plugin.module.contributions['subscriptions']).toEqual([
-      { event: 'media.file.deleted', job: deleteObjectJob },
-    ]);
+    expect(plugin.module.contributions['subscriptions']).toContainEqual({
+      event: 'media.file.deleted',
+      job: deleteObjectJob,
+    });
     await app.close();
   });
 
@@ -472,6 +511,92 @@ describeDialects('MED the media plugin', ({ open }) => {
     const { app, uploader } = await world();
     expect(dataOf((await uploader.get('/api/v1/media/limits')).body)).toMatchObject({ quotaBytes: null });
     await app.close();
+  });
+
+  it('SEO-08 the declared variants of a picture are made after the upload, and only those are served', async () => {
+    const { app, uploader, manager } = await world({
+      pluginEnv: { MEDIA_IMAGE_WIDTHS: [16, 32, 4000] },
+      disk: { signing: true, publicBaseUrl: 'https://cdn.example.test' },
+    });
+    const bytes = await picture(64, 32);
+    const id = await uploaded(
+      app,
+      uploader,
+      { filename: 'hero.png', contentType: 'image/png', visibility: 'public' },
+      bytes,
+    );
+    // 4000 is wider than the picture, so no copy of that width is made.
+    expect(await variantsOf(app, uploader, id)).toMatchObject({
+      width: 64,
+      height: 32,
+      variants: [
+        { width: 16, height: 8 },
+        { width: 32, height: 16 },
+      ],
+    });
+    const base = `public/${app.tenant}/media/${id}`;
+    expect(keys(app)).toEqual([`${base}/hero.png`, `${base}/variants/16.webp`, `${base}/variants/32.webp`]);
+    expect((await uploader.get(`${MEDIA}/${id}/url?width=16`)).body['url']).toBe(
+      `https://cdn.example.test/${base}/variants/16.webp`,
+    );
+    for (const width of [20, 64, 4000]) {
+      const answer = await uploader.get(`${MEDIA}/${id}/url?width=${String(width)}`);
+      expect([width, answer.status, answer.body['code']]).toEqual([width, 404, 'MEDIA_VARIANT_NOT_FOUND']);
+    }
+    expect(await audits(app)).toContain('media.file.resized');
+
+    // The variants go with the file.
+    expect((await manager.delete(`${MEDIA}/${id}`, 1)).status).toBe(204);
+    while ((await app.runOutbox()) > 0);
+    expect(keys(app)).toEqual([]);
+    await app.close();
+  });
+
+  it('SEO-08 without declared widths, or for a file that is no picture, nothing is made', async () => {
+    const off = await world();
+    const plain = await uploaded(
+      off.app,
+      off.uploader,
+      { filename: 'a.png', contentType: 'image/png' },
+      await picture(64, 32),
+    );
+    expect(await variantsOf(off.app, off.uploader, plain)).toMatchObject({ width: null, variants: [] });
+    expect(keys(off.app)).toHaveLength(1);
+    await off.app.close();
+    const on = await world({ pluginEnv: { MEDIA_IMAGE_WIDTHS: [16] } });
+    const notes = await uploaded(on.app, on.uploader, { filename: 'n.txt', contentType: 'text/plain' }, TEXT);
+    expect(await variantsOf(on.app, on.uploader, notes)).toMatchObject({ width: null, variants: [] });
+    expect(keys(on.app)).toHaveLength(1);
+    await on.app.close();
+  });
+
+  it('SEO-08 a private file on a disk that cannot sign serves its variant by the content route', async () => {
+    const { app, uploader } = await world({ pluginEnv: { MEDIA_IMAGE_WIDTHS: [16] }, disk: { signing: false } });
+    const bytes = await picture(64, 32);
+    const made = await uploader.post(MEDIA, { filename: 'p.png', contentType: 'image/png', size: bytes.length });
+    const id = String(dataOf(made.body)['id']);
+    await app.services.storage.put(pathOf({ id, filename: 'p.png', tenantId: app.tenant }), bytes);
+    expect((await uploader.post(`${MEDIA}/${id}/confirm`, {})).status).toBe(200);
+    while ((await app.runOutbox()) > 0);
+    expect((await uploader.get(`${MEDIA}/${id}/url?width=16`)).body).toEqual({
+      url: `${MEDIA}/${id}/content?width=16`,
+      expiresAt: null,
+    });
+    await app.close();
+  });
+
+  it('SEO-08 makes AVIF copies when the project asks for them', async () => {
+    const { app, uploader } = await world({ pluginEnv: { MEDIA_IMAGE_WIDTHS: [16], MEDIA_IMAGE_FORMAT: 'avif' } });
+    const id = await uploaded(app, uploader, { filename: 'a.png', contentType: 'image/png' }, await picture(64, 32));
+    expect(await variantsOf(app, uploader, id)).toMatchObject({ variants: [{ width: 16, height: 8 }] });
+    expect(keys(app)).toContain(`private/${app.tenant}/media/${id}/variants/16.avif`);
+    await app.close();
+  });
+
+  it('SEO-08 reads the declared widths from the env, and refuses what could not be widths', () => {
+    expect(declaredWidths('320, 640')).toEqual([320, 640]);
+    for (const bad of ['8', '640,huge', '16,17,18,19,20,21,22,23,24', '9000'])
+      expect(() => declaredWidths(bad)).toThrow(/MEDIA_IMAGE_WIDTHS/);
   });
 
   it('BPL-05 each change writes its audit entry in its transaction', async () => {

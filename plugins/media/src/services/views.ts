@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { keptOf } from './records.ts';
 import { decodeCursor, encodeCursor } from '@bieberkit/data';
 import { read } from './records.ts';
 import type { FolderView, MediaView, Page } from './types.ts';
@@ -33,6 +34,11 @@ const textOf = (row: unknown, name: string): string | null => {
 
 const iso = (value: unknown): string =>
   value instanceof Date || typeof value === 'string' || typeof value === 'number' ? new Date(value).toISOString() : '';
+
+const numberOrNull = (row: unknown, name: string): number | null => {
+  const value = read(row, name);
+  return typeof value === 'number' ? value : null;
+};
 
 export function viewOf(row: unknown): MediaView {
   return {
@@ -47,6 +53,9 @@ export function viewOf(row: unknown): MediaView {
     description: textOf(row, 'description'),
     folderId: textOf(row, 'folderId'),
     checksum: textOf(row, 'checksum'),
+    width: numberOrNull(row, 'width'),
+    height: numberOrNull(row, 'height'),
+    variants: keptOf(row)?.sizes ?? [],
     createdAt: iso(read(row, 'createdAt')),
     updatedAt: iso(read(row, 'updatedAt')),
   };

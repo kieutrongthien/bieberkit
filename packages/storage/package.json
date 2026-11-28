@@ -39,6 +39,11 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
+    "./images-sharp": {
+      "@bieberkit/source": "./src/adapters/sharp/index.ts",
+      "types": "./dist/images-sharp.d.ts",
+      "default": "./dist/images-sharp.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -55,6 +60,10 @@
         "types": "./dist/testing.d.ts",
         "default": "./dist/testing.js"
       },
+      "./images-sharp": {
+        "types": "./dist/images-sharp.d.ts",
+        "default": "./dist/images-sharp.js"
+      },
       "./package.json": "./package.json"
     },
     "access": "public"
@@ -70,6 +79,17 @@
     "@bieberkit/data": "workspace:*",
     "file-type": "22.3.0",
     "flydrive": "2.2.0"
+  },
+  "devDependencies": {
+    "sharp": "0.35.5"
+  },
+  "peerDependencies": {
+    "sharp": "^0.35.0"
+  },
+  "peerDependenciesMeta": {
+    "sharp": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=24.12"

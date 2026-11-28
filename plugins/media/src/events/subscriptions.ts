@@ -23,7 +23,11 @@
  */
 
 import type { QueueSubscription } from '@bieberkit/queue';
-import { DELETED_EVENT } from './names.ts';
+import { CONFIRMED_EVENT, DELETED_EVENT } from './names.ts';
 import { deleteObjectJob } from '../jobs/delete-object.ts';
+import { resizeJob } from '../jobs/resize.ts';
 
-export const subscriptions: readonly QueueSubscription[] = [{ event: DELETED_EVENT, job: deleteObjectJob }];
+export const subscriptions: readonly QueueSubscription[] = [
+  { event: DELETED_EVENT, job: deleteObjectJob },
+  { event: CONFIRMED_EVENT, job: resizeJob },
+];

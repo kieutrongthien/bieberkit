@@ -25,7 +25,12 @@
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', flydrive: 'src/adapters/flydrive/index.ts', testing: 'src/testing/index.ts' },
+  entry: {
+    index: 'src/index.ts',
+    flydrive: 'src/adapters/flydrive/index.ts',
+    'images-sharp': 'src/adapters/sharp/index.ts',
+    testing: 'src/testing/index.ts',
+  },
   format: 'esm',
   platform: 'node',
   target: 'node24.12',

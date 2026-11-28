@@ -397,7 +397,7 @@ The identity, the frame and the account screens:
 - [ ] Locale routing, hreflang, per-locale slugs, redirects, JSON-LD (SEO-02 to SEO-04, SEO-06). Done in `site-kit`: `alternates()` with `x-default`, `slugify()` with Vietnamese transliteration and `uniqueSlug()`, the JSON-LD helpers. Open: routing by prefix in `apps/site`, and redirects, which need the `redirects` plugin of M2.5
 - [ ] Private caching for session-rendered pages and the generated test for it (SITE-18)
 - [x] CDN purge driver contract with webhook and Cloudflare drivers (SEO-07). Evidence: `cache/src/adapters/purge-{webhook,cloudflare}/index.test.ts`, `server/src/site.test.ts`. Not tested against Cloudflare itself
-- [ ] Image variants in the worker, `srcset` (SEO-08)
+- [x] Image variants in the worker, `srcset` (SEO-08). Evidence: `storage/src/adapters/sharp/index.test.ts`, the SEO-08 cases of `plugins/media/src/index.test.ts`, `site-kit/src/image.test.ts`, ADR 0043. `sharp` is installed by the project; a packed install was checked with and without it. Not done: copies for files uploaded before the widths were set
 - [ ] Forms with honeypot and rate limit; consent banner; 404, 500 and maintenance pages (SITE-15 to SITE-17)
 - [ ] Streaming and Suspense for slow sections; client JS under 100 KB on content pages (SITE-11, SITE-13)
 - [ ] Lighthouse CI on `cms` home and article pages (SEO-09)

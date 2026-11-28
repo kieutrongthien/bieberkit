@@ -115,6 +115,29 @@ export declare const robotsTxt: (input: {
   readonly production: boolean;
   readonly sitemap: string;
 }) => string;
+interface Picture {
+  readonly src: string;
+  readonly width: number;
+  readonly height: number;
+  readonly variants: readonly {
+    readonly url: string;
+    readonly width: number;
+  }[];
+}
+interface ImageAttributes {
+  readonly src: string;
+  readonly srcSet?: string;
+  readonly sizes?: string;
+  readonly width: number;
+  readonly height: number;
+  readonly loading: "lazy" | "eager";
+  readonly fetchPriority?: "high";
+  readonly decoding: "async";
+}
+export declare function responsiveImage(picture: Picture, options?: {
+  readonly sizes?: string;
+  readonly aboveTheFold?: boolean;
+}): ImageAttributes;
 interface RenderedPage {
   readonly sessionRead: boolean;
   readonly setsCookie: boolean;
@@ -140,5 +163,5 @@ export declare function readPreviewToken(input: {
   readonly now?: () => number;
 }): Promise<PreviewSubject | undefined>;
 export declare const packageName = "@bieberkit/site-kit";
-export type { Alternates, Head, JsonLd, LinkTag, MetaTag, PageFacts, PreviewSubject, RenderedPage, SeoFields, SitemapEntry };
+export type { Alternates, Head, ImageAttributes, JsonLd, LinkTag, MetaTag, PageFacts, Picture, PreviewSubject, RenderedPage, SeoFields, SitemapEntry };
 ```

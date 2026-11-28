@@ -56,6 +56,11 @@ export const Media: EntityDef<'media.Media'> = defineEntity({
     folderId: f.string({ min: 36, max: 36 }).optional().index(),
     /** The SHA-256 of the bytes, in hex, computed on confirm (MED-04). */
     checksum: f.string({ min: 64, max: 64 }).optional(),
+    /** The size of a picture as it is shown, once its variants are made (SEO-08). */
+    width: f.int({ min: 1 }).optional(),
+    height: f.int({ min: 1 }).optional(),
+    /** The variants that were made, as JSON: the format and the sizes. */
+    variants: f.text({ max: 2000 }).optional(),
     createdAt: f.createdAt(),
     updatedAt: f.updatedAt(),
   },

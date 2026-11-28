@@ -31,7 +31,7 @@ import { BkError } from '@bieberkit/core';
 import { HttpError } from '@bieberkit/http';
 import { raw } from '@mikro-orm/core';
 import { fail } from './errors.ts';
-import { classOf, pathOfRow, read, removeWithObject } from './records.ts';
+import { classOf, keptOf, pathOfRow, read, removeWithObject, variantPath } from './records.ts';
 import type { EntityManager, Row } from './records.ts';
 import { Media } from '../entities/media.ts';
 import { Folder, MAX_DEPTH } from '../entities/folder.ts';
@@ -39,6 +39,7 @@ import type { MediaLimits, MediaService } from './types.ts';
 import { MB, checkLimits, kindOf, mediaType } from './content.ts';
 import { cursorOf, folderViewOf, idAt, likePrefix, page, viewOf } from './views.ts';
 import { CONFIRMED_EVENT } from '../events/names.ts';
+import type { ImageVariants } from './images.ts';
 
 const SIGNED_TTL_MS = 5 * 60_000;
 
@@ -60,6 +61,20 @@ async function findFolder(em: EntityManager, id: string): Promise<Row> {
   if (!isUuid(id)) return folderNotFound();
   const row: unknown = await em.findOne(classOf(em, Folder.name), { id });
   return typeof row === 'object' && row !== null ? Object(row) : folderNotFound();
+}
+
+/** The object of a variant that was made. No other width is served, so nothing asks the server to resize (SEO-08). */
+function variantOf(row: Row, width: number): { readonly path: string; readonly contentType: string } {
+  const kept = keptOf(row);
+  if (kept === undefined || !kept.sizes.some((size) => size.width === width)) {
+    return fail(
+      'MEDIA_VARIANT_NOT_FOUND',
+      404,
+      'The file has no variant of this width.',
+      'Ask for one of the widths in variants.',
+    );
+  }
+  return { path: variantPath(row, width, kept.format), contentType: `image/${kept.format}` };
 }
 
 function audit(em: EntityManager, action: string, entity: string, recordId: string, data: Row = {}): void {
@@ -122,6 +137,7 @@ interface Bound {
   readonly db: Database;
   readonly storage: Storage;
   readonly pendingTtlHours: number;
+  readonly images: ImageVariants;
 }
 
 /** The services of the jobs: a job is declared before the container boots, so the service binds them when it is made. */
@@ -144,6 +160,8 @@ export function createMediaService(input: {
   readonly storage: Storage;
   readonly limits: MediaLimits;
   readonly pendingTtlHours: number;
+  /** The variants of pictures; none when the project declares no widths. */
+  readonly images?: ImageVariants;
   /** Writes `media.file.downloaded` when a private file is read (OPS-04). */
   readonly auditDownloads?: boolean;
 }): MediaService {
@@ -346,26 +364,28 @@ export function createMediaService(input: {
       return { id, status: 'ready', size: stored.size };
     },
 
-    async readUrl(id, contentUrl) {
+    async readUrl(id, contentUrl, width) {
       const row = await ready(id);
-      const path = pathOfRow(row);
+      const path = width === undefined ? pathOfRow(row) : variantOf(row, width).path;
       await auditDownload(row, 'url');
       if (read(row, 'visibility') === 'public') return { url: await storage.url(path), expiresAt: null };
       try {
         const expiresAt = Date.now() + SIGNED_TTL_MS;
         return { url: await storage.signedUrl(path, { ttlMs: SIGNED_TTL_MS }), expiresAt };
       } catch (error) {
-        if (isCode(error, 'STORAGE_SIGNING_UNSUPPORTED')) return { url: contentUrl, expiresAt: null };
+        if (isCode(error, 'STORAGE_SIGNING_UNSUPPORTED'))
+          return { url: width === undefined ? contentUrl : `${contentUrl}?width=${String(width)}`, expiresAt: null };
         throw error;
       }
     },
 
-    async content(id) {
+    async content(id, width) {
       const row = await ready(id);
+      const variant = width === undefined ? undefined : variantOf(row, width);
       await auditDownload(row, 'content');
       return {
-        stream: await storage.stream(pathOfRow(row)),
-        contentType: String(read(row, 'contentType')),
+        stream: await storage.stream(variant?.path ?? pathOfRow(row)),
+        contentType: variant?.contentType ?? String(read(row, 'contentType')),
         filename: String(read(row, 'filename')),
       };
     },
@@ -438,6 +458,7 @@ export function createMediaService(input: {
         await em.flush();
       }),
   };
-  bound.current = { db, storage, pendingTtlHours: input.pendingTtlHours };
+  const images = input.images ?? { widths: [], format: 'webp' };
+  bound.current = { db, storage, pendingTtlHours: input.pendingTtlHours, images };
   return service;
 }

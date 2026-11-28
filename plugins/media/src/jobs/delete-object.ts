@@ -28,11 +28,16 @@ import * as z from 'zod/mini';
 import { boundOf } from '../services/media.ts';
 
 /** Deletes the object of a deleted record, after commit. A delivery that fails is retried; a final failure leaves the job dead. */
-export const deleteObjectJob: JobDef<{ readonly path: string }> = defineJob<{ readonly path: string }>({
+interface Deleted {
+  readonly path: string;
+  readonly variants?: readonly string[] | undefined;
+}
+
+export const deleteObjectJob: JobDef<Deleted> = defineJob<Deleted>({
   name: 'media.delete-object',
-  input: z.object({ path: z.string() }),
+  input: z.object({ path: z.string(), variants: z.optional(z.array(z.string())) }),
   attempts: 10,
   async handler(job) {
-    await boundOf().storage.delete(job.path);
+    for (const path of [job.path, ...(job.variants ?? [])]) await boundOf().storage.delete(path);
   },
 });

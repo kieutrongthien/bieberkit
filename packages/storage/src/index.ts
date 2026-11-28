@@ -28,6 +28,7 @@ export { StorageError } from './contract.ts';
 export type { Disk, DiskBody, DiskObject, SignedUpload, StoredFile, Visibility } from './contract.ts';
 export { createMemoryDisk } from './memory-disk.ts';
 export type { MemoryDisk, MemoryDiskOptions } from './memory-disk.ts';
+export type { ImageFormat, ImageSize, ImageTransformer, ImageVariant } from './images.ts';
 export { createStorage } from './storage.ts';
 export type { Storage, StorageOptions, StoreBody } from './storage.ts';
 

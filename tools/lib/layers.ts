@@ -86,4 +86,5 @@ export const DRIVER_LIBRARIES: readonly string[] = [
   '@aws-sdk/client-s3',
   '@aws-sdk/s3-request-presigner',
   '@sentry/node',
+  'sharp',
 ];

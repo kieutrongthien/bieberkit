@@ -30,6 +30,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 ```ts
 import { a as DEFAULT_MAX_BYTES, c as TypeRule, i as createStorage, n as StorageOptions, o as DEFAULT_TYPES, r as StoreBody, s as StoragePolicy, t as Storage } from "./storage-mmKfH8I0.js";
 import { a as StorageError, i as SignedUpload, n as DiskBody, o as StoredFile, r as DiskObject, s as Visibility, t as Disk } from "./contract-BmeHIf6u.js";
+import { i as ImageVariant, n as ImageSize, r as ImageTransformer, t as ImageFormat } from "./images-3v_-wN-2.js";
 interface MemoryDiskOptions {
   readonly signing?: boolean;
   readonly publicBaseUrl?: string;
@@ -48,5 +49,5 @@ declare module "@bieberkit/core" {
     storage: Storage;
   }
 }
-export { DEFAULT_MAX_BYTES, DEFAULT_TYPES, type Disk, type DiskBody, type DiskObject, type MemoryDisk, type MemoryDiskOptions, type SignedUpload, type Storage, StorageError, type StorageOptions, type StoragePolicy, type StoreBody, type StoredFile, type TypeRule, type Visibility, createStorage };
+export { DEFAULT_MAX_BYTES, DEFAULT_TYPES, type Disk, type DiskBody, type DiskObject, type ImageFormat, type ImageSize, type ImageTransformer, type ImageVariant, type MemoryDisk, type MemoryDiskOptions, type SignedUpload, type Storage, StorageError, type StorageOptions, type StoragePolicy, type StoreBody, type StoredFile, type TypeRule, type Visibility, createStorage };
 ```

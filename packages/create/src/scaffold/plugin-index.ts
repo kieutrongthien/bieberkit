@@ -78,6 +78,8 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       env: [
         'MEDIA_ALLOWED_TYPES',
         'MEDIA_AUDIT_DOWNLOADS',
+        'MEDIA_IMAGE_FORMAT',
+        'MEDIA_IMAGE_WIDTHS',
         'MEDIA_MAX_SIZE_MB',
         'MEDIA_PENDING_TTL_HOURS',
         'MEDIA_TENANT_QUOTA_MB',
@@ -136,6 +138,25 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         default: '24',
         secret: false,
         description: 'Hours that a file may wait for its upload before the prune job deletes it (MED-03)',
+      },
+      {
+        key: 'MEDIA_IMAGE_WIDTHS',
+        type: 'custom',
+        required: false,
+        default: '',
+        secret: false,
+        description:
+          'The widths of the copies of a picture, made after its upload (SEO-08). Empty makes none. Needs the package sharp',
+        expected: 'a comma-separated list of at most 8 widths from 16 to 8192',
+      },
+      {
+        key: 'MEDIA_IMAGE_FORMAT',
+        type: 'enum',
+        required: false,
+        default: 'webp',
+        secret: false,
+        description: 'The format of the copies of a picture',
+        values: ['webp', 'avif'],
       },
       {
         key: 'MEDIA_AUDIT_DOWNLOADS',

@@ -72,14 +72,16 @@
     "@types/react": "19.3.0",
     "antd": "6.7.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sharp": "0.35.5"
   },
   "peerDependencies": {
     "@bieberkit/admin-antd": "workspace:^",
     "@bieberkit/admin-core": "workspace:^",
     "@tanstack/react-query": "^5.108.0",
     "antd": "^6.0.0",
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "sharp": "^0.35.0"
   },
   "peerDependenciesMeta": {
     "@bieberkit/admin-antd": {
@@ -95,6 +97,9 @@
       "optional": true
     },
     "react": {
+      "optional": true
+    },
+    "sharp": {
       "optional": true
     }
   },
@@ -113,6 +118,8 @@
     "env": [
       "MEDIA_ALLOWED_TYPES",
       "MEDIA_AUDIT_DOWNLOADS",
+      "MEDIA_IMAGE_FORMAT",
+      "MEDIA_IMAGE_WIDTHS",
       "MEDIA_MAX_SIZE_MB",
       "MEDIA_PENDING_TTL_HOURS",
       "MEDIA_TENANT_QUOTA_MB"

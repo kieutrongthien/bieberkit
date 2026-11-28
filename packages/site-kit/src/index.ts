@@ -39,6 +39,8 @@ export type { Alternates, Head, JsonLd, LinkTag, MetaTag, PageFacts, SeoFields }
 export { slugify, uniqueSlug } from './slug.ts';
 export { robotsTxt, sitemap, sitemapIndex } from './sitemap.ts';
 export type { SitemapEntry } from './sitemap.ts';
+export { responsiveImage } from './image.ts';
+export type { ImageAttributes, Picture } from './image.ts';
 export { pageCacheHeaders } from './cache.ts';
 export type { RenderedPage } from './cache.ts';
 export { previewToken, readPreviewToken } from './preview.ts';
