@@ -286,6 +286,9 @@ declare const en: {
   readonly "goto.none": "No page has that name.";
   readonly "breadcrumb.label": "Where you are";
   readonly "gate.loading": "Loading…";
+  readonly "welcome.greeting": "Hello, {name}.";
+  readonly "welcome.actions": "What you can add";
+  readonly "welcome.new": "New {name}";
   readonly "welcome.subtitle": "Choose where to start.";
   readonly "welcome.title": "Welcome";
   readonly "welcome.empty": "Nothing here is open to you yet. Ask an administrator for a role.";
@@ -319,6 +322,13 @@ declare const en: {
   readonly "list.viewSaved": "View saved";
   readonly "list.selected": "{count} selected";
   readonly "list.deleteSelected": "Delete selected";
+  readonly "common.retry": "Try again";
+  readonly "list.confirmDeleteNamed": "Delete “{name}”?";
+  readonly "list.deleteNamed": "Delete {name}";
+  readonly "list.none": "Nothing here yet";
+  readonly "list.noneText": "What you add appears here.";
+  readonly "list.noMatch": "Nothing matches";
+  readonly "list.noMatchText": "Change or clear the filters.";
   readonly "list.confirmDeleteMany": "Delete {count} rows?";
   readonly "list.bulkDone": "{count} rows done";
   readonly "list.bulkFailed": "{count} rows were not changed: {why}";

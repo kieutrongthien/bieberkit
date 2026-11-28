@@ -25,7 +25,8 @@
 import { useText } from '@bieberkit/admin-antd';
 import { Form, Input } from 'antd';
 import type { JSX } from 'react';
-import { passwordIsShort, passwordProblem } from '../lib/rules.ts';
+import { passwordProblem, passwordRules } from '../lib/rules.ts';
+import styles from './account.module.css';
 
 /** The names of the two fields. The form that holds them reads `password`. */
 export interface NewPassword {
@@ -37,12 +38,17 @@ export function NewPasswordFields(): JSX.Element {
   const t = useText();
   const form = Form.useFormInstance<NewPassword>();
   const typed = Form.useWatch<string | undefined>('password', form) ?? '';
+  const again = Form.useWatch<string | undefined>('repeat', form) ?? '';
+  const words = {
+    length: t('users.password.rules.length'),
+    repeat: t('users.password.rules.repeat'),
+    advised: t('users.password.rules.advised'),
+  };
   return (
     <>
       <Form.Item
         label={t('users.password.new')}
         name="password"
-        extra={passwordIsShort(typed) ? t('users.password.advice') : undefined}
         rules={[
           { required: true },
           {
@@ -71,6 +77,18 @@ export function NewPasswordFields(): JSX.Element {
       >
         <Input.Password autoComplete="new-password" />
       </Form.Item>
+      {/* Each rule says whether it is met, in words as well as by its mark, as the person types. */}
+      <ul className={styles.rules} aria-label={t('users.password.rules')}>
+        {passwordRules(typed, again).map((rule) => (
+          <li key={rule.key} className={rule.met ? styles.ruleMet : undefined}>
+            <span aria-hidden="true">{rule.met ? '✓' : '○'}</span>
+            <span>{words[rule.key]}</span>
+            <span className="bk-sr-only">
+              {t(rule.met ? 'users.password.rules.met' : 'users.password.rules.notMet')}
+            </span>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

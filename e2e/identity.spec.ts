@@ -102,7 +102,8 @@ test.describe('behind the sign in', () => {
     await expect(menu.locator('.ant-menu-item-selected')).toHaveText('Account');
     const crumbs = page.getByRole('navigation', { name: 'Where you are' });
     await expect(crumbs.getByRole('listitem')).toHaveText(['Application', 'Account']);
-    await expect(page.getByRole('button', { name: 'New' })).toBeVisible();
+    // An empty list offers the same under its title and in its empty state.
+    await expect(page.getByRole('button', { name: 'New' }).first()).toBeVisible();
     expect(await violations(page)).toEqual([]);
     await picture(page, 'list-light');
   });

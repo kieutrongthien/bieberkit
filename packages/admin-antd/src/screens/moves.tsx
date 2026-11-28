@@ -39,6 +39,7 @@ import type { JSX } from 'react';
 import { Control, fromControl, rulesOf } from './controls.tsx';
 import { useClient } from '../lib/context.ts';
 import { useT } from '../lib/language.tsx';
+import { useEntityWords } from '../lib/useEntityWords.ts';
 
 type Snapshot = readonly (readonly [readonly unknown[], Page | undefined])[];
 
@@ -57,6 +58,7 @@ export function useRowChanges(entity: MetaEntity): {
   const queries = useQueryClient();
   const { message } = App.useApp();
   const t = useT();
+  const words = useEntityWords();
   const key = ['list', entity.name];
 
   const show = (rows: readonly Row[], patches: (row: Row) => Record<string, unknown>): Snapshot => {
@@ -79,7 +81,7 @@ export function useRowChanges(entity: MetaEntity): {
       const before = show([row], () => transitionPatch(entity, transition, row));
       try {
         await client.transition(entity, String(row['id']), transition.name, Number(row['version']), input);
-        void message.success(t('list.moved', { name: transition.name }));
+        void message.success(t('list.moved', { name: words.choice(transition.name) }));
         return true;
       } catch (error) {
         restore(before);
@@ -141,12 +143,15 @@ export function useRowChanges(entity: MetaEntity): {
 /** A small form for what a move or a change asks for. It gives the values as the API takes them. */
 function Asking(props: {
   readonly title: string;
+  /** The entity whose field is asked for. The fields of the input of a move are not of the entity. */
+  readonly entity: string;
   readonly fields: readonly MetaField[];
   readonly onCancel: () => void;
   readonly onOk: (values: Row) => Promise<void>;
 }): JSX.Element {
   const { title, fields, onCancel, onOk } = props;
   const t = useT();
+  const words = useEntityWords();
   const [form] = Form.useForm<Record<string, unknown>>();
   const [busy, setBusy] = useState(false);
   return (
@@ -176,7 +181,7 @@ function Asking(props: {
         {fields.map((field) => (
           <Form.Item
             key={field.key}
-            label={field.key}
+            label={words.field(props.entity, field)}
             name={field.key}
             valuePropName={field.widget === 'switch' ? 'checked' : 'value'}
             rules={rulesOf(field, t)}
@@ -196,6 +201,7 @@ export function RowMoves(props: {
   readonly move: (row: Row, transition: MetaTransition, input?: Row) => Promise<boolean>;
 }): JSX.Element {
   const { entity, row, move } = props;
+  const words = useEntityWords();
   const [asking, setAsking] = useState<MetaTransition | undefined>();
   const fields = inputFieldsOf(asking?.input);
   return (
@@ -209,12 +215,13 @@ export function RowMoves(props: {
             else void move(row, transition);
           }}
         >
-          {transition.name}
+          {words.choice(transition.name)}
         </Button>
       ))}
       {asking === undefined ? null : (
         <Asking
-          title={asking.name}
+          title={words.choice(asking.name)}
+          entity={entity.name}
           fields={fields}
           onCancel={() => setAsking(undefined)}
           onOk={async (input) => {
@@ -235,6 +242,7 @@ export function BulkBar(props: {
 }): JSX.Element {
   const { entity, rows, change, onDone } = props;
   const t = useT();
+  const words = useEntityWords();
   const moves = commonTransitions(entity, rows);
   const writable = entity.form.flatMap(
     (key) => entity.fields.find((field) => field.key === key && field.widget !== 'readonly') ?? [],
@@ -254,7 +262,7 @@ export function BulkBar(props: {
           placeholder={t('list.moves')}
           value={null}
           style={{ minWidth: 140 }}
-          options={moves.map((move) => ({ value: move.name, label: move.name }))}
+          options={moves.map((move) => ({ value: move.name, label: words.choice(move.name) }))}
           onChange={(name: string) => {
             const move = moves.find((item) => item.name === name);
             if (move === undefined) return;
@@ -266,7 +274,7 @@ export function BulkBar(props: {
                 ...(fields.length === 0 ? {} : { input }),
               });
             if (fields.length === 0) void finish(run({}));
-            else setAsking({ title: move.name, fields, run });
+            else setAsking({ title: words.choice(move.name), fields, run });
           }}
         />
       )}
@@ -276,13 +284,13 @@ export function BulkBar(props: {
           placeholder={t('list.setField')}
           value={picked ?? null}
           style={{ minWidth: 140 }}
-          options={writable.map((field) => ({ value: field.key, label: field.key }))}
+          options={writable.map((field) => ({ value: field.key, label: words.field(entity.name, field) }))}
           onChange={(key: string) => {
             const field = writable.find((item) => item.key === key);
             if (field === undefined) return;
             setPicked(undefined);
             setAsking({
-              title: key,
+              title: words.field(entity.name, field),
               fields: [{ ...field, required: true }],
               run: (values) => change(rows, { operation: 'update', data: values }),
             });
@@ -292,6 +300,7 @@ export function BulkBar(props: {
       {asking === undefined ? null : (
         <Asking
           title={asking.title}
+          entity={entity.name}
           fields={asking.fields}
           onCancel={() => setAsking(undefined)}
           onOk={async (values) => {

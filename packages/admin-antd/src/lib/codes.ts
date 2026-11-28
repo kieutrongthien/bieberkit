@@ -25,7 +25,7 @@
 import { labelText } from '@bieberkit/admin-core';
 import type { MetaEntity, Texts } from '@bieberkit/admin-core';
 
-export type CodeKind = 'permission' | 'module' | 'audit' | 'entity' | 'value';
+export type CodeKind = 'permission' | 'module' | 'audit' | 'entity' | 'value' | 'field';
 
 /** What the name of a code is made from. */
 export interface CodeSources {
@@ -87,6 +87,20 @@ function actionLabel(sources: CodeSources, code: string): string {
 /** The name that a part wrote for a code, or nothing when `codeLabel` would make one. */
 export function writtenLabel(sources: Pick<CodeSources, 'texts'>, kind: CodeKind, code: string): string | undefined {
   return written(sources.texts).get(`${kind}.${code}`);
+}
+
+/**
+ * The name of a field of an entity: what a part writes as `<plugin>.codes.field.<entity>.<key>`, else the words of its key. The
+ * key of a relation ends in `Id`, which says nothing to the person who reads it.
+ */
+export function fieldLabel(
+  sources: Pick<CodeSources, 'texts'>,
+  entity: string,
+  field: { readonly key: string; readonly kind: string },
+): string {
+  const label = writtenLabel(sources, 'field', `${entity}.${field.key}`);
+  if (label !== undefined) return label;
+  return wordsOf(field.kind === 'belongsTo' ? field.key.replace(/(?<=.)Id$/, '') : field.key);
 }
 
 /** The name of a code: the one that a part writes, or one made from the metadata, or the code as words. Never nothing for a code. */

@@ -31,6 +31,7 @@ import {
   normalizeCode,
   passwordIsShort,
   passwordProblem,
+  passwordRules,
   resetSearchOf,
   secretOfUri,
   stepExpired,
@@ -121,5 +122,34 @@ describe('UI-26 what an address says', () => {
       'JBSWY3DPEHPK3PXP',
     );
     expect(secretOfUri('not an address')).toBe('');
+  });
+});
+
+/** The keys of the rules that what is typed meets. */
+const met = (password: string, repeat: string): string[] =>
+  passwordRules(password, repeat)
+    .filter((rule) => rule.met)
+    .map((rule) => rule.key);
+
+describe('UI-27 the rules of a new password, as it is typed', () => {
+  it('AUTH-04 asks for the length and the same password twice, and advises a longer one', () => {
+    expect(passwordRules('', '').map((rule) => [rule.key, rule.required])).toEqual([
+      ['length', true],
+      ['repeat', true],
+      ['advised', false],
+    ]);
+    expect(met('', '')).toEqual([]);
+    expect(met('eight ch', '')).toEqual(['length']);
+    expect(met('eight ch', 'eight ch')).toEqual(['length', 'repeat']);
+    expect(met('a much longer one', 'a much longer one')).toEqual(['length', 'repeat', 'advised']);
+  });
+
+  it('AUTH-04 does not take a password that is too long, and counts spaces as the server does', () => {
+    expect(met('x'.repeat(129), '')).toEqual(['advised']);
+    expect(met('        ', '        ')).toEqual(['length', 'repeat']);
+  });
+
+  it('UI-27 two empty fields are not the same password', () => {
+    expect(met('', '')).not.toContain('repeat');
   });
 });

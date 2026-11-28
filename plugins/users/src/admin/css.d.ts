@@ -25,7 +25,17 @@
 declare module '*.module.css' {
   const classes: Readonly<
     Record<
-      'narrow' | 'stepTitle' | 'qr' | 'secret' | 'codes' | 'sessions' | 'sessionDetail' | 'stateOn' | 'stateHere',
+      | 'narrow'
+      | 'stepTitle'
+      | 'qr'
+      | 'secret'
+      | 'codes'
+      | 'sessions'
+      | 'sessionDetail'
+      | 'stateOn'
+      | 'stateHere'
+      | 'rules'
+      | 'ruleMet',
       string
     >
   >;

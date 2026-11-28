@@ -36,6 +36,14 @@ const part: AdminPart<AdminView> = defineAdminPlugin({
       load: () => import('./pages/AuditLog.tsx'),
     },
   ],
+  homeBlocks: [
+    {
+      id: 'recent',
+      title: 'audit-log.home.title',
+      permission: 'audit-log.read',
+      load: async () => ({ default: (await import('./components/HomeRecent.tsx')).HomeRecent }),
+    },
+  ],
   recordTabs: [
     {
       id: 'history',

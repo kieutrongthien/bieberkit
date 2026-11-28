@@ -24,8 +24,9 @@
 
 import { shortNameOf } from '@bieberkit/admin-core';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
-import { Result, Skeleton, Tabs, Typography } from 'antd';
+import { Result, Skeleton, Tabs } from 'antd';
 import type { JSX } from 'react';
+import { PageHeader } from '../components/PageHeader.tsx';
 import { useMeta } from '../lib/context.ts';
 import { usePluginText } from '../lib/hooks.ts';
 import { useT } from '../lib/language.tsx';
@@ -51,11 +52,7 @@ export function MyAccount(): JSX.Element {
   const active = items.some((item) => item.key === asked) ? asked : items[0]?.key;
   return (
     <>
-      <div className="bk-page-head">
-        <Typography.Title level={1} className="bk-title">
-          {t('account.mine')}
-        </Typography.Title>
-      </div>
+      <PageHeader title={t('account.mine')} />
       {/* What a person may see is not known until the metadata is read. */}
       {meta.isPending ? (
         <Skeleton active />

@@ -615,7 +615,7 @@ test.describe('UI-30 the notification screens', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Sent.' })).toBeVisible();
     await expect(page.getByLabel('Title')).toHaveValue('');
     // The list for support is the generic list of the entity, for a person who may read all notifications.
-    await menu(page).getByRole('menuitem', { name: 'Sent notification', exact: true }).click();
+    await menu(page).getByRole('menuitem', { name: 'Sent notifications', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/notifications\/notifications$/);
     await expect(page.getByRole('cell', { name: title, exact: true })).toBeVisible();
   });
@@ -819,7 +819,8 @@ test.describe('UI-32 the audit log screen', () => {
     ).toBeVisible();
 
     await pick(page, 'Kind of record', 'Setting');
-    await pick(page, 'Kind of action', 'Changed a setting');
+    // A long list draws only what is in view, so the choice is typed for.
+    await pick(page, 'Kind of action', 'Changed a setting', true);
     const changed = page.getByRole('button', { name: 'Administrator changed a setting' });
     await expect(page.getByRole('button', { name: 'Administrator reset a setting to its default' })).toHaveCount(0);
     await expect(changed.first()).toBeVisible();

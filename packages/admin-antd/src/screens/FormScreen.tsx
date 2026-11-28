@@ -57,16 +57,16 @@ import type { JSX } from 'react';
 import { Control, fromControl, rulesOf, toControl } from './controls.tsx';
 import { useClient, useEntity, useMeta } from '../lib/context.ts';
 import { RowMoves } from './moves.tsx';
+import { FormSection } from '../components/FormSection.tsx';
+import { PageHeader } from '../components/PageHeader.tsx';
+import { SaveBar } from '../components/SaveBar.tsx';
+import { useEntityWords } from '../lib/useEntityWords.ts';
 import { LinesEditor } from './Lines.tsx';
 import { RelatedRows } from './Related.tsx';
 import { usePluginText } from '../lib/hooks.ts';
 import { useLanguage, useT } from '../lib/language.tsx';
 import type { RecordTabProps, ScreenProps } from '../slots/slot-props.ts';
 import { Slot, useAllowed, useRegistry } from '../slots/slots.tsx';
-
-/** A value as a cell of the table of a conflict shows it. */
-const shown = (value: unknown): string =>
-  value === null || value === undefined ? '' : typeof value === 'string' ? value : JSON.stringify(value);
 
 /** Whether the focus is in a place where a key is typed. */
 const isTyping = (target: EventTarget | null): boolean =>
@@ -83,6 +83,15 @@ function Editor(props: {
 }): JSX.Element {
   const { entity } = props;
   const client = useClient();
+  const words = useEntityWords();
+  /** The name of a field of this entity, by its key. */
+  const nameOf = (key: string): string => {
+    const found = entity.fields.find((field) => field.key === key);
+    return words.field(entity.name, found ?? { key, kind: 'string' });
+  };
+  /** A value as the page writes it, by the kind of the field of that key. */
+  const shown = (key: string, value: unknown): string =>
+    words.value(entity.fields.find((field) => field.key === key) ?? { kind: 'string' }, value);
   const queries = useQueryClient();
   const navigate = useNavigate();
   const { message } = App.useApp();
@@ -268,7 +277,7 @@ function Editor(props: {
     try {
       const saved = await client.transition(entity, String(row['id']), transition.name, Number(row['version']), input);
       setBase(saved);
-      void message.success(t('list.moved', { name: transition.name }));
+      void message.success(t('list.moved', { name: words.choice(transition.name) }));
       await queries.invalidateQueries({ queryKey: ['list', entity.name] });
       return true;
     } catch (error) {
@@ -292,7 +301,11 @@ function Editor(props: {
               size="small"
               column={{ xs: 1, sm: 2 }}
               title={t('detail.computed')}
-              items={computed.map((item) => ({ key: item.key, label: item.key, children: shown(item.value) }))}
+              items={computed.map((item) => ({
+                key: item.key,
+                label: nameOf(item.key),
+                children: shown(item.key, item.value),
+              }))}
             />
           )}
           <Space wrap>
@@ -316,11 +329,12 @@ function Editor(props: {
                   rowKey="key"
                   dataSource={differing.map((field) => ({
                     key: field.key,
-                    mine: shown(current()[field.key]),
-                    theirs: shown(theirs[field.key]),
+                    name: nameOf(field.key),
+                    mine: shown(field.key, current()[field.key]),
+                    theirs: shown(field.key, theirs[field.key]),
                   }))}
                   columns={[
-                    { title: t('conflict.field'), dataIndex: 'key' },
+                    { title: t('conflict.field'), dataIndex: 'name' },
                     { title: t('conflict.mine'), dataIndex: 'mine' },
                     { title: t('conflict.theirs'), dataIndex: 'theirs' },
                   ]}
@@ -375,76 +389,98 @@ function Editor(props: {
         onValuesChange={changed}
         onFinish={(values) => void save(values)}
       >
-        {fields
-          .filter((field) => states.visible.has(field.key))
-          .map((field) => (
-            <Form.Item
-              key={field.key}
-              label={field.key}
-              name={field.key}
-              required={states.required.has(field.key)}
-              valuePropName={field.widget === 'switch' ? 'checked' : 'value'}
-              rules={rulesOf({ ...field, required: states.required.has(field.key) }, t)}
-            >
-              <Control field={field} />
-            </Form.Item>
-          ))}
+        <FormSection title={t('detail.details')}>
+          {fields
+            .filter((field) => states.visible.has(field.key))
+            .map((field) => (
+              <Form.Item
+                key={field.key}
+                label={nameOf(field.key)}
+                name={field.key}
+                required={states.required.has(field.key)}
+                valuePropName={field.widget === 'switch' ? 'checked' : 'value'}
+                rules={rulesOf({ ...field, required: states.required.has(field.key) }, t)}
+              >
+                <Control field={field} />
+              </Form.Item>
+            ))}
+        </FormSection>
         {collections.map((inline) => (
-          <Form.Item key={inline.name} label={labelOf({ ...entity, label: inline.label }, locale)}>
+          <FormSection key={inline.name} title={labelOf({ ...entity, label: inline.label }, locale)}>
             <LinesEditor
               inline={inline}
               lines={lines[inline.name] ?? []}
               checked={tried}
               onChange={(next) => editLines(inline.name, next)}
             />
-          </Form.Item>
+          </FormSection>
         ))}
-        <Space>
-          {canSave ? (
-            <Button type="primary" htmlType="submit" loading={busy}>
-              {t('form.save')}
-            </Button>
-          ) : null}
-          <Button onClick={() => void navigate({ to: `/${where}` })}>{t('common.cancel')}</Button>
-        </Space>
+        {/* A new record has its buttons under it; a change is saved from the bar that shows while there is one (UI-40). */}
+        {updating ? (
+          // What Enter submits: a form with one field has no other button.
+          <button type="submit" hidden disabled={!canSave} aria-hidden="true" tabIndex={-1} />
+        ) : (
+          <Space style={{ paddingTop: 20 }}>
+            {canSave ? (
+              <Button type="primary" htmlType="submit" loading={busy}>
+                {t('form.save')}
+              </Button>
+            ) : null}
+            <Button onClick={() => void navigate({ to: `/${where}` })}>{t('common.cancel')}</Button>
+          </Space>
+        )}
       </Form>
     </>
   );
 
+  // What names the record to a person, under the title of the page.
+  const titled = base === undefined || entity.title === undefined ? '' : shown(entity.title, base[entity.title]);
+  const discard = (): void => {
+    form.setFieldsValue(controls(initial));
+    setLines(startLines);
+    setTried(false);
+    clearTimeout(timer.current);
+    clearDraft(window.localStorage, key);
+    setDirty(false);
+  };
   return (
-    <Card
-      title={
-        <h1 className="bk-card-title">{t(updating ? 'form.edit' : 'form.new', { name: labelOf(entity, locale) })}</h1>
-      }
-    >
-      {id === undefined ? (
-        details
-      ) : (
-        <Tabs
-          type="card"
-          className="bk-tabs"
-          items={[
-            { key: 'details', label: t('detail.details'), children: details },
-            ...related.map((item) => ({
-              key: `${item.entity.name}.${item.via.key}`,
-              label: labelOf(item.entity, locale),
-              children: <RelatedRows related={item} id={id} />,
-            })),
-            ...added.map((tab) => ({
-              key: `${tab.plugin}/${tab.id}`,
-              label: text(tab.title),
-              children: (
-                <Slot
-                  name={`${tab.plugin}/${tab.id}`}
-                  load={tab.load}
-                  given={{ entity, id, row: base } satisfies RecordTabProps}
-                />
-              ),
-            })),
-          ]}
-        />
-      )}
-    </Card>
+    <>
+      <PageHeader
+        title={t(updating ? 'form.edit' : 'form.new', { name: labelOf(entity, locale) })}
+        back={{ to: `/${where}`, label: labelOf(entity, locale) }}
+        {...(titled === '' ? {} : { description: titled })}
+      />
+      <Card>
+        {id === undefined ? (
+          details
+        ) : (
+          <Tabs
+            type="card"
+            className="bk-tabs"
+            items={[
+              { key: 'details', label: t('detail.details'), children: details },
+              ...related.map((item) => ({
+                key: `${item.entity.name}.${item.via.key}`,
+                label: labelOf(item.entity, locale),
+                children: <RelatedRows related={item} id={id} />,
+              })),
+              ...added.map((tab) => ({
+                key: `${tab.plugin}/${tab.id}`,
+                label: text(tab.title),
+                children: (
+                  <Slot
+                    name={`${tab.plugin}/${tab.id}`}
+                    load={tab.load}
+                    given={{ entity, id, row: base } satisfies RecordTabProps}
+                  />
+                ),
+              })),
+            ]}
+          />
+        )}
+      </Card>
+      <SaveBar bare dirty={updating && canSave && dirty} busy={busy} onSave={submit} onDiscard={discard} />
+    </>
   );
 }
 

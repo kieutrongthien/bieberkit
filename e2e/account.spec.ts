@@ -296,10 +296,15 @@ test('UI-26 USR-10 an invited person chooses a first password through the link a
   const page = await browserOf(browser);
   await page.goto(mailedLink(email));
   await expect(page.getByRole('heading', { name: 'Welcome. Choose your password' })).toBeVisible();
-  await expect(page.getByText('A password of 15 characters or more is much harder to guess.')).toBeVisible();
+  const rules = page.getByRole('list', { name: 'What the password needs' });
+  await expect(rules.getByRole('listitem').filter({ hasText: 'Advised: 15 characters or more' })).toContainText(
+    'Not met yet',
+  );
   await checkScreen(page, 'invite');
   await page.getByLabel('New password').fill(PASSWORD);
   await page.getByLabel('Repeat the password').fill(PASSWORD);
+  // Each rule is met as the person types.
+  await expect(rules.getByRole('listitem').filter({ hasText: 'The same in both fields' })).toContainText('Met');
   await page.getByRole('button', { name: 'Set password' }).click();
   await expect(page.getByText('Your password is set. Sign in with it.')).toBeVisible();
   await signInAs(page, email);

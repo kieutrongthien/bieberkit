@@ -52,6 +52,14 @@ const part: AdminPart<AdminView> = defineAdminPlugin({
   notices: [
     { id: 'grace', load: async () => ({ default: (await import('./components/GraceNotice.tsx')).GraceNotice }) },
   ],
+  homeBlocks: [
+    {
+      id: 'people',
+      title: 'users.home.title',
+      permission: 'users.read',
+      load: async () => ({ default: (await import('./components/HomePeople.tsx')).HomePeople }),
+    },
+  ],
   accountTabs: [
     {
       id: 'profile',

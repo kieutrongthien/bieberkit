@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useLanguage, useText } from '@bieberkit/admin-antd';
+import { FormSection, useLanguage, useText } from '@bieberkit/admin-antd';
 import { formatDateTime } from '@bieberkit/admin-core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Skeleton, Tag } from 'antd';
@@ -67,7 +67,7 @@ export function SessionsTab(): JSX.Element {
   );
 
   return (
-    <>
+    <FormSection title={t('users.account.sessions.section')} description={t('users.account.sessions.sectionText')}>
       {failure === undefined ? null : <Alert type="error" showIcon title={failure} style={{ marginBottom: 16 }} />}
       <ul className={styles.sessions}>
         {sessions.map((session, index) => (
@@ -102,6 +102,6 @@ export function SessionsTab(): JSX.Element {
           {t('users.sessions.endOthers')}
         </Button>
       ) : null}
-    </>
+    </FormSection>
   );
 }

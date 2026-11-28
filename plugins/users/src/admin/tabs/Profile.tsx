@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useSession, useText } from '@bieberkit/admin-antd';
+import { FormSection, useSession, useText } from '@bieberkit/admin-antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, App as AntApp, Button, Descriptions, Form, Input, Skeleton } from 'antd';
 import { useState } from 'react';
@@ -64,30 +64,32 @@ export function ProfileTab(): JSX.Element {
   };
 
   return (
-    <div className={styles.narrow}>
-      <Descriptions column={1} items={[{ key: 'email', label: t('users.auth.email'), children: email }]} />
-      {failure === undefined ? null : <Alert type="error" showIcon title={failure} style={{ marginBottom: 16 }} />}
-      <Form
-        name="bk-profile"
-        layout="vertical"
-        initialValues={{ name }}
-        onFinish={(values: { name: string }) => void save(values)}
-        requiredMark={false}
-      >
-        <Form.Item
-          label={t('users.account.name')}
-          name="name"
-          rules={[{ required: true, max: 120 }]}
-          extra={editable ? undefined : t('users.account.nameReadOnly')}
+    <FormSection title={t('users.account.profile.section')} description={t('users.account.profile.sectionText')}>
+      <div className={styles.narrow}>
+        <Descriptions column={1} items={[{ key: 'email', label: t('users.auth.email'), children: email }]} />
+        {failure === undefined ? null : <Alert type="error" showIcon title={failure} style={{ marginBottom: 16 }} />}
+        <Form
+          name="bk-profile"
+          layout="vertical"
+          initialValues={{ name }}
+          onFinish={(values: { name: string }) => void save(values)}
+          requiredMark={false}
         >
-          <Input autoComplete="name" readOnly={!editable} />
-        </Form.Item>
-        {editable ? (
-          <Button type="primary" htmlType="submit" loading={busy}>
-            {t('users.account.save')}
-          </Button>
-        ) : null}
-      </Form>
-    </div>
+          <Form.Item
+            label={t('users.account.name')}
+            name="name"
+            rules={[{ required: true, max: 120 }]}
+            extra={editable ? undefined : t('users.account.nameReadOnly')}
+          >
+            <Input autoComplete="name" readOnly={!editable} />
+          </Form.Item>
+          {editable ? (
+            <Button type="primary" htmlType="submit" loading={busy}>
+              {t('users.account.save')}
+            </Button>
+          ) : null}
+        </Form>
+      </div>
+    </FormSection>
   );
 }

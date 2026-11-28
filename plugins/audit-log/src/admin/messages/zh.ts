@@ -150,6 +150,8 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'audit-log.field.system': '内置',
   'audit-log.channel.in-app': '管理后台内',
   'audit-log.channel.mail': '通过邮件',
+  'audit-log.home.title': '最近的更改',
+  'audit-log.home.open': '打开审计日志',
   'audit-log.codes.module.audit-log': '审计日志',
   'audit-log.codes.permission.audit-log.read': '查看审计日志',
   'audit-log.codes.permission.audit-log.export': '导出审计日志',

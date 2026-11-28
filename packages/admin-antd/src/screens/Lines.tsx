@@ -28,6 +28,7 @@ import { Button, Table, theme } from 'antd';
 import type { JSX } from 'react';
 import { Control, fromControl, toControl } from './controls.tsx';
 import { useLanguage, useT } from '../lib/language.tsx';
+import { useEntityWords } from '../lib/useEntityWords.ts';
 
 /**
  * The editable table of one collection. The lines are held by the form that owns this, and a change gives it the new list. A line has the
@@ -42,6 +43,7 @@ export function LinesEditor(props: {
 }): JSX.Element {
   const { inline, lines, onChange, checked } = props;
   const t = useT();
+  const words = useEntityWords();
   const { locale } = useLanguage();
   const { token } = theme.useToken();
   const set = (at: number, key: string, value: unknown): void =>
@@ -59,7 +61,7 @@ export function LinesEditor(props: {
         columns={[
           ...inline.fields.map((field) => ({
             key: field.key,
-            title: field.required ? `${field.key} *` : field.key,
+            title: field.required ? `${words.field(inline.entity, field)} *` : words.field(inline.entity, field),
             render: (_value: unknown, line: Line & { readonly index: number }) => {
               const problem = checked ? lineProblems(inline, line).find((item) => item.key === field.key) : undefined;
               return (
@@ -70,7 +72,7 @@ export function LinesEditor(props: {
                     value={toControl(field, line[field.key])}
                     checked={line[field.key] === true}
                     onChange={(value) => set(line.index, field.key, fromControl(field, value))}
-                    label={`${name} ${String(line.index + 1)} ${field.key}`}
+                    label={`${name} ${String(line.index + 1)} ${words.field(inline.entity, field)}`}
                   />
                   {problem === undefined ? null : (
                     <div role="alert" style={{ color: 'var(--ant-color-error, #cf1322)' }}>

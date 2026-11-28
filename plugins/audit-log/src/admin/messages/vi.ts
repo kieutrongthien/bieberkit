@@ -150,6 +150,8 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'audit-log.field.system': 'Có sẵn',
   'audit-log.channel.in-app': 'Trong trang quản trị',
   'audit-log.channel.mail': 'Qua email',
+  'audit-log.home.title': 'Thay đổi gần đây',
+  'audit-log.home.open': 'Mở nhật ký kiểm toán',
   'audit-log.codes.module.audit-log': 'Nhật ký hoạt động',
   'audit-log.codes.permission.audit-log.read': 'Xem nhật ký hoạt động',
   'audit-log.codes.permission.audit-log.export': 'Xuất nhật ký hoạt động',

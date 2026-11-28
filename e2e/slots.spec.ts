@@ -129,6 +129,9 @@ test('UI-35 slot 7, UI-36, UI-21: blocks of the home page, and one that throws l
   await page.goto('/admin/');
   await reported;
   await expect(page.getByText(/Accounts: \d+/)).toBeVisible();
+  // What the person may add is offered under the greeting, and is not a copy of the menu.
+  const actions = page.getByRole('navigation', { name: 'What you can add' });
+  await expect(actions.getByRole('link', { name: 'New Account' })).toBeVisible();
   await expect(failedPart(page)).toContainText('@bieberkit/plugin-crm/broken');
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Account' })).toBeVisible();

@@ -39,6 +39,22 @@ export function passwordProblem(text: string): 'tooShort' | 'tooLong' | undefine
 /** Whether the screen advises a longer password. It never asks for a kind of character. */
 export const passwordIsShort = (text: string): boolean => text.length < PASSWORD_ADVISED;
 
+export interface PasswordRule {
+  readonly key: 'length' | 'repeat' | 'advised';
+  readonly met: boolean;
+  /** Without it the server refuses the password; else it is advice. */
+  readonly required: boolean;
+}
+
+/** The rules of a new password with whether each is met by what is typed so far (AUTH-04). */
+export function passwordRules(password: string, repeat: string): readonly PasswordRule[] {
+  return [
+    { key: 'length', met: passwordProblem(password) === undefined, required: true },
+    { key: 'repeat', met: password !== '' && password === repeat, required: true },
+    { key: 'advised', met: !passwordIsShort(password), required: false },
+  ];
+}
+
 /** The code that is sent: an app shows six digits with a space between them, and a backup code is sent as it was saved. */
 export function normalizeCode(text: string, kind: 'totp' | 'backup'): string {
   return kind === 'totp' ? text.replaceAll(/\s/g, '') : text.trim();

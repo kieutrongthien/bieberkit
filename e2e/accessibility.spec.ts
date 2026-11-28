@@ -100,15 +100,15 @@ test('UI-07 a form that asks for the input of a move, and the filters that are s
   await page.getByRole('combobox', { name: 'Field' }).click();
   await page
     .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
-    .getByTitle('tier', { exact: true })
+    .getByTitle('Tier', { exact: true })
     .click();
   await page.getByRole('combobox', { name: 'Value' }).click();
   await page
     .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
-    .getByTitle('gold', { exact: true })
+    .getByTitle('Gold', { exact: true })
     .click();
   await page.getByRole('button', { name: 'Add filter' }).click();
-  await expect(page.getByText('tier is gold')).toBeVisible();
+  await expect(page.getByText('Tier is Gold')).toBeVisible();
   await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(0);
   expect(await violations(page)).toEqual([]);
 });
@@ -142,9 +142,9 @@ test('UI-07 a form with file fields has no violation of WCAG 2.2 AA', async () =
 test('UI-07 a form with a relation picker, closed and with its list open, has no violation of WCAG 2.2 AA', async () => {
   const page = shared;
   await page.goto('/admin/crm/tickets/new');
-  await expect(page.getByRole('combobox', { name: 'accountId' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Account' })).toBeVisible();
   expect(await violations(page)).toEqual([]);
-  await page.getByRole('combobox', { name: 'accountId' }).click();
+  await page.getByRole('combobox', { name: 'Account' }).click();
   await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toBeVisible();
   expect(await violations(page)).toEqual([]);
 });

@@ -38,6 +38,7 @@ import {
   StatusBadge,
   TableSettings,
   useAdminNavigate,
+  useAdminSearch,
   useCan,
   useCursorList,
   useSelection,
@@ -79,7 +80,9 @@ export function PeopleList(): JSX.Element {
   const [verified, setVerified] = useState<string | undefined>();
   const [added, setAdded] = useState<string | undefined>();
   const [sort, setSort] = useState(NEWEST);
-  const [adding, setAdding] = useState(false);
+  // A link such as the one of the home page opens the page with the drawer of a new person.
+  const { add: asked } = useAdminSearch();
+  const [adding, setAdding] = useState(asked === '1' && manages);
   const [outcome, setOutcome] = useState<BulkOutcomes | undefined>();
   const { layout, setLayout, reset } = useTableLayout(TABLE);
   const roles = useQuery({ queryKey: ['users', 'roles'], queryFn: () => api.roles(), enabled: readsRoles });

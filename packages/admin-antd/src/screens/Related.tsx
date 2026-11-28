@@ -31,23 +31,16 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 import { useClient } from '../lib/context.ts';
 import { useLanguage, useT } from '../lib/language.tsx';
+import { useEntityWords } from '../lib/useEntityWords.ts';
 
 const SIZE = 10;
-
-const show = (value: unknown): string =>
-  value === null || value === undefined
-    ? ''
-    : typeof value === 'object'
-      ? JSON.stringify(value)
-      : typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-        ? String(value)
-        : '';
 
 /** The rows of one related entity that belong to the row `id`, and a button for a new one that points at it. */
 export function RelatedRows(props: { readonly related: RelatedEntity; readonly id: string }): JSX.Element {
   const { related, id } = props;
   const client = useClient();
   const t = useT();
+  const words = useEntityWords();
   const { locale } = useLanguage();
   const [page, setPage] = useState(1);
   const { entity } = related;
@@ -61,14 +54,14 @@ export function RelatedRows(props: { readonly related: RelatedEntity; readonly i
     // The column that holds the relation back to this row says nothing here.
     .filter((field) => field.key !== related.via.key)
     .map((field, index) => ({
-      title: field.key,
+      title: words.field(entity.name, field),
       dataIndex: field.key,
       key: field.key,
       render: (value: unknown, row: Row) =>
         index === 0 && entity.operations.get ? (
-          <Link to={`/${where}/${String(row['id'])}`}>{show(value) || String(row['id'])}</Link>
+          <Link to={`/${where}/${String(row['id'])}`}>{words.value(field, value) || String(row['id'])}</Link>
         ) : (
-          show(value)
+          words.value(field, value)
         ),
     }));
   if (rows.isError) return <Result status="error" title={t('list.loadError')} subTitle={rows.error.message} />;

@@ -33,6 +33,15 @@ const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-media',
   menu: [{ page: '/media', group: 'content', permission: 'media.read' }],
   pages: [{ path: '/media', title: 'media.nav', permission: 'media.read', load: () => import('./pages/Media.tsx') }],
+  homeBlocks: [
+    {
+      id: 'storage',
+      title: 'media.home.title',
+      // The limits of the library are for who may give it files.
+      permission: 'media.upload',
+      load: async () => ({ default: (await import('./components/HomeStorage.tsx')).HomeStorage }),
+    },
+  ],
   fields: [
     { id: 'file', widget: 'file', load: control },
     { id: 'image', widget: 'image', load: control },

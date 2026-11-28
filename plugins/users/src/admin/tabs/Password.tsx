@@ -22,7 +22,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useText } from '@bieberkit/admin-antd';
+import { FormSection, useText } from '@bieberkit/admin-antd';
+import { AdminApiError } from '@bieberkit/admin-core';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, App as AntApp, Button, Checkbox, Form, Input, Skeleton } from 'antd';
 import { useState } from 'react';
@@ -64,34 +65,39 @@ export function PasswordTab(): JSX.Element {
       await queries.invalidateQueries({ queryKey: ['sessions'] });
       void message.success(t('users.account.password.changed'));
     } catch (error) {
-      setFailure(sentence(error));
+      // What is wrong with one field is said at that field.
+      if (error instanceof AdminApiError && error.code === 'INVALID_PASSWORD')
+        form.setFields([{ name: 'current', errors: [sentence(error)] }]);
+      else setFailure(sentence(error));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className={styles.narrow}>
-      {failure === undefined ? null : <Alert type="error" showIcon title={failure} style={{ marginBottom: 16 }} />}
-      <Form<Values>
-        form={form}
-        name="bk-password"
-        layout="vertical"
-        initialValues={{ signOutOthers: true }}
-        onFinish={(values) => void change(values)}
-        requiredMark={false}
-      >
-        <Form.Item label={t('users.password.current')} name="current" rules={[{ required: true }]}>
-          <Input.Password autoComplete="current-password" />
-        </Form.Item>
-        <NewPasswordFields />
-        <Form.Item name="signOutOthers" valuePropName="checked">
-          <Checkbox>{t('users.account.password.signOutOthers')}</Checkbox>
-        </Form.Item>
-        <Button type="primary" htmlType="submit" loading={busy}>
-          {t('users.account.password.change')}
-        </Button>
-      </Form>
-    </div>
+    <FormSection title={t('users.account.password.section')} description={t('users.account.password.sectionText')}>
+      <div className={styles.narrow}>
+        {failure === undefined ? null : <Alert type="error" showIcon title={failure} style={{ marginBottom: 16 }} />}
+        <Form<Values>
+          form={form}
+          name="bk-password"
+          layout="vertical"
+          initialValues={{ signOutOthers: true }}
+          onFinish={(values) => void change(values)}
+          requiredMark={false}
+        >
+          <Form.Item label={t('users.password.current')} name="current" rules={[{ required: true }]}>
+            <Input.Password autoComplete="current-password" />
+          </Form.Item>
+          <NewPasswordFields />
+          <Form.Item name="signOutOthers" valuePropName="checked">
+            <Checkbox>{t('users.account.password.signOutOthers')}</Checkbox>
+          </Form.Item>
+          <Button type="primary" htmlType="submit" loading={busy}>
+            {t('users.account.password.change')}
+          </Button>
+        </Form>
+      </div>
+    </FormSection>
   );
 }

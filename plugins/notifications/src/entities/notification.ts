@@ -57,7 +57,7 @@ export const Notification: EntityDef<'notifications.Notification'> = defineEntit
   },
   api: { list: true, get: true, delete: true },
   // The list of what was sent, for support. The inbox of a person is a page of the admin part.
-  label: { en: 'Sent notification', vi: 'Thông báo đã gửi', zh: '已发送通知' },
+  label: { en: 'Sent notifications', vi: 'Thông báo đã gửi', zh: '已发送通知' },
   admin: { title: 'title', list: ['title', 'userId', 'level', 'category', 'readAt', 'createdAt'], icon: 'bell' },
   orm: { uniques: [{ properties: ['userId', 'dedupeKey'], name: 'bk_notifications_user_dedupe_uq' }] },
 });

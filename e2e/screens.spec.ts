@@ -70,8 +70,8 @@ test('UI-03 a filter narrows the list, lives in the address, and a saved view br
   await expect(page.getByRole('link', { name: 'FLT-0' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'FLT-1' })).toBeVisible();
 
-  await pick(page, 'Field', 'tier');
-  await pick(page, 'Value', 'gold');
+  await pick(page, 'Field', 'Tier');
+  await pick(page, 'Value', 'Gold');
   await page.getByRole('button', { name: 'Add filter' }).click();
 
   await expect(page.getByRole('link', { name: 'FLT-0' })).toBeVisible();
@@ -99,7 +99,7 @@ test('UI-03 a filter that the API would refuse is not added, and the person is t
   const page = shared;
   await page.goto('/admin/');
   await page.goto('/admin/crm/accounts');
-  await pick(page, 'Field', 'visits');
+  await pick(page, 'Field', 'Visits');
   await page.getByRole('textbox', { name: 'Value' }).fill('many');
   await page.getByRole('button', { name: 'Add filter' }).click();
   await expect(page.getByRole('alert')).toContainText('visits');
@@ -128,8 +128,8 @@ test('UI-03, IO-01, IO-04 the export is a file of the filtered list, and a formu
   await page.goto('/admin/');
   await makeRow(page, ACCOUNTS, { code: 'CSV-1', name: '=HYPERLINK("http://x.test")', tier: 'vip' });
   await page.goto('/admin/crm/accounts');
-  await pick(page, 'Field', 'tier');
-  await pick(page, 'Value', 'vip');
+  await pick(page, 'Field', 'Tier');
+  await pick(page, 'Value', 'Vip');
   await page.getByRole('button', { name: 'Add filter' }).click();
   await expect(page.getByRole('link', { name: 'CSV-1' })).toBeVisible();
 
@@ -248,7 +248,7 @@ test('UI-03, UI-13 a move that asks for something opens a form, and the row show
   await makeRow(page, TICKETS, { title: 'MOV-1' });
   await page.goto('/admin/crm/tickets');
   const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: 'MOV-1' }) });
-  await expect(row.getByRole('cell', { name: 'open', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'Open', exact: true })).toBeVisible();
 
   // The server answers slowly, so the new state can only come from the screen.
   await page.route('**/api/v1/crm/tickets/*/actions/close', async (route) => {
@@ -262,11 +262,11 @@ test('UI-03, UI-13 a move that asks for something opens a form, and the row show
   await expect(page.getByText('At least 3 characters')).toBeVisible();
   await page.getByRole('textbox', { name: 'reason' }).fill('resolved');
   await page.getByRole('button', { name: 'Apply' }).click();
-  await expect(row.getByRole('cell', { name: 'closed', exact: true })).toBeVisible({ timeout: 1000 });
+  await expect(row.getByRole('cell', { name: 'Closed', exact: true })).toBeVisible({ timeout: 1000 });
   await expect(page.getByText('close done')).toBeVisible();
   await page.unroute('**/api/v1/crm/tickets/*/actions/close');
   await page.reload();
-  await expect(row.getByRole('cell', { name: 'closed', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'Closed', exact: true })).toBeVisible();
   await expect(row.getByRole('button', { name: 'reopen' })).toBeVisible();
 });
 
@@ -287,7 +287,7 @@ test('UI-13 a move that the server refuses is taken back', async () => {
   await page.getByRole('textbox', { name: 'reason' }).fill('resolved');
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByText('Broken.')).toBeVisible();
-  await expect(row.getByRole('cell', { name: 'open', exact: true })).toBeVisible();
+  await expect(row.getByRole('cell', { name: 'Open', exact: true })).toBeVisible();
   await page.unroute('**/api/v1/crm/tickets/*/actions/close');
 });
 
@@ -300,16 +300,16 @@ test('UI-03 selected rows take a move together, and one value for a field', asyn
   const row = (title: string) => page.getByRole('row').filter({ has: page.getByRole('link', { name: title }) });
   await row('BLM-1').getByRole('checkbox').check();
   await row('BLM-2').getByRole('checkbox').check();
-  await pick(page, 'Move to', 'close');
+  await pick(page, 'Move to', 'Close');
   await page.getByRole('textbox', { name: 'reason' }).fill('batch closed');
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByText('2 rows done')).toBeVisible();
-  await expect(row('BLM-1').getByRole('cell', { name: 'closed', exact: true })).toBeVisible();
-  await expect(row('BLM-2').getByRole('cell', { name: 'closed', exact: true })).toBeVisible();
+  await expect(row('BLM-1').getByRole('cell', { name: 'Closed', exact: true })).toBeVisible();
+  await expect(row('BLM-2').getByRole('cell', { name: 'Closed', exact: true })).toBeVisible();
 
   await row('BLM-1').getByRole('checkbox').check();
   await row('BLM-2').getByRole('checkbox').check();
-  await pick(page, 'Change a field', 'title');
+  await pick(page, 'Change a field', 'Title');
   await page.getByRole('textbox', { name: 'title' }).fill('BLM-same');
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByRole('link', { name: 'BLM-same' })).toHaveCount(2);
@@ -454,11 +454,11 @@ test('UI-11 the fields that the server fills are shown beside the form, and a mo
   const ticket = await makeRow(page, TICKETS, { title: 'DETAIL-1' });
   await page.goto(`/admin/crm/tickets/${String(ticket['id'])}`);
   await expect(page.getByText('Filled in by the server')).toBeVisible();
-  await expect(page.getByText('open', { exact: true })).toBeVisible();
+  await expect(page.getByText('Open', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'close' }).click();
   await page.getByRole('textbox', { name: 'reason' }).fill('done here');
   await page.getByRole('button', { name: 'Apply' }).click();
-  await expect(page.getByText('closed', { exact: true })).toBeVisible();
+  await expect(page.getByText('Closed', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'reopen' })).toBeVisible();
 });
 
@@ -496,8 +496,8 @@ test('UI-11 a relation is picked by typing, the picker asks the server to search
   await page.getByRole('textbox', { name: 'title' }).fill('REL-TICKET');
 
   const searched = page.waitForRequest((request) => request.url().includes('q=relation+b'));
-  await page.getByRole('combobox', { name: 'accountId' }).click();
-  await page.getByRole('combobox', { name: 'accountId' }).fill('relation b');
+  await page.getByRole('combobox', { name: 'Account' }).click();
+  await page.getByRole('combobox', { name: 'Account' }).fill('relation b');
   await searched;
   const open = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
   await expect(open.getByTitle('Relation Beta')).toBeVisible();
@@ -510,7 +510,7 @@ test('UI-11 a relation is picked by typing, the picker asks the server to search
   await expect(row.getByRole('cell', { name: 'Relation Beta' })).toBeVisible();
 
   // The same picker is the filter of the list.
-  await pick(page, 'Field', 'accountId');
+  await pick(page, 'Field', 'Account');
   await page.getByRole('combobox', { name: 'Value' }).fill('relation b');
   await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)').getByTitle('Relation Beta').click();
   await page.getByRole('button', { name: 'Add filter' }).click();

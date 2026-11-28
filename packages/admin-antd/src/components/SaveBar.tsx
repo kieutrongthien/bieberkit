@@ -33,13 +33,16 @@ export function SaveBar(props: {
   readonly busy?: boolean;
   readonly onSave: () => void;
   readonly onDiscard: () => void;
+  /** The screen asks before it is left and listens to the keys of save itself, so the bar only shows. */
+  readonly bare?: boolean;
 }): JSX.Element | null {
   const { dirty, onSave } = props;
+  const bare = props.bare === true;
   const t = useT();
-  useLeaveGuard(dirty);
+  useLeaveGuard(dirty && !bare);
   // The keys of save, as on every form of the admin (UI-17).
   useShortcuts((shortcut) => {
-    if (shortcut !== 'save' || !dirty) return false;
+    if (shortcut !== 'save' || !dirty || bare) return false;
     onSave();
     return true;
   });

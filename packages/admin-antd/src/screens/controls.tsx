@@ -31,6 +31,7 @@ import type { Rule } from 'antd/es/form';
 import { Input, InputNumber, Select, Switch, Typography } from 'antd';
 import type { ChangeEvent, JSX } from 'react';
 import { useT } from '../lib/language.tsx';
+import { useEntityWords } from '../lib/useEntityWords.ts';
 
 /** The value of a field as its control holds it: a `datetime-local` input wants `YYYY-MM-DDTHH:mm`. */
 export function toControl(field: MetaField, value: unknown): unknown {
@@ -72,6 +73,7 @@ function HeldFile(props: {
 
 export function Control(props: ControlProps): JSX.Element {
   const { field, id, onChange } = props;
+  const words = useEntityWords();
   const identity = {
     ...(id === undefined ? {} : { id }),
     ...(props.label === undefined ? {} : { 'aria-label': props.label }),
@@ -110,7 +112,7 @@ export function Control(props: ControlProps): JSX.Element {
           {...identity}
           value={text}
           allowClear={!field.required}
-          options={(field.values ?? []).map((value) => ({ value, label: value }))}
+          options={(field.values ?? []).map((value) => ({ value, label: words.choice(value) }))}
           onChange={(value) => onChange?.(value)}
         />
       );

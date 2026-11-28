@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { listOf, queryOf } from '@bieberkit/admin-core';
 import type { AdminClient } from '@bieberkit/admin-core';
 import type { Assignment } from './roles.ts';
 
@@ -103,6 +104,8 @@ export function readPerson(body: unknown): Person | undefined {
 }
 
 export interface PeopleApi {
+  /** How many people there are, and how many wait for their invitation. */
+  counts(): Promise<{ readonly total: number; readonly invited: number }>;
   get(id: string): Promise<Person | undefined>;
   create(person: NewPerson): Promise<Person | undefined>;
   change(id: string, change: { readonly name?: string; readonly email?: string }): Promise<void>;
@@ -130,7 +133,14 @@ export function peopleApi(client: Pick<AdminClient, 'request'>): PeopleApi {
   const post = async (id: string, path: string, body: unknown = {}): Promise<void> =>
     void (await client.request('POST', `${one(id)}${path}`, { body }));
   const remove = async (path: string): Promise<void> => void (await client.request('DELETE', path));
+  const totalOf = async (query: Readonly<Record<string, string | number | boolean>>): Promise<number> =>
+    listOf(await client.request('GET', `${USERS}${queryOf({ pageSize: 1, withTotal: true, ...query })}`), readPerson)
+      .total ?? 0;
   return {
+    async counts() {
+      const total = await totalOf({});
+      return { total, invited: await totalOf({ status: 'invited' }) };
+    },
     async get(id) {
       return readPerson(await client.request('GET', one(id)));
     },

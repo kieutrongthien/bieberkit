@@ -148,6 +148,8 @@ export const en = {
   'audit-log.field.system': 'Built in',
   'audit-log.channel.in-app': 'In the admin',
   'audit-log.channel.mail': 'By email',
+  'audit-log.home.title': 'Last changes',
+  'audit-log.home.open': 'Open the audit log',
   'audit-log.codes.module.audit-log': 'Audit log',
   'audit-log.codes.permission.audit-log.read': 'View the audit log',
   'audit-log.codes.permission.audit-log.export': 'Export the audit log',

@@ -45,7 +45,7 @@ import {
 import type { Filter, FilterOperator, MetaEntity, MetaField, Row, SavedView } from '@bieberkit/admin-core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { App, Button, Card, Grid, Input, Popconfirm, Result, Select, Space, Table, Tag } from 'antd';
+import { App, Button, Card, Grid, Input, Result, Select, Space, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import type { RefSelectProps } from 'antd/es/select';
 import { useRef, useState } from 'react';
@@ -60,6 +60,10 @@ import { CardRows } from './CardRows.tsx';
 import { ExportButton } from '../components/ExportButton.tsx';
 import { ImportButton } from '../components/ImportButton.tsx';
 import { useShortcuts } from '../lib/shortcuts.ts';
+import { EmptyState } from '../components/EmptyState.tsx';
+import { PageHeader } from '../components/PageHeader.tsx';
+import { useConfirm } from '../lib/useConfirm.ts';
+import { useEntityWords } from '../lib/useEntityWords.ts';
 
 const isSession = (value: unknown): value is { readonly id: string } =>
   typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string';
@@ -73,6 +77,7 @@ function ValueInput(props: {
 }): JSX.Element {
   const { field, op, value, onChange } = props;
   const t = useT();
+  const words = useEntityWords();
   if (op === 'null' || (field.kind === 'boolean' && op === 'eq')) {
     return (
       <Select
@@ -104,7 +109,7 @@ function ValueInput(props: {
         value={value === '' ? null : value}
         onChange={onChange}
         style={{ minWidth: 160 }}
-        options={field.values.map((choice) => ({ value: choice, label: choice }))}
+        options={field.values.map((choice) => ({ value: choice, label: words.choice(choice) }))}
       />
     );
   }
@@ -128,6 +133,17 @@ function FilterBar(props: {
 }): JSX.Element {
   const { entity, filters, onChange, fieldRef } = props;
   const t = useT();
+  const words = useEntityWords();
+  const nameOf = (key: string): string => {
+    const found = entity.fields.find((candidate) => candidate.key === key);
+    return found === undefined ? key : words.field(entity.name, found);
+  };
+  /** The value of a filter as the list writes the same value in a cell. */
+  const written = (filter: Filter): string => {
+    if (filter.op === 'null') return filter.value === 'true' ? t('common.yes') : t('common.no');
+    const found = entity.fields.find((candidate) => candidate.key === filter.field);
+    return found?.kind === 'oneOf' || found?.kind === 'state' ? words.choice(filter.value) : filter.value;
+  };
   const fields = entity.fields.filter((field) => field.filterable);
   const [key, setKey] = useState<string | undefined>();
   const [op, setOp] = useState<FilterOperator>('eq');
@@ -159,7 +175,7 @@ function FilterBar(props: {
             setProblem(undefined);
           }}
           style={{ minWidth: 160 }}
-          options={fields.map((candidate) => ({ value: candidate.key, label: candidate.key }))}
+          options={fields.map((candidate) => ({ value: candidate.key, label: nameOf(candidate.key) }))}
         />
         {field === undefined ? null : (
           <>
@@ -194,8 +210,7 @@ function FilterBar(props: {
               closable
               onClose={() => onChange(filters.filter((_, index) => index !== at))}
             >
-              {filter.field} {t(`list.op.${filter.op}`)}{' '}
-              {filter.op === 'null' ? (filter.value === 'true' ? t('common.yes') : t('common.no')) : filter.value}
+              {nameOf(filter.field)} {t(`list.op.${filter.op}`)} {written(filter)}
             </Tag>
           ))}
           <Button size="small" type="link" onClick={() => onChange([])}>
@@ -272,15 +287,10 @@ function Views(props: {
   );
 }
 
-const show = (value: unknown, t: (key: 'common.yes' | 'common.no') => string): string => {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'boolean') return value ? t('common.yes') : t('common.no');
-  if (typeof value === 'object') return JSON.stringify(value);
-  return typeof value === 'string' || typeof value === 'number' || typeof value === 'bigint' ? String(value) : '';
-};
-
 function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
   const { entity } = props;
+  const words = useEntityWords();
+  const confirm = useConfirm();
   const client = useClient();
   const queries = useQueryClient();
   const { message } = App.useApp();
@@ -351,9 +361,14 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
 
   // A relation shows the name of the row that it points at (asked for with `include=`), and the id when there is none.
   const cell = (row: Row, field: MetaField, value: unknown): string =>
-    relationLabel(meta.data?.entities ?? [], field, row) ?? show(value, t);
+    relationLabel(meta.data?.entities ?? [], field, row) ?? words.value(field, value);
+  /** What names a row to a person: its first column, or its id when that is empty. */
+  const rowName = (row: Row): string => {
+    const [first] = columnsOf(entity);
+    return (first === undefined ? '' : cell(row, first, row[first.key])) || String(row['id']);
+  };
   const columns: TableColumnsType<Row> = columnsOf(entity).map((field, index) => ({
-    title: field.key,
+    title: words.field(entity.name, field),
     dataIndex: field.key,
     key: field.key,
     ...(field.sortable
@@ -369,15 +384,27 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
         cell(row, field, value)
       ),
   }));
+  // A delete asks first and names what goes (UI-40).
+  const askRemove = async (row: Row): Promise<void> => {
+    const asked = { title: t('list.confirmDeleteNamed', { name: rowName(row) }), confirm: t('common.delete') };
+    if (await confirm({ ...asked, danger: true })) await remove(row);
+  };
+  const askRemoveSelected = async (): Promise<void> => {
+    const asked = { title: t('list.confirmDeleteMany', { count: selected.length }), confirm: t('common.delete') };
+    if (await confirm({ ...asked, danger: true })) await removeSelected();
+  };
   const rowActions = (row: Row): JSX.Element => (
     <Space size="small" wrap>
       <RowMoves entity={entity} row={row} move={changes.move} />
       {allows(entity, 'delete') ? (
-        <Popconfirm title={t('list.confirmDelete')} okText={t('common.delete')} onConfirm={() => void remove(row)}>
-          <Button danger size="small">
-            {t('common.delete')}
-          </Button>
-        </Popconfirm>
+        <Button
+          danger
+          size="small"
+          aria-label={t('list.deleteNamed', { name: rowName(row) })}
+          onClick={() => void askRemove(row)}
+        >
+          {t('common.delete')}
+        </Button>
       ) : null}
     </Space>
   );
@@ -387,140 +414,158 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
   const canSelect = allows(entity, 'delete') || allows(entity, 'update');
   const virtual = shouldVirtualize(list.data?.rows.length ?? 0);
 
+  const empty = !list.isPending && !list.isError && (list.data?.rows.length ?? 0) === 0 && page === 1;
+  const newRecord = allows(entity, 'create') ? (
+    <Link to={`/${where}/new`}>
+      <Button type="primary">{t('list.new')}</Button>
+    </Link>
+  ) : undefined;
   return (
-    <Card
-      title={<h1 className="bk-card-title">{labelOf(entity, locale)}</h1>}
-      extra={
-        <Space>
-          {allows(entity, 'create') ? (
-            <ImportButton
+    <>
+      <PageHeader
+        title={labelOf(entity, locale)}
+        actions={
+          <>
+            {allows(entity, 'create') ? (
+              <ImportButton
+                definition={entity.name}
+                name={labelOf(entity, locale)}
+                onImported={() => void queries.invalidateQueries({ queryKey: ['list', entity.name] })}
+              />
+            ) : null}
+            <ExportButton
               definition={entity.name}
-              name={labelOf(entity, locale)}
-              onImported={() => void queries.invalidateQueries({ queryKey: ['list', entity.name] })}
+              query={{ ...filterParams(entity, filters), ...(sort === undefined ? {} : { sort }) }}
+              chosen={selected.map((row) => String(row['id']))}
             />
-          ) : null}
-          <ExportButton
-            definition={entity.name}
-            query={{ ...filterParams(entity, filters), ...(sort === undefined ? {} : { sort }) }}
-            chosen={selected.map((row) => String(row['id']))}
-          />
-          {allows(entity, 'create') ? (
-            <Link to={`/${where}/new`}>
-              <Button type="primary">{t('list.new')}</Button>
-            </Link>
-          ) : null}
-        </Space>
-      }
-    >
-      <Views
-        storageKey={storageKey}
-        current={{ name: '', filters, ...(sort === undefined ? {} : { sort }) }}
-        onPick={applyView}
+            {newRecord}
+          </>
+        }
       />
-      <FilterBar
-        fieldRef={searchField}
-        entity={entity}
-        filters={filters}
-        onChange={(next) => applyView({ name: '', filters: next, ...(sort === undefined ? {} : { sort }) })}
-      />
-      {selected.length === 0 ? null : (
-        <Space wrap style={{ marginBottom: 12 }}>
-          <span>{t('list.selected', { count: selected.length })}</span>
-          {allows(entity, 'update') ? (
-            <BulkBar entity={entity} rows={selected} change={changes.change} onDone={() => setSelected([])} />
-          ) : null}
-          {allows(entity, 'delete') ? (
-            <Popconfirm
-              title={t('list.confirmDeleteMany', { count: selected.length })}
-              okText={t('common.delete')}
-              onConfirm={() => void removeSelected()}
-            >
-              <Button danger size="small">
+      <Card>
+        <Views
+          storageKey={storageKey}
+          current={{ name: '', filters, ...(sort === undefined ? {} : { sort }) }}
+          onPick={applyView}
+        />
+        <FilterBar
+          fieldRef={searchField}
+          entity={entity}
+          filters={filters}
+          onChange={(next) => applyView({ name: '', filters: next, ...(sort === undefined ? {} : { sort }) })}
+        />
+        {selected.length === 0 ? null : (
+          <Space wrap style={{ marginBottom: 12 }}>
+            <span>{t('list.selected', { count: selected.length })}</span>
+            {allows(entity, 'update') ? (
+              <BulkBar entity={entity} rows={selected} change={changes.change} onDone={() => setSelected([])} />
+            ) : null}
+            {allows(entity, 'delete') ? (
+              <Button danger size="small" onClick={() => void askRemoveSelected()}>
                 {t('list.deleteSelected')}
               </Button>
-            </Popconfirm>
-          ) : null}
-        </Space>
-      )}
-      {list.isError ? (
-        <Result status="error" title={t('list.loadError')} subTitle={list.error.message} />
-      ) : compact ? (
-        <Space orientation="vertical" style={{ width: '100%' }}>
-          <Select
-            allowClear
-            aria-label={t('list.sort')}
-            placeholder={t('list.sort')}
-            value={sort ?? null}
-            style={{ width: '100%' }}
-            options={entity.fields
-              .filter((field) => field.sortable)
-              .flatMap((field) => [
-                { value: field.key, label: `${field.key} ↑` },
-                { value: `-${field.key}`, label: `${field.key} ↓` },
-              ])}
-            onChange={(next: string | undefined) =>
-              applyView({ name: '', filters, ...(next === undefined ? {} : { sort: next }) })
-            }
+            ) : null}
+          </Space>
+        )}
+        {list.isError ? (
+          <Result
+            status="error"
+            title={t('list.loadError')}
+            subTitle={list.error.message}
+            extra={<Button onClick={() => void list.refetch()}>{t('common.retry')}</Button>}
           />
-          <CardRows
-            entity={entity}
-            rows={list.data?.rows ?? []}
-            loading={list.isPending}
-            where={where}
-            cell={(row, field) => cell(row, field, row[field.key])}
-            actions={(row) => rowActions(row)}
-            selected={canSelect ? selected : undefined}
-            onSelect={setSelected}
-            page={page}
-            pageSize={pageSize}
-            total={list.data?.total ?? 0}
-            onPage={setPage}
-          />
-        </Space>
-      ) : (
-        // A table wider than the screen scrolls in its own box, which the keyboard can reach. The `scroll.x` of Ant Design adds a hidden row
-        // that axe refuses (a checkbox inside `aria-hidden`), so it is used only where the rows are virtual, which needs it.
-        <div role="group" aria-label={labelOf(entity, locale)} tabIndex={0} style={{ overflowX: 'auto' }}>
-          <Table<Row>
-            rowKey={(row) => String(row['id'])}
-            columns={columns}
-            dataSource={list.data?.rows.map((row) => ({ ...row })) ?? []}
-            loading={list.isPending}
-            {...(virtual ? { scroll: { x: 'max-content', y: 560 }, virtual: true } : {})}
-            {...(canSelect
-              ? {
-                  rowSelection: {
-                    selectedRowKeys: selected.map((row) => String(row['id'])),
-                    onChange: (_keys, rows) => setSelected(rows),
-                  },
-                }
-              : {})}
-            pagination={{
-              current: page,
-              pageSize,
-              total: list.data?.total ?? 0,
-              showSizeChanger: true,
-              pageSizeOptions: [...PAGE_SIZES],
-            }}
-            onChange={(pagination, _filters, sorter) => {
-              setPage(pagination.current ?? 1);
-              setPageSize(pagination.pageSize ?? pageSize);
-              const one = Array.isArray(sorter) ? sorter[0] : sorter;
-              const field = typeof one?.field === 'string' ? one.field : undefined;
-              const next =
-                field === undefined || one?.order === undefined
-                  ? undefined
-                  : `${one.order === 'descend' ? '-' : ''}${field}`;
-              void navigate({
-                to: '.',
-                search: viewToSearch({ name: '', filters, ...(next === undefined ? {} : { sort: next }) }),
-                replace: true,
-              });
-            }}
-          />
-        </div>
-      )}
-    </Card>
+        ) : empty ? (
+          filters.length > 0 ? (
+            <EmptyState
+              title={t('list.noMatch')}
+              text={t('list.noMatchText')}
+              action={
+                <Button onClick={() => applyView({ name: '', filters: [], ...(sort === undefined ? {} : { sort }) })}>
+                  {t('list.filterClear')}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState title={t('list.none')} text={t('list.noneText')} action={newRecord} />
+          )
+        ) : compact ? (
+          <Space orientation="vertical" style={{ width: '100%' }}>
+            <Select
+              allowClear
+              aria-label={t('list.sort')}
+              placeholder={t('list.sort')}
+              value={sort ?? null}
+              style={{ width: '100%' }}
+              options={entity.fields
+                .filter((field) => field.sortable)
+                .flatMap((field) => [
+                  { value: field.key, label: `${words.field(entity.name, field)} ↑` },
+                  { value: `-${field.key}`, label: `${words.field(entity.name, field)} ↓` },
+                ])}
+              onChange={(next: string | undefined) =>
+                applyView({ name: '', filters, ...(next === undefined ? {} : { sort: next }) })
+              }
+            />
+            <CardRows
+              entity={entity}
+              rows={list.data?.rows ?? []}
+              loading={list.isPending}
+              where={where}
+              cell={(row, field) => cell(row, field, row[field.key])}
+              actions={(row) => rowActions(row)}
+              selected={canSelect ? selected : undefined}
+              onSelect={setSelected}
+              page={page}
+              pageSize={pageSize}
+              total={list.data?.total ?? 0}
+              onPage={setPage}
+            />
+          </Space>
+        ) : (
+          // A table wider than the screen scrolls in its own box, which the keyboard can reach. The `scroll.x` of Ant Design adds a hidden row
+          // that axe refuses (a checkbox inside `aria-hidden`), so it is used only where the rows are virtual, which needs it.
+          <div role="group" aria-label={labelOf(entity, locale)} tabIndex={0} style={{ overflowX: 'auto' }}>
+            <Table<Row>
+              rowKey={(row) => String(row['id'])}
+              columns={columns}
+              dataSource={list.data?.rows.map((row) => ({ ...row })) ?? []}
+              loading={list.isPending}
+              {...(virtual ? { scroll: { x: 'max-content', y: 560 }, virtual: true } : {})}
+              {...(canSelect
+                ? {
+                    rowSelection: {
+                      selectedRowKeys: selected.map((row) => String(row['id'])),
+                      onChange: (_keys, rows) => setSelected(rows),
+                    },
+                  }
+                : {})}
+              pagination={{
+                current: page,
+                pageSize,
+                total: list.data?.total ?? 0,
+                showSizeChanger: true,
+                pageSizeOptions: [...PAGE_SIZES],
+              }}
+              onChange={(pagination, _filters, sorter) => {
+                setPage(pagination.current ?? 1);
+                setPageSize(pagination.pageSize ?? pageSize);
+                const one = Array.isArray(sorter) ? sorter[0] : sorter;
+                const field = typeof one?.field === 'string' ? one.field : undefined;
+                const next =
+                  field === undefined || one?.order === undefined
+                    ? undefined
+                    : `${one.order === 'descend' ? '-' : ''}${field}`;
+                void navigate({
+                  to: '.',
+                  search: viewToSearch({ name: '', filters, ...(next === undefined ? {} : { sort: next }) }),
+                  replace: true,
+                });
+              }}
+            />
+          </div>
+        )}
+      </Card>
+    </>
   );
 }
 

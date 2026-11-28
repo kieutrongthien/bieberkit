@@ -66,6 +66,19 @@ function api(answer: (path: string) => Response = () => json(PERSON)) {
 
 const asked = (calls: readonly Call[]): unknown[] => calls.map((call) => [call.method, call.path, call.body]);
 
+describe('UI-24 the numbers of the home page', () => {
+  it('UI-24 counts the people and those who wait for their invitation, by the totals of the list', async () => {
+    const { people, calls } = api((path) =>
+      json({ data: [], meta: { pageSize: 1, nextCursor: null, total: path.includes('status=invited') ? 2 : 41 } }),
+    );
+    expect(await people.counts()).toEqual({ total: 41, invited: 2 });
+    expect(asked(calls)).toEqual([
+      ['GET', '/api/v1/users/users?pageSize=1&withTotal=true', undefined],
+      ['GET', '/api/v1/users/users?pageSize=1&withTotal=true&status=invited', undefined],
+    ]);
+  });
+});
+
 describe('UI-27 a person as the list and the detail hold them', () => {
   it('UI-27 reads what a screen shows, with the roles, the sessions and the groups of a detail', () => {
     expect(readPerson({ ...PERSON, activeSessions: 2, groups: ['sales'] })).toEqual({

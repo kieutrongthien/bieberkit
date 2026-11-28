@@ -24,7 +24,7 @@
 
 import type { MetaEntity } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
-import { codeLabel, writtenLabel } from './codes.ts';
+import { codeLabel, fieldLabel, writtenLabel } from './codes.ts';
 import type { CodeSources } from './codes.ts';
 
 const VERBS: Readonly<Record<string, string>> = { read: 'view', create: 'create', manage: 'manage' };
@@ -87,5 +87,25 @@ describe('UI-39 whether a part wrote the name of a code', () => {
     expect(codeLabel(sources, 'entity', 'crm.TicketNote')).toBe('Note of a ticket');
     // One that the metadata does not have stays the words of its code.
     expect(codeLabel(sources, 'entity', 'shop.PriceList')).toBe('Shop price list');
+  });
+});
+
+const field = (key: string, kind = 'string'): { key: string; kind: string } => ({ key, kind });
+
+describe('UI-39 the name of a field of an entity', () => {
+  it('UI-39 is the one that a part writes for that field of that entity', () => {
+    const written = { ...sources, texts: { 'crm.codes.field.crm.Ticket.dueOn': 'Due' } };
+    expect(fieldLabel(written, 'crm.Ticket', field('dueOn'))).toBe('Due');
+    // The same key of another entity is not it.
+    expect(fieldLabel(written, 'crm.Account', field('dueOn'))).toBe('Due on');
+  });
+
+  it('UI-39 else is the words of its key, and a relation is named without the "id" of its key', () => {
+    expect(fieldLabel(sources, 'crm.Ticket', field('title'))).toBe('Title');
+    expect(fieldLabel(sources, 'crm.Ticket', field('createdAt', 'dateTime'))).toBe('Created at');
+    expect(fieldLabel(sources, 'crm.Ticket', field('accountId', 'belongsTo'))).toBe('Account');
+    // Only a relation: another field that ends so is named as it is.
+    expect(fieldLabel(sources, 'crm.Ticket', field('taxId'))).toBe('Tax id');
+    expect(fieldLabel(sources, 'crm.Ticket', field('id', 'id'))).toBe('Id');
   });
 });
