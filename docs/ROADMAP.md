@@ -392,9 +392,9 @@ The identity, the frame and the account screens:
 - [x] `@bieberkit/content`: block schema, shared React renderers, sanitization, framework-free HTML serializer (CNT-01 to CNT-03, CNT-05). Evidence: `content/src/{parse,safety,html,react}.test.ts`, the module spec `docs/modules/content.md` and ADR 0038. Open: the admin preview and the site do not use the renderers yet, no entity field stores a document, and a plugin cannot contribute a block through `definePlugin` (a project passes it to `createContent`)
 - [ ] Editor integrated per the accepted ADR (CNT-04)
 - [ ] `apps/site` on TanStack Start with SSR on by default, same-origin routing, no data store credentials (SITE-01 to SITE-04, SITE-09)
-- [ ] `@bieberkit/site-kit`: `seoHead()`, sitemap, preview tokens, cache helpers (SEO-01, SEO-05, SITE-05)
+- [x] `@bieberkit/site-kit`: `seoHead()`, sitemap, preview tokens, cache helpers (SEO-01, SEO-05, SITE-05). Evidence: `site-kit/src/{seo,slug,sitemap,preview}.test.ts`. Open: the job that rebuilds the sitemap on publish and the route that serves it come with `apps/site`
 - [ ] Composition endpoints and `site.fragment` with tag purging (API-10, API-12, COMP-01 to COMP-03). Done: fragments, the two endpoints, the cache per fragment and tenant, purge through the outbox (`http/src/composition.test.ts`, `server/src/site.test.ts`, `docs/modules/composition.md`). Open: the service token of the site (API-12)
-- [ ] Locale routing, hreflang, per-locale slugs, redirects, JSON-LD (SEO-02 to SEO-04, SEO-06)
+- [ ] Locale routing, hreflang, per-locale slugs, redirects, JSON-LD (SEO-02 to SEO-04, SEO-06). Done in `site-kit`: `alternates()` with `x-default`, `slugify()` with Vietnamese transliteration and `uniqueSlug()`, the JSON-LD helpers. Open: routing by prefix in `apps/site`, and redirects, which need the `redirects` plugin of M2.5
 - [ ] Private caching for session-rendered pages and the generated test for it (SITE-18)
 - [x] CDN purge driver contract with webhook and Cloudflare drivers (SEO-07). Evidence: `cache/src/adapters/purge-{webhook,cloudflare}/index.test.ts`, `server/src/site.test.ts`. Not tested against Cloudflare itself
 - [ ] Image variants in the worker, `srcset` (SEO-08)

@@ -22,7 +22,27 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Public API of @bieberkit/site-kit. Implementation starts after the Phase 0 ADRs (docs/adr/README.md).
+// Public API of @bieberkit/site-kit: what a public site needs beside its components.
+
+export {
+  alternates,
+  article,
+  breadcrumbs,
+  faqPage,
+  jsonLdText,
+  organization,
+  product,
+  seoHead,
+  website,
+} from './seo.ts';
+export type { Alternates, Head, JsonLd, LinkTag, MetaTag, PageFacts, SeoFields } from './seo.ts';
+export { slugify, uniqueSlug } from './slug.ts';
+export { robotsTxt, sitemap, sitemapIndex } from './sitemap.ts';
+export type { SitemapEntry } from './sitemap.ts';
+export { pageCacheHeaders } from './cache.ts';
+export type { RenderedPage } from './cache.ts';
+export { previewToken, readPreviewToken } from './preview.ts';
+export type { PreviewSubject } from './preview.ts';
 
 /** npm name of this package. */
 export const packageName = '@bieberkit/site-kit';

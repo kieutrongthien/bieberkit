@@ -28,5 +28,117 @@
 Generated from the built declaration files by `pnpm api:update`. Do not edit by hand. A change here is a change to the public API and needs a changeset (spec section 22.3).
 
 ```ts
+interface PageFacts {
+  readonly title: string;
+  readonly excerpt?: string;
+  readonly url: string;
+}
+interface SeoFields {
+  readonly title?: string;
+  readonly description?: string;
+  readonly canonical?: string;
+  readonly image?: string;
+  readonly type?: "website" | "article" | "product";
+  readonly robots?: "index" | "noindex";
+}
+type MetaTag = {
+  readonly title: string;
+} | {
+  readonly name: string;
+  readonly content: string;
+} | {
+  readonly property: string;
+  readonly content: string;
+};
+interface LinkTag {
+  readonly rel: string;
+  readonly href: string;
+  readonly hrefLang?: string;
+}
+interface Head {
+  readonly meta: readonly MetaTag[];
+  readonly links: readonly LinkTag[];
+}
+export declare function seoHead(page: PageFacts, fields?: SeoFields, options?: {
+  readonly indexable?: boolean;
+}): Head;
+interface Alternates {
+  readonly base: string;
+  readonly locales: readonly string[];
+  readonly defaultLocale: string;
+  readonly paths: Readonly<Record<string, string>>;
+}
+export declare function alternates(input: Alternates): readonly LinkTag[];
+type JsonLd = Readonly<Record<string, unknown>>;
+export declare const organization: (input: {
+  name: string;
+  url: string;
+  logo?: string;
+}) => JsonLd;
+export declare const website: (input: {
+  name: string;
+  url: string;
+}) => JsonLd;
+export declare const article: (input: {
+  headline: string;
+  url: string;
+  image?: string;
+  datePublished?: string;
+  dateModified?: string;
+  author?: string;
+}) => JsonLd;
+export declare const product: (input: {
+  name: string;
+  description?: string;
+  image?: string;
+  price?: string;
+  currency?: string;
+}) => JsonLd;
+export declare const breadcrumbs: (trail: readonly {
+  name: string;
+  url: string;
+}[]) => JsonLd;
+export declare const faqPage: (entries: readonly {
+  question: string;
+  answer: string;
+}[]) => JsonLd;
+export declare const jsonLdText: (data: JsonLd) => string;
+export declare function slugify(title: string, maxLength?: number): string;
+export declare function uniqueSlug(slug: string, taken: Iterable<string>): string;
+interface SitemapEntry {
+  readonly loc: string;
+  readonly lastmod?: string;
+}
+export declare const sitemap: (entries: readonly SitemapEntry[]) => string;
+export declare const sitemapIndex: (files: readonly SitemapEntry[]) => string;
+export declare const robotsTxt: (input: {
+  readonly production: boolean;
+  readonly sitemap: string;
+}) => string;
+interface RenderedPage {
+  readonly sessionRead: boolean;
+  readonly setsCookie: boolean;
+  readonly preview?: boolean;
+  readonly sMaxAge?: number;
+  readonly staleWhileRevalidate?: number;
+}
+export declare function pageCacheHeaders(page: RenderedPage): Readonly<Record<string, string>>;
+interface PreviewSubject {
+  readonly entity: string;
+  readonly id: string;
+  readonly locale?: string;
+}
+export declare function previewToken(input: {
+  readonly secret: string;
+  readonly subject: PreviewSubject;
+  readonly ttlSeconds?: number;
+  readonly now?: () => number;
+}): Promise<string>;
+export declare function readPreviewToken(input: {
+  readonly secret: string;
+  readonly token: string;
+  readonly now?: () => number;
+}): Promise<PreviewSubject | undefined>;
 export declare const packageName = "@bieberkit/site-kit";
+export type { Alternates, Head, JsonLd, LinkTag, MetaTag, PageFacts, PreviewSubject, RenderedPage, SeoFields, SitemapEntry };
 ```
