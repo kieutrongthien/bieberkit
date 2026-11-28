@@ -37,6 +37,11 @@ const SKIPPED = new Set([
   '.next',
   '.vite',
 ]);
+/**
+ * What the processes of a project write, at its root: the database, the uploaded files, and the copies of the built admin that the web
+ * role keeps (UI-22). A folder of the same name among the sources is source.
+ */
+const WRITTEN = new Set(['data', 'storage']);
 const READ = /\.(?:[cm]?[jt]s|[jt]sx|css|sql|ya?ml)$/;
 const MAX_BYTES = 1024 * 1024;
 
@@ -46,7 +51,8 @@ export function readProject(root: string): SourceFile[] {
   const walk = (folder: string, prefix: string): void => {
     for (const entry of readdirSync(folder, { withFileTypes: true }).toSorted((a, b) => (a.name < b.name ? -1 : 1))) {
       if (entry.isDirectory()) {
-        if (!SKIPPED.has(entry.name)) walk(join(folder, entry.name), `${prefix}${entry.name}/`);
+        if (!SKIPPED.has(entry.name) && !(prefix === '' && WRITTEN.has(entry.name)))
+          walk(join(folder, entry.name), `${prefix}${entry.name}/`);
       } else if (entry.isFile() && READ.test(entry.name)) {
         const text = readFileSync(join(folder, entry.name), 'utf8');
         if (text.length <= MAX_BYTES) found.push({ path: `${prefix}${entry.name}`, text });

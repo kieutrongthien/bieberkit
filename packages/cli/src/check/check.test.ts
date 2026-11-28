@@ -140,6 +140,22 @@ describe('section 5.2 bieberkit check', () => {
   });
 });
 
+describe('GEN-01 what the processes of a project write', () => {
+  it('UI-22 the data and the files of the project are not read: the web role keeps copies of the built admin there', async () => {
+    const built = 'const v = process.env["A"];\n';
+    const result = await check(
+      {
+        'data/admin-assets/assets/zh-a1b2.js': built,
+        'storage/private/t/upload.css': built,
+        // A folder of this name among the sources is source.
+        'apps/server/src/modules/shop/data/load.ts': built,
+      },
+      ['env-access'],
+    );
+    expect(result.codes).toEqual(['BK_ENV_ACCESS']);
+  });
+});
+
 describe('HDR-01 the headers rule', () => {
   it('HDR-02 finds a wrong path, an empty description, another author and another license, each with its own code', async () => {
     const wrong = `/**\n * demo\n *\n * @file        apps/other.ts\n * @description\n * @author      Someone <s@example.com>\n * @copyright   Copyright (c) 2026 Test\n * @license     MIT\n */\n`;

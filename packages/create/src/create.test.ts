@@ -778,6 +778,15 @@ describe('section 6 steps 8 and 11: install and the first commit', () => {
   });
 });
 
+describe('UI-22 what git leaves out of a new project', () => {
+  it('UI-22 leaves out the database, the files and the copies of the built admin', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
+    const ignored = read(cwd, 'demo/.gitignore').split('\n');
+    for (const entry of ['data/*.db', 'data/admin-assets', 'storage']) expect(ignored).toContain(entry);
+  });
+});
+
 describe('UI-38 the project that create writes', () => {
   const repository = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 

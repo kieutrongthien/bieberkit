@@ -378,7 +378,7 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
     },
     {
       path: '.gitignore',
-      content: `${header('hash', choices, plan, '.gitignore', 'What git leaves out: installed packages, builds, the environment, and what is generated and not committed.')}node_modules\ndist\ncoverage\n.env\n.bieberkit\nstorage\ndata/*.db\n.turbo\n`,
+      content: `${header('hash', choices, plan, '.gitignore', 'What git leaves out: installed packages, builds, the environment, and what is generated and not committed.')}node_modules\ndist\ncoverage\n.env\n.bieberkit\nstorage\ndata/*.db\ndata/admin-assets\n.turbo\n`,
     },
   ];
   if (choices.admin) {
