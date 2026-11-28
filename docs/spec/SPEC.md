@@ -1748,7 +1748,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
-| 0.8.44 | 2026-11-28 | CFG-11 and ADR 0041 (Proposed): a `single` project keeps the tenant columns and has one default tenant |
+| 0.8.44 | 2026-11-28 | CFG-11 and ADR 0041 (accepted the same day): a `single` project keeps the tenant columns and has one default tenant |
 | 0.8.43 | 2026-11-28 | MED-07: `GET /api/v1/media/limits` for the media screen (UI-31) |
 | 0.8.42 | 2026-11-28 | MOD-19 and 7.4: where each file of a module, a plugin and an admin part goes, with `bieberkit check layout`; `settings/` added, `i18n/` and `tests/` left out, for the texts are in `admin/messages/` and a test lies next to what it tests |
 | 0.8.41 | 2026-11-28 | `schemaVersion` 2 of `_meta`: the pages, widgets, screens and menu entries of plugins left it (UI-02, META-02), and the loader of ADR 0037 is gone; admin-core still reads version 1. The code follows ADR 0040 from here |

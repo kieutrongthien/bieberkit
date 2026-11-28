@@ -24,7 +24,7 @@
 
 # 0041. A `single` project is a project with one default tenant
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: Bieber Kieu
 - Requirements: CFG-11, DATA-09, DATA-18, DATA-19, S-04, C-02

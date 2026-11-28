@@ -73,7 +73,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0038](0038-content-tree-and-block-format.md) | Content is versioned blocks, drawn through one element tree | Accepted |
 | [0039](0039-admin-font.md) | The admin bundles the font Be Vietnam Pro | Proposed |
 | [0040](0040-plugin-owned-admin.md) | A plugin ships its own admin UI, and a project builds its admin from its plugins | Accepted |
-| [0041](0041-single-is-one-tenant.md) | A `single` project is a project with one default tenant | Proposed |
+| [0041](0041-single-is-one-tenant.md) | A `single` project is a project with one default tenant | Accepted |
 
 ## Needed for the Phase 0 gate
 
