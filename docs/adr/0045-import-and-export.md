@@ -91,6 +91,8 @@ Versions, licenses, dependencies and release dates read from the npm registry on
 
 All of these ran with a heap of 256 MB for the thread, which gets 512 MB. The limits stay as proposed: 10 MB a file, unpacked at most 10 times that, 50,000 rows. An XLSX of that many rows holds a worker for some seconds and some hundred MB, on one thread for each process.
 
+An import of 50,000 rows of three columns, measured on 2026-11-29 on a server with a web and a worker process, SQLite and Node.js 26: reading the file 1 s, the dry run 64 to 73 s, the run 65 to 68 s; the resident size of the worker went from about 240 MB to a peak of 453 MB in the dry run and 686 MB in the run. Before the job let the event loop run between rows, the peak was 2.1 GB and nothing else of the process ran for a whole turn of 60 s: SQLite answers at once, so a loop of rows gave no timer, request or finalizer a turn. PostgreSQL and MySQL were not measured with 50,000 rows; with 10,000 in a test app PostgreSQL took 24 s and 17 s and grew by about 40 MB.
+
 The size is not only read from the directory of the zip: `fflate` makes a part exactly as long as the directory says and cuts the rest without an error. The adapter inflates each part with `node:zlib` up to that length, compares the length and the checksum, and gives the reader a zip that it packs again from what it checked. The reader is the `universal` build of `read-excel-file`, which parses in one thread, so that the memory of the thread holds for all of it.
 
 ## Consequences

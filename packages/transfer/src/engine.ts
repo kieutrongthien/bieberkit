@@ -102,6 +102,15 @@ function wordIn(label: Readonly<Record<string, string>>, language: string | null
   return undefined;
 }
 
+/**
+ * Lets the rest of the process run. A database that answers at once, as SQLite does, and the promises around it never give the event
+ * loop a turn, so a long job would stall every request and timer of its process until it ends.
+ */
+export const breathe = (): Promise<void> =>
+  new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+
 export const mayExport = async (def: TransferExport, context: TransferContext): Promise<boolean> =>
   def.permits === undefined ? context.can(def.permission) : def.permits(context);
 
@@ -160,6 +169,7 @@ async function rowsOf(
       rows.push(...page.rows);
       if (rows.length > most) throw new Stop('TRANSFER_TOO_MANY_ROWS');
       cursor = page.nextCursor;
+      await breathe();
     } while (cursor !== undefined);
   }
   return rows;

@@ -37,7 +37,7 @@ import type {
   TransferDef,
   TransferImport,
 } from './contract.ts';
-import { asAsker, ATTEMPTS, contextFor, endOf, Stop, storageOf } from './engine.ts';
+import { asAsker, ATTEMPTS, breathe, contextFor, endOf, Stop, storageOf } from './engine.ts';
 import type { EngineOptions } from './engine.ts';
 import { DEFAULT_MAX_FILE_BYTES, display, failedRows, newPath, putPrivate, sha256Of, tableOf } from './import-file.ts';
 import type { FileRow, FileTable } from './import-file.ts';
@@ -446,16 +446,15 @@ async function work(options: EngineOptions, loaded: Loaded, step: 'check' | 'run
   let at = state.processed;
   let done = 0;
   const goOn = (): boolean => at < table.rows.length && done < most && Date.now() - since < TURN_MS;
+  // Of the whole file, so once for a turn.
+  let duplicates: ReadonlySet<number> | undefined;
   do {
     // The rights are read again for each part, with a request of its own.
     await asAsker(row, async (requestId) => {
       const permitted = await allowed(options, loaded, { requestId, log: job.log });
       const mapping = mappingOf(state.mappingText);
-      const rows: Rows = {
-        allowed: permitted,
-        mapping,
-        duplicates: duplicatesOf(permitted.imports, permitted.columns, mapping, table),
-      };
+      duplicates ??= duplicatesOf(permitted.imports, permitted.columns, mapping, table);
+      const rows: Rows = { allowed: permitted, mapping, duplicates };
       for (let part = 0; part < RECHECK_ROWS && goOn(); part += 1) {
         const line = table.rows[at];
         if (line === undefined) break;
@@ -465,6 +464,7 @@ async function work(options: EngineOptions, loaded: Loaded, step: 'check' | 'run
         else await runRow(turn, rows, at, line);
         at += 1;
         done += 1;
+        await breathe();
       }
     });
   } while (goOn());
