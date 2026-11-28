@@ -344,7 +344,34 @@ export const AuthApiKey: EntitySchema = new EntitySchema({
   indexes: [{ name: 'bk_auth_api_keys_user_index', properties: ['referenceId'] }],
 });
 
+/** A person whose invitation waits to be sent: an import makes many at once, and they leave at a rate (IO-06). */
+export interface AuthPendingInvitationRow {
+  id: string;
+  userId: string;
+  /** The tenant of the import, or none. */
+  tenant?: string | null;
+  /** Who imported the person. Their account and their right are asked again before the mail leaves. */
+  invitedBy: string;
+  createdAt: Date;
+}
+
+export const AuthPendingInvitation: EntitySchema<AuthPendingInvitationRow> = new EntitySchema<AuthPendingInvitationRow>(
+  {
+    name: 'authPendingInvitation',
+    tableName: 'bk_auth_pending_invitations',
+    properties: {
+      id: { type: Uuid7Type, primary: true, onCreate: () => uuid7() },
+      userId: { type: Uuid7Type, fieldName: 'user_id' },
+      tenant: { type: 'string', length: 64, nullable: true },
+      invitedBy: { type: 'string', length: 64, fieldName: 'invited_by' },
+      createdAt: instant('created_at'),
+    },
+    uniques: [{ name: 'bk_auth_pending_invitations_user_unique', properties: ['userId'] }],
+  },
+);
+
 export const authTableEntities: readonly EntitySchema[] = [
+  AuthPendingInvitation,
   AuthUser,
   AuthSession,
   AuthAccount,
@@ -362,6 +389,7 @@ const KEYS = '0.4.0';
 const PROFILE = '0.5.0';
 const LIFECYCLE = '0.6.0';
 const NETWORK = '0.7.0';
+const IMPORTS = '0.8.0';
 const instantType = (dialect: string): 'timestamptz' | 'datetime' =>
   dialect === 'postgres' ? 'timestamptz' : 'datetime';
 
@@ -641,6 +669,22 @@ export const authTableSteps: readonly PluginMigrationStep[] = [
     await trx.schema
       .alterTable('bk_auth_roles')
       .addColumn('ip_restricted', 'boolean', (column) => column.notNull().defaultTo(false))
+      .execute();
+  }),
+  // Version 0.8.0: the invitations that an import leaves waiting (IO-06).
+  authStep(IMPORTS, 'pending-invitations-create', async (trx, dialect) => {
+    await trx.schema
+      .createTable('bk_auth_pending_invitations')
+      .addColumn('id', uuidType(dialect), (c) => c.notNull())
+      .addColumn('user_id', uuidType(dialect), (c) => c.notNull())
+      .addColumn('tenant', 'varchar(64)')
+      .addColumn('invited_by', 'varchar(64)', (c) => c.notNull())
+      .addColumn('created_at', instantType(dialect), (c) => c.notNull())
+      .addPrimaryKeyConstraint('bk_auth_pending_invitations_pkey', ['id'])
+      .addUniqueConstraint('bk_auth_pending_invitations_user_unique', ['user_id'])
+      .addForeignKeyConstraint('bk_auth_pending_invitations_user_fk', ['user_id'], 'bk_auth_users', ['id'], (c) =>
+        c.onDelete('cascade'),
+      )
       .execute();
   }),
 ];

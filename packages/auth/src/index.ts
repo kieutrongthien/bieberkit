@@ -89,6 +89,7 @@ export type {
   DisableUserInput,
   EnableUserInput,
   NewUser,
+  MergeUser,
   UserAction,
   ExternalDisabled,
   ExternalIdentity,

@@ -258,7 +258,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         '@bieberkit/plugin-roles': '*',
       },
       conflicts: [],
-      env: ['USERS_ADMIN_EMAIL', 'USERS_ADMIN_PASSWORD', 'USERS_INVITE_TTL_DAYS'],
+      env: ['USERS_ADMIN_EMAIL', 'USERS_ADMIN_PASSWORD', 'USERS_IMPORT_INVITES_PER_MINUTE', 'USERS_INVITE_TTL_DAYS'],
       tables: [],
       routes: [
         'DELETE /api/v1/users/users/:id',
@@ -311,6 +311,14 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         default: '7',
         secret: false,
         description: 'Days that an invitation link lives (USR-10)',
+      },
+      {
+        key: 'USERS_IMPORT_INVITES_PER_MINUTE',
+        type: 'int',
+        required: false,
+        default: '30',
+        secret: false,
+        description: 'Most invitations of imported people that are sent in a minute (IO-06)',
       },
     ],
   },

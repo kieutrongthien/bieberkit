@@ -28,8 +28,19 @@ import { runInUnitOfWork } from '@bieberkit/data/orm';
 import { ADMIN_ROLE_NAME, AuthRole, AuthUser, NIL_TENANT, assignRole } from '@bieberkit/auth';
 import pkg from '../package.json' with { type: 'json' };
 import { routes } from './routes/index.ts';
-import { peopleExport } from './routes/people-export.ts';
+import { peopleTransfer } from './routes/people-transfer.ts';
+import { sendInvitationsJob } from './jobs/send-invitations.ts';
+import { bindInvitations, DEFAULT_PER_MINUTE } from './services/invitations.ts';
+import type { Invitations } from './services/invitations.ts';
 export { routes } from './routes/index.ts';
+export { sendInvitationsJob } from './jobs/send-invitations.ts';
+
+declare module '@bieberkit/core' {
+  interface ServiceRegistry {
+    /** What the job of the invitations of an import works with (IO-06). */
+    userInvitations: Invitations;
+  }
+}
 
 const plugin: PluginDef = definePlugin({
   name: '@bieberkit/plugin-users',
@@ -51,11 +62,25 @@ const plugin: PluginDef = definePlugin({
       .int({ min: 1, max: 30 })
       .default(7)
       .describe('Days that an invitation link lives (USR-10)'),
+    USERS_IMPORT_INVITES_PER_MINUTE: env
+      .int({ min: 1, max: 1000 })
+      .default(DEFAULT_PER_MINUTE)
+      .describe('Most invitations of imported people that are sent in a minute (IO-06)'),
   },
   permissions: ['users.read', 'users.manage', 'users.revoke-sessions', 'users.reset-mfa', 'users.override-external'],
   routes,
-  // The export of the people (IO-01).
-  transfers: [peopleExport],
+  // The export and the import of the people (IO-01, IO-06).
+  transfers: [peopleTransfer],
+  jobs: [sendInvitationsJob],
+  schedules: [{ job: sendInvitationsJob, cron: '* * * * *' }],
+  services: {
+    userInvitations: {
+      scope: 'singleton',
+      deps: ['database', 'auth', 'pluginEnv'],
+      create: (services) =>
+        bindInvitations({ db: services.database, auth: services.auth, pluginEnv: services.pluginEnv }),
+    },
+  },
   /** Makes the administrator account and gives it the administrator role. It does nothing when the account has the role already. */
   async seed(services) {
     const { auth, database, pluginEnv } = services;

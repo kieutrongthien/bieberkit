@@ -506,6 +506,8 @@ interface NewUser {
   readonly email: string;
   readonly password?: string;
   readonly invite?: boolean;
+  readonly inviteLater?: boolean;
+  readonly within?: (em: EntityManager) => Promise<void>;
   readonly roles?: readonly string[];
   readonly groups?: readonly string[];
   readonly groupIds?: readonly string[];
@@ -523,6 +525,17 @@ interface UserChange {
 interface UserAction {
   readonly userId: string;
   readonly actorId: string | null;
+}
+interface MergeUser {
+  readonly userId: string;
+  readonly name?: string;
+  readonly roles?: readonly string[];
+  readonly groups?: readonly string[];
+  readonly tenantId?: string;
+  readonly groupIds?: readonly string[];
+  readonly actorId: string | null;
+  readonly overrideExternal?: boolean;
+  readonly within?: (em: EntityManager) => Promise<void>;
 }
 interface UserServiceOptions {
   readonly db: Database;
@@ -545,6 +558,15 @@ interface UserService {
     readonly groupIds?: readonly string[];
   }): Promise<UserDetail>;
   create(input: NewUser): Promise<UserDetail>;
+  findByEmail(email: string, options?: {
+    readonly tenantId?: string;
+    readonly groupIds?: readonly string[];
+  }): Promise<UserDetail | undefined>;
+  merge(input: MergeUser): Promise<boolean>;
+  sendPendingInvitations(most: number): Promise<{
+    readonly sent: number;
+    readonly dropped: number;
+  }>;
   update(input: UserChange): Promise<UserDetail>;
   disable(input: DisableUserInput): Promise<boolean>;
   enable(input: EnableUserInput): Promise<boolean>;
@@ -603,5 +625,5 @@ declare module "@bieberkit/core" {
     permissions: readonly string[];
   }
 }
-export { AUTH_PLUGIN, type Ability, type AbilityInput, type AbilityUser, type AccessAnswer, type AccessAuthorizer, type Action, type ApiKeyInput, type Assignment, type AuthAccountRow, type AuthApiKeyRow, type AuthApiKeys, type AuthInstance, type AuthLimits, type AuthMail, type AuthMailOptions, type AuthPages, type AuthPasskeyRow, type AuthRateLimitRow, AuthRole, AuthRolePermission, type AuthRolePermissionRow, type AuthRoleRow, type AuthRoutesOptions, type AuthSecondaryStorage, type AuthSessionRow, type AuthTwoFactorRow, AuthUserGroup, type AuthUserGroupRow, AuthUserRole, type AuthUserRoleRow, type AuthUserRow, type AuthVerificationRow, type AuthenticatorOptions, type AuthorizerOptions, type BatchAssignment, type BatchResult, type BetterAuthOptions, type Condition, type ConditionFinding, type CreateAuthOptions, type CreatedApiKey, type DisableUserInput, type DriftEntity, type DriftProperty, type EffectivePermission, type EnableUserInput, type EntityShape, type ExternalDisabled, type ExternalIdentity, type ExternalUser, type GrantLoader, type Grants, type ImpersonationEntry, type Limit, type Limit2, type MaskedField, type MemberPage, type MfaPolicy, type MfaVerdict, NIL_TENANT, type NetworkPolicy, type NewRole, type NewUser, type PermissionEntry, type PermissionRegistry, type PolicyReader, type RoleMember, type RoleView, type ScopedPermission, type SecurityPolicy, type SessionPolicy, type SessionVerdict, type SignInPolicy, type TenantResolverOptions, type UserAction, type UserChange, type UserDetail, type UserListQuery, type UserPage, type UserRecord, type UserService, type UserServiceOptions, type UserSession, type UserSort, type UserStatus, authEntities, authMigrationSteps, buildAbility, buildPermissionRegistry, createAuthorizer, explainCondition, loadGrants, manageScope, restrictedRoleLookup };
+export { AUTH_PLUGIN, type Ability, type AbilityInput, type AbilityUser, type AccessAnswer, type AccessAuthorizer, type Action, type ApiKeyInput, type Assignment, type AuthAccountRow, type AuthApiKeyRow, type AuthApiKeys, type AuthInstance, type AuthLimits, type AuthMail, type AuthMailOptions, type AuthPages, type AuthPasskeyRow, type AuthRateLimitRow, AuthRole, AuthRolePermission, type AuthRolePermissionRow, type AuthRoleRow, type AuthRoutesOptions, type AuthSecondaryStorage, type AuthSessionRow, type AuthTwoFactorRow, AuthUserGroup, type AuthUserGroupRow, AuthUserRole, type AuthUserRoleRow, type AuthUserRow, type AuthVerificationRow, type AuthenticatorOptions, type AuthorizerOptions, type BatchAssignment, type BatchResult, type BetterAuthOptions, type Condition, type ConditionFinding, type CreateAuthOptions, type CreatedApiKey, type DisableUserInput, type DriftEntity, type DriftProperty, type EffectivePermission, type EnableUserInput, type EntityShape, type ExternalDisabled, type ExternalIdentity, type ExternalUser, type GrantLoader, type Grants, type ImpersonationEntry, type Limit, type Limit2, type MaskedField, type MemberPage, type MergeUser, type MfaPolicy, type MfaVerdict, NIL_TENANT, type NetworkPolicy, type NewRole, type NewUser, type PermissionEntry, type PermissionRegistry, type PolicyReader, type RoleMember, type RoleView, type ScopedPermission, type SecurityPolicy, type SessionPolicy, type SessionVerdict, type SignInPolicy, type TenantResolverOptions, type UserAction, type UserChange, type UserDetail, type UserListQuery, type UserPage, type UserRecord, type UserService, type UserServiceOptions, type UserSession, type UserSort, type UserStatus, authEntities, authMigrationSteps, buildAbility, buildPermissionRegistry, createAuthorizer, explainCondition, loadGrants, manageScope, restrictedRoleLookup };
 ```

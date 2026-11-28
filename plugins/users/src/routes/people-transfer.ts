@@ -1,8 +1,8 @@
 /**
  * BieberKit
  *
- * @file        plugins/users/src/routes/people-export.ts
- * @description The export of the people: those that the list shows to the caller, in the tenant and the groups that their roles reach, and never a password (IO-01, DATA-19, ROL-09).
+ * @file        plugins/users/src/routes/people-transfer.ts
+ * @description The people as data: the file of the people that an export writes, and the import that makes or adds to them with the rules of the user screens (IO-01, IO-06, ROL-08, ROL-09, DATA-19).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -26,6 +26,7 @@ import type { UserListQuery, UserSort, UserStatus } from '@bieberkit/auth';
 import { ValidationFailed } from '@bieberkit/http';
 import { defineTransfer } from '@bieberkit/transfer';
 import type { TransferDef } from '@bieberkit/transfer';
+import { peopleImport } from './people-import.ts';
 import { lookupOf, usersOf } from './shared.ts';
 
 const STATUSES: readonly UserStatus[] = ['active', 'disabled', 'invited'];
@@ -70,7 +71,7 @@ const column = (
   kind: 'text' | 'boolean' | 'dateTime' = 'text',
 ): TransferDef['columns'][number] => ({ key, label: { en, vi, zh }, kind });
 
-export const peopleExport: TransferDef = defineTransfer({
+export const peopleTransfer: TransferDef = defineTransfer({
   name: 'users.people',
   label: { en: 'People', vi: 'Người dùng', zh: '用户' },
   columns: [
@@ -117,4 +118,5 @@ export const peopleExport: TransferDef = defineTransfer({
       };
     },
   },
+  import: peopleImport,
 });

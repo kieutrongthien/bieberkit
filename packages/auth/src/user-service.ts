@@ -36,12 +36,13 @@ import type { AuthInstance } from './better-auth.ts';
 import { authError } from './errors.ts';
 import { createRateLimiter, limitActor } from './limits.ts';
 import type { Limit, RateStorage } from './limits.ts';
-import { AuthRole, AuthUserGroup, AuthUserRole, NIL_TENANT } from './roles.ts';
+import { AuthRole, AuthUserGroup, AuthUserRole, loadGrants, NIL_TENANT } from './roles.ts';
 import { checkGrantable, grantRoles, groupOf } from './role-service.ts';
 import {
   AuthAccount,
   AuthApiKey,
   AuthPasskey,
+  AuthPendingInvitation,
   AuthSession,
   AuthTwoFactor,
   AuthUser,
@@ -134,6 +135,13 @@ export interface NewUser {
   /** Either a password, or `invite: true` and a mail with a link that sets one (USR-10). */
   readonly password?: string;
   readonly invite?: boolean;
+  /**
+   * Instead of both: the person waits for their invitation, which `sendPendingInvitations` sends at a rate. For an import, which
+   * makes many people at once (IO-06). It does not count in the limit of invitations of one administrator.
+   */
+  readonly inviteLater?: boolean;
+  /** Runs last in the transaction of the new user. When it throws, nothing is made. */
+  readonly within?: (em: EntityManager) => Promise<void>;
   /** Roles of the tenant, given in the same transaction (USR-03). */
   readonly roles?: readonly string[];
   /** Groups to put the user in (ROL-09). */
@@ -158,6 +166,24 @@ export interface UserAction {
   readonly actorId: string | null;
 }
 
+/** A change that only adds: an import never takes a role or a group away from a person (IO-06). */
+export interface MergeUser {
+  readonly userId: string;
+  /** A new name. Without it the name stays. */
+  readonly name?: string;
+  /** Roles of the tenant to add, held to what the caller may give (ROL-08). */
+  readonly roles?: readonly string[];
+  /** Groups to add. */
+  readonly groups?: readonly string[];
+  readonly tenantId?: string;
+  /** The groups that limit the caller. */
+  readonly groupIds?: readonly string[];
+  readonly actorId: string | null;
+  readonly overrideExternal?: boolean;
+  /** Runs last in the transaction of the change. When it throws, nothing changes. */
+  readonly within?: (em: EntityManager) => Promise<void>;
+}
+
 export interface UserServiceOptions {
   readonly db: Database;
   readonly auth: AuthInstance;
@@ -180,6 +206,18 @@ export interface UserService {
     input: UserAction & { readonly groups: readonly string[]; readonly groupIds?: readonly string[] },
   ): Promise<UserDetail>;
   create(input: NewUser): Promise<UserDetail>;
+  /** The user with this email whom the caller reaches, or none: also when somebody else has it. */
+  findByEmail(
+    email: string,
+    options?: { readonly tenantId?: string; readonly groupIds?: readonly string[] },
+  ): Promise<UserDetail | undefined>;
+  /** Changes the name and adds roles and groups in one transaction. Says whether there was anything to change. */
+  merge(input: MergeUser): Promise<boolean>;
+  /**
+   * Sends at most `most` of the invitations that wait, the oldest first. Each is dropped instead when the person no longer waits
+   * for one, or who invited them has no open account with `users.manage` in that tenant any more (IO-06).
+   */
+  sendPendingInvitations(most: number): Promise<{ readonly sent: number; readonly dropped: number }>;
   update(input: UserChange): Promise<UserDetail>;
   disable(input: DisableUserInput): Promise<boolean>;
   enable(input: EnableUserInput): Promise<boolean>;
@@ -646,9 +684,101 @@ export function createUserService(options: UserServiceOptions): UserService {
         detailOf(em, await findUser(em, userId, lookup.tenantId, lookup.groupIds), lookup.tenantId),
       ),
 
+    findByEmail: (email, lookup = {}) =>
+      runInUnitOfWork(db, async (em) => {
+        const user = await em.findOne(AuthUser, {
+          $and: [{ email: emailOf(email) }, ...(await scoped(em, lookup.tenantId, lookup.groupIds))],
+        });
+        return user === null ? undefined : detailOf(em, user, lookup.tenantId);
+      }),
+
+    async merge(input) {
+      const { userId } = input;
+      const [held, groupsHeld] = await runInUnitOfWork(db, async (em) => {
+        await findUser(em, userId, input.tenantId, input.groupIds);
+        const tenant = (input.tenantId ?? NIL_TENANT).toLowerCase();
+        return [
+          (await em.find(AuthUserRole, { tenant, userId })).map((row) => row.roleId),
+          (await em.find(AuthUserGroup, { userId })).map((row) => row.groupId),
+        ];
+      });
+      // Only what is new is given, so a role that the person has already asks nothing of the caller.
+      const addedRoles = (input.roles ?? []).map((role) => role.toLowerCase()).filter((role) => !held.includes(role));
+      const wanted = input.groups ?? [];
+      const addedGroups = (wanted.length === 0 ? [] : groupsOf(wanted, input.groupIds)).filter(
+        (group) => !groupsHeld.includes(group),
+      );
+      return asActor(input.actorId, async () => {
+        const roles = await checkGrantable(db, input.tenantId, addedRoles);
+        return runInTransaction(db, async (em) => {
+          const user = await findUser(em, userId, input.tenantId, input.groupIds);
+          const name = input.name?.trim();
+          const renames = name !== undefined && name !== '' && name !== user.name;
+          if (renames) {
+            await refuseManaged(em, user.id, input.overrideExternal);
+            await em.nativeUpdate(AuthUser, { id: user.id }, { name, updatedAt: new Date() });
+            audit(em, user.id, 'users.user.updated', { fields: ['name'] });
+          }
+          if (addedGroups.length > 0) {
+            for (const group of addedGroups) em.create(AuthUserGroup, { userId: user.id, groupId: group });
+            audit(em, user.id, 'users.user.groups-changed', { added: addedGroups, removed: [] });
+          }
+          await em.flush();
+          await grantRoles(em, input.tenantId, user.id, roles);
+          const changed = renames || addedGroups.length > 0 || roles.length > 0;
+          if (changed) await input.within?.(em);
+          return changed;
+        });
+      });
+    },
+
+    async sendPendingInvitations(most) {
+      const waiting = await runInUnitOfWork(db, (em) =>
+        em.find(AuthPendingInvitation, {}, { orderBy: { id: 'asc' }, limit: most }),
+      );
+      let sent = 0;
+      let dropped = 0;
+      for (const row of waiting) {
+        const tenantId = row.tenant ?? undefined;
+        // Asked again as the mail leaves: the import may be hours behind.
+        const [inviter, user] = await runInUnitOfWork(db, async (em) => [
+          await em.findOne(AuthUser, { id: row.invitedBy, deletedAt: null, disabledAt: null }),
+          await em.findOne(AuthUser, { id: row.userId, deletedAt: null }),
+        ]);
+        const may = inviter !== null && (await loadGrants(db, tenantId, row.invitedBy)).permissions.has('users.manage');
+        const waits = user !== null && statusOf(user) === 'invited';
+        const context = {
+          requestId: uuid7(),
+          userId: row.invitedBy,
+          ...(tenantId === undefined ? {} : { tenantId }),
+        };
+        const outcome = await requestContext.run(context, () =>
+          runInTransaction(db, async (em) => {
+            // Claimed with the mail, in one transaction: two schedulers send nothing twice.
+            if ((await em.nativeDelete(AuthPendingInvitation, { id: row.id })) === 0) return undefined;
+            if (!may || !waits || user === null) {
+              audit(em, row.userId, 'users.user.invite-dropped', {
+                reason: waits ? 'inviter' : 'recipient',
+              });
+              await em.flush();
+              return 'dropped';
+            }
+            await sendInvite(user);
+            audit(em, user.id, 'users.user.invited');
+            await em.flush();
+            return 'sent';
+          }),
+        );
+        if (outcome === 'sent') sent += 1;
+        if (outcome === 'dropped') dropped += 1;
+      }
+      return { sent, dropped };
+    },
+
     async create(input) {
       const invite = input.invite === true;
-      if (invite === (input.password !== undefined)) {
+      const later = input.inviteLater === true;
+      if ([invite, later, input.password !== undefined].filter(Boolean).length !== 1) {
         throw authError(
           'USERS_CREATE_REFUSED',
           400,
@@ -683,8 +813,17 @@ export function createUserService(options: UserServiceOptions): UserService {
               updatedAt: now,
             });
           }
-          audit(em, id, 'users.user.created', { invite });
+          audit(em, id, 'users.user.created', { invite: invite || later });
           await em.flush();
+          if (later) {
+            em.create(AuthPendingInvitation, {
+              userId: id,
+              tenant: input.tenantId ?? null,
+              invitedBy: input.actorId ?? '',
+              createdAt: now,
+            });
+            await em.flush();
+          }
           for (const group of groups) em.create(AuthUserGroup, { userId: id, groupId: group });
           await em.flush();
           await grantRoles(em, input.tenantId, id, roles);
@@ -694,6 +833,7 @@ export function createUserService(options: UserServiceOptions): UserService {
             audit(em, id, 'users.user.invited');
             await em.flush();
           }
+          await input.within?.(em);
         });
       });
       return service.get(id, input.tenantId === undefined ? {} : { tenantId: input.tenantId });
@@ -746,6 +886,7 @@ export function createUserService(options: UserServiceOptions): UserService {
           await em.nativeDelete(AuthTwoFactor, { userId });
           await em.nativeDelete(AuthPasskey, { userId });
           await em.nativeDelete(AuthApiKey, { referenceId: userId });
+          await em.nativeDelete(AuthPendingInvitation, { userId });
           await em.nativeUpdate(
             AuthUser,
             { id: userId },

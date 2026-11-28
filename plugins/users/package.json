@@ -62,7 +62,9 @@
     "@bieberkit/core": "workspace:*",
     "@bieberkit/data": "workspace:*",
     "@bieberkit/http": "workspace:*",
-    "@bieberkit/transfer": "workspace:*"
+    "@bieberkit/queue": "workspace:*",
+    "@bieberkit/transfer": "workspace:*",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@bieberkit/admin-antd": "workspace:*",
@@ -116,6 +118,7 @@
     "env": [
       "USERS_ADMIN_EMAIL",
       "USERS_ADMIN_PASSWORD",
+      "USERS_IMPORT_INVITES_PER_MINUTE",
       "USERS_INVITE_TTL_DAYS"
     ],
     "tables": [],

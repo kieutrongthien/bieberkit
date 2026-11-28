@@ -200,8 +200,8 @@ const CASES: Readonly<Record<string, Case>> = {
   'GET /api/v1/transfers': blind((b) => b.get('/api/v1/transfers')),
   'GET /api/v1/transfers/:id': refused((b, ids) => b.get(`/api/v1/transfers/${ids.transfer}`)),
   'DELETE /api/v1/transfers/:id': refused((b, ids) => b.delete(`/api/v1/transfers/${ids.transfer}`, 1)),
-  'GET /api/v1/transfers/definitions/:name/template': blind((b) =>
-    b.get('/api/v1/transfers/definitions/users.people/template?format=csv'),
+  'GET /api/v1/transfers/definitions/:name/template': open(
+    'a file of the headers of the columns, with no row of anyone',
   ),
   'POST /api/v1/transfers/imports': blind((b) =>
     b.post('/api/v1/transfers/imports', { definition: 'users.people', filename: 'a.csv', size: 10 }),
