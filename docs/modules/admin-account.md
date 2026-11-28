@@ -191,8 +191,3 @@ The browser tests make TOTP codes from the secret on the screen, as `auth/src/te
 - **Colors of Ant Design.** The background that it derives for a "success" tag from the green of the theme reads at 2.7:1. The tag of the state of the factor and the one of this device use the colors of the theme.
 - **Four tabs at 360 px.** Ant Design adds a button for the tabs that do not fit, inside the list of tabs, which ARIA does not allow. The tabs of the account wrap.
 - **Sizes.** The initial JavaScript of the admin is 330.5 kB compressed, of 400 kB.
-
-## Open questions
-
-- The hover color that Ant Design derives for a default button reads at 3.77:1 on white (the button "Add filter" of a list). This is older than this change, and it is a decision of the theme (UI-23).
-- A reset through a link while somebody else is signed in at the same browser writes `auth.password.reset` with the id of the signed-in person. This is older than this change (the audit takes the actor of the request when the answer names no user), and the page of the admin now makes the case easier to reach.

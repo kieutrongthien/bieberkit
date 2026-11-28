@@ -26,6 +26,7 @@ import { requestContext } from '@bieberkit/core';
 import { emitEvent, recordAudit, runInTransaction } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import type { HttpServer, Principal } from '@bieberkit/http';
+import { withActedOn } from './acted-on.ts';
 import { limiterOf } from './better-auth.ts';
 import type { AuthInstance } from './better-auth.ts';
 import { principalOfSession } from './authenticator.ts';
@@ -55,6 +56,13 @@ const RECORDED: Readonly<Record<string, string>> = {
   '/passkey/verify-authentication': 'auth.session.created',
   '/passkey/delete-passkey': 'auth.passkey.removed',
 };
+
+/**
+ * The calls that a link reaches. Neither the answer nor the cookie of the browser says whose the link was, and an answer under 400
+ * may have done nothing: a link with a bad token goes on to a page with the error. So only the account that Better Auth reports is
+ * recorded, as the actor and the record, and without one nothing is written (AUTHZ-05).
+ */
+const BY_LINK = new Set(['/reset-password', '/verify-email', '/magic-link/verify']);
 
 /** What a refused attempt leaves, in an entry of its own, because the request is rolled back. */
 const FAILED: Readonly<Record<string, string>> = {
@@ -152,6 +160,7 @@ export function registerAuthRoutes(server: HttpServer, options: AuthRoutesOption
       const writes = request.method !== 'GET' || WRITING_GETS.has(path);
       if (!writes) return auth.handler(nativeRequest);
       const recorded = RECORDED[path];
+      const byLink = BY_LINK.has(path);
       // A code that a signed-in person without a factor gets right turns the factor on (AUTH-05).
       const enrolling = path === '/two-factor/verify-totp' && signedIn !== undefined && signedIn.mfa !== true;
 
@@ -159,12 +168,13 @@ export function registerAuthRoutes(server: HttpServer, options: AuthRoutesOption
         try {
           return await runInTransaction(db, async (em) => {
             const earlier = enrolling && signedIn !== undefined ? await sessionsOf(auth, signedIn.id) : [];
-            const response = await auth.handler(nativeRequest);
+            const { value: response, userId: linked } = await withActedOn(() => auth.handler(nativeRequest));
             if (response.status >= 400) throw new RolledBack(response);
             await endSessions(auth, earlier);
-            if (recorded !== undefined) {
-              const actor = (await userIdOf(response)) ?? requestContext.get()?.userId;
-              if (actor !== undefined && requestContext.get()?.userId === undefined)
+            if (recorded !== undefined && (!byLink || linked !== undefined)) {
+              const actor = byLink ? linked : ((await userIdOf(response)) ?? requestContext.get()?.userId);
+              // The account of a link takes the place of whoever the cookie named.
+              if (actor !== undefined && (byLink || requestContext.get()?.userId === undefined))
                 requestContext.update({ userId: actor });
               recordAudit(em, {
                 action: recorded,

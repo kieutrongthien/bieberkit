@@ -34,6 +34,7 @@ import type { Dialect } from '@bieberkit/core';
 import { uuid7 } from '@bieberkit/data';
 import { currentEntityManager, requestKysely } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
+import { actedOn } from './acted-on.ts';
 import { authError } from './errors.ts';
 import { accountKey, createRateLimiter, rulesOf } from './limits.ts';
 import type { AuthLimits, RateLimiter } from './limits.ts';
@@ -199,7 +200,11 @@ export function createAuth(options: CreateAuthOptions): AuthInstance {
       ): Promise<R> => {
         const userId: unknown = Reflect.get(input.data, 'userId');
         if ((input.model === 'session' || input.model === 'authSession') && typeof userId === 'string') {
-          return withEnabledSession(options.db, userId, () => adapter.create<T, R>(input));
+          return withEnabledSession(options.db, userId, () => adapter.create<T, R>(input)).then((session) => {
+            // A magic link answers with a redirect, so the session that it makes is what says whose it was (AUTHZ-05).
+            actedOn(userId);
+            return session;
+          });
         }
         return adapter.create<T, R>(input);
       };
@@ -247,6 +252,7 @@ export function createAuth(options: CreateAuthOptions): AuthInstance {
       // A reset link went to the mailbox, so using it proves the address, also for the first password of an invitation (USR-10).
       // The ORM writes the flag, because SQLite binds no boolean through the Kysely of the request.
       onPasswordReset: async ({ user }: { user: { id: string } }) => {
+        actedOn(user.id);
         await (currentEntityManager() ?? options.db.fork()).nativeUpdate(
           AuthUser,
           { id: user.id },
@@ -260,10 +266,14 @@ export function createAuth(options: CreateAuthOptions): AuthInstance {
               mail.sendResetPassword?.({ to: user.email, url, token }),
           }),
     },
-    ...(mail?.sendVerification === undefined
-      ? {}
-      : {
-          emailVerification: {
+    emailVerification: {
+      // The answer to a verification names nobody, so this is what the audit takes (AUTHZ-05).
+      afterEmailVerification: async (user: { id: string }) => {
+        actedOn(user.id);
+      },
+      ...(mail?.sendVerification === undefined
+        ? {}
+        : {
             sendVerificationEmail: async ({
               user,
               url,
@@ -273,8 +283,8 @@ export function createAuth(options: CreateAuthOptions): AuthInstance {
               url: string;
               token: string;
             }) => mail.sendVerification?.({ to: user.email, url, token }),
-          },
-        }),
+          }),
+    },
     plugins: [
       ...(options.methods?.totp === undefined
         ? []
