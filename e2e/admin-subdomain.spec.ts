@@ -51,11 +51,12 @@ test('the admin at the root of its own host signs in, reloads on a route, and is
 
   await page.getByRole('menuitem', { name: 'Account' }).click();
   await expect(page).toHaveURL('http://admin.localhost:4312/crm/accounts');
-  await expect(page.getByRole('button', { name: 'New' })).toBeVisible();
+  // The address changes before the list is drawn, and the home page has buttons that add too (UI-24).
+  await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
 
   // A route of the application is the page, not a 404, after a reload.
   await page.reload();
-  await expect(page.getByRole('button', { name: 'New' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
 
   // The other host of the same server does not serve the admin, at the root or at /admin.
   expect((await request.get('http://127.0.0.1:4312/')).status()).toBe(404);

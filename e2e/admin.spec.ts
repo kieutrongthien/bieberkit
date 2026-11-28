@@ -23,9 +23,12 @@
  */
 
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 const EMAIL = 'admin@example.com';
 const PASSWORD = 'Playwright-Admin-Passw0rd!';
+
+const newButton = (page: Page) => page.getByRole('button', { name: 'New', exact: true }).first();
 
 test('the administrator signs in, manages a setting, and signs out', async ({ page }) => {
   const violations: string[] = [];
@@ -51,16 +54,18 @@ test('the administrator signs in, manages a setting, and signs out', async ({ pa
   // The menu lists what the administrator may read, and a click opens the list.
   await page.getByRole('menuitem', { name: 'Account' }).click();
   await expect(page).toHaveURL(/\/admin\/crm\/accounts$/);
+  // The address changes before the list is drawn, and the home page has buttons that add too (UI-24).
+  await expect(page.getByRole('heading', { level: 1, name: 'Account' })).toBeVisible();
 
-  // Create.
-  await page.getByRole('button', { name: 'New' }).click();
+  // Create. An empty list offers it twice: on the page and where the rows would be (UI-40).
+  await newButton(page).click();
   await page.getByRole('textbox', { name: 'code' }).fill('A-1');
   await page.getByRole('textbox', { name: 'name' }).fill('Demo');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('link', { name: 'A-1' })).toBeVisible();
 
   // The server refuses a second setting with the same key, at the field.
-  await page.getByRole('button', { name: 'New' }).click();
+  await newButton(page).click();
   await page.getByRole('textbox', { name: 'code' }).fill('A-1');
   await page.getByRole('textbox', { name: 'name' }).fill('Again');
   await page.getByRole('button', { name: 'Save' }).click();
@@ -84,7 +89,7 @@ test('the administrator signs in, manages a setting, and signs out', async ({ pa
   // A reload on a route of the application gives the application, not a 404.
   await page.reload();
   await expect(page).toHaveURL(/\/admin\/crm\/accounts$/);
-  await expect(page.getByRole('button', { name: 'New' })).toBeVisible();
+  await expect(newButton(page)).toBeVisible();
 
   // Signing out is in the menu of the account (UI-24).
   await page.getByRole('button', { name: /Account menu/ }).click();
