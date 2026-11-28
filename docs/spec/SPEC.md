@@ -1761,22 +1761,22 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
-| 0.8.53 | 2026-11-28 | IO-05 and ADR 0045: the exports of `@bieberkit/transfer`, with `TRANSFER_MAX_ROWS` and `TRANSFER_RETENTION_HOURS` (sections 4.1, 9, 15.9) |
-| 0.8.54 | 2026-11-28 | IO-05: exports in XLSX, written on a thread with its own memory (section 15.9) |
-| 0.8.55 | 2026-11-28 | UI-40 and IO-05: the admin exports through the server, in the language of the admin (section 15.9) |
-| 0.8.56 | 2026-11-29 | IO-03: `importKey` of `defineEntity` (section 10.1) |
-| 0.8.57 | 2026-11-29 | IO-02, IO-03 and IO-05: the imports of `@bieberkit/transfer`, with `TRANSFER_MAX_FILE_MB` (sections 9, 15.9) |
-| 0.8.58 | 2026-11-29 | DATA-20: the delete rule of an optional relation between tenant entities (ADR 0046, which waits for review) |
-| 0.8.59 | 2026-11-29 | IO-02: why a row of an import failed is said in the language of the admin (section 15.9) |
-| 0.8.60 | 2026-11-29 | DATA-16: what happens to the records that point at one that is marked as deleted |
-| 0.8.61 | 2026-11-29 | UI-28 and UI-29: the screens of roles and settings as rebuilt (section 18) |
-| 0.8.62 | 2026-11-29 | UI-32: the audit log screens as rebuilt (section 18) |
-| 0.8.63 | 2026-11-29 | UI-30: the notification screens as rebuilt (section 18) |
-| 0.8.64 | 2026-11-29 | UI-31: the media library as rebuilt, and the call for the thumbnails of a page (section 18) |
-| 0.8.65 | 2026-11-29 | UI-03, UI-24 and UI-26: the generic screens, the home page and My account as rebuilt (section 18) |
-| 0.8.66 | 2026-11-29 | UI-05: names of what the generic screens show, one spelling in a language, and the names that a screen reader says (section 18) |
-| 0.8.58 | 2026-11-29 | IO-06: the import of people, with their invitations at a rate (section 15.9) |
+| 0.8.68 | 2026-11-29 | UI-05: names of what the generic screens show, one spelling in a language, and the names that a screen reader says (section 18) |
+| 0.8.67 | 2026-11-29 | UI-03, UI-24 and UI-26: the generic screens, the home page and My account as rebuilt (section 18) |
+| 0.8.66 | 2026-11-29 | UI-31: the media library as rebuilt, and the call for the thumbnails of a page (section 18) |
+| 0.8.65 | 2026-11-29 | UI-30: the notification screens as rebuilt (section 18) |
+| 0.8.64 | 2026-11-29 | UI-32: the audit log screens as rebuilt (section 18) |
+| 0.8.63 | 2026-11-29 | UI-28 and UI-29: the screens of roles and settings as rebuilt (section 18) |
+| 0.8.62 | 2026-11-29 | DATA-16: what happens to the records that point at one that is marked as deleted |
+| 0.8.61 | 2026-11-29 | IO-02: why a row of an import failed is said in the language of the admin (section 15.9) |
+| 0.8.60 | 2026-11-29 | DATA-20: the delete rule of an optional relation between tenant entities (ADR 0046, which waits for review) |
 | 0.8.59 | 2026-11-29 | UI-40: the window of an import (section 16) |
+| 0.8.58 | 2026-11-29 | IO-06: the import of people, with their invitations at a rate (section 15.9) |
+| 0.8.57 | 2026-11-29 | IO-02, IO-03 and IO-05: the imports of `@bieberkit/transfer`, with `TRANSFER_MAX_FILE_MB` (sections 9, 15.9) |
+| 0.8.56 | 2026-11-29 | IO-03: `importKey` of `defineEntity` (section 10.1) |
+| 0.8.55 | 2026-11-28 | UI-40 and IO-05: the admin exports through the server, in the language of the admin (section 15.9) |
+| 0.8.54 | 2026-11-28 | IO-05: exports in XLSX, written on a thread with its own memory (section 15.9) |
+| 0.8.53 | 2026-11-28 | IO-05 and ADR 0045: the exports of `@bieberkit/transfer`, with `TRANSFER_MAX_ROWS` and `TRANSFER_RETENTION_HOURS` (sections 4.1, 9, 15.9) |
 | 0.8.52 | 2026-11-28 | UI-06, UI-24, UI-27, new UI-39 and UI-40: light by default with the choice of a person, the frame, the Users screens and the advanced table (`docs/modules/admin-ux.md`) |
 | 0.8.51 | 2026-11-28 | 8: `APP_HOST`; `bieberkit dev` answers this machine alone |
 | 0.8.50 | 2026-11-28 | API-05: the time to receive a request is kept for each one, so that a mount of files has more than a call of the API |
