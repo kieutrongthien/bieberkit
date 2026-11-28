@@ -54,20 +54,20 @@ describe('UI-25 a refusal of the server', () => {
   });
 });
 
-describe('UI-36 rows of a screen of a plugin', () => {
-  const rows = [{ id: '1', name: 'Ada' }];
-  const draw = (list: readonly { id: string; name: string }[]): string =>
-    renderToStaticMarkup(
-      createElement(DataList<{ id: string; name: string }>, {
-        label: 'People',
-        rows: list,
-        rowKey: (row) => row.id,
-        columns: [{ key: 'name', title: 'Name', render: (row) => row.name }],
-        actions: (row) => createElement('button', { type: 'button' }, `Open ${row.name}`),
-        empty: 'Nobody yet',
-      }),
-    );
+const rows = [{ id: '1', name: 'Ada' }];
+const draw = (list: readonly { id: string; name: string }[]): string =>
+  renderToStaticMarkup(
+    createElement(DataList<{ id: string; name: string }>, {
+      label: 'People',
+      rows: list,
+      rowKey: (row) => row.id,
+      columns: [{ key: 'name', title: 'Name', render: (row) => row.name }],
+      actions: (row) => createElement('button', { type: 'button' }, `Open ${row.name}`),
+      empty: 'Nobody yet',
+    }),
+  );
 
+describe('UI-36 rows of a screen of a plugin', () => {
   it('UI-36 are a table named by its label, with the actions of each row', () => {
     const markup = draw(rows);
     expect(markup).toContain('aria-label="People"');

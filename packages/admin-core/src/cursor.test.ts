@@ -25,6 +25,9 @@
 import { describe, expect, it } from 'vitest';
 import { cursorOf, firstPage, listOf, nextPage, previousPage, queryOf } from './cursor.ts';
 
+const read = (row: Record<string, unknown>): string | undefined =>
+  typeof row['name'] === 'string' ? row['name'] : undefined;
+
 describe('UI-25 the pages of a list with a cursor', () => {
   it('UI-25 goes forward with the cursor of the answer and back to the ones before', () => {
     const second = nextPage(firstPage, 'c1');
@@ -42,8 +45,6 @@ describe('UI-25 the pages of a list with a cursor', () => {
   });
 
   it('UI-25 reads the rows, the next cursor and the total of an answer, and keeps the rows it can read', () => {
-    const read = (row: Record<string, unknown>): string | undefined =>
-      typeof row['name'] === 'string' ? row['name'] : undefined;
     expect(listOf({ data: [{ name: 'a' }, { other: 1 }, 'x'], meta: { nextCursor: 'n', total: 7 } }, read)).toEqual({
       rows: ['a'],
       nextCursor: 'n',
