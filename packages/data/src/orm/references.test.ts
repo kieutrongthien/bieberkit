@@ -28,9 +28,10 @@ import { crmSchemas, inTenant, seedCustomer, seedUser, TENANT_A, TENANT_B } from
 import { describeDialects } from '../testing/dialects.ts';
 import type { DialectContext } from '../testing/dialects.ts';
 import { uuid7 } from '../keys/uuid7.ts';
-import { runInUnitOfWork } from './connect.ts';
+import { runInTransaction, runInUnitOfWork } from './connect.ts';
 import type { ReferenceVisibility } from './references.ts';
 import { softDelete } from './softdelete.ts';
+import { runAsTenant } from './tenant.ts';
 
 async function failureOf(run: () => Promise<unknown>): Promise<DataError> {
   try {
@@ -252,5 +253,38 @@ describeDialects('DATA-20 the CASL read rule joins through the ReferenceVisibili
       ),
     );
     expect(error.code).toBe('DATA_REFERENCE_NOT_VISIBLE');
+  });
+});
+
+describeDialects('DATA-20 the check of a reference runs in the transaction that writes', ({ open }) => {
+  it('DATA-20 a write inside a transaction points at a committed record, and still not at one of another tenant', async () => {
+    const { db, schemas, customerA, customerB } = await setup(open);
+    const point = (customer: string): Promise<void> =>
+      runAsTenant(TENANT_A, () =>
+        runInTransaction(db, async (em) => {
+          em.create(schemas.Contact, { fullName: 'x', customer: em.getReference(schemas.Customer, customer) });
+          await em.flush();
+        }),
+      );
+    await point(customerA);
+    expect((await failureOf(() => point(customerB))).code).toBe('DATA_REFERENCE_NOT_VISIBLE');
+    expect(await inTenant(db, TENANT_A, (em) => em.count(schemas.Contact, {}))).toBe(1);
+  });
+
+  it('DATA-20 a record that was written earlier in the same transaction can be pointed at', async () => {
+    const { db, schemas, owner } = await setup(open);
+    await runAsTenant(TENANT_A, () =>
+      runInTransaction(db, async (em) => {
+        const customer = em.create(schemas.Customer, {
+          code: 'NEW',
+          name: 'New',
+          owner: em.getReference(schemas.User, owner),
+        });
+        await em.flush();
+        em.create(schemas.Contact, { fullName: 'x', customer });
+        await em.flush();
+      }),
+    );
+    expect(await inTenant(db, TENANT_A, (em) => em.count(schemas.Contact, {}))).toBe(1);
   });
 });

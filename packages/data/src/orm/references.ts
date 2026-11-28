@@ -74,7 +74,9 @@ export async function assertReferencesVisible(
   for (const [meta, ids] of wanted) {
     const entity = meta.className;
     const list = [...ids];
-    const fork = em.fork();
+    // A fork has no filters switched off and no rows of its own. It reads in the transaction of the write, when there is one: a
+    // connection of its own would not see what that transaction wrote, and on SQLite, which has one, it would never get it.
+    const fork = em.fork({ keepTransactionContext: true });
     const rows = await fork.find(meta.class, { id: { $in: list } }, { fields: ['id'] });
     const found = new Set(rows.map((row) => String(Reflect.get(row, 'id'))));
     if (list.some((id) => !found.has(id))) notVisible(entity);
