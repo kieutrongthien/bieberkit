@@ -35,27 +35,27 @@ A page of a plugin has one segment (`/users`). What is opened on it is in the ad
 
 ## Shared pieces (`@bieberkit/admin-antd`)
 
-| Piece | What it does |
-| --- | --- |
-| `useAdminSearch()` | The query of the address, as texts |
-| `useRefusal()`, `<Refusal>` | A refusal of the server with its text and its fix (UI-25) |
-| `<DataList>` | Rows as a table on a wide screen and as cards under 768 px, with the same actions (UI-16) |
-| `useCursorList()` | A list that is read page by page with the cursor of the API, with "previous" and "next" |
-| `<UserPicker>` | Not shared: a plugin that needs people asks `/api/v1/users/users` itself |
+| Piece                       | What it does                                                                              |
+| --------------------------- | ----------------------------------------------------------------------------------------- |
+| `useAdminSearch()`          | The query of the address, as texts                                                        |
+| `useRefusal()`, `<Refusal>` | A refusal of the server with its text and its fix (UI-25)                                 |
+| `<DataList>`                | Rows as a table on a wide screen and as cards under 768 px, with the same actions (UI-16) |
+| `useCursorList()`           | A list that is read page by page with the cursor of the API, with "previous" and "next"   |
+| `<UserPicker>`              | Not shared: a plugin that needs people asks `/api/v1/users/users` itself                  |
 
 ## Pages
 
 Each menu entry and page needs the permission shown. Each action is drawn only with its permission; the server refuses anyway.
 
-| Plugin | Address | Permission | Does |
-| --- | --- | --- | --- |
-| users | `/users` | `users.read` | List with a search, filters (state, role) and sort. Invite or create. A person: profile (change, disable with a reason, enable, delete, password link, new invitation, reset of the second factor), roles, groups, sessions (`users.revoke-sessions`), effective permissions. A person of a provider shows what cannot be changed (IDN-02) |
-| roles | `/roles` | `roles.read` | List. A role: name, flags, permissions by module; create, change, duplicate, delete with reassignment. Members, with giving and taking a role for several people and the answer for each |
-| settings | `/settings` | `settings.read` | A tab for each group of declared settings, a control for each type, the scope, reset to the default, secrets written and never shown, export, import with a dry run first. A refusal of a guard of a security policy shows its text |
-| notifications | `/inbox` | `notifications.read-own` | Inbox with the unread count in the header, mark one or all as read, delete, preferences |
-| notifications | `/send-notification` | `notifications.send` | Send to people. The list for support is the generic list of the entity, which the metadata gives to `notifications.read` |
-| media | `/media` | `media.read` | Folders, upload, preview, filters, change of the description, move, download, delete, the limits and the state of each file |
-| audit-log | `/audit-log` | `audit-log.read` | Entries with filters, an entry with its actor and changes, export (`audit-log.export`), holds: list, place and release (`audit-log.hold`) |
+| Plugin        | Address              | Permission               | Does                                                                                                                                                                                                                                                                                                                                       |
+| ------------- | -------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| users         | `/users`             | `users.read`             | List with a search, filters (state, role) and sort. Invite or create. A person: profile (change, disable with a reason, enable, delete, password link, new invitation, reset of the second factor), roles, groups, sessions (`users.revoke-sessions`), effective permissions. A person of a provider shows what cannot be changed (IDN-02) |
+| roles         | `/roles`             | `roles.read`             | List. A role: name, flags, permissions by module; create, change, duplicate, delete with reassignment. Members, with giving and taking a role for several people and the answer for each                                                                                                                                                   |
+| settings      | `/settings`          | `settings.read`          | A tab for each group of declared settings, a control for each type, the scope, reset to the default, secrets written and never shown, export, import with a dry run first. A refusal of a guard of a security policy shows its text                                                                                                        |
+| notifications | `/inbox`             | `notifications.read-own` | Inbox with the unread count in the header, mark one or all as read, delete, preferences                                                                                                                                                                                                                                                    |
+| notifications | `/send-notification` | `notifications.send`     | Send to people. The list for support is the generic list of the entity, which the metadata gives to `notifications.read`                                                                                                                                                                                                                   |
+| media         | `/media`             | `media.read`             | Folders, upload, preview, filters, change of the description, move, download, delete, the limits and the state of each file                                                                                                                                                                                                                |
+| audit-log     | `/audit-log`         | `audit-log.read`         | Entries with filters, an entry with its actor and changes, export (`audit-log.export`), holds: list, place and release (`audit-log.hold`)                                                                                                                                                                                                  |
 
 ## Backend
 
@@ -63,11 +63,11 @@ One addition: `GET /api/v1/media/limits` (`media.upload`) answers `maxBytes`, `a
 
 ## Tests
 
-| What | Proof |
-| --- | --- |
-| The calls and rules of each plugin | Unit tests in `src/admin/lib/` |
-| The shared pieces | Unit tests in `admin-antd` and `admin-core` |
-| The screens, the permissions, three languages, 360 px, light and dark, axe | `e2e/base-screens.spec.ts` |
+| What                                                                       | Proof                                       |
+| -------------------------------------------------------------------------- | ------------------------------------------- |
+| The calls and rules of each plugin                                         | Unit tests in `src/admin/lib/`              |
+| The shared pieces                                                          | Unit tests in `admin-antd` and `admin-core` |
+| The screens, the permissions, three languages, 360 px, light and dark, axe | `e2e/base-screens.spec.ts`                  |
 
 ## Not in this work
 

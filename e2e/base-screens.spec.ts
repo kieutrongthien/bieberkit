@@ -78,6 +78,22 @@ async function checkScreen(page: Page, name: string): Promise<void> {
 
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Main menu' });
 
+/** Chooses an option of an Ant Design select, which lists them at the end of the document. */
+async function pick(page: Page, label: string, option: string, type = false): Promise<void> {
+  const box = page.getByRole('combobox', { name: label });
+  await box.click();
+  if (type) await box.fill(option);
+  await page.locator('.ant-select-item-option', { hasText: option }).click();
+}
+
+/** A person made by the API, for a screen that needs one. */
+async function addPerson(name: string): Promise<{ readonly email: string }> {
+  const email = `${randomUUID()}@example.com`;
+  const made = await callApi(admin, 'POST', '/api/v1/users/users', { name, email, password: PASSWORD });
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+  return { email };
+}
+
 test.describe('UI-27 the users screens', () => {
   const email = `screens-${randomUUID()}@example.com`;
 
@@ -173,5 +189,80 @@ test.describe('UI-27 the users screens', () => {
     await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(email);
     await page.keyboard.press('Enter');
     await expect(page.getByText('Nobody matches.')).toBeVisible();
+  });
+});
+
+test.describe('UI-28 the roles screens', () => {
+  const name = `ops ${randomUUID().slice(0, 8)}`;
+
+  test('UI-28 ROL-01 to ROL-03 the list shows the roles, and one is added, changed and copied', async () => {
+    const page = admin;
+    await page.goto('/admin/');
+    await menu(page).getByRole('menuitem', { name: 'Roles' }).click();
+    await expect(page).toHaveURL(/\/admin\/roles$/);
+    await expect(page.getByRole('link', { name: 'admin', exact: true })).toBeVisible();
+    await checkScreen(page, 'roles-list');
+
+    await page.getByRole('button', { name: 'Add a role' }).click();
+    const drawer = page.getByRole('dialog');
+    await drawer.getByLabel('Role name').fill(name);
+    await drawer.getByRole('checkbox', { name: 'users.read', exact: true }).check();
+    await checkScreen(page, 'roles-new');
+    await drawer.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/roles\?role=/);
+
+    await page.getByRole('checkbox', { name: 'roles.read', exact: true }).check();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('checkbox', { name: 'roles.read', exact: true })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'users.read', exact: true })).toBeChecked();
+    await checkScreen(page, 'roles-role');
+
+    await page.getByRole('button', { name: 'Duplicate' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Duplicate' }).click();
+    await expect(page.getByRole('heading', { level: 2, name: `${name} copy` })).toBeVisible();
+  });
+
+  test('UI-28 ROL-04 ROL-05 the role is given and taken, and deleting it asks who takes its members', async () => {
+    const page = admin;
+    const person = await addPerson('Role Holder');
+    await page.goto('/admin/roles');
+    await page.getByRole('link', { name, exact: true }).click();
+    await page.getByRole('tab', { name: /Members/ }).click();
+    await expect(page.getByText('Nobody holds this role.')).toBeVisible();
+    await pick(page, 'People', person.email, true);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Give the role' }).click();
+    await expect(page.getByText('Role Holder: given')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Members (1)' })).toBeVisible();
+    await checkScreen(page, 'roles-members');
+
+    await page.getByRole('button', { name: 'Take away from Role Holder' }).click();
+    await expect(page.getByText('Role Holder: taken away')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Members (0)' })).toBeVisible();
+
+    await pick(page, 'People', person.email, true);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Give the role' }).click();
+    await expect(page.getByRole('tab', { name: 'Members (1)' })).toBeVisible();
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await pick(page, 'Role that takes them', `${name} copy`);
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(page).toHaveURL(/\/admin\/roles$/);
+    await expect(page.getByRole('link', { name, exact: true })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: `${name} copy` })).toBeVisible();
+  });
+
+  test('UI-28 ROL-06 a built-in role says so, and only its rule of the second factor can be changed', async () => {
+    const page = admin;
+    await page.goto('/admin/roles');
+    await page.getByRole('link', { name: 'admin', exact: true }).click();
+    await expect(page.getByText('A built-in role.', { exact: false })).toBeVisible();
+    await expect(page.getByLabel('Role name')).toBeDisabled();
+    await expect(page.getByRole('checkbox', { name: 'users.read', exact: true })).toBeDisabled();
+    await expect(page.getByRole('checkbox', { name: 'Its members must use a second factor' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   });
 });
