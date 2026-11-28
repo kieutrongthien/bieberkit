@@ -361,6 +361,8 @@ export function compileEntities(defs: readonly EntityDef<string>[], options: Com
     const outside = extended.get(def.name);
     // The definition without the fields of its extensions: what the table, its keys and its indexes are made from.
     const bare = outside === undefined ? def : { ...def, fields: omit(def.fields, outside) };
+    // The relations whose foreign key holds the tenant of the row as well.
+    const holdsTenant: string[] = [];
     for (const [name, field] of Object.entries(bare.fields)) {
       if (['id', 'createdAt', 'updatedAt'].includes(field.kind)) continue;
       const column = snake(name);
@@ -380,6 +382,10 @@ export function compileEntities(defs: readonly EntityDef<string>[], options: Com
         if (tenant && tenantOf(target)) {
           relation['joinColumns'] = ['tenant_id', `${column}_id`];
           relation['referencedColumnNames'] = ['tenant_id', 'id'];
+          // The ORM would have the database empty an optional relation when its target goes, and that empties the whole key, with
+          // the tenant of the row, which is never empty. So the target stays while a row points at it, as for a required one.
+          if (field.optional === true) relation['deleteRule'] = 'no action';
+          holdsTenant.push(name);
         } else relation['fieldName'] = `${column}_id`;
         props[name] = relation;
         columnOfProperty.set(`${column}_id`, name);
@@ -430,6 +436,15 @@ export function compileEntities(defs: readonly EntityDef<string>[], options: Com
       });
     for (const [property, extra] of Object.entries(def.orm.properties ?? {}))
       props[property] = { ...props[property], ...extra };
+    for (const name of holdsTenant) {
+      const rule = props[name]?.['deleteRule'];
+      if (typeof rule === 'string' && rule.toLowerCase() === 'set null')
+        invalid(
+          def.name,
+          `${name} cannot have the delete rule set null: its foreign key holds the tenant of the row, which is never empty.`,
+          'Leave orm.properties without deleteRule, so that the target stays while a row points at it, or use cascade.',
+        );
+    }
 
     const filters: Record<string, unknown> = {};
     if (tenant) {

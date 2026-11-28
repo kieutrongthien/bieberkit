@@ -78,6 +78,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0043](0043-image-variants-with-sharp.md) | Image variants with sharp, installed by the project | Accepted |
 | [0044](0044-local-disk-signs-its-urls.md) | The local disk signs its own URLs | Accepted |
 | [0045](0045-import-and-export.md) | Import and export | Accepted |
+| [0046](0046-delete-rule-of-optional-tenant-relations.md) | The delete rule of an optional relation between tenant entities | Proposed |
 
 ## Needed for the Phase 0 gate
 

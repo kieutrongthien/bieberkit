@@ -28,7 +28,8 @@ import { DataError } from '../errors.ts';
 import { defineEntity, f, snake, tableConstraints } from '../schema/index.ts';
 import type { EntityDef } from '../schema/index.ts';
 import { Contact, Customer, User } from '../testing/sample-entities.ts';
-import { compileEntities } from './compile.ts';
+import { compileEntities, entityOfSchema } from './compile.ts';
+import type { OrmSchema } from './compile.ts';
 
 interface Meta {
   readonly className: string;
@@ -369,5 +370,42 @@ describe('column names', () => {
   it('snake turns a property name into its column name', () => {
     expect(snake('createdAt')).toBe('created_at');
     expect(snake('deletedToken')).toBe('deleted_token');
+  });
+});
+
+/** The delete rule that the compiled schema of `tree.Thing` gives one of its relations. */
+const ruleOf = (schemas: readonly OrmSchema[], property: string): unknown => {
+  const meta: unknown = schemas.find((schema) => entityOfSchema(schema).name === 'tree.Thing')?.meta;
+  return Reflect.get(Object(Reflect.get(Object(Reflect.get(Object(meta), 'properties')), property)), 'deleteRule');
+};
+
+describe('DATA-26 the delete rule of an optional relation', () => {
+  const Group = defineEntity({ name: 'tree.Group', table: 'tree_groups', tenant: true, fields: { id: f.id() } });
+  const Colour = defineEntity({ name: 'tree.Colour', table: 'tree_colours', fields: { id: f.id() } });
+  const thing = (extra: Partial<Parameters<typeof defineEntity>[0]> = {}) =>
+    defineEntity({
+      name: 'tree.Thing',
+      table: 'tree_things',
+      tenant: true,
+      fields: { id: f.id(), group: f.belongsTo(() => Group).optional(), colour: f.belongsTo(() => Colour).optional() },
+      ...extra,
+    });
+  it('DATA-26 never empties a key that holds the tenant, and leaves the database to empty one of one column', () => {
+    const schemas = compileEntities([Group, Colour, thing()]);
+    expect(ruleOf(schemas, 'group')).toBe('no action');
+    // One column: the default of the ORM, which empties it, stays.
+    expect(ruleOf(schemas, 'colour')).toBeUndefined();
+    // Without tenants the key is one column too.
+    expect(ruleOf(compileEntities([Group, Colour, thing()], { tenancy: 'single' }), 'group')).toBeUndefined();
+  });
+
+  it('DATA-26 refuses an override that would empty the tenant, and takes one that removes the row', () => {
+    const emptying = thing({ orm: { properties: { group: { deleteRule: 'set null' } } } });
+    expect(() => compileEntities([Group, Colour, emptying])).toThrow(/group.*set null/i);
+    const removing = thing({ orm: { properties: { group: { deleteRule: 'cascade' } } } });
+    expect(ruleOf(compileEntities([Group, Colour, removing]), 'group')).toBe('cascade');
+    // Of one column it is what happens anyway.
+    const plain = thing({ orm: { properties: { colour: { deleteRule: 'set null' } } } });
+    expect(ruleOf(compileEntities([Group, Colour, plain]), 'colour')).toBe('set null');
   });
 });
