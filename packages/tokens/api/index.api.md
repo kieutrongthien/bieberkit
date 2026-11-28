@@ -80,6 +80,8 @@ export declare const themeSection: {
   };
 };
 export declare function readTheme(text: string | null | undefined): Theme;
+type AppearanceChoice = "light" | "dark" | "system";
+export declare function resolveMode(theme: Theme, choice: AppearanceChoice | undefined, systemPrefersDark: boolean): "light" | "dark";
 export declare function modeOf(theme: Theme, systemPrefersDark: boolean): "light" | "dark";
 interface AntdTheme {
   readonly algorithm: "default" | "dark";
@@ -101,5 +103,5 @@ interface Chrome {
 }
 export declare function chromeOf(colors: ThemeColors): Chrome;
 export declare const packageName = "@bieberkit/tokens";
-export type { AntdTheme, Chrome, DarkMode, Theme, ThemeColors, ThemeInput };
+export type { AntdTheme, AppearanceChoice, Chrome, DarkMode, Theme, ThemeColors, ThemeInput };
 ```

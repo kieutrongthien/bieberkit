@@ -118,8 +118,9 @@ const colorLines = (colors: ThemeColors, indent: string): string[] => {
 const block = (selector: string, lines: readonly string[]): string => `${selector} {\n${lines.join('\n')}\n}`;
 
 /**
- * The CSS variables of the theme. The `:root` has the palette of the mode, and for `auto` the dark palette follows `data-theme="dark"`
- * and the system setting unless `data-theme="light"` says otherwise.
+ * The CSS variables of the theme. The `:root` has the palette of the mode of the project, and `data-theme="light"` or `"dark"` takes
+ * that palette whatever the mode is, so that the choice of a person can be drawn (UI-06). For `auto` the dark palette also follows
+ * the system setting unless `data-theme="light"` says otherwise.
  */
 export function cssVariables(theme: Theme): string {
   const shared = [
@@ -129,9 +130,12 @@ export function cssVariables(theme: Theme): string {
     `  --bk-font-mono: ${theme.fonts.mono};`,
   ];
   const palette = theme.darkMode === 'dark' ? theme.dark : theme.colors;
-  const parts = [block(':root', [...colorLines(palette, '  '), ...shared])];
+  const parts = [
+    block(':root', [...colorLines(palette, '  '), ...shared]),
+    block(':root[data-theme="light"]', colorLines(theme.colors, '  ')),
+    block(':root[data-theme="dark"]', colorLines(theme.dark, '  ')),
+  ];
   if (theme.darkMode === 'auto') {
-    parts.push(block(':root[data-theme="dark"]', colorLines(theme.dark, '  ')));
     parts.push(
       `@media (prefers-color-scheme: dark) {\n${block('  :root:not([data-theme="light"])', colorLines(theme.dark, '    '))}\n}`,
     );

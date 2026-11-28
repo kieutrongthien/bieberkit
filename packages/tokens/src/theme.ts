@@ -137,7 +137,7 @@ export const DEFAULT_THEME: Theme = {
   radius: 10,
   spacing: 4,
   fonts: { sans: FONT_STACK.sans, mono: FONT_STACK.mono },
-  darkMode: 'auto',
+  darkMode: 'light',
 };
 
 /** The colors of a theme, in the order that the compilers write them. */
@@ -296,6 +296,20 @@ export function readTheme(text: string | null | undefined): Theme {
   } catch {
     return DEFAULT_THEME;
   }
+}
+
+/** What a person can choose for the admin: a palette, or whatever the system asks for. */
+export type AppearanceChoice = 'light' | 'dark' | 'system';
+
+/** Which palette to draw for a person: their choice, and without one the mode of the project (UI-06). */
+export function resolveMode(
+  theme: Theme,
+  choice: AppearanceChoice | undefined,
+  systemPrefersDark: boolean,
+): 'light' | 'dark' {
+  if (choice === undefined) return modeOf(theme, systemPrefersDark);
+  if (choice === 'system') return systemPrefersDark ? 'dark' : 'light';
+  return choice;
 }
 
 /** Which palette to draw: a fixed mode of the theme, or the system setting for `auto`. */

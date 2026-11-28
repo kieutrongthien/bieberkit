@@ -27,8 +27,17 @@ export type { AntdTheme } from './compile.ts';
 export { contrastRatio, luminanceOf, mixColors } from './contrast.ts';
 export { chromeOf } from './chrome.ts';
 export type { Chrome } from './chrome.ts';
-export { COLOR_KEYS, DEFAULT_THEME, FONT_STACK, modeOf, parseTheme, readTheme, themeSection } from './theme.ts';
-export type { DarkMode, Theme, ThemeColors, ThemeInput } from './theme.ts';
+export {
+  COLOR_KEYS,
+  DEFAULT_THEME,
+  FONT_STACK,
+  modeOf,
+  resolveMode,
+  parseTheme,
+  readTheme,
+  themeSection,
+} from './theme.ts';
+export type { DarkMode, AppearanceChoice, Theme, ThemeColors, ThemeInput } from './theme.ts';
 
 /** npm name of this package. */
 export const packageName = '@bieberkit/tokens';

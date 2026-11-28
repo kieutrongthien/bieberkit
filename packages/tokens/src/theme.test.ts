@@ -33,6 +33,7 @@ import {
   modeOf,
   parseTheme,
   readTheme,
+  resolveMode,
   tailwindTheme,
   themeSection,
 } from './index.ts';
@@ -54,7 +55,7 @@ describe('TOK-01 the theme of the config', () => {
     expect(theme.colors.danger).toBe(DEFAULT_THEME.colors.danger);
     expect(theme.radius).toBe(10);
     expect(theme.spacing).toBe(DEFAULT_THEME.spacing);
-    expect(theme.darkMode).toBe('auto');
+    expect(theme.darkMode).toBe('light');
   });
 
   it('TOK-01 the dark palette is the default dark one, and the colors of `dark` replace it color by color', () => {
@@ -131,7 +132,15 @@ describe('TOK-02 the compilers', () => {
   });
 
   it('TOK-02 the CSS variables name every token once, with the dark ones under the attribute and the media query', () => {
-    const css = cssVariables(theme);
+    const css = cssVariables(
+      parseTheme({
+        colors: { primary: '#0a7' },
+        radius: 10,
+        spacing: 5,
+        darkMode: 'auto',
+        dark: { colors: { primary: '#4ec' } },
+      }),
+    );
     expect(css).toContain(':root {');
     expect(css).toContain('--bk-color-primary: #0a7;');
     expect(css).toContain('--bk-radius: 10px;');
@@ -140,10 +149,20 @@ describe('TOK-02 the compilers', () => {
     expect(css).toContain(':root[data-theme="dark"] {');
     expect(css).toContain('--bk-color-primary: #4ec;');
     expect(css).toContain('@media (prefers-color-scheme: dark)');
-    expect(css.match(/--bk-color-primary:/g)).toHaveLength(3);
+    expect(css).toContain(':root[data-theme="light"] {');
+    expect(css.match(/--bk-color-primary:/g)).toHaveLength(4);
   });
 
-  it('TOK-02 a theme that is always light or always dark has no media query, and the other palette is not in the :root', () => {
+  it('UI-06 every mode of a project carries both palettes under data-theme, so that the choice of a person can be drawn', () => {
+    for (const darkMode of ['light', 'dark', 'auto'] as const) {
+      const css = cssVariables(parseTheme({ darkMode }));
+      const block = (name: string): string => css.split(`:root[data-theme="${name}"] {`)[1]?.split('}')[0] ?? '';
+      expect(block('dark'), darkMode).toContain(`--bk-color-background: ${DEFAULT_THEME.dark.background};`);
+      expect(block('light'), darkMode).toContain(`--bk-color-background: ${DEFAULT_THEME.colors.background};`);
+    }
+  });
+
+  it('TOK-02 a theme that is light or dark by default has no media query, and its :root has that palette', () => {
     expect(cssVariables(parseTheme({ darkMode: 'light' }))).not.toContain('prefers-color-scheme');
     const dark = cssVariables(parseTheme({ darkMode: 'dark' }));
     expect(dark).not.toContain('prefers-color-scheme');
@@ -189,9 +208,24 @@ describe('UI-06 the theme in the page', () => {
     expect(readTheme(JSON.stringify(badColor))).toEqual(DEFAULT_THEME);
   });
 
+  it('UI-06 a project that sets no darkMode is light, also where the system is dark', () => {
+    expect(DEFAULT_THEME.darkMode).toBe('light');
+    expect(modeOf(parseTheme({}), true)).toBe('light');
+  });
+
+  it('UI-06 the choice of the person wins over the mode of the project, and system follows the system', () => {
+    const dark = parseTheme({ darkMode: 'dark' });
+    expect(resolveMode(dark, undefined, false)).toBe('dark');
+    expect(resolveMode(dark, 'light', true)).toBe('light');
+    expect(resolveMode(parseTheme({}), 'dark', false)).toBe('dark');
+    expect(resolveMode(parseTheme({}), 'system', true)).toBe('dark');
+    expect(resolveMode(parseTheme({}), 'system', false)).toBe('light');
+    expect(resolveMode(parseTheme({ darkMode: 'auto' }), undefined, true)).toBe('dark');
+  });
+
   it('UI-06 the mode follows the system for auto, and is fixed otherwise', () => {
-    expect(modeOf(parseTheme({}), true)).toBe('dark');
-    expect(modeOf(parseTheme({}), false)).toBe('light');
+    expect(modeOf(parseTheme({ darkMode: 'auto' }), true)).toBe('dark');
+    expect(modeOf(parseTheme({ darkMode: 'auto' }), false)).toBe('light');
     expect(modeOf(parseTheme({ darkMode: 'light' }), true)).toBe('light');
     expect(modeOf(parseTheme({ darkMode: 'dark' }), false)).toBe('dark');
   });
