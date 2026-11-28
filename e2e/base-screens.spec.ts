@@ -322,3 +322,59 @@ test.describe('UI-29 the settings screen', () => {
     await expect(siteName(page)).toHaveValue('BieberKit');
   });
 });
+
+const bell = (page: Page) => page.getByRole('button', { name: /^Inbox, / });
+
+test.describe('UI-30 the notification screens', () => {
+  const title = `Screens message ${randomUUID().slice(0, 8)}`;
+
+  test('UI-30 NTF-06 a message is sent to a person, who sees the count in the header', async () => {
+    const page = admin;
+    await page.goto('/admin/');
+    await menu(page).getByRole('menuitem', { name: 'Send a notification' }).click();
+    await pick(page, 'To', 'admin@example.com', true);
+    await page.keyboard.press('Escape');
+    await page.getByLabel('Title').fill(title);
+    await page.getByLabel('Message').fill('Sent by the browser test.');
+    await page.getByLabel('Link').fill('https://example.com/news');
+    await checkScreen(page, 'notifications-send');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'Sent.' })).toBeVisible();
+    await expect(page.getByLabel('Title')).toHaveValue('');
+  });
+
+  test('UI-30 NTF-01 to NTF-03 the inbox shows it, it is marked as read and deleted', async () => {
+    const page = admin;
+    await page.goto('/admin/');
+    await expect(bell(page)).not.toHaveAccessibleName('Inbox, 0 unread');
+    await bell(page).click();
+    await expect(page).toHaveURL(/\/admin\/inbox$/);
+    await expect(page.getByText(title)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the link' }).first()).toHaveAttribute(
+      'href',
+      'https://example.com/news',
+    );
+    await checkScreen(page, 'notifications-inbox');
+    await page.getByRole('button', { name: `Mark as read: ${title}` }).click();
+    await expect(page.getByRole('button', { name: `Mark as read: ${title}` })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Mark all as read' }).click();
+    await expect(bell(page)).toHaveAccessibleName('Inbox, 0 unread');
+    await page.getByRole('button', { name: `Delete: ${title}` }).click();
+    await expect(page.getByText(title)).toHaveCount(0);
+  });
+
+  test('UI-30 NTF-04 a choice of what is received is kept', async () => {
+    const page = admin;
+    await page.goto('/admin/inbox');
+    await page.getByRole('tab', { name: 'Preferences' }).click();
+    const choice = page.getByRole('switch', { name: 'general, By email' });
+    await expect(choice).toBeChecked();
+    await checkScreen(page, 'notifications-preferences');
+    await choice.click();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(choice).not.toBeChecked();
+    await choice.click();
+    await expect(choice).toBeChecked();
+  });
+});

@@ -1,0 +1,70 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/notifications/src/admin/messages/zh.ts
+ * @description The Chinese texts of the notification screens (UI-05).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { MessageKey } from './en.ts';
+
+export const zh: Readonly<Record<MessageKey, string>> = {
+  'notifications.nav': '收件箱',
+  'notifications.bell': '收件箱，{count} 条未读',
+  'notifications.tab.inbox': '通知',
+  'notifications.tab.preferences': '接收偏好',
+  'notifications.show': '显示哪些通知',
+  'notifications.show.all': '全部',
+  'notifications.show.unread': '未读',
+  'notifications.readAll': '全部标为已读',
+  'notifications.read': '标为已读',
+  'notifications.read.named': '标为已读：{name}',
+  'notifications.delete': '删除',
+  'notifications.delete.named': '删除：{name}',
+  'notifications.open': '打开链接',
+  'notifications.unread': '新',
+  'notifications.loadError': '无法加载收件箱',
+  'notifications.none': '暂无通知。',
+  'notifications.noneUnread': '已全部读完。',
+  'notifications.column.message': '内容',
+  'notifications.column.level': '级别',
+  'notifications.column.received': '接收时间',
+  'notifications.column.category': '类别',
+  'notifications.level.info': '信息',
+  'notifications.level.success': '成功',
+  'notifications.level.warning': '警告',
+  'notifications.level.error': '错误',
+  'notifications.channel.in-app': '后台内',
+  'notifications.channel.mail': '邮件',
+  'notifications.choice.named': '{category}，{channel}',
+  'notifications.preferences.help': '选择每类通知的接收方式。新类别在你关闭之前默认开启。',
+  'notifications.saved': '已保存',
+  'notifications.send.nav': '发送通知',
+  'notifications.send.people': '收件人',
+  'notifications.send.search': '输入姓名或邮箱',
+  'notifications.send.ids': '输入用户 ID',
+  'notifications.send.title': '标题',
+  'notifications.send.body': '内容',
+  'notifications.send.categoryHelp': '小写字母、数字和连字符。留空表示 general。',
+  'notifications.send.link': '链接',
+  'notifications.send.mail': '同时发送邮件',
+  'notifications.send.go': '发送',
+  'notifications.send.done': '已发送，共 {count} 条通知。',
+  'notifications.send.queued': '已排队，将由后台任务写入通知。',
+};

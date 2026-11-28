@@ -1,0 +1,70 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/notifications/src/admin/messages/vi.ts
+ * @description The Vietnamese texts of the notification screens (UI-05).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { MessageKey } from './en.ts';
+
+export const vi: Readonly<Record<MessageKey, string>> = {
+  'notifications.nav': 'Hộp thông báo',
+  'notifications.bell': 'Hộp thông báo, {count} chưa đọc',
+  'notifications.tab.inbox': 'Thông báo',
+  'notifications.tab.preferences': 'Tuỳ chọn nhận',
+  'notifications.show': 'Hiển thị thông báo nào',
+  'notifications.show.all': 'Tất cả',
+  'notifications.show.unread': 'Chưa đọc',
+  'notifications.readAll': 'Đánh dấu đã đọc tất cả',
+  'notifications.read': 'Đã đọc',
+  'notifications.read.named': 'Đã đọc: {name}',
+  'notifications.delete': 'Xoá',
+  'notifications.delete.named': 'Xoá: {name}',
+  'notifications.open': 'Mở liên kết',
+  'notifications.unread': 'Mới',
+  'notifications.loadError': 'Không tải được hộp thông báo',
+  'notifications.none': 'Chưa có thông báo.',
+  'notifications.noneUnread': 'Bạn đã đọc hết.',
+  'notifications.column.message': 'Nội dung',
+  'notifications.column.level': 'Mức độ',
+  'notifications.column.received': 'Nhận lúc',
+  'notifications.column.category': 'Loại',
+  'notifications.level.info': 'Thông tin',
+  'notifications.level.success': 'Thành công',
+  'notifications.level.warning': 'Cảnh báo',
+  'notifications.level.error': 'Lỗi',
+  'notifications.channel.in-app': 'Trong trang quản trị',
+  'notifications.channel.mail': 'Qua email',
+  'notifications.choice.named': '{category}, {channel}',
+  'notifications.preferences.help': 'Chọn cách nhận từng loại thông báo. Loại mới luôn bật cho đến khi bạn tắt.',
+  'notifications.saved': 'Đã lưu',
+  'notifications.send.nav': 'Gửi thông báo',
+  'notifications.send.people': 'Người nhận',
+  'notifications.send.search': 'Gõ tên hoặc email',
+  'notifications.send.ids': 'Gõ mã người dùng',
+  'notifications.send.title': 'Tiêu đề',
+  'notifications.send.body': 'Nội dung',
+  'notifications.send.categoryHelp': 'Chữ thường, số và dấu gạch ngang. Để trống là general.',
+  'notifications.send.link': 'Liên kết',
+  'notifications.send.mail': 'Gửi kèm email',
+  'notifications.send.go': 'Gửi',
+  'notifications.send.done': 'Đã gửi: {count} thông báo.',
+  'notifications.send.queued': 'Đã xếp hàng, worker sẽ ghi thông báo.',
+};

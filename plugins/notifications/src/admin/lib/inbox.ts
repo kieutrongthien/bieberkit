@@ -1,0 +1,187 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/notifications/src/admin/lib/inbox.ts
+ * @description The calls and rules of the notification screens: a notification, the links that are followed, the preferences, and a message to send (UI-30, NTF-01 to NTF-06).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { listOf, queryOf } from '@bieberkit/admin-core';
+import type { AdminClient } from '@bieberkit/admin-core';
+
+const BASE = '/api/v1/notifications';
+export const INBOX: string = `${BASE}/me`;
+export const CHANNELS: readonly string[] = ['in-app', 'mail'];
+export const LEVELS: readonly string[] = ['info', 'success', 'warning', 'error'];
+
+export interface Note {
+  readonly id: string;
+  readonly title: string;
+  readonly body: string;
+  readonly level: string;
+  readonly category: string;
+  /** Only a link that is safe to follow. */
+  readonly link?: string;
+  readonly read: boolean;
+  readonly createdAt: string;
+}
+
+/** Whether a category reaches a channel. A choice that was never made is on (NTF-04). */
+export interface Choice {
+  readonly category: string;
+  readonly channel: string;
+  readonly enabled: boolean;
+}
+
+export interface Message {
+  readonly to: readonly string[];
+  readonly title: string;
+  readonly body?: string;
+  readonly level: string;
+  readonly category?: string;
+  readonly link?: string;
+  readonly channels: readonly string[];
+}
+
+export interface MessageForm {
+  readonly people: readonly string[];
+  readonly title: string;
+  readonly body?: string;
+  readonly level: string;
+  readonly category?: string;
+  readonly link?: string;
+  readonly mail?: boolean;
+}
+
+export interface PersonRef {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+/** A path of this site or an address of the web. A link of a notification is written by whoever sends it (SEC-01). */
+export function safeLink(link: unknown): string | undefined {
+  if (typeof link !== 'string') return undefined;
+  return /^(https?:\/\/|\/(?![/\\]))/i.test(link) ? link : undefined;
+}
+
+export function readNote(row: Record<string, unknown>): Note | undefined {
+  if (typeof row['id'] !== 'string') return undefined;
+  const link = safeLink(row['link']);
+  return {
+    id: row['id'],
+    title: text(row['title']),
+    body: text(row['body']),
+    level: text(row['level']),
+    category: text(row['category']),
+    ...(link === undefined ? {} : { link }),
+    read: typeof row['readAt'] === 'string',
+    createdAt: text(row['createdAt']),
+  };
+}
+
+export const countText = (count: number): string => (count > 99 ? '99+' : String(count));
+
+export const isOn = (choices: readonly Choice[], category: string, channel: string): boolean =>
+  choices.find((choice) => choice.category === category && choice.channel === channel)?.enabled ?? true;
+
+export const categoriesOf = (choices: readonly Choice[], received: readonly string[]): readonly string[] =>
+  [...new Set(['general', ...choices.map((choice) => choice.category), ...received])].toSorted((a, b) =>
+    a.localeCompare(b),
+  );
+
+/** What was typed, or nothing for a field that was left empty. */
+const filled = (value: string | undefined): string | undefined => {
+  const found = value?.trim();
+  return found === '' ? undefined : found;
+};
+
+export function toSend(form: MessageForm): Message {
+  const body = filled(form.body);
+  const category = filled(form.category);
+  const link = filled(form.link);
+  return {
+    to: form.people,
+    title: form.title.trim(),
+    ...(body === undefined ? {} : { body }),
+    level: form.level,
+    ...(category === undefined ? {} : { category }),
+    ...(link === undefined ? {} : { link }),
+    channels: form.mail === true ? ['in-app', 'mail'] : ['in-app'],
+  };
+}
+
+const readChoice = (row: Record<string, unknown>): Choice | undefined =>
+  typeof row['category'] === 'string'
+    ? { category: row['category'], channel: text(row['channel']), enabled: row['enabled'] === true }
+    : undefined;
+
+export const readPerson = (row: Record<string, unknown>): PersonRef | undefined =>
+  typeof row['id'] === 'string' ? { id: row['id'], name: text(row['name']), email: text(row['email']) } : undefined;
+
+export interface InboxApi {
+  unread(): Promise<number>;
+  markRead(id: string): Promise<void>;
+  markAllRead(): Promise<void>;
+  remove(id: string): Promise<void>;
+  preferences(): Promise<readonly Choice[]>;
+  choose(choice: Choice): Promise<void>;
+  send(message: Message): Promise<{ readonly created: number; readonly queued: boolean }>;
+  findPeople(q: string): Promise<readonly PersonRef[]>;
+}
+
+const one = (id: string): string => `${INBOX}/${encodeURIComponent(id)}`;
+
+export function inboxApi(client: Pick<AdminClient, 'request'>): InboxApi {
+  return {
+    async unread() {
+      const body = await client.request('GET', `${INBOX}/unread-count`);
+      return isRecord(body) && typeof body['count'] === 'number' ? body['count'] : 0;
+    },
+    async markRead(id) {
+      await client.request('POST', `${one(id)}/read`);
+    },
+    async markAllRead() {
+      await client.request('POST', `${INBOX}/read-all`);
+    },
+    async remove(id) {
+      await client.request('DELETE', one(id));
+    },
+    async preferences() {
+      return listOf(await client.request('GET', `${INBOX}/preferences`), readChoice).rows;
+    },
+    async choose(choice) {
+      await client.request('PUT', `${INBOX}/preferences`, { body: { data: [choice] } });
+    },
+    async send(message) {
+      const body = await client.request('POST', `${BASE}/send`, { body: message });
+      const answer = isRecord(body) ? body : {};
+      return {
+        created: typeof answer['created'] === 'number' ? answer['created'] : 0,
+        queued: answer['queued'] === true,
+      };
+    },
+    async findPeople(q) {
+      return listOf(await client.request('GET', `/api/v1/users/users${queryOf({ q, pageSize: 10 })}`), readPerson).rows;
+    },
+  };
+}
