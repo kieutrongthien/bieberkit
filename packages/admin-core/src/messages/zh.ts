@@ -26,6 +26,11 @@ import type { Dictionary } from './en.ts';
 
 export const zh: Dictionary = {
   'app.name': '管理后台',
+  'appearance.label': '外观',
+  'appearance.light': '浅色',
+  'appearance.dark': '深色',
+  'appearance.system': '跟随系统',
+  'appearance.chosen': '已选',
   'language.label': '语言',
   'auth.signOut': '退出登录',
   'brand.tagline': '一套齐备，处处留痕。',

@@ -266,6 +266,11 @@ interface AdminClient {
 export declare function createAdminClient(options?: AdminClientOptions): AdminClient;
 declare const en: {
   readonly "app.name": "Admin";
+  readonly "appearance.label": "Appearance";
+  readonly "appearance.light": "Light";
+  readonly "appearance.dark": "Dark";
+  readonly "appearance.system": "System";
+  readonly "appearance.chosen": "chosen";
   readonly "language.label": "Language";
   readonly "auth.signOut": "Sign out";
   readonly "brand.tagline": "One tidy kit. Every change on record.";

@@ -24,6 +24,11 @@
 
 export const en = {
   'app.name': 'Admin',
+  'appearance.label': 'Appearance',
+  'appearance.light': 'Light',
+  'appearance.dark': 'Dark',
+  'appearance.system': 'System',
+  'appearance.chosen': 'chosen',
   'language.label': 'Language',
   'auth.signOut': 'Sign out',
   'brand.tagline': 'One tidy kit. Every change on record.',

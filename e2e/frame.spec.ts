@@ -1,0 +1,92 @@
+/**
+ * BieberKit
+ *
+ * @file        e2e/frame.spec.ts
+ * @description Browser tests of the frame: the light default, the choice of appearance, and the header on a phone (UI-06, UI-24).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expectPalette, settle, signIn } from './support.ts';
+
+// One sign in for the file: the sign in route limits how often an address may try.
+test.describe.configure({ mode: 'serial' });
+let page: Page;
+test.beforeAll(async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    colorScheme: 'dark',
+    extraHTTPHeaders: { 'x-forwarded-for': '198.51.100.201' },
+  });
+  page = await context.newPage();
+  await signIn(page);
+});
+test.afterAll(async () => {
+  await page.context().close();
+});
+
+async function choose(name: string): Promise<void> {
+  await page.getByRole('button', { name: /Account menu/ }).click();
+  await page.getByRole('menuitem', { name }).click();
+}
+
+test('UI-06 the admin opens light, also where the system is dark', async () => {
+  await expectPalette(page, 'light');
+});
+
+test('UI-06 UI-24 a person chooses Dark, System and Light in the menu of the account, and a reload keeps the choice', async () => {
+  await choose('Dark');
+  await expectPalette(page, 'dark');
+  await page.reload();
+  await expectPalette(page, 'dark');
+
+  await choose('System');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expectPalette(page, 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expectPalette(page, 'dark');
+
+  await choose('Light');
+  await page.reload();
+  await expectPalette(page, 'light');
+});
+
+test('UI-24 the header has no select of the language: it is in the menu of the account, with the appearance', async () => {
+  await expect(page.getByRole('banner').getByRole('combobox')).toHaveCount(0);
+  await page.getByRole('button', { name: /Account menu/ }).click();
+  for (const name of ['English', 'Tiếng Việt', 'Light', 'Dark', 'System', 'Sign out'])
+    await expect(page.getByRole('menuitem', { name })).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
+test('UI-16 at 360 px the header is one row with the account in it, and nothing scrolls sideways', async () => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/admin/users');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await settle(page);
+  const header = page.getByRole('banner');
+  expect((await header.boundingBox())?.height).toBeLessThanOrEqual(64);
+  await expect(header.getByRole('button', { name: /Account menu/ })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Go to a page' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(
+    0,
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+});

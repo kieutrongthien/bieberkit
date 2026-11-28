@@ -26,11 +26,12 @@ import { currentEntry, gatesFor, labelText } from '@bieberkit/admin-core';
 import type { GateState, MenuGroup, MessageKey } from '@bieberkit/admin-core';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Dropdown, Grid, Layout, Menu, Result, Select, Skeleton } from 'antd';
+import { Dropdown, Grid, Layout, Menu, Result, Skeleton } from 'antd';
 import { Suspense, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { Brand, firstLetter } from './Brand.tsx';
 import { OfflineBanner } from './connection.tsx';
+import { APPEARANCES, useAppearance } from '../lib/appearance.ts';
 import { useClient, useMeta, useSession } from '../lib/context.ts';
 import { GoTo } from './GoTo.tsx';
 import { usePluginText } from '../lib/hooks.ts';
@@ -86,32 +87,82 @@ function useSignOut(): () => void {
       .then(() => queries.resetQueries());
 }
 
-function Account(props: { readonly email: string }): JSX.Element {
+/** An item of a choice in a menu. The mark is for the eye, and the word beside the name is for a screen reader. */
+function Choice(props: { readonly name: string; readonly chosen: boolean }): JSX.Element {
+  const t = useT();
+  return (
+    <span className="bk-choice">
+      {props.name}
+      {props.chosen ? (
+        <>
+          <span aria-hidden="true">✓</span>
+          <span className="bk-sr-only">, {t('appearance.chosen')}</span>
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+const LOOK = 'look:';
+const LANGUAGE = 'language:';
+
+/** The menu of the account: the page of the account, the appearance, the language and the sign out (UI-24). */
+function Account(props: { readonly email: string; readonly compact: boolean }): JSX.Element {
   const navigate = useNavigate();
   const tabs = useAllowed(useRegistry().accountTabs);
   const signOut = useSignOut();
+  const { locale, setLocale } = useLanguage();
+  const appearance = useAppearance();
   const t = useT();
   return (
     <Dropdown
       trigger={['click']}
-      placement="topLeft"
+      placement={props.compact ? 'bottomRight' : 'topLeft'}
       menu={{
+        selectedKeys: [`${LOOK}${appearance.current}`, `${LANGUAGE}${locale}`],
         items: [
           // The page of the account exists when a plugin gives it a tab.
           ...(tabs.length === 0 ? [] : [{ key: 'account', label: t('account.mine') }]),
+          {
+            type: 'group' as const,
+            key: 'appearance',
+            label: t('appearance.label'),
+            children: APPEARANCES.map((choice) => ({
+              key: `${LOOK}${choice}`,
+              label: <Choice name={t(`appearance.${choice}`)} chosen={appearance.current === choice} />,
+            })),
+          },
+          {
+            type: 'group' as const,
+            key: 'language',
+            label: t('language.label'),
+            children: LOCALES.map((value) => ({
+              key: `${LANGUAGE}${value}`,
+              label: <Choice name={LANGUAGE_NAMES[value]} chosen={locale === value} />,
+            })),
+          },
+          { type: 'divider' as const },
           { key: 'sign-out', label: t('auth.signOut') },
         ],
         onClick: ({ key }) => {
           if (key === 'account') void navigate({ to: '/account' });
-          else signOut();
+          else if (key === 'sign-out') signOut();
+          const look = APPEARANCES.find((choice) => key === `${LOOK}${choice}`);
+          if (look !== undefined) appearance.choose(look);
+          const next = LOCALES.find((value) => key === `${LANGUAGE}${value}`);
+          if (next !== undefined) setLocale(next);
         },
       }}
     >
-      <button type="button" className="bk-account" aria-haspopup="menu">
+      <button
+        type="button"
+        className={props.compact ? 'bk-account bk-account-compact' : 'bk-account'}
+        aria-haspopup="menu"
+      >
         <span className="bk-account-initials" aria-hidden="true">
           {initialsOf(props.email)}
         </span>
-        <span className="bk-account-email">{props.email}</span>
+        <span className={props.compact ? 'bk-sr-only' : 'bk-account-email'}>{props.email}</span>
         <span className="bk-sr-only">{t('account.menu')}</span>
       </button>
     </Dropdown>
@@ -144,7 +195,7 @@ function Notices(): JSX.Element {
 function Frame(props: { readonly email: string }): JSX.Element {
   const meta = useMeta();
   const t = useT();
-  const { locale, setLocale } = useLanguage();
+  const { locale } = useLanguage();
   const groupName = useGroupName();
   const compact = Grid.useBreakpoint().md === false;
   const groups = useMenuGroups();
@@ -192,7 +243,7 @@ function Frame(props: { readonly email: string }): JSX.Element {
                 }))}
               />
             </nav>
-            <Account email={props.email} />
+            {compact ? null : <Account email={props.email} compact={false} />}
           </div>
         </Sider>
         <Layout>
@@ -230,7 +281,7 @@ function Frame(props: { readonly email: string }): JSX.Element {
               )}
             </nav>
             <div className="bk-header-tools">
-              <GoTo groups={groups} />
+              <GoTo groups={groups} compact={compact} />
               {actions.map((action) => (
                 <Slot
                   key={`${action.plugin}/${action.id}`}
@@ -239,13 +290,7 @@ function Frame(props: { readonly email: string }): JSX.Element {
                   fallback={null}
                 />
               ))}
-              <Select
-                aria-label={t('language.label')}
-                value={locale}
-                onChange={(next) => setLocale(next)}
-                options={LOCALES.map((value) => ({ value, label: LANGUAGE_NAMES[value] }))}
-                style={{ width: 130 }}
-              />
+              {compact ? <Account email={props.email} compact /> : null}
             </div>
           </Header>
           <Content className="bk-content">

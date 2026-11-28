@@ -27,7 +27,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import { totpCode } from '../packages/auth/src/testing/totp.ts';
-import { callApi, mailedLink, settle, signIn } from './support.ts';
+import { callApi, expectPalette, followSystem, mailedLink, settle, signIn } from './support.ts';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const PASSWORD = 'First-Passw0rd-of-a-person';
@@ -44,7 +44,9 @@ const nextAddress = (): string => `198.51.100.${String((addresses += 1))}`;
 
 async function browserOf(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': nextAddress() } });
-  return context.newPage();
+  const page = await context.newPage();
+  await followSystem(page);
+  return page;
 }
 
 test.beforeAll(async ({ browser }) => {
@@ -104,6 +106,7 @@ async function checkScreen(page: Page, name: string): Promise<void> {
   for (const view of views) {
     await page.setViewportSize({ width: view.width, height: view.height });
     await page.emulateMedia({ colorScheme: view.scheme, reducedMotion: 'reduce' });
+    await expectPalette(page, view.scheme);
     await settle(page);
     const result = await new AxeBuilder({ page }).withTags(RULES).analyze();
     expect(

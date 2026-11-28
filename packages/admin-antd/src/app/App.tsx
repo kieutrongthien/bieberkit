@@ -26,15 +26,17 @@ import { backoffMs, createAdminClient, shouldRetry } from '@bieberkit/admin-core
 import type { Locale } from '@bieberkit/admin-core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, RouterProvider } from '@tanstack/react-router';
-import { compileAntdTheme, cssVariables, modeOf, readTheme } from '@bieberkit/tokens';
+import { compileAntdTheme, cssVariables, readTheme, resolveMode } from '@bieberkit/tokens';
 import { App as AntApp, ConfigProvider, Empty, theme as antTheme } from 'antd';
 import { FolderArt } from '../components/icons.tsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { ENGLISH_RESOURCES, initialLocale, LanguageContext, loadResources, saveLocale } from '../lib/language.tsx';
 import type { Resources } from '../lib/language.tsx';
 import type { JSX } from 'react';
 import { ErrorBoundary, ErrorScreen } from '../shell/ErrorScreens.tsx';
 import { Gate } from '../shell/Gate.tsx';
+import { AppearanceContext, saveAppearance, savedAppearance } from '../lib/appearance.ts';
+import type { Appearance } from '../lib/appearance.ts';
 import { adminBase } from '../lib/base.ts';
 import { ClientContext } from '../lib/context.ts';
 import { PluginPage } from '../screens/PluginPage.tsx';
@@ -123,11 +125,20 @@ export function createApp(admin: Registry): () => JSX.Element {
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
 
   return function App(): JSX.Element {
-    const mode = modeOf(brand, useSystemDark(dark));
-    // The parts that the browser draws itself, such as the picker of a date, follow the palette too.
-    useEffect(() => {
+    const [choice, setChoice] = useState(savedAppearance);
+    const mode = resolveMode(brand, choice, useSystemDark(dark));
+    // The CSS variables follow `data-theme`, and the parts that the browser draws itself, such as the picker of a date, follow too.
+    useLayoutEffect(() => {
+      document.documentElement.dataset['theme'] = mode;
       document.documentElement.style.colorScheme = mode;
     }, [mode]);
+    const appearance: Appearance = {
+      current: choice ?? (brand.darkMode === 'auto' ? 'system' : brand.darkMode),
+      choose: (next) => {
+        saveAppearance(next);
+        setChoice(next);
+      },
+    };
     // English is in the bundle and shows at once. Another language is read first, and the screen waits for it, so that it does not flash in English (UI-12).
     const [resources, setResources] = useState<Resources | undefined>(() => {
       const first = initialLocale();
@@ -161,17 +172,19 @@ export function createApp(admin: Registry): () => JSX.Element {
         }}
       >
         <AntApp>
-          <LanguageContext.Provider value={{ locale, dictionary, texts, setLocale: change }}>
-            <ClientContext.Provider value={client}>
-              <QueryClientProvider client={queries}>
-                <RegistryContext.Provider value={admin}>
-                  <ErrorBoundary>
-                    <RouterProvider router={router} />
-                  </ErrorBoundary>
-                </RegistryContext.Provider>
-              </QueryClientProvider>
-            </ClientContext.Provider>
-          </LanguageContext.Provider>
+          <AppearanceContext.Provider value={appearance}>
+            <LanguageContext.Provider value={{ locale, dictionary, texts, setLocale: change }}>
+              <ClientContext.Provider value={client}>
+                <QueryClientProvider client={queries}>
+                  <RegistryContext.Provider value={admin}>
+                    <ErrorBoundary>
+                      <RouterProvider router={router} />
+                    </ErrorBoundary>
+                  </RegistryContext.Provider>
+                </QueryClientProvider>
+              </ClientContext.Provider>
+            </LanguageContext.Provider>
+          </AppearanceContext.Provider>
         </AntApp>
       </ConfigProvider>
     );

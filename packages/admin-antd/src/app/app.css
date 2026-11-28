@@ -349,9 +349,58 @@ h1.bk-title.ant-typography {
   background: transparent;
 }
 
+/* A phone has one row: the button of the menu, where the person is, and the tools (UI-16). */
 .ant-layout-header.bk-header-compact {
+  flex-wrap: nowrap;
+  gap: 8px;
   margin: 0 12px;
-  padding-left: 40px;
+  padding: 10px 0 10px 40px;
+}
+
+.bk-header-compact .bk-crumbs {
+  flex: 1;
+  min-width: 0;
+}
+
+.bk-header-compact .bk-crumbs li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bk-header-compact .bk-crumbs li:not(:last-child) {
+  display: none;
+}
+
+.bk-header-compact .bk-crumbs li::before {
+  content: none;
+}
+
+.bk-header-compact .bk-header-tools {
+  flex-wrap: nowrap;
+}
+
+.bk-account.bk-account-compact {
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--bk-color-text);
+  background: transparent;
+}
+
+.bk-account-compact .bk-account-initials {
+  width: 32px;
+  height: 32px;
+  color: var(--bk-chrome-ink);
+  background: var(--bk-chrome-tint);
+}
+
+.bk-choice {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
 }
 
 .bk-crumbs ol {

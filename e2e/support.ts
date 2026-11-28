@@ -125,3 +125,19 @@ export const settle = (page: Page): Promise<unknown> =>
         .map((animation) => animation.finished.catch(() => undefined)),
     );
   });
+
+/**
+ * Has the admin follow the system, as a person can choose in the menu of the account, so that a test that emulates a color scheme
+ * draws that palette (UI-06). The default is light, so without this a case for the dark palette would check the light one.
+ */
+export async function followSystem(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (window.localStorage.getItem('bk-admin-appearance') === null)
+      window.localStorage.setItem('bk-admin-appearance', 'system');
+  });
+}
+
+/** The palette that is drawn now: a case for one must not pass on the other. */
+export async function expectPalette(page: Page, mode: 'light' | 'dark'): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-theme', mode);
+}

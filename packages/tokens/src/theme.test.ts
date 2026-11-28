@@ -157,8 +157,10 @@ describe('TOK-02 the compilers', () => {
     for (const darkMode of ['light', 'dark', 'auto'] as const) {
       const css = cssVariables(parseTheme({ darkMode }));
       const block = (name: string): string => css.split(`:root[data-theme="${name}"] {`)[1]?.split('}')[0] ?? '';
-      expect(block('dark'), darkMode).toContain(`--bk-color-background: ${DEFAULT_THEME.dark.background};`);
-      expect(block('light'), darkMode).toContain(`--bk-color-background: ${DEFAULT_THEME.colors.background};`);
+      expect(block('dark'), `${darkMode} dark`).toContain(`--bk-color-background: ${DEFAULT_THEME.dark.background};`);
+      expect(block('light'), `${darkMode} light`).toContain(
+        `--bk-color-background: ${DEFAULT_THEME.colors.background};`,
+      );
     }
   });
 

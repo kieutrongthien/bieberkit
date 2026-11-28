@@ -35,7 +35,7 @@ const LIST = 'bk-goto-list';
 const optionId = (index: number): string => `bk-goto-option-${index}`;
 const KEYS = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘ K' : 'Ctrl K';
 
-export function GoTo(props: { readonly groups: readonly MenuGroup[] }): JSX.Element {
+export function GoTo(props: { readonly groups: readonly MenuGroup[]; readonly compact?: boolean }): JSX.Element {
   const t = useT();
   const { locale } = useLanguage();
   const navigate = useNavigate();
@@ -86,13 +86,21 @@ export function GoTo(props: { readonly groups: readonly MenuGroup[] }): JSX.Elem
 
   return (
     <>
-      <Button className="bk-goto" onClick={() => setOpen(true)}>
-        <span className="bk-goto-text">
-          <Icon names={['search']} size={16} />
-          {t('goto.button')}
-        </span>
-        <kbd aria-hidden="true">{KEYS}</kbd>
-      </Button>
+      {props.compact === true ? (
+        <Button
+          aria-label={t('goto.title')}
+          icon={<Icon names={['search']} size={16} />}
+          onClick={() => setOpen(true)}
+        />
+      ) : (
+        <Button className="bk-goto" onClick={() => setOpen(true)}>
+          <span className="bk-goto-text">
+            <Icon names={['search']} size={16} />
+            {t('goto.button')}
+          </span>
+          <kbd aria-hidden="true">{KEYS}</kbd>
+        </Button>
+      )}
       <Modal title={t('goto.title')} open={open} onCancel={close} footer={null} destroyOnHidden>
         <Input
           autoFocus

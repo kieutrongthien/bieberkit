@@ -25,7 +25,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { settle, signIn } from './support.ts';
+import { expectPalette, followSystem, settle, signIn } from './support.ts';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -54,6 +54,7 @@ test('UI-23 the sign in has the brand and the sentence, and the font comes from 
     if (response.url().endsWith('.woff2')) fonts.push(new URL(response.url()).origin);
   });
   await page.setViewportSize({ width: 1280, height: 800 });
+  await followSystem(page);
   await page.goto('/admin/');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'BieberKit' })).toBeVisible();
@@ -64,6 +65,7 @@ test('UI-23 the sign in has the brand and the sentence, and the font comes from 
   expect(new Set(fonts)).toEqual(new Set(['http://127.0.0.1:4310']));
   await picture(page, 'login-light');
   await page.emulateMedia({ colorScheme: 'dark' });
+  await expectPalette(page, 'dark');
   expect(await violations(page)).toEqual([]);
   await picture(page, 'login-dark');
 });
@@ -83,6 +85,7 @@ test.describe('behind the sign in', () => {
   let page: Page;
   test.beforeAll(async ({ browser }) => {
     page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+    await followSystem(page);
     await signIn(page);
   });
   test.afterAll(async () => {
@@ -125,6 +128,7 @@ test.describe('behind the sign in', () => {
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.goto('/admin/');
     await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+    await expectPalette(page, 'dark');
     expect(await violations(page)).toEqual([]);
     await picture(page, 'welcome-dark');
     await page.goto('/admin/crm/accounts/new');

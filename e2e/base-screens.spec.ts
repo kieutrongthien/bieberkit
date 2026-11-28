@@ -27,7 +27,7 @@ import { readFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Browser, Download, Page } from '@playwright/test';
-import { callApi, settle, signIn } from './support.ts';
+import { callApi, expectPalette, followSystem, settle, signIn } from './support.ts';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const PASSWORD = 'First-Passw0rd-of-a-person';
@@ -38,7 +38,9 @@ const nextAddress = (): string => `198.51.100.${String(100 + (addresses += 1))}`
 
 async function browserOf(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': nextAddress() } });
-  return context.newPage();
+  const page = await context.newPage();
+  await followSystem(page);
+  return page;
 }
 
 let admin: Page;
@@ -60,6 +62,7 @@ async function checkScreen(page: Page, name: string): Promise<void> {
   for (const view of views) {
     await page.setViewportSize({ width: view.width, height: view.height });
     await page.emulateMedia({ colorScheme: view.scheme, reducedMotion: 'reduce' });
+    await expectPalette(page, view.scheme);
     await settle(page);
     const result = await new AxeBuilder({ page }).withTags(RULES).analyze();
     expect(
@@ -341,7 +344,7 @@ test.describe('UI-30 the notification screens', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'Sent.' })).toBeVisible();
     await expect(page.getByLabel('Title')).toHaveValue('');
     // The list for support is the generic list of the entity, for a person who may read all notifications.
-    await menu(page).getByRole('menuitem', { name: 'Notification', exact: true }).click();
+    await menu(page).getByRole('menuitem', { name: 'Sent notification', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/notifications\/notifications$/);
     await expect(page.getByRole('cell', { name: title, exact: true })).toBeVisible();
   });

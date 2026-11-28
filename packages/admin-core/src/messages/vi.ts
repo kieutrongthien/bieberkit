@@ -26,6 +26,11 @@ import type { Dictionary } from './en.ts';
 
 export const vi: Dictionary = {
   'app.name': 'Quản trị',
+  'appearance.label': 'Giao diện',
+  'appearance.light': 'Sáng',
+  'appearance.dark': 'Tối',
+  'appearance.system': 'Theo hệ thống',
+  'appearance.chosen': 'đang chọn',
   'language.label': 'Ngôn ngữ',
   'auth.signOut': 'Đăng xuất',
   'brand.tagline': 'Gọn một bộ. Rõ từng dấu vết.',

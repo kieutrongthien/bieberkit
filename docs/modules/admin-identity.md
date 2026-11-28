@@ -155,7 +155,7 @@ Measured on the build of this change, on 2026-11-27:
 
 ## Not in this change
 
-The trail of a record (it comes with the users screens, UI-27, and needs `audit-log.read`), the status tabs of the users list, the notifications button (UI-30), and the screens of UI-26 to UI-32. A switch of light and dark by the person: `darkMode` of the theme and the system setting decide, as before.
+The trail of a record (it comes with the users screens, UI-27, and needs `audit-log.read`), the status tabs of the users list, the notifications button (UI-30), and the screens of UI-26 to UI-32. A switch of light and dark by the person came later (UI-06, `docs/modules/admin-ux.md`).
 
 ## Open questions
 

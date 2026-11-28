@@ -25,7 +25,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ACCOUNTS, EMAIL, makeRow, recordOf, settle, signIn } from './support.ts';
+import { ACCOUNTS, EMAIL, expectPalette, followSystem, makeRow, recordOf, settle, signIn } from './support.ts';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -49,6 +49,7 @@ test.describe.configure({ mode: 'serial' });
 let shared: Page;
 test.beforeAll(async ({ browser }) => {
   shared = await (await browser.newContext({ extraHTTPHeaders: { 'x-forwarded-for': '198.51.100.35' } })).newPage();
+  await followSystem(shared);
   await signIn(shared);
 });
 test.afterAll(async () => {
@@ -173,15 +174,15 @@ test('UI-35 a page behind a permission that the person has not is not in the men
 test('UI-36, UI-05 the texts of a plugin follow the language of the person', async () => {
   const page = shared;
   await page.goto('/admin/reports');
-  await page.getByRole('combobox', { name: 'Language' }).click();
-  await page.getByTitle('Tiếng Việt').click();
+  await page.getByRole('button', { name: /Account menu/ }).click();
+  await page.getByRole('menuitem', { name: 'Tiếng Việt' }).click();
   await expect(page.getByRole('menuitem', { name: 'Báo cáo' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Báo cáo' })).toBeVisible();
   await expect(page.getByText('Tài khoản theo mã')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'Báo cáo' })).toBeVisible();
-  await page.getByRole('combobox', { name: 'Ngôn ngữ' }).click();
-  await page.getByTitle('English').click();
+  await page.getByRole('button', { name: /Menu tài khoản/ }).click();
+  await page.getByRole('menuitem', { name: 'English' }).click();
   await expect(page.getByRole('menuitem', { name: 'Reports' })).toBeVisible();
 });
 
@@ -197,6 +198,7 @@ test('UI-07, UI-16 the screens of a plugin fit 360 px and have no violation of W
     ] as const) {
       await page.goto(path);
       await expect(page.getByText(text)).toBeVisible();
+      await expectPalette(page, 'dark');
       expect(await violations(page), path).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(360);
     }

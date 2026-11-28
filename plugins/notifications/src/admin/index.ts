@@ -28,8 +28,8 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-notifications',
   menu: [
-    { page: '/inbox', group: 'content', permission: 'notifications.read-own' },
-    { page: '/send-notification', group: 'content', permission: 'notifications.send' },
+    { page: '/inbox', icon: 'inbox', group: 'content', permission: 'notifications.read-own' },
+    { page: '/send-notification', icon: 'send', group: 'content', permission: 'notifications.send' },
   ],
   pages: [
     {

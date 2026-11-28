@@ -25,7 +25,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ACCOUNTS, makeRow, settle, signIn } from './support.ts';
+import { ACCOUNTS, expectPalette, followSystem, makeRow, settle, signIn } from './support.ts';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -47,6 +47,7 @@ test.describe.configure({ mode: 'serial' });
 let shared: Page;
 test.beforeAll(async ({ browser }) => {
   shared = await (await browser.newContext()).newPage();
+  await followSystem(shared);
 });
 test.afterAll(async () => {
   await shared.context().close();
@@ -180,6 +181,7 @@ test('UI-07, UI-06 the dark palette has no violation of WCAG 2.2 AA either', asy
     for (const path of ['/admin/', '/admin/crm/tickets', '/admin/crm/accounts/new']) {
       await page.goto(path);
       await expect(page.locator('main, .ant-card').first()).toBeVisible();
+      await expectPalette(page, 'dark');
       expect(await violations(page), path).toEqual([]);
     }
   } finally {
