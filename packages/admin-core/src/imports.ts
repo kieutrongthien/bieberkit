@@ -217,8 +217,10 @@ export async function checkImport(
   id: string,
   mapping: Readonly<Record<string, number>>,
   policy: ImportPolicy,
+  language?: string,
 ): Promise<void> {
-  await client.request('POST', `${TRANSFERS}/imports/${encodeURIComponent(id)}/check`, { body: { mapping, policy } });
+  const body = { mapping, policy, ...(language === undefined ? {} : { language }) };
+  await client.request('POST', `${TRANSFERS}/imports/${encodeURIComponent(id)}/check`, { body });
 }
 
 export async function runImport(client: Calls, id: string): Promise<void> {

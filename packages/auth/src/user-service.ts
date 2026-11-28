@@ -301,11 +301,15 @@ async function refuseManaged(em: EntityManager, userId: string, override: boolea
   if (override === true || !isUuid(userId)) return;
   const user = await em.findOne(AuthUser, { id: userId.toLowerCase(), deletedAt: null });
   if (user !== null && user.source !== 'local') {
-    throw authError(
-      'USERS_MANAGED_EXTERNALLY',
-      409,
-      `This user is managed by ${user.source}.`,
-      'Change it in the identity provider, or use an account that holds users.override-external.',
+    // `params` holds what the sentence names, for a caller that says it in another language.
+    throw Object.assign(
+      authError(
+        'USERS_MANAGED_EXTERNALLY',
+        409,
+        `This user is managed by ${user.source}.`,
+        'Change it in the identity provider, or use an account that holds users.override-external.',
+      ),
+      { params: { source: user.source } },
     );
   }
 }

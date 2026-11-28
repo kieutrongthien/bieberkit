@@ -28,7 +28,7 @@
 Generated from the built declaration files by `pnpm api:update`. Do not edit by hand. A change here is a change to the public API and needs a changeset (spec section 22.3).
 
 ```ts
-import { _ as XlsxValue } from "./contract-CwuqT4RQ.js";
+import { _ as XlsxValue } from "./contract-Gu6uvsik.js";
 type SheetCell = null | string | boolean | {
   readonly number: number;
   readonly format?: string;

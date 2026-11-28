@@ -57,6 +57,7 @@ import {
   TRANSFERS_PATH,
 } from './route-parts.ts';
 import { Transfer, TransferImportState, TransferProblem } from './tables.ts';
+import { labelOf } from './translate.ts';
 import type { TransferImportRow, TransferRow } from './tables.ts';
 
 const IMPORTS = `${TRANSFERS_PATH}/imports`;
@@ -80,12 +81,6 @@ const formatFrom = (name: string): FileFormat | undefined => {
 const accepted = {
   202: { type: 'object', properties: { data: { type: 'object', properties: { id: text }, required: ['id'] } } },
 } as const;
-
-const word = (label: Readonly<Record<string, string>>, language: string | undefined, key: string): string => {
-  for (const code of [language, language?.split('-')[0], 'en'])
-    if (code !== undefined && Object.hasOwn(label, code)) return label[code] ?? key;
-  return key;
-};
 
 function definitionOf(definitions: ReadonlyMap<string, TransferDef>, name: string): TransferImport {
   const found = definitions.get(name)?.import;
@@ -251,7 +246,7 @@ export function importRoutes(options: ImportRouteOptions): RouteDef[] {
       const format = context.query['format'] === 'xlsx' ? 'xlsx' : 'csv';
       const language = typeof context.query['language'] === 'string' ? context.query['language'] : undefined;
       const columns = await writableOf(def, context);
-      const headers = columns.map((column) => word(column.label, language, column.key));
+      const headers = columns.map((column) => labelOf(column.label, language, column.key));
       const body =
         format === 'csv'
           ? Buffer.from(csvFile(headers, []))
@@ -428,6 +423,8 @@ export function importRoutes(options: ImportRouteOptions): RouteDef[] {
         properties: {
           mapping: { type: 'object', maxProperties: 200, additionalProperties: { type: 'integer', minimum: 0 } },
           policy: { type: 'string', enum: [...POLICIES] },
+          // The language of the admin now, in which what is wrong with the rows is said. Without it, the one it was sent with.
+          language: { type: 'string', pattern: LANGUAGE },
         },
         required: ['mapping', 'policy'],
         additionalProperties: false,
@@ -450,11 +447,17 @@ export function importRoutes(options: ImportRouteOptions): RouteDef[] {
         z.array(z.string()).parse(JSON.parse(state.headersText ?? '[]')).length,
         policy === 'fail' ? undefined : def.key,
       );
+      const language: unknown = Reflect.get(Object(context.body), 'language');
       const moved = await runInTransaction(db, async (em) => {
         const count = await em.nativeUpdate(
           Transfer,
           { id: row.id, state: row.state },
-          { state: 'checking', principal: keptPrincipal(principal), errorCode: null },
+          {
+            state: 'checking',
+            principal: keptPrincipal(principal),
+            errorCode: null,
+            ...(typeof language === 'string' ? { language } : {}),
+          },
         );
         if (count === 0) return false;
         await em.nativeUpdate(

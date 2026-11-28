@@ -761,7 +761,7 @@ export declare function sendImport<File extends {
   readonly ok: boolean;
   readonly status: number;
 }>): Promise<string>;
-export declare function checkImport(client: Calls, id: string, mapping: Readonly<Record<string, number>>, policy: ImportPolicy): Promise<void>;
+export declare function checkImport(client: Calls, id: string, mapping: Readonly<Record<string, number>>, policy: ImportPolicy, language?: string): Promise<void>;
 export declare function runImport(client: Calls, id: string): Promise<void>;
 export declare function readImport(client: Calls, id: string): Promise<ImportView>;
 export declare function openImport(client: Calls, definition: string): Promise<string | undefined>;

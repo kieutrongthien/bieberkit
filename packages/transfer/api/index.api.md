@@ -35,7 +35,7 @@ import { JobDef, Queue, Schedule } from "@bieberkit/queue";
 import { PluginMigrationStep } from "@bieberkit/data";
 import { ServiceRegistry } from "@bieberkit/core";
 import { Storage } from "@bieberkit/storage";
-import { _ as XlsxValue, a as ImportPolicy, c as ReadPage, d as TransferDef, f as TransferExport, g as XlsxSheet, h as XlsxLimits, i as ImportOutcome, l as TransferColumn, m as XlsxCodec, n as ImportColumn, o as ImportTransaction, p as TransferImport, r as ImportContext, s as ReadInput, t as ColumnKind, u as TransferContext, v as defineTransfer } from "./contract-CwuqT4RQ.js";
+import { _ as XlsxValue, a as ImportPolicy, c as ReadPage, d as TransferDef, f as TransferExport, g as XlsxSheet, h as XlsxLimits, i as ImportOutcome, l as TransferColumn, m as XlsxCodec, n as ImportColumn, o as ImportTransaction, p as TransferImport, r as ImportContext, s as ReadInput, t as ColumnKind, u as TransferContext, v as defineTransfer, y as MessageCatalog } from "./contract-Gu6uvsik.js";
 export declare function entityTransfers(schemas: readonly OrmSchema[], db: Database): TransferDef[];
 export declare const TRANSFER_PLUGIN = "@bieberkit/transfer";
 export declare const TRANSFER_TABLE = "bk_transfers";
@@ -76,5 +76,5 @@ interface Transfers {
 }
 export declare function createTransfers(options: TransfersOptions): Transfers;
 export declare const packageName: string;
-export { type ColumnKind, type ImportColumn, type ImportContext, type ImportOutcome, type ImportPolicy, type ImportTransaction, type PruneInput, type ReadInput, type ReadPage, type TransferColumn, type TransferContext, type TransferDef, type TransferExport, type TransferImport, type Transfers, type TransfersOptions, type XlsxCodec, type XlsxLimits, type XlsxSheet, type XlsxValue, defineTransfer };
+export { type ColumnKind, type ImportColumn, type ImportContext, type ImportOutcome, type ImportPolicy, type ImportTransaction, type MessageCatalog, type PruneInput, type ReadInput, type ReadPage, type TransferColumn, type TransferContext, type TransferDef, type TransferExport, type TransferImport, type Transfers, type TransfersOptions, type XlsxCodec, type XlsxLimits, type XlsxSheet, type XlsxValue, defineTransfer };
 ```

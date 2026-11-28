@@ -37,6 +37,7 @@ import type { ImportPolicy, ImportView, MessageKey } from '@bieberkit/admin-core
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useClient } from './context.ts';
+import { useLanguage } from './language.tsx';
 
 export interface ImportFollow {
   /** The import that is followed, or none: then a file is chosen. */
@@ -63,6 +64,7 @@ export interface ImportFollow {
 
 export function useImport(definition: string, onChanged: () => void): ImportFollow {
   const client = useClient();
+  const { locale } = useLanguage();
   const [chosen, setChosen] = useState<{ readonly id: string | undefined }>();
   const [acting, setActing] = useState(false);
   const [problem, setProblem] = useState<MessageKey>();
@@ -124,7 +126,7 @@ export function useImport(definition: string, onChanged: () => void): ImportFoll
       }),
     check: (mapping, policy) =>
       act(async () => {
-        await checkImport(client, id ?? '', mapping, policy);
+        await checkImport(client, id ?? '', mapping, policy, locale);
         await reload();
       }),
     run: () =>

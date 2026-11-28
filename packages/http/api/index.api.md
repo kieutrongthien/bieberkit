@@ -363,6 +363,7 @@ export declare class ValidationFailed extends HttpError {
     readonly code: string;
     readonly message: string;
   }[];
+  readonly issues: readonly ValidationIssue[];
   constructor(issues: readonly ValidationIssue[]);
 }
 interface Problem {

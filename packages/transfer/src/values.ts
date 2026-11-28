@@ -24,7 +24,7 @@
 
 import type { ColumnKind, XlsxValue } from './contract.ts';
 
-/** The value of a cell, nothing when it is empty, or how to write it. */
+/** The value of a cell, nothing when it is empty, or the key of the sentence that says how to write it. */
 export type CellValue = { readonly value?: string | number | boolean } | { readonly problem: string };
 
 /** The text without the quote mark that an export puts before a formula (IO-04). */
@@ -38,11 +38,12 @@ const TRUE = new Set(['true', '1', 'yes']);
 const FALSE = new Set(['false', '0', 'no']);
 
 const HOW: Readonly<Record<'integer' | 'decimal' | 'boolean' | 'date' | 'dateTime', string>> = {
-  integer: 'Write a whole number with digits only, such as 42.',
-  decimal: 'Write a number with a point, such as 1234.50.',
-  boolean: 'Write true or false, yes or no, 1 or 0.',
-  date: 'Write a date as YYYY-MM-DD, such as 2026-03-09.',
-  dateTime: 'Write a date and time as 2026-03-09T08:30:00+07:00, with its offset.',
+  integer: 'cell.integer',
+  decimal: 'cell.decimal',
+  boolean: 'cell.boolean',
+  // The same rules as the schema of a field of this kind, said the same way.
+  date: 'rule.date',
+  dateTime: 'rule.dateTime',
 };
 
 /** Whether the day is one of the calendar: `2026-02-30` is not. */

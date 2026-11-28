@@ -27,6 +27,7 @@ import { createAjv, issuesOf } from '@bieberkit/data/build';
 import { runInUnitOfWork } from '@bieberkit/data/orm';
 import { HttpError, ValidationFailed } from '@bieberkit/http';
 import type { ImportContext, TransferContext, TransferImport } from '@bieberkit/transfer';
+import { PEOPLE_MESSAGES } from './people-messages.ts';
 import { lookupOf, usersOf } from './shared.ts';
 
 // The rules of the body of the create route, so that a file is held to what the screen is held to.
@@ -39,8 +40,9 @@ const person = createAjv().compile({
   required: ['email'],
 });
 
-const refuse = (key: string, message: string): never => {
-  throw new ValidationFailed([{ path: `body.${key}`, keyword: 'format', message }]);
+/** Refuses one value of a row. `rule` and `params` are what the sentence of it in another language is found and filled by. */
+const refuse = (key: string, rule: string, message: string, params: Readonly<Record<string, unknown>> = {}): never => {
+  throw new ValidationFailed([{ path: `body.${key}`, keyword: rule, message, params }]);
 };
 
 const textOf = (value: unknown): string | undefined =>
@@ -61,12 +63,15 @@ async function rolesNamed(context: TransferContext, names: readonly string[]): P
     em.find(AuthRole, { tenant, name: { $in: [...names] } }),
   );
   return names.map(
-    (name) => roles.find((role) => role.name === name)?.id ?? refuse('roles', `There is no role "${name}".`),
+    (name) =>
+      roles.find((role) => role.name === name)?.id ??
+      refuse('roles', 'USERS_ROLE_UNKNOWN', `There is no role "${name}".`, { role: name }),
   );
 }
 
 export const peopleImport: TransferImport = {
   permission: 'users.manage',
+  messages: PEOPLE_MESSAGES,
   key: 'email',
   columns: [
     { key: 'name', label: { en: 'Name', vi: 'Tên', zh: '姓名' }, kind: 'text', required: true },
@@ -114,7 +119,7 @@ export const peopleImport: TransferImport = {
     }
     // Somebody else may have the email, outside the reach of the caller: then the create refuses it, as the screen does.
     await users.create({
-      name: name ?? refuse('name', 'A new person needs a name.'),
+      name: name ?? refuse('name', 'required', 'A new person needs a name.'),
       email,
       inviteLater: true,
       roles,

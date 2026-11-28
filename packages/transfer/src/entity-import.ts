@@ -52,15 +52,15 @@ const KINDS: Readonly<Partial<Record<FieldDef['kind'], ColumnKind>>> = {
 
 const MONEY = /^(-?\d+(?:\.\d+)?) ([A-Z]{3})$/;
 
-const refuse = (key: string, message: string): never => {
-  throw new ValidationFailed([{ path: `body.${key}`, keyword: 'format', message }]);
+const refuse = (key: string, format: 'money' | 'json', message: string): never => {
+  throw new ValidationFailed([{ path: `body.${key}`, keyword: 'format', message, params: { format } }]);
 };
 
 function jsonOf(key: string, text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
-    return refuse(key, 'Write the value as JSON.');
+    return refuse(key, 'json', 'Write the value as JSON.');
   }
 }
 
@@ -77,7 +77,7 @@ function bodyOf(
         const found = MONEY.exec(value.trim());
         return [
           key,
-          found === null ? refuse(key, 'Write money as 12.50 EUR.') : { amount: found[1], currency: found[2] },
+          found === null ? refuse(key, 'money', 'Write money as 12.50 EUR.') : { amount: found[1], currency: found[2] },
         ];
       }
       return [key, kind === 'custom' ? jsonOf(key, value) : value];

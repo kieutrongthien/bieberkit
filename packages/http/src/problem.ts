@@ -51,6 +51,9 @@ export class HttpError extends BkError {
 export class ValidationFailed extends HttpError {
   readonly errors: readonly { readonly path: string; readonly code: string; readonly message: string }[];
 
+  /** The issues as they were found, with the values of their rules. They stay on the server. */
+  readonly issues: readonly ValidationIssue[];
+
   constructor(issues: readonly ValidationIssue[]) {
     super(
       'HTTP_VALIDATION_FAILED',
@@ -58,6 +61,7 @@ export class ValidationFailed extends HttpError {
       'The request is not valid.',
       'Fix the fields that `errors` lists, and send it again.',
     );
+    this.issues = issues;
     this.errors = issues.map((issue) => ({ path: issue.path, code: issue.keyword, message: issue.message }));
   }
 }

@@ -53,6 +53,7 @@ interface ValidationIssue {
   readonly path: string;
   readonly keyword: string;
   readonly message: string;
+  readonly params?: Readonly<Record<string, unknown>>;
 }
 type ValidationResult = {
   readonly ok: true;

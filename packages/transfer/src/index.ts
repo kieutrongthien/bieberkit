@@ -43,6 +43,7 @@ export type {
   XlsxValue,
 } from './contract.ts';
 export { entityTransfers } from './entity-transfer.ts';
+export type { MessageCatalog } from './translate.ts';
 export { DEFAULT_MAX_ROWS, DEFAULT_RETENTION_HOURS, pruneTransfers } from './engine.ts';
 export type { PruneInput } from './engine.ts';
 export { TRANSFERS_PATH } from './route-parts.ts';

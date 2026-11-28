@@ -24,7 +24,6 @@
 
 import * as z from 'zod/mini';
 import { emitEvent, recordAudit, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
-import { describeError } from '@bieberkit/http';
 import { defineJob } from '@bieberkit/queue';
 import type { JobContext, JobDef } from '@bieberkit/queue';
 import type {
@@ -45,6 +44,8 @@ import { suggestMapping } from './mapping.ts';
 import type { Mapping } from './mapping.ts';
 import { Transfer, TransferImportState, TransferProblem } from './tables.ts';
 import type { TransferImportRow, TransferRow } from './tables.ts';
+import { labelOf, problemsOf, sentenceOf } from './translate.ts';
+import type { Problem } from './translate.ts';
 import { valueOf } from './values.ts';
 
 export const IMPORT_JOBS = {
@@ -62,7 +63,6 @@ const RECHECK_ROWS = 100;
 const SAMPLE_ROWS = 20;
 const SAMPLE_CELL = 200;
 const DEFAULT_MAX_ROWS = 50_000;
-const NO_TRACE = '0'.repeat(32);
 
 export const POLICIES: readonly ImportPolicy[] = ['skip', 'overwrite', 'fail'];
 
@@ -86,47 +86,27 @@ class DryRun extends Error {}
 /** The import was cancelled, or another worker has the row. */
 class Stopped extends Error {}
 
-interface Problem {
-  readonly column?: string;
-  readonly code: string;
-  readonly message: string;
-}
-
-/** The problems of a row that was refused, or `undefined` for a failure that is a bug or may pass: that is thrown again. */
-function problemsOf(error: unknown): Problem[] | undefined {
-  const { problem, bug } = describeError(error, {
-    traceId: NO_TRACE,
-    instance: '/api/v1/transfers/imports',
-    showFix: false,
-  });
-  if (bug) return undefined;
-  const errors: unknown = Reflect.get(problem, 'errors');
-  if (!Array.isArray(errors) || errors.length === 0) return [{ code: problem.code, message: problem.detail }];
-  return errors.map((issue: unknown) => {
-    const path = String(Reflect.get(Object(issue), 'path') ?? '').replace(/^body\.?/, '');
-    return {
-      ...(path === '' ? {} : { column: path.slice(0, 200) }),
-      code: problem.code,
-      message: String(Reflect.get(Object(issue), 'message') ?? problem.detail).slice(0, 500),
-    };
-  });
-}
-
 interface Prepared {
   readonly values: Readonly<Record<string, unknown>>;
   readonly problems: readonly Problem[];
 }
 
-function valuesOf(columns: readonly ImportColumn[], mapping: Mapping, row: FileRow): Prepared {
+function valuesOf(
+  columns: readonly ImportColumn[],
+  mapping: Mapping,
+  row: FileRow,
+  language: string | null | undefined,
+): Prepared {
   const values: Record<string, unknown> = {};
   const problems: Problem[] = [];
   for (const column of columns) {
     const at = Object.hasOwn(mapping, column.key) ? mapping[column.key] : undefined;
     if (at === undefined) continue;
     const found = valueOf(column.kind, row.cells[at] ?? null);
-    if ('problem' in found)
-      problems.push({ column: column.key, code: 'TRANSFER_CELL_INVALID', message: found.problem });
-    else if (found.value !== undefined) values[column.key] = found.value;
+    if ('problem' in found) {
+      const message = sentenceOf(found.problem, {}, language) ?? found.problem;
+      problems.push({ column: column.key, code: 'TRANSFER_CELL_INVALID', message });
+    } else if (found.value !== undefined) values[column.key] = found.value;
   }
   return { values, problems };
 }
@@ -146,7 +126,8 @@ function duplicatesOf(
   const { key } = def;
   if (key === undefined) return duplicates;
   for (const row of table.rows) {
-    const { values } = valuesOf(columns, mapping, row);
+    // Only the values count here, so the language of the problems does not.
+    const { values } = valuesOf(columns, mapping, row, undefined);
     const value = def.keyOf === undefined ? plainKey(values[key]) : def.keyOf(values);
     if (value === undefined) continue;
     if (seen.has(value)) duplicates.add(row.number);
@@ -305,14 +286,15 @@ const contextWith = (rows: Rows, policy: ImportPolicy): ImportContext => ({ ...r
 async function checkRow(turn: Turn, rows: Rows, at: number, row: FileRow): Promise<void> {
   const { imports, columns } = rows.allowed;
   const policy = POLICIES.find((candidate) => candidate === turn.loaded.state.policy) ?? 'fail';
-  const prepared = valuesOf(columns, rows.mapping, row);
+  const { language } = turn.loaded.row;
+  const prepared = valuesOf(columns, rows.mapping, row, language);
   let { problems } = prepared;
   if (problems.length === 0 && rows.duplicates.has(row.number))
     problems = [
       {
         ...(imports.key === undefined ? {} : { column: imports.key }),
         code: 'TRANSFER_DUPLICATE_KEY',
-        message: 'An earlier row of the file has the same value.',
+        message: sentenceOf('TRANSFER_DUPLICATE_KEY', {}, language) ?? 'TRANSFER_DUPLICATE_KEY',
       },
     ];
   if (problems.length === 0) {
@@ -321,7 +303,7 @@ async function checkRow(turn: Turn, rows: Rows, at: number, row: FileRow): Promi
       await imports.write(prepared.values, contextWith(rows, policy), () => Promise.reject(rollback));
     } catch (error) {
       if (error !== rollback) {
-        const refused = problemsOf(error);
+        const refused = problemsOf(error, language, imports.messages);
         if (refused === undefined) throw error;
         problems = refused;
       }
@@ -334,7 +316,8 @@ async function checkRow(turn: Turn, rows: Rows, at: number, row: FileRow): Promi
 async function runRow(turn: Turn, rows: Rows, at: number, row: FileRow): Promise<void> {
   const { imports, columns } = rows.allowed;
   const policy = POLICIES.find((candidate) => candidate === turn.loaded.state.policy) ?? 'fail';
-  const { values } = valuesOf(columns, rows.mapping, row);
+  const { language } = turn.loaded.row;
+  const { values } = valuesOf(columns, rows.mapping, row, language);
   let written: ImportOutcome | undefined;
   try {
     const outcome = await imports.write(values, contextWith(rows, policy), async (em, done) => {
@@ -345,20 +328,33 @@ async function runRow(turn: Turn, rows: Rows, at: number, row: FileRow): Promise
     else counted(turn, COUNTER[written]);
   } catch (error) {
     if (error instanceof Stopped) throw error;
-    const problems = problemsOf(error);
+    const problems = problemsOf(error, language, imports.messages);
     if (problems === undefined) throw error;
     await fail(turn, at, row, problems);
   }
 }
 
-/** The rows that the dry run refused. A run leaves them out. */
-async function refusedRows(options: EngineOptions, id: string): Promise<Map<number, string>> {
+/** The name of a column as a person knows it: its label in their language. A part of a value follows after a point. */
+const namesOf =
+  (columns: readonly ImportColumn[], language: string | null | undefined) =>
+  (path: string): string => {
+    const [key = '', ...parts] = path.split('.');
+    const label = columns.find((column) => column.key === key)?.label ?? {};
+    return [labelOf(label, language ?? undefined, key), ...parts].join('.');
+  };
+
+/** The rows that the dry run refused, with why, each column named by `named`. A run leaves them out. */
+async function refusedRows(
+  options: EngineOptions,
+  id: string,
+  named: (column: string) => string = String,
+): Promise<Map<number, string>> {
   const problems = await runInUnitOfWork(options.db, (em) =>
     em.find(TransferProblem, { transferId: id }, { orderBy: { row: 'asc', id: 'asc' } }),
   );
   const reasons = new Map<number, string>();
   for (const problem of problems) {
-    const text = problem.column == null ? problem.message : `${problem.column}: ${problem.message}`;
+    const text = problem.column == null ? problem.message : `${named(problem.column)}: ${problem.message}`;
     const before = reasons.get(problem.row);
     reasons.set(problem.row, before === undefined ? text : `${before}; ${text}`);
   }
@@ -368,7 +364,8 @@ async function refusedRows(options: EngineOptions, id: string): Promise<Map<numb
 /** Writes the file of the failed rows, and gives its path, or none when every row passed. */
 async function writeFailed(options: EngineOptions, loaded: Loaded, table: FileTable): Promise<string | undefined> {
   const { row } = loaded;
-  const reasons = await refusedRows(options, row.id);
+  const columns = options.definitions.get(row.definition)?.import?.columns ?? [];
+  const reasons = await refusedRows(options, row.id, namesOf(columns, row.language));
   // Without a failure there is no file. A run has the failures of its dry run too, so it has one when the dry run had.
   if (reasons.size === 0) return undefined;
   const format = formatOf(row);

@@ -25,6 +25,7 @@
 import { BkError } from '@bieberkit/core';
 import type { recordAudit } from '@bieberkit/data/orm';
 import type { RouteContext } from '@bieberkit/http';
+import type { MessageCatalog } from './translate.ts';
 
 export type ColumnKind = 'text' | 'integer' | 'decimal' | 'boolean' | 'date' | 'dateTime' | 'choice';
 
@@ -128,6 +129,12 @@ export interface TransferImport {
   /** What a person needs to import this. */
   readonly permission: string;
   readonly columns: readonly ImportColumn[];
+  /**
+   * The sentences, by language, of what only this import refuses a row with: by the code of an error, or by the rule of an issue
+   * that it makes itself. A `{value}` is taken from `params` of the error or of the issue. English is used for a language that
+   * is not here, and a refusal without a sentence keeps its own words.
+   */
+  readonly messages?: MessageCatalog;
   /** The column that matches a record. Without it an import only creates. */
   readonly key?: string;
   /** The value of the key of a row as records are compared by it, so that two rows of one file with the same one are seen. */

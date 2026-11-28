@@ -37,6 +37,8 @@ export interface ValidationIssue {
   /** The rule that failed: `required`, `minLength`, `enum`, `additionalProperties`... */
   readonly keyword: string;
   readonly message: string;
+  /** The values of the rule, such as `limit` or `allowedValues`, to say it in another language. Never the value that was sent. */
+  readonly params?: Readonly<Record<string, unknown>>;
 }
 
 export type ValidationResult =
@@ -93,6 +95,7 @@ export function issuesOf(errors: readonly AjvError[] | null | undefined): Valida
     path: pathOf(error),
     keyword: error.keyword,
     message: error.message ?? error.keyword,
+    params: error.params,
   }));
 }
 

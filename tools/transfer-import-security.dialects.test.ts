@@ -82,7 +82,7 @@ const Item = defineEntity({
   api: { list: true, get: true, create: true, update: true },
 });
 
-/** Points at another record of its tenant. Required: an optional relation between tenant entities has a defect of its own. */
+/** Points at another record of its tenant. */
 const Part = defineEntity({
   name: 'shop.Part',
   table: 'shop_parts',

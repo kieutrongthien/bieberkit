@@ -30,6 +30,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 ```ts
 import { RouteContext } from "@bieberkit/http";
 import { recordAudit } from "@bieberkit/data/orm";
+type MessageCatalog = Readonly<Record<string, Readonly<Record<string, string>>>>;
 type ColumnKind = "text" | "integer" | "decimal" | "boolean" | "date" | "dateTime" | "choice";
 type XlsxValue = string | number | boolean | Date | null;
 interface XlsxSheet {
@@ -88,6 +89,7 @@ type ImportTransaction = Parameters<typeof recordAudit>[0];
 interface TransferImport {
   readonly permission: string;
   readonly columns: readonly ImportColumn[];
+  readonly messages?: MessageCatalog;
   readonly key?: string;
   keyOf?(row: Readonly<Record<string, unknown>>): string | undefined;
   policies?(context: TransferContext): Promise<readonly ImportPolicy[]>;
@@ -107,5 +109,5 @@ declare module "@bieberkit/core" {
     readonly transfers?: readonly TransferDef[];
   }
 }
-export { XlsxValue as _, ImportPolicy as a, ReadPage as c, TransferDef as d, TransferExport as f, XlsxSheet as g, XlsxLimits as h, ImportOutcome as i, TransferColumn as l, XlsxCodec as m, ImportColumn as n, ImportTransaction as o, TransferImport as p, ImportContext as r, ReadInput as s, ColumnKind as t, TransferContext as u, defineTransfer as v };
+export { XlsxValue as _, ImportPolicy as a, ReadPage as c, TransferDef as d, TransferExport as f, XlsxSheet as g, XlsxLimits as h, ImportOutcome as i, TransferColumn as l, XlsxCodec as m, ImportColumn as n, ImportTransaction as o, TransferImport as p, ImportContext as r, ReadInput as s, ColumnKind as t, TransferContext as u, defineTransfer as v, MessageCatalog as y };
 ```

@@ -54,11 +54,15 @@ export function referencedIds(
 }
 
 function notVisible(entity: string): never {
-  throw dataError(
-    'DATA_REFERENCE_NOT_VISIBLE',
-    422,
-    `A referenced ${entity} is not available.`,
-    'Refer to a record that exists, that is not deleted, and that the user may read.',
+  // `params` holds what the sentence names, for a caller that says it in another language.
+  throw Object.assign(
+    dataError(
+      'DATA_REFERENCE_NOT_VISIBLE',
+      422,
+      `A referenced ${entity} is not available.`,
+      'Refer to a record that exists, that is not deleted, and that the user may read.',
+    ),
+    { params: { entity } },
   );
 }
 

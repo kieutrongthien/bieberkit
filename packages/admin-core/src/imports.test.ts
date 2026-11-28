@@ -211,10 +211,15 @@ describe('IO-02 the steps of an import', () => {
 
   it('IO-02 asks for the dry run and the run', async () => {
     const { client, calls } = fake({});
-    await checkImport(client, 'i1', { name: 0 }, 'skip');
+    // The language of the admin now, in which the server says what is wrong with a row.
+    await checkImport(client, 'i1', { name: 0 }, 'skip', 'vi');
     await runImport(client, 'i1');
     expect(calls).toEqual([
-      ['POST', '/api/v1/transfers/imports/i1/check', { body: { mapping: { name: 0 }, policy: 'skip' } }],
+      [
+        'POST',
+        '/api/v1/transfers/imports/i1/check',
+        { body: { mapping: { name: 0 }, policy: 'skip', language: 'vi' } },
+      ],
       ['POST', '/api/v1/transfers/imports/i1/run', { body: {} }],
     ]);
   });
