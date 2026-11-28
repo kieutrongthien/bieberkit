@@ -80,6 +80,21 @@ They go in `@bieberkit/admin-antd` and are exported, so that a plugin of a proje
 
 A plugin writes the labels in its own messages, in each language: `<plugin>.codes.<kind>.<code>`, for example `crm.codes.permission.crm.ticket.close`. The kinds are `permission`, `module`, `audit`, `entity` and `value`. `useCodeLabel` looks through the texts of every part. With no label it makes one: for a permission, the label of the entity from the metadata with a standard verb (`read`, `create`, `update`, `delete`, `write`, `manage`) that the library translates; else the code as words ("Ticket note: create"). A made label is the fallback of a plugin of a project; every code of the base plugins has a written one. The codes of `@bieberkit/auth`, which has no admin part, are written by the plugins that show them. `definePlugin` and `defineEntity` do not change.
 
+## Tables
+
+Chosen by the maintainer on 2026-11-28, after the first review of the Users pilot. One table for every screen: `DataList` and parts beside it, all additions.
+
+- **Sort** by the header of a column that the API can sort by; on a phone, by a select. A column that the API cannot sort by has no control.
+- **Columns:** show, hide and move them; two densities; 20, 50 or 100 rows a page; the header stays in view. The browser keeps the layout of each person for each table (`bk-table:<user>:<table>`). The first column cannot be hidden or moved.
+- **Saved views:** the filters and the sort under a name, kept in the browser.
+- **Choice of rows,** also across pages, with a bar of the actions that apply to them. An action runs for each row that takes it and answers what was done and, for each row that was refused, why. A change of the filters clears the choice.
+- **Export** to CSV of every row that matches the filters (at most 10,000, and the person is told when there are more) or of the chosen rows, with every column that has a text. The file starts with a byte order mark, so that a spreadsheet reads Vietnamese and Chinese, and a cell that would run as a formula is escaped (IO-04). The browser reads the pages of the list, as the generic list does today; the export of the server in the worker (IO-01, PERF-05) takes its place with the import and export work.
+- **Import** and the export to XLSX are a work of their own (IO-01 to IO-03, PERF-05, RT-01), with a design that the maintainer approves before it is built: the maintainer chose the whole of the spec. Until then no table has an import button.
+
+For Users: filters of state, role, verified email and when added; bulk disable, enable, invitation, a role and delete; export.
+
+The generic list takes this table with its slice, and keeps its own filters by field.
+
 ## The frame
 
 - The header holds the breadcrumb, the box that goes to a page, the buttons of plugins and the bell. The language moves into the menu of the account, next to the appearance (R1).
@@ -114,11 +129,12 @@ Anything else that a screen turns out to need is added to this spec before it is
 
 1. Light by default, the appearance choice and the frame.
 2. The Users pilot with the shared parts it needs. **Stop: the maintainer reviews it in the browser.**
-3. Roles and Settings.
-4. Audit log and Notifications.
-5. Media.
-6. Generic list and form, home, the sign in screens and "My account".
-7. A last pass over every screen: light, dark, 360 px, the three languages.
+3. Import and export: its own design, then the engine and its screens, first on Users.
+4. Roles and Settings.
+5. Audit log and Notifications.
+6. Media.
+7. Generic list and form, home, the sign in screens and "My account".
+8. A last pass over every screen: light, dark, 360 px, the three languages.
 
 Each slice is its own plan, commits and changesets on `feat/admin-ux`.
 
