@@ -49,7 +49,8 @@ import {
 } from '@bieberkit/admin-core';
 import type { Line, MetaEntity, MetaTransition, Row } from '@bieberkit/admin-core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useLeaveGuard } from '../lib/useLeaveGuard.ts';
 import { Alert, App, Button, Card, Descriptions, Form, Result, Space, Table, Tabs } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
@@ -158,10 +159,7 @@ function Editor(props: {
   };
 
   // Leaving with changes asks first, in the application and in the browser (UI-17).
-  useBlocker({
-    shouldBlockFn: () => (dirty && !leaving.current ? !window.confirm(t('form.leave')) : false),
-    enableBeforeUnload: () => dirty && !leaving.current,
-  });
+  useLeaveGuard(dirty, leaving);
 
   const submit = (): void => form.submit();
   useEffect(() => {

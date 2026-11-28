@@ -375,6 +375,15 @@ declare const en: {
   readonly "shell.offline": "You are offline. Changes are not saved until the connection is back.";
   readonly "error.title": "Something went wrong";
   readonly "error.retry": "Try again";
+  readonly "row.actions": "Actions for {name}";
+  readonly "filterbar.button": "Filters";
+  readonly "filterbar.count": "Filters ({count})";
+  readonly "savebar.text": "You have unsaved changes";
+  readonly "savebar.discard": "Discard";
+  readonly "technical.title": "Technical details";
+  readonly "technical.copy": "Copy {name}";
+  readonly "technical.copyShort": "Copy";
+  readonly "technical.copied": "Copied";
   readonly "error.updated": "The application was updated. Reload the page to continue.";
   readonly "error.reload": "Reload";
   readonly "form.leave": "You have unsaved changes. Leave this page?";

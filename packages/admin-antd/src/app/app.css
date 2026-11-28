@@ -864,3 +864,307 @@ input.bk-code-input {
     margin-left: 52px;
   }
 }
+
+/* The shared parts of a page (UI-40). */
+.bk-page-header {
+  margin-bottom: 20px;
+}
+
+.bk-page-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin-bottom: 6px;
+}
+
+.bk-page-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.bk-page-header-text {
+  min-width: 0;
+}
+
+.bk-page-header-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.bk-page-header-title h1.bk-title.ant-typography {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bk-page-description {
+  margin-top: 4px;
+  color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-surface));
+  overflow-wrap: anywhere;
+}
+
+.bk-page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* The sheet that a list, a form or an empty state lies on. */
+.bk-sheet {
+  border: 1px solid var(--bk-color-border);
+  border-radius: 14px;
+  background: var(--bk-color-background);
+}
+
+.bk-list-loading {
+  padding: 20px;
+}
+
+.bk-list-error {
+  margin-bottom: 16px;
+}
+
+.bk-table {
+  overflow: hidden;
+  border: 1px solid var(--bk-color-border);
+  border-radius: 14px;
+  background: var(--bk-color-background);
+}
+
+/* The sheet of a tab or of a card is already drawn around what is in it. */
+.ant-card-body .bk-table,
+.ant-card-body .bk-sheet,
+.ant-tabs-content-holder .ant-card-body .bk-table {
+  border-radius: 10px;
+}
+
+.bk-row-menu.ant-btn {
+  min-width: 32px;
+}
+
+.bk-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.bk-empty .bk-folder-art {
+  margin-bottom: 12px;
+}
+
+.bk-empty p {
+  max-width: 46ch;
+  margin: 0;
+}
+
+.bk-empty-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bk-empty-text {
+  color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-background));
+}
+
+.bk-empty > .ant-btn {
+  margin-top: 14px;
+}
+
+.bk-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: var(--bk-color-text);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--bk-tone) 14%, var(--bk-color-background));
+}
+
+.bk-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bk-tone);
+}
+
+.bk-status-neutral {
+  --bk-tone: color-mix(in srgb, var(--bk-color-text) 55%, var(--bk-color-background));
+}
+
+.bk-status-info {
+  --bk-tone: var(--bk-color-info);
+}
+
+.bk-status-success {
+  --bk-tone: var(--bk-color-success);
+}
+
+.bk-status-warning {
+  --bk-tone: var(--bk-color-warning);
+}
+
+.bk-status-danger {
+  --bk-tone: var(--bk-color-danger);
+}
+
+.bk-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.bk-avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--bk-chrome-ink);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--bk-chrome-tint);
+}
+
+.bk-person-large .bk-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  font-size: 17px;
+}
+
+.bk-person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bk-person-name,
+.bk-person-secondary {
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bk-person-name {
+  font-weight: 600;
+}
+
+.bk-person-secondary {
+  color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-background));
+  font-size: 13px;
+}
+
+.bk-filter-bar {
+  margin-bottom: 16px;
+}
+
+.ant-input-affix-wrapper.bk-filter-search {
+  width: min(100%, 320px);
+}
+
+.ant-select.bk-filter-select {
+  min-width: 160px;
+}
+
+.bk-section {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 2.2fr);
+  gap: 12px 32px;
+  padding: 24px 4px;
+  border-bottom: 1px solid var(--bk-color-border);
+}
+
+.bk-section:first-child {
+  padding-top: 4px;
+}
+
+.bk-section:last-child {
+  padding-bottom: 4px;
+  border-bottom: 0;
+}
+
+.bk-section-intro h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.bk-section-intro p {
+  max-width: 38ch;
+  margin: 0;
+  color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-background));
+}
+
+.bk-section-body {
+  min-width: 0;
+  max-width: 640px;
+}
+
+@media (max-width: 991px) {
+  .bk-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bk-save-bar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: var(--bk-chrome-frame-strong);
+  background: var(--bk-color-frame);
+  box-shadow: 0 12px 28px -12px color-mix(in srgb, var(--bk-color-frame) 70%, transparent);
+}
+
+.bk-save-bar > div {
+  display: flex;
+  gap: 8px;
+}
+
+.bk-technical summary {
+  min-height: 24px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.bk-technical dl {
+  margin: 8px 0 0;
+}
+
+.bk-technical dl > div {
+  margin-bottom: 8px;
+}
+
+.bk-technical dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+}
+
+.bk-technical code {
+  overflow-wrap: anywhere;
+}

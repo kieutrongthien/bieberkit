@@ -33,6 +33,8 @@ const PATHS: Readonly<Record<string, string>> = {
   folder: 'M3 6h6l2 2h10v11H3z',
   media: 'M3 6h6l2 2h10v11H3z',
   bell: BELL,
+  back: 'M19 12H5M11 6l-6 6 6 6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
   inbox: 'M4 13l2.5-8h11L20 13v6H4zM4 13h4.5l1.5 3h4l1.5-3H20',
   send: 'M21 3L10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5z',
   notifications: BELL,

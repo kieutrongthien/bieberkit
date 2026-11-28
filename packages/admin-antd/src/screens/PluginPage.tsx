@@ -24,7 +24,9 @@
 
 import type { Registry } from '../slots/slots.tsx';
 import { Result, Skeleton, Typography } from 'antd';
+import { useState } from 'react';
 import type { JSX } from 'react';
+import { PageHeadContext } from '../lib/page-head.ts';
 import { useMeta } from '../lib/context.ts';
 import { usePluginText } from '../lib/hooks.ts';
 import { useT } from '../lib/language.tsx';
@@ -35,17 +37,21 @@ export function PluginPage(props: { readonly page: Registry['pages'][number] }):
   const meta = useMeta();
   const t = useT();
   const text = usePluginText();
+  // A screen that draws a header of its own takes the place of this title, so that a page has one (UI-40).
+  const [claimed, setClaimed] = useState(false);
   if (meta.isPending) return <Skeleton active />;
   if (page.permission !== undefined && !(meta.data?.permissions.includes(page.permission) ?? false))
     return <Result status="403" title={t('page.closed')} />;
   return (
-    <>
-      <div className="bk-page-head">
-        <Typography.Title level={1} className="bk-title">
-          {text(page.title)}
-        </Typography.Title>
-      </div>
+    <PageHeadContext.Provider value={setClaimed}>
+      {claimed ? null : (
+        <div className="bk-page-head">
+          <Typography.Title level={1} className="bk-title">
+            {text(page.title)}
+          </Typography.Title>
+        </div>
+      )}
       <Slot name={`${page.plugin}${page.path}`} load={page.load} />
-    </>
+    </PageHeadContext.Provider>
   );
 }
