@@ -387,6 +387,10 @@ export function compileEntities(defs: readonly EntityDef<string>[], options: Com
           if (field.optional === true) relation['deleteRule'] = 'no action';
           holdsTenant.push(name);
         } else relation['fieldName'] = `${column}_id`;
+        // The row that points stays what it is when its target is only marked as deleted: it is read, changed and deleted with the
+        // id that it holds. With the filter on, the ORM carries it into the join, which hides the row, or empties the relation.
+        // Only this filter, and only through this relation: the tenant filter holds, and the target itself stays hidden.
+        if (target.softDelete) relation['filters'] = { softDelete: false };
         props[name] = relation;
         columnOfProperty.set(`${column}_id`, name);
         continue;

@@ -563,7 +563,7 @@ MariaDB is best effort and not in CI (ADR 0005). The only MySQL-family dialect v
 
 - **DATA-14** UUIDv7 keys are stored as native `uuid` on PostgreSQL, `BINARY(16)` on MySQL and `BLOB` on SQLite, and always appear as strings in the API.
 - **DATA-15** On tenant-scoped entities, every unique constraint includes `tenant_id` automatically, so two tenants can use the same customer code.
-- **DATA-16** On soft-deleted entities, unique indexes include a `deleted_token` column that is empty for live rows and unique for deleted ones. A deleted record therefore never blocks reuse of its code, on all three dialects.
+- **DATA-16** On soft-deleted entities, unique indexes include a `deleted_token` column that is empty for live rows and unique for deleted ones. A deleted record therefore never blocks reuse of its code, on all three dialects. A record that points at a deleted one with a `belongsTo` stays as it is: it is listed, read, changed and deleted, and keeps the id that it holds. The deleted record itself stays hidden, also from `include`, which answers `null` for it, and no write may newly point at it (DATA-20).
 - **DATA-17** Fields marked `.localized()` keep translations in a per-entity translation table, which works the same on all dialects. The API takes `?locale=` and falls back to the default locale. Slugs and SEO fields are localized (SEO-02, SEO-03).
 
 * **DATA-18** Standard columns have fixed names and are added by entity options, never by hand: `id`, `tenant_id`, `version`, `created_at`, `updated_at`, `created_by`, `updated_by`, `deleted_at`, `deleted_token`. Plugins and generic features (audit, timeline, sync) rely on these names.
@@ -1768,6 +1768,7 @@ Open questions:
 | 0.8.57 | 2026-11-29 | IO-02, IO-03 and IO-05: the imports of `@bieberkit/transfer`, with `TRANSFER_MAX_FILE_MB` (sections 9, 15.9) |
 | 0.8.58 | 2026-11-29 | DATA-20: the delete rule of an optional relation between tenant entities (ADR 0046, which waits for review) |
 | 0.8.59 | 2026-11-29 | IO-02: why a row of an import failed is said in the language of the admin (section 15.9) |
+| 0.8.60 | 2026-11-29 | DATA-16: what happens to the records that point at one that is marked as deleted |
 | 0.8.58 | 2026-11-29 | IO-06: the import of people, with their invitations at a rate (section 15.9) |
 | 0.8.59 | 2026-11-29 | UI-40: the window of an import (section 16) |
 | 0.8.52 | 2026-11-28 | UI-06, UI-24, UI-27, new UI-39 and UI-40: light by default with the choice of a person, the frame, the Users screens and the advanced table (`docs/modules/admin-ux.md`) |

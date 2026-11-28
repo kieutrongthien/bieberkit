@@ -338,6 +338,25 @@ function afterCursor(order: readonly Ordered[], values: readonly CursorValue[]):
 }
 
 /**
+ * A relation is followed also to a record that is marked as deleted, so that its id stays. Such a record is not included: its id
+ * takes its place, as for a relation that was not asked for.
+ */
+function hideDeleted(properties: object, populated: readonly string[], rows: readonly Row[]): void {
+  for (const name of populated) {
+    const filters: unknown = Reflect.get(
+      Object(Reflect.get(Object(Reflect.get(properties, name)), 'filters')),
+      'softDelete',
+    );
+    if (filters !== false) continue;
+    for (const row of rows) {
+      const related: unknown = row[name];
+      if (typeof related === 'object' && related !== null && Reflect.get(related, 'deletedAt') != null)
+        row[name] = Reflect.get(related, 'id');
+    }
+  }
+}
+
+/**
  * One page of rows as plain objects. It filters and sorts only by fields with an index, pages with a keyset cursor, counts the total
  * only when asked, loads relations with one query each, and reads without tracking the rows (DATA-06, DATA-07, DATA-10, DATA-11).
  */
@@ -432,6 +451,7 @@ export async function listPage(em: EntityManager, schema: OrmSchema, options: Li
       : null;
   const wanted = options.select === undefined ? undefined : new Set([...options.select, 'id']);
   const plainRows = shown.map((entity): Row => wrap(entity).toObject());
+  hideDeleted(meta.properties, options.populate ?? [], plainRows);
   await applyExtensions(em, schema, plainRows);
   const rows =
     wanted === undefined
