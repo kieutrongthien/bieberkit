@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        packages/admin-antd/src/components/DataList.tsx
- * @description Rows of a screen of a plugin: a table on a wide screen and cards under 768 px, with the same actions (UI-16, UI-36).
+ * @description The rows of a list: a table with sort, a choice of rows and the layout of the person, or cards on a narrow screen (UI-16, UI-40).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,9 +22,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Button, Card, Dropdown, Grid, Skeleton, Table } from 'antd';
+import { Button, Card, Checkbox, Dropdown, Grid, Select, Skeleton, Table } from 'antd';
 import type { JSX, ReactNode } from 'react';
 import { useT } from '../lib/language.tsx';
+import { DEFAULT_LAYOUT, shown } from '../lib/table.ts';
+import type { TableLayout } from '../lib/table.ts';
+import type { Selection } from '../lib/useSelection.ts';
 import { EmptyState } from './EmptyState.tsx';
 import { Icon } from './icons.tsx';
 import { Refusal } from './Refusal.tsx';
@@ -33,6 +36,12 @@ export interface DataColumn<T> {
   readonly key: string;
   readonly title: string;
   readonly render: (row: T) => ReactNode;
+  /** What the API sorts by for this column, such as `name`: a `-` in front of it is the other way. */
+  readonly sortKey?: string;
+  /** Not drawn until a person shows it. */
+  readonly hidden?: boolean;
+  /** What the cell of an exported file holds. */
+  readonly text?: (row: T) => string;
 }
 
 export interface RowAction {
@@ -67,15 +76,44 @@ function RowMenu(props: { readonly name: string; readonly actions: readonly RowA
   );
 }
 
+/** The order of a list on a phone, whose cards have no header to press. */
+function SortSelect<T>(props: {
+  readonly columns: readonly DataColumn<T>[];
+  readonly sort: string | undefined;
+  readonly onSort: (sort: string | undefined) => void;
+}): JSX.Element | null {
+  const t = useT();
+  const options = props.columns.flatMap((column) =>
+    column.sortKey === undefined
+      ? []
+      : [
+          { value: column.sortKey, label: t('table.sortUp', { name: column.title }) },
+          { value: `-${column.sortKey}`, label: t('table.sortDown', { name: column.title }) },
+        ],
+  );
+  if (options.length === 0) return null;
+  return (
+    <Select
+      allowClear
+      className="bk-sort-select"
+      aria-label={t('list.sort')}
+      placeholder={t('list.sort')}
+      value={props.sort ?? null}
+      options={options}
+      onChange={(value: string | null | undefined) => props.onSort(value ?? undefined)}
+    />
+  );
+}
+
 export function DataList<T>(props: {
   /** What the list holds, which names it for a screen reader. */
   readonly label: string;
   readonly rows: readonly T[];
   readonly rowKey: (row: T) => string;
-  /** The first column names the row: on a narrow screen it heads its card. */
+  /** The first column names the row: it cannot be hidden or moved, and on a narrow screen it heads its card. */
   readonly columns: readonly DataColumn<T>[];
   readonly actions?: (row: T) => ReactNode;
-  /** The actions of a row, behind one button. `rowLabel` names the row in the name of that button. */
+  /** The actions of a row, behind one button. `rowLabel` names the row for a screen reader. */
   readonly rowActions?: (row: T) => readonly RowAction[];
   readonly rowLabel?: (row: T) => string;
   readonly loading?: boolean;
@@ -84,13 +122,22 @@ export function DataList<T>(props: {
   /** What the call of the list threw. It is shown over the rows that were read before, if there are some. */
   readonly error?: unknown;
   readonly onRetry?: () => void;
+  /** Which columns show, in which order and how dense, as `useTableLayout` keeps it. */
+  readonly layout?: TableLayout;
+  /** The sort of the list, such as `-createdAt`. The headers of the columns with a `sortKey` change it through `onSort`. */
+  readonly sort?: string;
+  readonly onSort?: (sort: string | undefined) => void;
+  /** The choice of rows, as `useSelection` keeps it. */
+  readonly selection?: Selection<T>;
 }): JSX.Element {
-  const { rows, rowKey, columns } = props;
+  const { rows, rowKey, rowActions, selection, onSort, sort } = props;
   const t = useT();
   const compact = Grid.useBreakpoint().md === false;
-  const { rowActions } = props;
+  const layout = props.layout ?? DEFAULT_LAYOUT;
+  const columns = shown(props.columns, layout);
+  const nameOf = (row: T): string => props.rowLabel?.(row) ?? rowKey(row);
   const menu = (row: T): ReactNode =>
-    rowActions === undefined ? null : <RowMenu name={props.rowLabel?.(row) ?? rowKey(row)} actions={rowActions(row)} />;
+    rowActions === undefined ? null : <RowMenu name={nameOf(row)} actions={rowActions(row)} />;
   // In a table the buttons of a screen and the menu of the row share the last column.
   const actions =
     props.actions === undefined && rowActions === undefined
@@ -119,16 +166,31 @@ export function DataList<T>(props: {
     const { empty } = props;
     return <div className="bk-sheet">{typeof empty === 'string' ? <EmptyState title={empty} /> : empty}</div>;
   }
+  const keys = rows.map(rowKey);
+  const chosen = new Set(selection?.keys);
   if (compact) {
     const [first, ...rest] = columns;
     return (
       <>
         {failed}
+        {onSort === undefined ? null : <SortSelect columns={props.columns} sort={sort} onSort={onSort} />}
         <ul className="bk-data-cards" aria-label={props.label}>
           {rows.map((row) => (
             <li key={rowKey(row)}>
               <Card size="small">
                 <div className="bk-data-card-head">
+                  {selection === undefined ? null : (
+                    <Checkbox
+                      aria-label={t('table.chooseRow', { name: nameOf(row) })}
+                      checked={chosen.has(rowKey(row))}
+                      onChange={(event) =>
+                        selection.choose(
+                          rows,
+                          keys.filter((key) => (key === rowKey(row) ? event.target.checked : chosen.has(key))),
+                        )
+                      }
+                    />
+                  )}
                   {first === undefined ? null : <div className="bk-data-head">{first.render(row)}</div>}
                   {menu(row)}
                 </div>
@@ -158,15 +220,50 @@ export function DataList<T>(props: {
       <Table<{ readonly row: T }>
         className="bk-table"
         scroll={{ x: 'max-content' }}
+        // The header stays in view while a long page is read.
+        sticky
         aria-label={props.label}
-        size="middle"
+        size={layout.density === 'compact' ? 'small' : 'middle'}
         pagination={false}
         rowKey={(item) => rowKey(item.row)}
         dataSource={rows.map((row) => ({ row }))}
+        {...(selection === undefined
+          ? {}
+          : {
+              rowSelection: {
+                selectedRowKeys: keys.filter((key) => chosen.has(key)),
+                onChange: (now) => selection.choose(rows, now.map(String)),
+                getTitleCheckboxProps: () => ({ 'aria-label': t('table.chooseAll') }),
+                getCheckboxProps: (item) => ({ 'aria-label': t('table.chooseRow', { name: nameOf(item.row) }) }),
+              },
+            })}
+        // The server sorts: the table only says which header was pressed.
+        {...(onSort === undefined
+          ? {}
+          : {
+              onChange: (_page, _filters, sorter, extra) => {
+                if (extra.action !== 'sort') return;
+                const one = Array.isArray(sorter) ? sorter[0] : sorter;
+                const column = props.columns.find((candidate) => candidate.key === one?.columnKey);
+                if (column?.sortKey === undefined || one?.order === undefined || one.order === null) onSort(undefined);
+                else onSort(one.order === 'descend' ? `-${column.sortKey}` : column.sortKey);
+              },
+            })}
         columns={[
           ...columns.map((column) => ({
             key: column.key,
             title: column.title,
+            ...(onSort === undefined || column.sortKey === undefined
+              ? {}
+              : {
+                  sorter: true,
+                  sortOrder:
+                    sort === column.sortKey
+                      ? ('ascend' as const)
+                      : sort === `-${column.sortKey}`
+                        ? ('descend' as const)
+                        : null,
+                }),
             render: (_value: unknown, item: { readonly row: T }) => column.render(item.row),
           })),
           ...(actions === undefined

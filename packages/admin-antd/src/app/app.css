@@ -1250,3 +1250,64 @@ input.bk-code-input {
 .bk-person-secondary {
   font-weight: 400;
 }
+
+/* The advanced table (UI-40). */
+.bk-selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+  padding: 10px 16px;
+  border: 1px solid color-mix(in srgb, var(--bk-color-primary) 40%, var(--bk-color-background));
+  border-radius: 12px;
+  color: var(--bk-chrome-ink);
+  background: var(--bk-chrome-tint);
+}
+
+.bk-selection-actions {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bk-bulk-failed {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.bk-table-settings {
+  width: 260px;
+}
+
+.bk-table-settings ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.bk-table-settings li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+
+.ant-select.bk-sort-select {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.bk-data-card-head > .ant-checkbox-wrapper {
+  margin-top: 8px;
+}
+
+.bk-data-card-head > .bk-data-head {
+  flex: 1;
+}
+
+/* A table that keeps its header in view scrolls inside, so its rounded frame must not cut the header off. */
+.bk-table.ant-table-wrapper {
+  overflow: clip;
+}

@@ -54,6 +54,7 @@ import type { JSX } from 'react';
 import { useClient, useEntity, useMeta } from '../lib/context.ts';
 import { RelationSelect } from './RelationSelect.tsx';
 import { useLanguage, useT } from '../lib/language.tsx';
+import { downloadCsv } from '../lib/download.ts';
 import { BulkBar, RowMoves, useRowChanges } from './moves.tsx';
 import type { ScreenProps } from '../slots/slot-props.ts';
 import { Slot, useAllowed, useRegistry } from '../slots/slots.tsx';
@@ -281,15 +282,6 @@ const show = (value: unknown, t: (key: 'common.yes' | 'common.no') => string): s
   return typeof value === 'string' || typeof value === 'number' || typeof value === 'bigint' ? String(value) : '';
 };
 
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([`\uFEFF${text}`], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
   const { entity } = props;
   const client = useClient();
@@ -386,7 +378,7 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
           ).rows,
         );
       }
-      download(
+      downloadCsv(
         `${entity.name}.csv`,
         csvOf(
           columnsOf(entity).map((field) => ({ key: field.key, title: field.key })),
