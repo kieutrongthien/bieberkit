@@ -29,9 +29,9 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { A as DestructiveKind, C as StepRisk, D as stepName, E as orderSteps, M as upStatementsOfMigration, N as DataError, O as validateSteps, P as dataError, S as StepKind, T as findStepRisks, b as PluginMigrationStep, j as detectDestructive, k as DestructiveFinding, t as Database, w as compareVersions, x as StepDatabase } from "./connect-CuWjAVO1.js";
-import { C as FieldKind, D as TransitionDef, E as StateOptions, F as Compare, I as codePointLength, L as fold, O as f, R as nfc, S as FieldDef, T as SchemaValue, _ as ColumnDef, a as EntityDef, c as FieldLike, d as StandardColumn, f as TableConstraints, g as tableConstraints, h as standardColumns, i as ConstraintDef, l as OrmOverride, m as snake, n as AdminOptions, o as EntityOptions, p as defineEntity, r as ApiOptions, s as Feature, t as ActionDef, u as Permissions, v as ComputedFn, w as ResetEvery, x as FieldBuilders, y as Field } from "./define-entity-CiRXYWez.js";
-import { a as ResolvedEntities, c as resolveExtensions, i as ExtensionRef, n as ExtensionOptions, o as ResolvedExtension, r as ExtensionPermissions, s as defineExtension, t as ExtensionDef } from "./extend-DsqQMNJN.js";
-import { a as UpdateInput, i as Row, n as EntityRegistry, t as CreateInput } from "./registry-D7gGAobK.js";
+import { C as FieldKind, D as TransitionDef, E as StateOptions, F as Compare, I as codePointLength, L as fold, O as f, R as nfc, S as FieldDef, T as SchemaValue, _ as ColumnDef, a as EntityDef, c as FieldLike, d as StandardColumn, f as TableConstraints, g as tableConstraints, h as standardColumns, i as ConstraintDef, l as OrmOverride, m as snake, n as AdminOptions, o as EntityOptions, p as defineEntity, r as ApiOptions, s as Feature, t as ActionDef, u as Permissions, v as ComputedFn, w as ResetEvery, x as FieldBuilders, y as Field } from "./define-entity-DMosWQnH.js";
+import { a as ResolvedEntities, c as resolveExtensions, i as ExtensionRef, n as ExtensionOptions, o as ResolvedExtension, r as ExtensionPermissions, s as defineExtension, t as ExtensionDef } from "./extend-BgH0o8Xh.js";
+import { a as UpdateInput, i as Row, n as EntityRegistry, t as CreateInput } from "./registry-CYjZ1tLR.js";
 interface Uuid7Options {
   readonly now?: () => number;
   readonly random?: (bytes: Uint8Array) => void;

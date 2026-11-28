@@ -291,6 +291,7 @@ interface EntityOptions<N extends string> {
   readonly admin?: AdminOptions;
   readonly label?: Readonly<Record<string, string>>;
   readonly orm?: OrmOverride;
+  readonly importKey?: string;
 }
 interface EntityDef<N extends string> {
   readonly name: N;
@@ -305,6 +306,7 @@ interface EntityDef<N extends string> {
   readonly admin: AdminOptions;
   readonly label: Readonly<Record<string, string>>;
   readonly orm: OrmOverride;
+  readonly importKey?: string;
 }
 declare function snake(name: string): string;
 declare function defineEntity<const N extends string>(options: EntityOptions<N>): EntityDef<N>;

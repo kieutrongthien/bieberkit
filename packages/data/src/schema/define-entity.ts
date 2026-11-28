@@ -83,6 +83,11 @@ export interface EntityOptions<N extends string> {
   readonly admin?: AdminOptions;
   readonly label?: Readonly<Record<string, string>>;
   readonly orm?: OrmOverride;
+  /**
+   * The natural key of an import (IO-03): one field with `.unique()` of the kind `string`, `email` or `int`. A row of a file whose
+   * value of it belongs to a record is skipped, overwritten or refused, as the person chooses. Without it an import only creates.
+   */
+  readonly importKey?: string;
 }
 
 /** A nameable type: the only generic parameter is the name, so an exported entity passes `isolatedDeclarations` (ADR 0009). */
@@ -99,6 +104,7 @@ export interface EntityDef<N extends string> {
   readonly admin: AdminOptions;
   readonly label: Readonly<Record<string, string>>;
   readonly orm: OrmOverride;
+  readonly importKey?: string;
 }
 
 const NAME = /^[a-z][a-z0-9-]*\.[A-Z][A-Za-z0-9]*$/;
@@ -248,6 +254,29 @@ function problemsOf(options: EntityOptions<string>, fields: Readonly<Record<stri
   return problems;
 }
 
+const KEY_KINDS: readonly FieldDef['kind'][] = ['string', 'email', 'int'];
+
+/** A cell of a file is matched with the value of one field, so it is one that is unique and that a person can write. */
+function checkImportKey(options: EntityOptions<string>, fields: Readonly<Record<string, FieldDef>>): void {
+  const name = options.importKey;
+  if (name === undefined) return;
+  const def = Object.hasOwn(fields, name) ? fields[name] : undefined;
+  const matches =
+    def !== undefined &&
+    def.unique === true &&
+    KEY_KINDS.includes(def.kind) &&
+    def.encrypted !== true &&
+    def.localized !== true &&
+    def.computed === undefined;
+  if (matches) return;
+  throw dataError(
+    'DATA_ENTITY_IMPORT_KEY',
+    500,
+    `Entity ${options.name}: importKey "${name}" is not a field that an import can match by.`,
+    'Name one field of this entity of the kind string, email or int with .unique(), not encrypted, computed or localized.',
+  );
+}
+
 /**
  * Collects an entity. Every problem is reported together, and the result is deeply frozen, so a plugin cannot change it afterwards.
  * Annotate the exported constant: `export const Customer: EntityDef<'crm.Customer'> = defineEntity({...})`.
@@ -264,6 +293,7 @@ export function defineEntity<const N extends string>(options: EntityOptions<N>):
       problems.map((problem) => problem.fix).join(' '),
     );
   }
+  checkImportKey(options, fields);
   return Object.freeze({
     name: options.name,
     table: options.table,
@@ -281,6 +311,7 @@ export function defineEntity<const N extends string>(options: EntityOptions<N>):
     admin: frozenCopy(options.admin ?? {}),
     label: frozenCopy({ ...options.label }),
     orm: frozenCopy(options.orm ?? {}),
+    ...(options.importKey === undefined ? {} : { importKey: options.importKey }),
   });
 }
 

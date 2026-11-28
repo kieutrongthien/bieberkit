@@ -611,10 +611,13 @@ export const Customer: EntityDef<'crm.Customer'> = defineEntity({
     fields: { email: { read: 'crm.customer.read-pii' } },
   },
   api: { list: true, get: true, create: true, update: true, delete: true },
+  importKey: 'code',
   admin: { title: 'name', list: ['code', 'name', 'tier', 'owner'], icon: 'users' },
   label: { en: 'Customer', vi: 'Khách hàng', zh: '客户' },
 })
 ```
+
+`importKey` names the natural key that an import matches rows by (IO-03): one field with `.unique()` of the kind `string`, `email` or `int`, that is not encrypted, computed or localized; another is refused at once with `DATA_ENTITY_IMPORT_KEY`.
 
 `f.oneOf` produces a string union type. TypeScript enums are not used anywhere (P3). The type annotation on the exported constant is required by `isolatedDeclarations`. Row, create and update types come from the generated registry (SCH-04), not from the annotation.
 
@@ -1759,6 +1762,7 @@ Open questions:
 | 0.8.53 | 2026-11-28 | IO-05 and ADR 0045: the exports of `@bieberkit/transfer`, with `TRANSFER_MAX_ROWS` and `TRANSFER_RETENTION_HOURS` (sections 4.1, 9, 15.9) |
 | 0.8.54 | 2026-11-28 | IO-05: exports in XLSX, written on a thread with its own memory (section 15.9) |
 | 0.8.55 | 2026-11-28 | UI-40 and IO-05: the admin exports through the server, in the language of the admin (section 15.9) |
+| 0.8.56 | 2026-11-29 | IO-03: `importKey` of `defineEntity` (section 10.1) |
 | 0.8.52 | 2026-11-28 | UI-06, UI-24, UI-27, new UI-39 and UI-40: light by default with the choice of a person, the frame, the Users screens and the advanced table (`docs/modules/admin-ux.md`) |
 | 0.8.51 | 2026-11-28 | 8: `APP_HOST`; `bieberkit dev` answers this machine alone |
 | 0.8.50 | 2026-11-28 | API-05: the time to receive a request is kept for each one, so that a mount of files has more than a call of the API |
