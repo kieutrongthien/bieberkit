@@ -27,7 +27,8 @@ import type { RouteDef } from '@bieberkit/http';
 import { getRole, listMembers } from '@bieberkit/auth';
 import { BASE, byId, role, rolesOf, tenantOf } from './shared.ts';
 
-const detail = {
+/** A role as the list and the detail give it: with how many hold it. */
+const counted = {
   type: 'object',
   properties: { ...role.properties, memberCount: { type: 'integer' } },
   required: [...role.required, 'memberCount'],
@@ -48,7 +49,9 @@ export const readRoutes: readonly RouteDef[] = [
     url: `${BASE}/roles`,
     permission: 'roles.read',
     schema: {
-      response: { 200: { type: 'object', properties: { data: { type: 'array', items: role } }, required: ['data'] } },
+      response: {
+        200: { type: 'object', properties: { data: { type: 'array', items: counted } }, required: ['data'] },
+      },
     },
     handler: async (ctx) => ({ data: await rolesOf(ctx) }),
   }),
@@ -56,7 +59,7 @@ export const readRoutes: readonly RouteDef[] = [
     method: 'GET',
     url: `${BASE}/roles/:id`,
     permission: 'roles.read',
-    schema: { params: byId, response: { 200: detail } },
+    schema: { params: byId, response: { 200: counted } },
     handler: (ctx) => getRole(ctx.services.database, String(ctx.params['id']), { tenantId: tenantOf(ctx) }),
   }),
   defineRoute({

@@ -24,8 +24,9 @@
 
 import type { JsonSchema } from '@bieberkit/data/schema';
 import type { RouteContext } from '@bieberkit/http';
-import { AuthRole, AuthRolePermission, NIL_TENANT } from '@bieberkit/auth';
-import { runInUnitOfWork } from '@bieberkit/data/orm';
+import { AuthRole, AuthRolePermission, AuthUserRole, NIL_TENANT } from '@bieberkit/auth';
+import { requestKysely, runInUnitOfWork } from '@bieberkit/data/orm';
+import type { Database } from '@bieberkit/data/orm';
 
 /** A schema of an object whose parts another schema takes over. */
 export type ObjectSchema = {
@@ -63,6 +64,18 @@ export const tenantOf = (ctx: RouteContext): string => ctx.tenantId ?? NIL_TENAN
 
 export const field = (value: unknown, name: string): unknown => Reflect.get(Object(value), name);
 
+/** How many times each role is held, as the detail of a role counts it. A role that nobody holds is not in the map. */
+async function holdersOf(db: Database, ids: readonly string[]): Promise<ReadonlyMap<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await requestKysely(db)
+    .selectFrom('bk_auth_user_roles')
+    .select((eb) => ['roleId', eb.fn.countAll().as('holders')])
+    .where('roleId', 'in', [...ids])
+    .groupBy('roleId')
+    .execute();
+  return new Map(rows.map((row: object) => [String(Reflect.get(row, 'roleId')), Number(Reflect.get(row, 'holders'))]));
+}
+
 export async function rolesOf(ctx: RouteContext, id?: string): Promise<Record<string, unknown>[]> {
   return runInUnitOfWork(ctx.services.database, async (em) => {
     const found = await em.find(
@@ -70,13 +83,17 @@ export async function rolesOf(ctx: RouteContext, id?: string): Promise<Record<st
       { tenant: tenantOf(ctx), ...(id === undefined ? {} : { id }) },
       { orderBy: { name: 'asc' } },
     );
-    const grants = await em.find(AuthRolePermission, { roleId: { $in: found.map((row) => row.id) } });
+    const ids = found.map((row) => row.id);
+    const grants = await em.find(AuthRolePermission, { roleId: { $in: ids } });
+    // One statement for every role of the list, so that a list of many roles is not many counts.
+    const holders = await holdersOf(ctx.services.database, ids);
     return found.map((row) => ({
       id: row.id,
       name: row.name,
       system: row.system,
       requireMfa: row.requireMfa,
       ipRestricted: row.ipRestricted,
+      memberCount: holders.get(row.id) ?? 0,
       permissions: grants
         .filter((grant) => grant.roleId === row.id)
         .map((grant) => grant.permission)
