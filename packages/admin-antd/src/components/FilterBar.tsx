@@ -35,6 +35,8 @@ export interface FilterChoice {
   readonly value: string | undefined;
   readonly options: readonly { readonly value: string; readonly label: string }[];
   readonly onChange: (value: string | undefined) => void;
+  /** For a long list: the person types to find an option by its name. */
+  readonly searchable?: boolean;
 }
 
 export interface FilterSearch {
@@ -95,6 +97,7 @@ export function FilterBar(props: {
       value={filter.value ?? null}
       onChange={(value: string | null | undefined) => filter.onChange(value ?? undefined)}
       options={[...filter.options]}
+      {...(filter.searchable === true ? { showSearch: { optionFilterProp: 'label' } } : {})}
     />
   ));
   return (

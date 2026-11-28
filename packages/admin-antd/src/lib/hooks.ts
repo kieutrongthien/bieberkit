@@ -27,7 +27,7 @@ import type { AdminClient, Locale, MessageKey, Meta, SessionUser } from '@bieber
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 import { adminBase } from './base.ts';
-import { codeLabel } from './codes.ts';
+import { codeLabel, writtenLabel } from './codes.ts';
 import type { CodeKind } from './codes.ts';
 import { useClient, useMeta as useMetaQuery, useSession as useSessionQuery } from './context.ts';
 import { useLanguage as useShellLanguage, useT } from './language.tsx';
@@ -94,6 +94,15 @@ export function useCodeLabel(): (kind: CodeKind, code: string) => string {
     };
     return (kind, code) => codeLabel(sources, kind, code);
   }, [texts, locale, entities, t]);
+}
+
+/**
+ * The name that a part wrote for a code, or nothing when `useCodeLabel` would make one. For a screen that says a made name in a
+ * way of its own, such as a sentence about an entity of a project.
+ */
+export function useWrittenCodeLabel(): (kind: CodeKind, code: string) => string | undefined {
+  const { texts } = useShellLanguage();
+  return useCallback((kind, code) => writtenLabel({ texts }, kind, code), [texts]);
 }
 
 /** The language that is on the screen. */

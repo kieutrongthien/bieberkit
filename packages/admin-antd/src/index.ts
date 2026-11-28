@@ -35,6 +35,7 @@ export {
   useAdminSearch,
   useCan,
   useCodeLabel,
+  useWrittenCodeLabel,
   useLanguage,
   useMeta,
   useNotice,

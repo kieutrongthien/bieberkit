@@ -24,7 +24,7 @@
 
 import type { MetaEntity } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
-import { codeLabel } from './codes.ts';
+import { codeLabel, writtenLabel } from './codes.ts';
 import type { CodeSources } from './codes.ts';
 
 const VERBS: Readonly<Record<string, string>> = { read: 'view', create: 'create', manage: 'manage' };
@@ -74,5 +74,18 @@ describe('UI-39 the name of a code', () => {
     expect(codeLabel(sources, 'value', 'monthly_total')).toBe('Monthly total');
     expect(codeLabel(sources, 'value', '')).toBe('');
     expect(codeLabel(sources, 'permission', 'odd')).toBe('Odd');
+  });
+});
+
+describe('UI-39 whether a part wrote the name of a code', () => {
+  it('UI-39 gives the written name, and nothing for one that would be made', () => {
+    expect(writtenLabel(sources, 'audit', 'auth.session.created')).toBe('Signed in');
+    expect(writtenLabel(sources, 'audit', 'crm.Ticket.create')).toBeUndefined();
+  });
+
+  it('UI-39 names an entity by the label that the metadata has', () => {
+    expect(codeLabel(sources, 'entity', 'crm.TicketNote')).toBe('Note of a ticket');
+    // One that the metadata does not have stays the words of its code.
+    expect(codeLabel(sources, 'entity', 'shop.PriceList')).toBe('Shop price list');
   });
 });

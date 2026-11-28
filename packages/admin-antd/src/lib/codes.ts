@@ -84,10 +84,19 @@ function actionLabel(sources: CodeSources, code: string): string {
   return `${subject}: ${sources.verb(verb) ?? wordsOf(verb).toLowerCase()}`;
 }
 
+/** The name that a part wrote for a code, or nothing when `codeLabel` would make one. */
+export function writtenLabel(sources: Pick<CodeSources, 'texts'>, kind: CodeKind, code: string): string | undefined {
+  return written(sources.texts).get(`${kind}.${code}`);
+}
+
 /** The name of a code: the one that a part writes, or one made from the metadata, or the code as words. Never nothing for a code. */
 export function codeLabel(sources: CodeSources, kind: CodeKind, code: string): string {
-  const label = written(sources.texts).get(`${kind}.${code}`);
+  const label = writtenLabel(sources, kind, code);
   if (label !== undefined) return label;
   if (kind === 'permission' || kind === 'audit') return actionLabel(sources, code);
+  if (kind === 'entity') {
+    const entity = sources.entities.find((candidate) => candidate.name === code);
+    if (entity !== undefined) return labelText(entity.label, sources.locale, entity.name);
+  }
   return wordsOf(code);
 }
