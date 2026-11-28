@@ -39,7 +39,15 @@ export interface StorageOptions {
 export type StoreBody = string | Uint8Array | Readable;
 
 export interface Storage {
-  put(path: string, body: StoreBody, options?: { readonly visibility?: Visibility }): Promise<StoredFile>;
+  put(
+    path: string,
+    body: StoreBody,
+    options?: {
+      readonly visibility?: Visibility;
+      /** The largest file of this write, in the place of `policy.maxBytes`, for a caller with a limit of its own. */
+      readonly maxBytes?: number;
+    },
+  ): Promise<StoredFile>;
   get(path: string): Promise<Uint8Array>;
   stream(
     path: string,
@@ -151,6 +159,7 @@ export function createStorage(options: StorageOptions): Storage {
   async function guarded(
     source: Readable,
     rule: ReturnType<typeof ruleFor>,
+    limit: number,
   ): Promise<{ stream: Readable; size: () => number; failure: () => unknown; contentType: string }> {
     const iterator = source[Symbol.asyncIterator]();
     const held: Uint8Array[] = [];
@@ -163,9 +172,9 @@ export function createStorage(options: StorageOptions): Storage {
         const chunk: Uint8Array = next.value;
         held.push(chunk);
         heldLength += chunk.length;
-        if (heldLength > policy.maxBytes) {
+        if (heldLength > limit) {
           source.destroy();
-          throw tooLarge(policy.maxBytes);
+          throw tooLarge(limit);
         }
       }
     }
@@ -187,8 +196,8 @@ export function createStorage(options: StorageOptions): Storage {
         if (next.done === true) return;
         const chunk: Uint8Array = next.value;
         total += chunk.length;
-        if (total > policy.maxBytes) {
-          failure = tooLarge(policy.maxBytes);
+        if (total > limit) {
+          failure = tooLarge(limit);
           source.destroy();
           throw failure;
         }
@@ -235,11 +244,12 @@ export function createStorage(options: StorageOptions): Storage {
         const scope = scopeOf();
         const visibility = putOptions.visibility ?? 'private';
         const rule = ruleFor(policy, path);
+        const limit = limitOf(putOptions.maxBytes);
         const key = keyOf(visibility, scope, path);
         let size: number;
         let contentType: string;
         if (body instanceof Readable) {
-          const guard = await guarded(body, rule);
+          const guard = await guarded(body, rule, limit);
           contentType = guard.contentType;
           try {
             await disk.put(key, guard.stream, { contentType });
@@ -250,7 +260,7 @@ export function createStorage(options: StorageOptions): Storage {
           size = guard.size();
         } else {
           const bytes = typeof body === 'string' ? new TextEncoder().encode(body) : body;
-          if (bytes.length > policy.maxBytes) throw tooLarge(policy.maxBytes);
+          if (bytes.length > limit) throw tooLarge(limit);
           contentType = await checkContent(rule, bytes.subarray(0, SNIFF_BYTES), bytes.length <= SNIFF_BYTES);
           await disk.put(key, bytes, { contentType });
           size = bytes.length;

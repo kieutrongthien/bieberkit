@@ -54,6 +54,7 @@ type StoreBody = string | Uint8Array | Readable;
 interface Storage {
   put(path: string, body: StoreBody, options?: {
     readonly visibility?: Visibility;
+    readonly maxBytes?: number;
   }): Promise<StoredFile>;
   get(path: string): Promise<Uint8Array>;
   stream(path: string, options?: {

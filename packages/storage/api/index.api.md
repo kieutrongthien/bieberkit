@@ -28,7 +28,7 @@
 Generated from the built declaration files by `pnpm api:update`. Do not edit by hand. A change here is a change to the public API and needs a changeset (spec section 22.3).
 
 ```ts
-import { a as DEFAULT_MAX_BYTES, c as StoragePolicy, i as createStorage, l as TypeRule, n as StorageOptions, o as DEFAULT_TYPES, r as StoreBody, s as MAX_UPLOAD_BYTES, t as Storage } from "./storage-DmRwFJYm.js";
+import { a as DEFAULT_MAX_BYTES, c as StoragePolicy, i as createStorage, l as TypeRule, n as StorageOptions, o as DEFAULT_TYPES, r as StoreBody, s as MAX_UPLOAD_BYTES, t as Storage } from "./storage-Dtf6P7gQ.js";
 import { a as StorageError, i as SignedUpload, n as DiskBody, o as StoredFile, r as DiskObject, s as Visibility, t as Disk } from "./contract-BmeHIf6u.js";
 import { i as ImageVariant, n as ImageSize, r as ImageTransformer, t as ImageFormat } from "./images-3v_-wN-2.js";
 interface MemoryDiskOptions {

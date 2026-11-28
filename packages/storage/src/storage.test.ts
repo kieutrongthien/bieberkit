@@ -595,3 +595,15 @@ describe('S-02 the limit of one upload', () => {
     await storage.close();
   });
 });
+
+describe('S-02 a file that the server writes with a limit of its own', () => {
+  it('S-02 may be larger than the limit of the policy, and not larger than its own', async () => {
+    const { storage } = make({ maxBytes: 100 });
+    const big = text(`a,b\n${'x'.repeat(300)}\n`);
+    expect(await codeOf(storage.put('out/report.csv', big))).toBe('STORAGE_TOO_LARGE');
+    expect((await storage.put('out/report.csv', big, { maxBytes: 1000 })).size).toBe(big.length);
+    expect(await codeOf(storage.put('out/more.csv', big, { maxBytes: 200 }))).toBe('STORAGE_TOO_LARGE');
+    expect((await storage.put('out/stream.csv', Readable.from([big]), { maxBytes: 1000 })).size).toBe(big.length);
+    expect(await codeOf(storage.put('out/x.csv', big, { maxBytes: 0 }))).toBe('STORAGE_CONFIG_INVALID');
+  });
+});
