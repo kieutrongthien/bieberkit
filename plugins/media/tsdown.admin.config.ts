@@ -26,6 +26,8 @@ import { defineConfig } from 'tsdown';
 
 export default defineConfig({
   entry: ['src/admin/index.ts'],
+  deps: { neverBundle: [/\.css$/] },
+  copy: [{ from: 'src/admin/components/media.module.css', to: 'dist/admin/components' }],
   outDir: 'dist/admin',
   unbundle: true,
   format: 'esm',

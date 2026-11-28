@@ -47,7 +47,7 @@ The plan chooses a call for many files over a field of the list: `GET /api/v1/me
 
 ## Tasks
 
-- [ ] **1. Thumbnails.** Service `thumbnails(ids, contentUrl)` and the route; tests in `plugins/media/src/index.test.ts` on three databases; the manifest.
-- [ ] **2. Library.** Folders as a side column; a grid and a list; filters in `FilterBar`; files dropped anywhere or chosen with `FileDrop`, each with its progress; a choice of files to move or delete, with the answer for each; empty, loading and error states.
-- [ ] **3. Detail.** Preview, alternative text first, facts in words, actions that ask first, "Technical details".
-- [ ] **4. Verify:** unit tests, static checks, UI-31 with a check that no code is text, screenshots looked at, spec, changeset.
+- [x] **1. Thumbnails.** Service `thumbnails(ids, contentUrl)` and the route; tests in `plugins/media/src/index.test.ts` on three databases; the manifest.
+- [x] **2. Library.** Folders as a side column; a grid and a list; filters in `FilterBar`; files dropped anywhere or chosen with `FileDrop`, each with its progress; a choice of files to move or delete, with the answer for each; empty, loading and error states.
+- [x] **3. Detail.** Preview, alternative text first, facts in words, actions that ask first, "Technical details".
+- [x] **4. Verify:** unit tests, static checks, UI-31 with a check that no code is text, screenshots looked at, spec, changeset.

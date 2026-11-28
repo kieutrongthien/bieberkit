@@ -33,6 +33,8 @@ export function MoveFile(props: {
   readonly onClose: () => void;
   /** `null` is the top, in no folder. */
   readonly move: (folderId: string | null) => Promise<void>;
+  /** Whether a move that is done says so. A move of many files says what happened to each itself. */
+  readonly note?: boolean;
 }): JSX.Element {
   const t = useText();
   const { run, busy, failure } = useAction();
@@ -40,7 +42,8 @@ export function MoveFile(props: {
   const current = trail.at(-1);
   const children = useFolders(current?.id);
   const move = async (): Promise<void> => {
-    if (await run(() => props.move(current?.id ?? null), t('media.moved'))) props.onClose();
+    const done = await run(() => props.move(current?.id ?? null), props.note === false ? undefined : t('media.moved'));
+    if (done) props.onClose();
   };
   return (
     <Modal open title={t('media.move')} footer={null} onCancel={props.onClose}>

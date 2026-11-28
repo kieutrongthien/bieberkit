@@ -684,23 +684,33 @@ const PIXEL = Buffer.from(
   'base64',
 );
 
+/** The question that the admin asks before something is deleted, by its title. */
+async function confirmDelete(page: Page, title: string): Promise<void> {
+  await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Delete' }).click();
+}
+
 test.describe('UI-31 the media screen', () => {
+  test.describe.configure({ timeout: 90_000 });
+
   test('UI-31 MED-02 a picture goes to the local disk and is shown, private by its signed address and public by its own', async () => {
     const page = admin;
-    for (const access of ['Private', 'Public']) {
-      const picture = `${access.toLowerCase()}-${randomUUID().slice(0, 8)}.png`;
+    for (const access of ['private', 'public']) {
+      const picture = `${access}-${randomUUID().slice(0, 8)}.png`;
       await page.goto('/admin/media');
-      if (access === 'Public') await pick(page, 'Access of the new files', access);
+      await pick(page, 'Access of the new files', `New files: ${access}`);
       await page.getByLabel('Upload files').setInputFiles({ name: picture, mimeType: 'image/png', buffer: PIXEL });
+      // The grid shows the picture itself, by the address that one call gave for the whole page.
+      const tile = page.getByRole('list', { name: 'Files' }).getByRole('listitem').filter({ hasText: picture });
+      await expect.poll(() => tile.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
       await page.getByRole('button', { name: picture, exact: true }).click();
       const shown = page.getByRole('dialog', { name: picture }).getByRole('img', { name: picture });
       await expect(shown).toBeVisible();
       // The browser really loaded the picture, under the policy of the admin.
       await expect.poll(() => shown.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
       const source = (await shown.getAttribute('src')) ?? '';
-      expect(source).toMatch(access === 'Public' ? /\/_storage\/public\/[^?]+$/ : /\/_storage\/private\/[^?]+\?.*sig=/);
+      expect(source).toMatch(access === 'public' ? /\/_storage\/public\/[^?]+$/ : /\/_storage\/private\/[^?]+\?.*sig=/);
       await page.getByRole('dialog', { name: picture }).getByRole('button', { name: 'Delete' }).click();
-      await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
+      await confirmDelete(page, `Delete “${picture}”?`);
       await expect(page.getByRole('button', { name: picture, exact: true })).toHaveCount(0);
     }
   });
@@ -716,13 +726,14 @@ test.describe('UI-31 the media screen', () => {
     });
     await page.goto('/admin/');
     await menu(page).getByRole('menuitem', { name: 'Media' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Media' })).toBeVisible();
     await expect(page.getByText('Up to 25.0 MB a file.', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: 'New folder' }).click();
     await page.getByLabel('Folder name').fill(folder);
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await page.getByRole('button', { name: `Open the folder ${folder}` }).click();
     await expect(page).toHaveURL(/folder=/);
-    await expect(page.getByText('No files here.')).toBeVisible();
+    await expect(page.getByText('No files here')).toBeVisible();
 
     // A type that the project does not take is not sent.
     await page.getByLabel('Upload files').setInputFiles(note('application/x-msdownload', 'tool.exe'));
@@ -731,8 +742,12 @@ test.describe('UI-31 the media screen', () => {
     // The local disk of this project takes the bytes at a URL that it signed (ADR 0044).
     await page.getByLabel('Upload files').setInputFiles(note('text/plain', name));
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Ready' })).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: `Progress of ${name}` })).toHaveAttribute(
+      'aria-valuenow',
+      '100',
+    );
     await expect(page.getByRole('alert')).toHaveCount(0);
+    await expectNoCodes(page, ['text/plain', 'media.read']);
     await checkScreen(page, 'media-folder');
     await page.reload();
     await expect(page.getByRole('navigation', { name: 'Folder' }).getByRole('button', { name: folder })).toBeVisible();
@@ -740,7 +755,7 @@ test.describe('UI-31 the media screen', () => {
     await page.getByRole('button', { name, exact: true }).click();
     const drawer = page.getByRole('dialog', { name });
     await drawer.getByLabel('Alternative text').fill('Notes of the test');
-    await drawer.getByRole('button', { name: 'Save' }).click();
+    await drawer.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await checkScreen(page, 'media-file');
     const saving = page.waitForEvent('download');
@@ -750,16 +765,37 @@ test.describe('UI-31 the media screen', () => {
     await page.getByRole('button', { name: 'Move here' }).click();
     await expect(page.getByText('The file was moved')).toBeVisible();
     await drawer.getByRole('button', { name: 'Close' }).click();
-    await expect(page.getByText('No files here.')).toBeVisible();
+    await expect(page.getByText('No files here')).toBeVisible();
 
     await page.getByRole('button', { name: 'Delete folder' }).click();
-    await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
+    await confirmDelete(page, `Delete the folder “${folder}”?`);
     await expect(page.getByRole('button', { name: `Open the folder ${folder}` })).toHaveCount(0);
     await page.getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('dialog', { name }).getByLabel('Alternative text')).toHaveValue('Notes of the test');
     await page.getByRole('dialog', { name }).getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
+    await confirmDelete(page, `Delete “${name}”?`);
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+  });
+
+  test('UI-31 several files are chosen in the grid or the list and deleted at once', async () => {
+    const page = admin;
+    const names = [`a-${randomUUID().slice(0, 8)}.txt`, `b-${randomUUID().slice(0, 8)}.txt`];
+    await page.goto('/admin/media');
+    await page.getByLabel('Upload files').setInputFiles(names.map((file) => note('text/plain', file)));
+    for (const file of names) await expect(page.getByRole('button', { name: file, exact: true })).toBeVisible();
+    await page.getByRole('checkbox', { name: `Choose ${names[0] ?? ''}` }).check();
+    await page.getByRole('checkbox', { name: `Choose ${names[1] ?? ''}` }).check();
+    await checkScreen(page, 'media-chosen');
+    // The list keeps the choice, and is kept by the browser.
+    await page.getByTitle('List').click();
+    await expect(page.getByRole('group', { name: '2 selected' })).toBeVisible();
+    await checkScreen(page, 'media-list');
+    await page.getByRole('group', { name: '2 selected' }).getByRole('button', { name: 'Delete' }).click();
+    await confirmDelete(page, 'Delete 2 files?');
+    for (const file of names) await expect(page.getByRole('button', { name: file, exact: true })).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('label', { has: page.getByTitle('List') })).toHaveClass(/selected/);
+    await page.getByTitle('Grid').click();
   });
 });
 

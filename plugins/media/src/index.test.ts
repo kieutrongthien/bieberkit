@@ -49,6 +49,9 @@ const listOf = (body: Readonly<Record<string, unknown>>): Record<string, unknown
   return Array.isArray(data) ? data : [];
 };
 
+/** In one order, to compare two sets of ids. */
+const byName = (list: readonly string[]): string[] => list.toSorted((a, b) => a.localeCompare(b));
+
 const events = async (app: TestApp): Promise<{ event: string; payload: unknown }[]> =>
   (await app.db.orm.em.getConnection().execute('select event, payload from bk_outbox order by created_at')).map(
     (row: { event: string; payload: unknown }) => ({
@@ -663,9 +666,9 @@ describeDialects('MED the media plugin', ({ open }) => {
     const theirs = await uploaded(other, stranger, { filename: 'theirs.png', contentType: 'image/png' }, PNG);
     const ids = [wide, small, text, pending, theirs, '0190a0a0-0000-7000-8000-00000000dead'];
     const answer = await uploader.get(`${MEDIA}/thumbnails?ids=${ids.join(',')}`);
-    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
-    const found = new Map(listOf(answer.body).map((row) => [row['id'], row]));
-    expect([...found.keys()].toSorted()).toEqual([wide, small].toSorted());
+    expect(answer.status, `it said ${JSON.stringify(answer.body)}`).toBe(200);
+    const found = new Map(listOf(answer.body).map((row) => [String(row['id']), row]));
+    expect(byName([...found.keys()])).toEqual(byName([wide, small]));
     expect(found.get(wide)).toEqual({
       id: wide,
       url: `https://cdn.example.test/public/${app.tenant}/media/${wide}/variants/16.webp`,

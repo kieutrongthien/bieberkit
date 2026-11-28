@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/media/src/admin/components/Folders.tsx
- * @description The folders: where one is, the folders in it, and making, renaming and deleting one (MED-05, UI-31).
+ * @description The folders of the library as a side column: where one is, the folders in it, and making, renaming and deleting one (UI-31, MED-05).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,12 +22,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Refusal, useAction, useAdminNavigate, useCan, useText } from '@bieberkit/admin-antd';
+import { Icon, Refusal, useAction, useAdminNavigate, useCan, useConfirm, useText } from '@bieberkit/admin-antd';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { Button, Flex, Form, Input, Modal, Popconfirm } from 'antd';
+import { Button, Flex, Form, Input, Modal } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
 import { foldersKey, useFolders, useLibraryApi } from '../lib/useLibrary.ts';
+import styles from './media.module.css';
 
 /** The names of the folders that are open: each is among the folders of the one before it. */
 function useNames(trail: readonly string[]): readonly string[] {
@@ -47,6 +48,7 @@ export function Folders(props: { readonly trail: readonly string[] }): JSX.Eleme
   const api = useLibraryApi();
   const navigate = useAdminNavigate();
   const queries = useQueryClient();
+  const confirm = useConfirm();
   const manages = useCan('media.manage');
   const { run, busy, failure, clear } = useAction();
   const [naming, setNaming] = useState<'new' | 'rename' | undefined>();
@@ -68,62 +70,73 @@ export function Folders(props: { readonly trail: readonly string[] }): JSX.Eleme
   };
   const remove = async (): Promise<void> => {
     if (current === undefined) return;
+    const asked = {
+      title: t('media.folder.deleteAsk', { name: names.at(-1) ?? '' }),
+      text: t('media.folder.deleteText'),
+      confirm: t('media.delete'),
+      danger: true,
+    };
+    if (!(await confirm(asked))) return;
     if (!(await run(() => api.removeFolder(current), t('media.folder.deleted')))) return;
     await reread();
     go(trail.slice(0, -1));
   };
   return (
-    <div style={{ marginBottom: 12 }}>
+    <>
       {failure === undefined || naming !== undefined ? null : <Refusal error={failure} />}
       <nav aria-label={t('media.folder.where')}>
-        <Flex gap={4} wrap align="center">
-          <Button type="link" aria-current={trail.length === 0 ? 'page' : undefined} onClick={() => go([])}>
-            {t('media.folder.all')}
-          </Button>
+        <ol className={styles.folders}>
+          <li>
+            <Button
+              type={trail.length === 0 ? 'default' : 'text'}
+              aria-current={trail.length === 0 ? 'page' : undefined}
+              onClick={() => go([])}
+            >
+              {t('media.folder.all')}
+            </Button>
+          </li>
           {trail.map((id, depth) => (
-            <Flex key={id} gap={4} align="center">
-              <span aria-hidden="true">/</span>
+            <li key={id} style={{ paddingInlineStart: (depth + 1) * 12 }}>
               <Button
-                type="link"
+                type={depth === trail.length - 1 ? 'default' : 'text'}
                 aria-current={depth === trail.length - 1 ? 'page' : undefined}
                 onClick={() => go(trail.slice(0, depth + 1))}
               >
                 {names[depth]}
               </Button>
-            </Flex>
+            </li>
           ))}
-        </Flex>
+        </ol>
       </nav>
-      <Flex gap="small" wrap style={{ marginTop: 8 }}>
-        {(children.data ?? []).map((folder) => (
-          <Button
-            key={folder.id}
-            aria-label={t('media.folder.open', { name: folder.name })}
-            onClick={() => go([...trail, folder.id])}
-          >
-            {folder.name}
-          </Button>
-        ))}
-        {manages ? (
-          <>
-            <Button type="dashed" onClick={() => setNaming('new')}>
-              {t('media.folder.new')}
-            </Button>
-            {current === undefined ? null : (
-              <>
-                <Button type="dashed" onClick={() => setNaming('rename')}>
-                  {t('media.folder.rename')}
-                </Button>
-                <Popconfirm title={t('media.folder.deleteAsk')} onConfirm={() => void remove()}>
-                  <Button danger loading={busy && naming === undefined}>
-                    {t('media.folder.delete')}
-                  </Button>
-                </Popconfirm>
-              </>
-            )}
-          </>
-        ) : null}
-      </Flex>
+      {(children.data ?? []).length === 0 ? null : (
+        <ul className={styles.folders} style={{ paddingInlineStart: (trail.length + 1) * 12 }}>
+          {(children.data ?? []).map((folder) => (
+            <li key={folder.id}>
+              <Button
+                type="text"
+                icon={<Icon names={['folder']} size={16} />}
+                aria-label={t('media.folder.open', { name: folder.name })}
+                onClick={() => go([...trail, folder.id])}
+              >
+                {folder.name}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {manages ? (
+        <Flex gap="small" wrap>
+          <Button onClick={() => setNaming('new')}>{t('media.folder.new')}</Button>
+          {current === undefined ? null : (
+            <>
+              <Button onClick={() => setNaming('rename')}>{t('media.folder.rename')}</Button>
+              <Button danger loading={busy && naming === undefined} onClick={() => void remove()}>
+                {t('media.folder.delete')}
+              </Button>
+            </>
+          )}
+        </Flex>
+      ) : null}
       <Modal
         open={naming !== undefined}
         title={t(naming === 'rename' ? 'media.folder.rename' : 'media.folder.new')}
@@ -154,6 +167,6 @@ export function Folders(props: { readonly trail: readonly string[] }): JSX.Eleme
           </Button>
         </Form>
       </Modal>
-    </div>
+    </>
   );
 }

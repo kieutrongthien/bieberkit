@@ -25,7 +25,7 @@
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
 import pkg from '../../../package.json' with { type: 'json' };
-import { libraryApi, readItem, readUsage, trailOf, typeNames, uploadProblem } from './library.ts';
+import { extensionOf, libraryApi, readItem, readUsage, trailOf, typeNames, uploadProblem } from './library.ts';
 
 interface Call {
   readonly method: string;
@@ -64,6 +64,31 @@ const MB = 1024 * 1024;
 const usage = { maxBytes: MB, allowedTypes: ['image/png', 'text/plain'], quotaBytes: 2 * MB, usedBytes: MB };
 
 const picked = (size: number, type = 'image/png') => ({ size, type });
+
+describe('UI-31 the pictures of the grid', () => {
+  const ids = ['01900000-0000-7000-8000-000000000001', '01900000-0000-7000-8000-000000000002'];
+
+  it('UI-31 asks for the thumbnails of a page in one call, by a route of the plugin', async () => {
+    const { library, calls } = api(() => json({ data: [{ id: ids[0], url: 'https://files/a', expiresAt: null }] }));
+    expect(await library.thumbnails(ids)).toEqual(new Map([[ids[0], 'https://files/a']]));
+    expect(calls.map((call) => [call.method, call.path])).toEqual([
+      ['GET', `/api/v1/media/media/thumbnails?ids=${encodeURIComponent(ids.join(','))}`],
+    ]);
+    for (const call of calls) expect(call).toSatisfy(isRoute);
+  });
+
+  it('UI-31 asks for nothing when a page has no picture', async () => {
+    const { library, calls } = api();
+    expect(await library.thumbnails([])).toEqual(new Map());
+    expect(calls).toEqual([]);
+  });
+
+  it('UI-31 marks a file that is no picture by the ending of its name', () => {
+    expect(extensionOf('report.final.PDF')).toBe('PDF');
+    expect(extensionOf('notes.markdown')).toBe('MARK');
+    expect(extensionOf('no-ending')).toBe('FILE');
+  });
+});
 
 describe('UI-31 a file of the library', () => {
   it('MED-04 reads what the screen shows of it', () => {

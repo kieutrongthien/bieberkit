@@ -1,0 +1,211 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/media/src/admin/components/media.module.css
+ * @description The styles of the media library: its side column of folders, the grid of files and the queue of uploads.
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+.library {
+  display: grid;
+  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.side {
+  min-width: 0;
+}
+
+.main {
+  min-width: 0;
+  border-radius: 12px;
+}
+
+/* While files are held over the library: it says where they will go. */
+.dropping {
+  outline: 2px dashed var(--bk-color-primary);
+  outline-offset: 4px;
+}
+
+@media (max-width: 767px) {
+  .library {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The area of the upload stays small, so that the files are on the first screen also on a phone. */
+.main :global(.bk-file-drop) {
+  gap: 6px;
+  padding: 12px 16px;
+}
+
+.folders {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.folders :global(.ant-btn) {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.queue {
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.queue li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 200px);
+  gap: 4px 12px;
+  align-items: center;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--bk-color-border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.chosen {
+  border-color: var(--bk-color-primary);
+  outline: 2px solid var(--bk-color-primary);
+}
+
+.pick {
+  position: absolute;
+  top: 6px;
+  inset-inline-start: 6px;
+  z-index: 1;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: var(--bk-color-background);
+}
+
+.open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.open:focus-visible {
+  outline: 2px solid var(--bk-color-primary);
+  outline-offset: -2px;
+}
+
+.art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  background: color-mix(in srgb, var(--bk-color-text) 6%, var(--bk-color-background));
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.name {
+  display: block;
+  padding: 8px 10px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 2px 10px 8px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-background));
+}
+
+.thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 32px;
+  margin-inline-end: 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bk-color-text) 6%, var(--bk-color-background));
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: middle;
+  overflow: hidden;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.preview {
+  max-width: 100%;
+  max-height: 320px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+}

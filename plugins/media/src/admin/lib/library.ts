@@ -138,6 +138,13 @@ export function uploadProblem(
   return usage.quotaBytes !== null && usage.usedBytes + file.size > usage.quotaBytes ? 'quota' : undefined;
 }
 
+/** What stands on the tile of a file that is no picture: the ending of its name, at most four letters, or `FILE`. */
+export function extensionOf(filename: string): string {
+  const at = filename.lastIndexOf('.');
+  const ending = at < 0 ? '' : filename.slice(at + 1, at + 5);
+  return ending === '' ? 'FILE' : ending.toUpperCase();
+}
+
 /** The folders that are open, outermost first, as the address holds them: their ids with dots between. */
 export const trailOf = (query: string | undefined): readonly string[] =>
   (query ?? '').split('.').filter((id) => id !== '');
@@ -154,6 +161,8 @@ export interface LibraryApi {
   remove(id: string): Promise<void>;
   /** An address that gives the file for a while. */
   address(id: string): Promise<string>;
+  /** The addresses of the thumbnails of these pictures, in one call, by id. */
+  thumbnails(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
 const file = (id: string): string => `${FILES}/${encodeURIComponent(id)}`;
@@ -196,6 +205,14 @@ export function libraryApi(client: Pick<AdminClient, 'request'>): LibraryApi {
     },
     async remove(id) {
       await client.request('DELETE', file(id));
+    },
+    async thumbnails(ids) {
+      if (ids.length === 0) return new Map();
+      const found = listOf(
+        await client.request('GET', `${FILES}/thumbnails${queryOf({ ids: ids.join(',') })}`),
+        (row) => (typeof row['id'] === 'string' ? ([row['id'], text(row['url'])] as const) : undefined),
+      ).rows;
+      return new Map(found);
     },
     async address(id) {
       const answer = await client.request('GET', `${file(id)}/url`);

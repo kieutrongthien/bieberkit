@@ -397,7 +397,7 @@ export function createMediaService(input: {
           status: 'ready',
           kind: 'image',
         });
-        return found.map((row) => Object(row) as Row);
+        return found.map((row): Row => Object(row));
       });
       const audited = input.auditDownloads === true ? rows.filter((row) => read(row, 'visibility') === 'private') : [];
       // One transaction for all that are read, as a list of pictures is one thing that a person does (OPS-04).

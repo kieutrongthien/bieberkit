@@ -1654,6 +1654,8 @@ input.bk-code-input {
 }
 
 .bk-table.ant-table-wrapper tr.ant-table-row-selected a,
+.bk-table.ant-table-wrapper tr.ant-table-row-selected .ant-btn.ant-btn-link,
+.bk-table.ant-table-wrapper tr.ant-table-row-selected .ant-btn.ant-btn-link:hover,
 .bk-selection-bar .ant-btn.ant-btn-link,
 .bk-selection-bar .ant-btn.ant-btn-link:hover {
   color: var(--bk-chrome-ink);
