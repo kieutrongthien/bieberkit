@@ -34,7 +34,7 @@ export interface Role {
   readonly requireMfa: boolean;
   readonly ipRestricted: boolean;
   readonly permissions: readonly string[];
-  /** Of a detail only. */
+  /** How many hold it. */
   readonly memberCount?: number;
 }
 
@@ -91,6 +91,38 @@ export function byModule(permissions: readonly Permission[]): readonly (readonly
   return [...found]
     .map(([module, names]) => [module, names.toSorted((a, b) => a.localeCompare(b))] as const)
     .toSorted(([a], [b]) => a.localeCompare(b));
+}
+
+/** The areas that these permissions open, in order: what stands before the first point of each. */
+export function areasOf(permissions: readonly string[]): readonly string[] {
+  return [...new Set(permissions.map((name) => name.split('.')[0] ?? name))].toSorted((a, b) => a.localeCompare(b));
+}
+
+/** A text as it is searched: in one case and with no marks on its letters, so that "xoa" finds "Xoá" and "đ" is found by "d". */
+const searched = (value: string): string =>
+  value.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
+
+/** The permissions whose name, as `nameOf` gives it, or whose code holds the search. */
+export function matching(
+  permissions: readonly Permission[],
+  q: string,
+  nameOf: (code: string) => string,
+): readonly Permission[] {
+  const wanted = searched(q.trim());
+  if (wanted === '') return permissions;
+  return permissions.filter(({ name }) => searched(nameOf(name)).includes(wanted) || searched(name).includes(wanted));
+}
+
+/** Whether what a form holds is what the role has. A value that the form does not hold is not compared. */
+export function same(role: RoleInput, held: Partial<RoleInput>): boolean {
+  const chosen = held.permissions;
+  return (
+    (held.name === undefined || held.name === role.name) &&
+    (held.requireMfa === undefined || held.requireMfa === role.requireMfa) &&
+    (held.ipRestricted === undefined || held.ipRestricted === role.ipRestricted) &&
+    (chosen === undefined ||
+      (chosen.length === role.permissions.length && role.permissions.every((name) => chosen.includes(name))))
+  );
 }
 
 /** What a save of a role sends: a system role takes a change of `requireMfa` and refuses any other (ROL-06). */

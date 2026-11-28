@@ -24,7 +24,17 @@
 
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
-import { controlOf, draftOf, groupsOf, readSetting, settingsApi, textOf, toImport, valueOf } from './settings.ts';
+import {
+  controlOf,
+  draftOf,
+  groupsOf,
+  pendingOf,
+  readSetting,
+  settingsApi,
+  textOf,
+  toImport,
+  valueOf,
+} from './settings.ts';
 import type { Setting } from './settings.ts';
 
 const setting = (over: Partial<Setting> = {}): Setting => ({
@@ -47,6 +57,52 @@ const json = (body: unknown, status = 200): Response =>
     status,
     headers: { 'content-type': 'application/json' },
   });
+
+describe('UI-29 what one save of the whole page sends', () => {
+  const name = setting({ key: 'site.name', value: 'Old' });
+  const open = setting({ key: 'site.open', type: 'boolean', default: false, value: false });
+  const token = setting({ key: 'mail.token', secret: true, value: null, hasValue: true });
+  const extra = setting({ key: 'site.extra', type: 'custom', default: {}, value: { a: 1 } });
+  const all = [name, open, token, extra];
+
+  it('UI-29 sends each value that differs from the stored one, in the order of the page', () => {
+    const drafts = new Map<string, string | boolean>([
+      ['site.open', true],
+      ['site.name', 'New'],
+    ]);
+    expect(pendingOf(all, drafts)).toEqual({
+      changes: [
+        { key: 'site.name', value: 'New' },
+        { key: 'site.open', value: true },
+      ],
+      bad: [],
+    });
+  });
+
+  it('UI-29 sends nothing for a value that was typed back, and nothing for a secret that was not typed', () => {
+    const drafts = new Map([
+      ['site.name', 'Old'],
+      ['mail.token', ''],
+    ]);
+    expect(pendingOf(all, drafts)).toEqual({ changes: [], bad: [] });
+    expect(pendingOf(all, new Map([['mail.token', 's3cret']])).changes).toEqual([
+      { key: 'mail.token', value: 's3cret' },
+    ]);
+  });
+
+  it('UI-29 names a text that is not JSON, and still sends the others', () => {
+    const drafts = new Map([
+      ['site.extra', '{ not json'],
+      ['site.name', 'New'],
+    ]);
+    expect(pendingOf(all, drafts)).toEqual({ changes: [{ key: 'site.name', value: 'New' }], bad: ['site.extra'] });
+  });
+
+  it('UI-29 sends nothing for a number that was emptied', () => {
+    const many = setting({ key: 'site.many', type: 'number', default: 5, value: 5 });
+    expect(pendingOf([many], new Map([['site.many', null]]))).toEqual({ changes: [], bad: [] });
+  });
+});
 
 describe('UI-29 a setting as the screen holds it', () => {
   it('UI-29 reads what the API says, and a group of its own when none is declared', () => {

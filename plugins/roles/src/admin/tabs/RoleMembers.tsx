@@ -22,7 +22,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DataList, Pager, Refusal, useAction, useCan, useCursorList, useText } from '@bieberkit/admin-antd';
+import {
+  DataList,
+  EmptyState,
+  Pager,
+  PersonCell,
+  Refusal,
+  useAction,
+  useCan,
+  useCursorList,
+  useText,
+} from '@bieberkit/admin-antd';
 import { Alert, Button, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
@@ -51,6 +61,11 @@ export function RoleMembers(props: { readonly role: Role; readonly refresh: () =
     list.refresh();
     refresh();
   };
+  /** The words of a reason or of a warning, or nothing for one that has no words: no code is shown (UI-39). */
+  const wordsOf = (key: string): string => {
+    const found = t(key);
+    return found === key ? '' : found;
+  };
   const nameOf = (id: string): string => names.get(id) ?? list.rows.find((person) => person.id === id)?.name ?? id;
   return (
     <>
@@ -67,8 +82,8 @@ export function RoleMembers(props: { readonly role: Role; readonly refresh: () =
               {results.map((entry) => (
                 <li key={entry.userId}>
                   {`${nameOf(entry.userId)}: ${t(`roles.result.${entry.result}`)}`}
-                  {entry.code === undefined ? '' : ` (${entry.code})`}
-                  {entry.warning === undefined ? '' : ` ${entry.warning}`}
+                  {entry.code === undefined ? '' : `, ${wordsOf(`roles.refused.${entry.code}`)}`}
+                  {entry.warning === undefined ? '' : `. ${wordsOf(`roles.warning.${entry.warning}`)}`}
                 </li>
               ))}
             </ul>
@@ -102,17 +117,23 @@ export function RoleMembers(props: { readonly role: Role; readonly refresh: () =
           </Button>
         </Form>
       ) : null}
-      <Typography.Title level={3}>{t('roles.members')}</Typography.Title>
-      {list.error === undefined ? null : <Refusal error={list.error} />}
+      <Typography.Title level={2} className="bk-section-heading">
+        {t('roles.members')}
+      </Typography.Title>
       <DataList<PersonRef>
         label={t('roles.members')}
         rows={list.rows}
         rowKey={(person) => person.id}
         loading={list.loading}
-        empty={t('roles.noMembers')}
+        error={list.error}
+        onRetry={list.refresh}
+        empty={<EmptyState title={t('roles.noMembers')} text={t('roles.noMembersText')} />}
         columns={[
-          { key: 'name', title: t('roles.column.person'), render: (person) => person.name },
-          { key: 'email', title: t('roles.column.email'), render: (person) => person.email },
+          {
+            key: 'name',
+            title: t('roles.column.person'),
+            render: (person) => <PersonCell name={person.name} secondary={person.email} />,
+          },
         ]}
         {...(manages
           ? {

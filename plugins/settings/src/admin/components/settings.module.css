@@ -36,11 +36,10 @@
   border-bottom: 0;
 }
 
-.help {
-  display: block;
+.setting :global(.ant-form-item) {
+  margin-bottom: 8px;
 }
 
-.key {
+.help {
   display: block;
-  overflow-wrap: anywhere;
 }

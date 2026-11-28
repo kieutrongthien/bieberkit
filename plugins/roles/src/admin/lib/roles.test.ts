@@ -24,7 +24,7 @@
 
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
-import { byModule, changesOf, readRole, rolesApi } from './roles.ts';
+import { areasOf, byModule, changesOf, matching, readRole, rolesApi, same } from './roles.ts';
 
 interface Call {
   readonly method: string;
@@ -73,6 +73,54 @@ describe('UI-28 a role as the screens hold it', () => {
       ['a', ['a.read']],
       ['b', ['b.read', 'b.write']],
     ]);
+  });
+});
+
+describe('UI-39 what a role opens and how its permissions are found', () => {
+  it('UI-28 names each area that a role opens once, in order', () => {
+    expect(areasOf(['users.read', 'crm.deal.read', 'users.manage'])).toEqual(['crm', 'users']);
+    expect(areasOf([])).toEqual([]);
+  });
+
+  const permissions = [
+    { name: 'users.read', module: 'users' },
+    { name: 'users.manage', module: 'users' },
+    { name: 'media.upload', module: 'media' },
+  ];
+  const names: Readonly<Record<string, string>> = {
+    'users.read': 'Xem người dùng',
+    'users.manage': 'Thêm, sửa và xoá người dùng',
+    'media.upload': 'Tải tệp lên',
+  };
+  const found = (q: string): string[] =>
+    matching(permissions, q, (code) => names[code] ?? code).map((permission) => permission.name);
+
+  it('UI-39 finds a permission by its name, whatever the case and the marks of the letters', () => {
+    expect(found('xem nguoi')).toEqual(['users.read']);
+    expect(found('XOÁ')).toEqual(['users.manage']);
+    expect(found('tai tep')).toEqual(['media.upload']);
+  });
+
+  it('UI-39 finds it also by its code, which a developer knows it by, and keeps all with an empty search', () => {
+    expect(found('media.up')).toEqual(['media.upload']);
+    expect(found('  ')).toHaveLength(3);
+    expect(found('nothing of this')).toEqual([]);
+  });
+});
+
+describe('UI-40 whether a form of a role has changes', () => {
+  const input = { name: 'ops', permissions: ['a.read', 'b.read'], requireMfa: false, ipRestricted: false };
+
+  it('UI-28 sees no change in the same values, whatever the order of the permissions', () => {
+    expect(same(input, { ...input, permissions: ['b.read', 'a.read'] })).toBe(true);
+    // A built-in role has only its rule of the second factor in the form.
+    expect(same(input, { requireMfa: false })).toBe(true);
+  });
+
+  it('UI-28 sees a change of each value', () => {
+    expect(same(input, { ...input, name: 'ops2' })).toBe(false);
+    expect(same(input, { ...input, permissions: ['a.read'] })).toBe(false);
+    expect(same(input, { requireMfa: true })).toBe(false);
   });
 });
 

@@ -68,7 +68,7 @@ export const field = (value: unknown, name: string): unknown => Reflect.get(Obje
 async function holdersOf(db: Database, ids: readonly string[]): Promise<ReadonlyMap<string, number>> {
   if (ids.length === 0) return new Map();
   const rows = await requestKysely(db)
-    .selectFrom('bk_auth_user_roles')
+    .selectFrom(AuthUserRole.meta.tableName)
     .select((eb) => ['roleId', eb.fn.countAll().as('holders')])
     .where('roleId', 'in', [...ids])
     .groupBy('roleId')

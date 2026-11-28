@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/settings/src/admin/components/SettingRow.tsx
- * @description One setting: its name and help, a control for its type, saving it, and going back to the default (UI-29, SET-02, SET-03, SET-06).
+ * @description One setting on the page of settings: its name, its control, whether its default was changed and the way back to it (UI-29, UI-40).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,13 +22,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Refusal, useAction, useLanguage, useText } from '@bieberkit/admin-antd';
-import { Button, Flex, Form, Input, InputNumber, Popconfirm, Select, Switch, Tag, Typography } from 'antd';
-import { useState } from 'react';
+import { Refusal, StatusBadge, useCodeLabel, useLanguage, useText } from '@bieberkit/admin-antd';
+import { Button, Flex, Form, Input, InputNumber, Select, Switch, Typography } from 'antd';
 import type { JSX } from 'react';
-import { controlOf, draftOf, textOf, valueOf } from '../lib/settings.ts';
+import { controlOf, textOf } from '../lib/settings.ts';
 import type { Draft, Setting } from '../lib/settings.ts';
-import { useSettingsApi } from '../lib/useSettings.ts';
 import styles from './settings.module.css';
 
 function SettingControl(props: {
@@ -40,6 +38,7 @@ function SettingControl(props: {
 }): JSX.Element {
   const { id, setting, draft, disabled, onChange } = props;
   const t = useText();
+  const label = useCodeLabel();
   const common = { id, disabled };
   switch (controlOf(setting)) {
     case 'boolean':
@@ -49,7 +48,7 @@ function SettingControl(props: {
         <Select
           {...common}
           value={String(draft)}
-          options={setting.values.map((value) => ({ value, label: value }))}
+          options={setting.values.map((value) => ({ value, label: label('value', value) }))}
           onChange={onChange}
         />
       );
@@ -87,94 +86,59 @@ function SettingControl(props: {
   }
 }
 
+const settingId = (key: string): string => `bk-setting-${key.replaceAll('.', '-')}`;
+
 export function SettingRow(props: {
   readonly setting: Setting;
+  readonly draft: Draft;
   readonly manages: boolean;
-  readonly saved: () => Promise<void>;
+  /** The text is not the JSON that is wanted. */
+  readonly bad: boolean;
+  /** What the save of this setting threw. */
+  readonly failure: unknown;
+  readonly onChange: (draft: Draft) => void;
+  readonly onReset: (name: string) => void;
 }): JSX.Element {
-  const { setting, manages, saved } = props;
+  const { setting, manages, bad, failure } = props;
   const t = useText();
   const { locale } = useLanguage();
-  const api = useSettingsApi();
-  const { run, busy, failure, clear } = useAction();
-  const [draft, setDraft] = useState<Draft>(() => draftOf(setting));
-  const [bad, setBad] = useState(false);
-  const id = `bk-setting-${setting.key.replaceAll('.', '-')}`;
-  const label = textOf(setting.label, locale, setting.key);
+  const id = settingId(setting.key);
+  const name = textOf(setting.label, locale, setting.key);
   const help = textOf(setting.description, locale, '');
-  const control = controlOf(setting);
-  const changed = draft !== draftOf(setting) && draft !== null;
-  const save = (): void => {
-    let value: unknown;
-    try {
-      value = valueOf(setting, draft);
-    } catch {
-      setBad(true);
-      return;
-    }
-    void run(async () => {
-      await api.save(setting.key, value);
-      await saved();
-    }, t('settings.saved'));
-  };
-  const reset = (): void => {
-    void run(async () => {
-      await api.reset(setting.key);
-      await saved();
-    }, t('settings.reset.done'));
-  };
+  const byLine = controlOf(setting) === 'lines';
   return (
-    <section className={styles.setting} aria-label={label}>
+    <section className={styles.setting} aria-label={name}>
       {failure === undefined ? null : <Refusal error={failure} />}
       <Form layout="vertical" component="div">
         <Form.Item
-          label={label}
+          label={name}
           htmlFor={id}
-          extra={
-            <>
-              {help === '' ? null : <span className={styles.help}>{help}</span>}
-              {control === 'lines' ? <span className={styles.help}>{t('settings.onePerLine')}</span> : null}
-              <Typography.Text type="secondary" className={styles.key}>
-                {setting.key}
-              </Typography.Text>
-            </>
-          }
+          {...(help === '' && !byLine
+            ? {}
+            : {
+                extra: (
+                  <>
+                    {help === '' ? null : <span className={styles.help}>{help}</span>}
+                    {byLine ? <span className={styles.help}>{t('settings.onePerLine')}</span> : null}
+                  </>
+                ),
+              })}
           {...(bad ? { validateStatus: 'error' as const, help: t('settings.badJson') } : {})}
         >
-          <SettingControl
-            id={id}
-            setting={setting}
-            draft={draft}
-            disabled={!manages}
-            onChange={(next) => {
-              setBad(false);
-              clear();
-              setDraft(next);
-            }}
-          />
+          <SettingControl id={id} setting={setting} draft={props.draft} disabled={!manages} onChange={props.onChange} />
         </Form.Item>
       </Form>
       <Flex gap="small" wrap align="center">
-        <Tag>{t(setting.scope === 'tenant' ? 'settings.scope.tenant' : 'settings.scope.global')}</Tag>
-        <Tag>{t(setting.hasValue ? 'settings.changed' : 'settings.default')}</Tag>
-        {manages ? (
+        <Typography.Text type="secondary">
+          {t(setting.scope === 'tenant' ? 'settings.scope.tenant' : 'settings.scope.global')}
+        </Typography.Text>
+        {setting.hasValue ? (
           <>
-            <Button
-              type="primary"
-              size="small"
-              loading={busy}
-              disabled={!changed}
-              aria-label={t('settings.save.named', { name: label })}
-              onClick={save}
-            >
-              {t('settings.save')}
-            </Button>
-            {setting.hasValue ? (
-              <Popconfirm title={t('settings.reset.ask')} onConfirm={reset}>
-                <Button size="small" aria-label={t('settings.reset.named', { name: label })}>
-                  {t('settings.reset')}
-                </Button>
-              </Popconfirm>
+            <StatusBadge tone="info">{t('settings.changed')}</StatusBadge>
+            {manages ? (
+              <Button size="small" aria-label={t('settings.reset.named', { name })} onClick={() => props.onReset(name)}>
+                {t('settings.reset')}
+              </Button>
             ) : null}
           </>
         ) : null}

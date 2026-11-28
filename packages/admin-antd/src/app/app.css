@@ -1204,7 +1204,8 @@ input.bk-code-input {
   border-radius: 12px;
 }
 
-.bk-area h2 {
+.bk-area h2,
+.bk-area h3 {
   margin: 0 0 8px;
   font-size: 15px;
   font-weight: 600;
@@ -1228,6 +1229,29 @@ input.bk-code-input {
   flex-basis: 100%;
   color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-background));
   font-size: 12px;
+}
+
+/* Facts of a record that are read and not changed: a name over each. */
+.bk-facts {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.bk-facts dt {
+  color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-background));
+  font-size: 12px;
+}
+
+.bk-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The title of a part of a page that has no form around it, at the size of the titles of the sections. */
+.ant-typography.bk-section-heading {
+  margin-bottom: 12px;
+  font-size: 16px;
 }
 
 .bk-drawer-heading {

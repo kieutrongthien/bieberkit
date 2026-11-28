@@ -38,6 +38,20 @@
 }
 
 .module legend {
+  width: auto;
+  margin-bottom: 4px;
   padding: 0 4px;
+  border: 0;
+  font-size: inherit;
   font-weight: 600;
+}
+
+.search {
+  max-width: 320px;
+}
+
+.count {
+  margin-inline-start: 8px;
+  color: var(--bk-color-text-secondary);
+  font-weight: 400;
 }

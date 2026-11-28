@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/settings/src/admin/pages/Settings.tsx
- * @description The settings at `/settings`: a tab for each group of declared settings, export, and import (UI-29, UI-35 slot 2).
+ * @description The settings of the application: every group on one page, saved together, with export and import (UI-29, UI-40).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,14 +22,28 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Refusal, useAction, useAdminNavigate, useAdminSearch, useCan, useText } from '@bieberkit/admin-antd';
+import {
+  EmptyState,
+  FormSection,
+  PageHeader,
+  Refusal,
+  SaveBar,
+  Technical,
+  useAction,
+  useAdminSearch,
+  useCan,
+  useConfirm,
+  useLanguage,
+  useText,
+} from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Empty, Skeleton, Tabs } from 'antd';
-import { useState } from 'react';
+import { Alert, Button, Skeleton } from 'antd';
+import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { ImportSettings } from '../components/ImportSettings.tsx';
 import { SettingRow } from '../components/SettingRow.tsx';
-import { groupsOf } from '../lib/settings.ts';
+import { draftOf, groupsOf, pendingOf, textOf } from '../lib/settings.ts';
+import type { Draft, Setting } from '../lib/settings.ts';
 import { useSettingsApi } from '../lib/useSettings.ts';
 
 function download(name: string, content: unknown): void {
@@ -41,62 +55,166 @@ function download(name: string, content: unknown): void {
   URL.revokeObjectURL(url);
 }
 
+const without = <V,>(map: ReadonlyMap<string, V>, key: string): ReadonlyMap<string, V> =>
+  new Map([...map].filter(([other]) => other !== key));
+
 export default function Settings(): JSX.Element {
   const t = useText();
+  const { locale } = useLanguage();
   const api = useSettingsApi();
-  const navigate = useAdminNavigate();
   const manages = useCan('settings.manage');
+  const confirm = useConfirm();
   const { tab } = useAdminSearch();
   const [importing, setImporting] = useState(false);
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(new Map());
+  const [refused, setRefused] = useState<ReadonlyMap<string, unknown>>(new Map());
+  const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set());
+  const [saving, setSaving] = useState(false);
   const { run, busy, failure } = useAction();
   const settings = useQuery({ queryKey: ['settings', 'declared'], queryFn: () => api.list() });
+  const ready = settings.data !== undefined;
+  // A link to a group, such as `?tab=security`, brings it into view.
+  useEffect(() => {
+    if (ready && tab !== undefined) document.querySelector(`[data-group="${CSS.escape(tab)}"]`)?.scrollIntoView();
+  }, [ready, tab]);
   const refresh = async (): Promise<void> => {
     await settings.refetch();
   };
-  if (settings.isPending) return <Skeleton active />;
-  if (settings.isError) return <Refusal error={settings.error} title={t('settings.loadError')} />;
-  const groups = groupsOf(settings.data);
+  const header = (
+    <PageHeader
+      title={t('settings.nav')}
+      description={t('settings.description')}
+      actions={
+        <>
+          <Button
+            loading={busy}
+            onClick={() => void run(async () => download('settings.json', await api.exportStored()))}
+          >
+            {t('settings.export')}
+          </Button>
+          {manages ? <Button onClick={() => setImporting(true)}>{t('settings.import')}</Button> : null}
+        </>
+      }
+    />
+  );
+  if (settings.isPending)
+    return (
+      <>
+        {header}
+        <Skeleton active paragraph={{ rows: 8 }} />
+      </>
+    );
+  if (settings.isError)
+    return (
+      <>
+        {header}
+        <Refusal error={settings.error} title={t('settings.loadError')} />
+        <Button onClick={() => void refresh()}>{t('settings.retry')}</Button>
+      </>
+    );
+  const all = settings.data;
+  const pending = pendingOf(all, drafts);
   const nameOf = (group: string): string => {
     const key = `settings.group.${group}`;
     const found = t(key);
     return found === key ? group : found;
   };
+  const helpOf = (group: string): string | undefined => {
+    const key = `settings.group.${group}.help`;
+    const found = t(key);
+    return found === key ? undefined : found;
+  };
+  const edit = (key: string, draft: Draft): void => {
+    setDrafts((held) => new Map(held).set(key, draft));
+    setRefused((held) => without(held, key));
+    setUnreadable((held) => new Set([...held].filter((other) => other !== key)));
+  };
+  const discard = (): void => {
+    setDrafts(new Map());
+    setRefused(new Map());
+    setUnreadable(new Set());
+  };
+  // One call for each setting: one that is refused keeps its reason and what was typed, and the others are saved.
+  const save = async (): Promise<void> => {
+    setSaving(true);
+    const failed = new Map<string, unknown>();
+    const saved: string[] = [];
+    for (const { key, value } of pending.changes) {
+      try {
+        await api.save(key, value);
+        saved.push(key);
+      } catch (error) {
+        failed.set(key, error);
+      }
+    }
+    await refresh();
+    setDrafts((held) => new Map([...held].filter(([key]) => !saved.includes(key))));
+    setRefused(failed);
+    setUnreadable(new Set(pending.bad));
+    setSaving(false);
+    if (failed.size === 0 && pending.bad.length === 0) await run(async () => undefined, t('settings.saved'));
+  };
+  const reset = async (setting: Setting, name: string): Promise<void> => {
+    const asked = { title: t('settings.reset.ask', { name }), text: t('settings.reset.text') };
+    if (!(await confirm({ ...asked, confirm: t('settings.reset') }))) return;
+    const done = await run(async () => {
+      await api.reset(setting.key);
+      await refresh();
+    }, t('settings.reset.done'));
+    if (done) setDrafts((held) => without(held, setting.key));
+  };
+  const groups = groupsOf(all);
   return (
     <>
-      <div className="bk-page-actions">
-        <Button
-          loading={busy}
-          onClick={() => void run(async () => download('settings.json', await api.exportStored()))}
-        >
-          {t('settings.export')}
-        </Button>
-        {manages ? <Button onClick={() => setImporting(true)}>{t('settings.import')}</Button> : null}
-      </div>
+      {header}
       {failure === undefined ? null : <Refusal error={failure} />}
-      {groups.length === 0 ? (
-        <Empty description={t('settings.none')} />
-      ) : (
-        <Tabs
-          type="card"
-          className="bk-tabs bk-tabs-wrap"
-          destroyOnHidden
-          activeKey={groups.some(([group]) => group === tab) ? String(tab) : (groups[0]?.[0] ?? '')}
-          onChange={(next) => navigate('/settings', { search: { tab: next }, replace: true })}
-          items={groups.map(([group, list]) => ({
-            key: group,
-            label: nameOf(group),
-            children: list.map((setting) => (
-              <SettingRow
-                key={`${setting.key}:${JSON.stringify(setting.value)}:${String(setting.hasValue)}`}
-                setting={setting}
-                manages={manages}
-                saved={refresh}
-              />
-            )),
-          }))}
-        />
+      {refused.size === 0 ? null : (
+        <Alert type="error" showIcon title={t('settings.notSaved', { count: refused.size })} />
       )}
-      {importing ? <ImportSettings onClose={() => setImporting(false)} applied={refresh} /> : null}
+      {groups.length === 0 ? <EmptyState title={t('settings.none')} /> : null}
+      {groups.map(([group, list]) => {
+        const help = helpOf(group);
+        return (
+          <FormSection key={group} title={nameOf(group)} {...(help === undefined ? {} : { description: help })}>
+            <div data-group={group}>
+              {list.map((setting) => (
+                <SettingRow
+                  key={setting.key}
+                  setting={setting}
+                  draft={drafts.get(setting.key) ?? draftOf(setting)}
+                  manages={manages}
+                  bad={unreadable.has(setting.key)}
+                  failure={refused.get(setting.key)}
+                  onChange={(draft) => edit(setting.key, draft)}
+                  onReset={(name) => void reset(setting, name)}
+                />
+              ))}
+              <Technical
+                items={list.map((setting) => ({
+                  label: textOf(setting.label, locale, setting.key),
+                  value: setting.key,
+                }))}
+              />
+            </div>
+          </FormSection>
+        );
+      })}
+      <SaveBar
+        dirty={pending.changes.length > 0 || pending.bad.length > 0}
+        busy={saving}
+        onSave={() => void save()}
+        onDiscard={discard}
+      />
+      {importing ? (
+        <ImportSettings
+          settings={all}
+          onClose={() => setImporting(false)}
+          applied={async () => {
+            await refresh();
+            discard();
+          }}
+        />
+      ) : null}
     </>
   );
 }

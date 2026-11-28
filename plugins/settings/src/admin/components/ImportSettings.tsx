@@ -22,27 +22,36 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DataList, Refusal, useAction, useText } from '@bieberkit/admin-antd';
+import { DataList, FileDrop, Refusal, useAction, useLanguage, useText } from '@bieberkit/admin-antd';
 import { Alert, Button, Modal } from 'antd';
 import { useState } from 'react';
-import type { ChangeEvent, JSX } from 'react';
-import { toImport } from '../lib/settings.ts';
-import type { ImportEntry, ImportLine } from '../lib/settings.ts';
+import type { JSX } from 'react';
+import { textOf, toImport } from '../lib/settings.ts';
+import type { ImportEntry, ImportLine, Setting } from '../lib/settings.ts';
 import { useSettingsApi } from '../lib/useSettings.ts';
 
 export function ImportSettings(props: {
+  /** The settings of the application, which name the ones of the file. */
+  readonly settings: readonly Setting[];
   readonly onClose: () => void;
   readonly applied: () => Promise<void>;
 }): JSX.Element {
   const t = useText();
+  const { locale } = useLanguage();
+  // A setting that this application does not declare has no name, so its key stands for it.
+  const nameOf = (key: string): string => {
+    const known = props.settings.find((setting) => setting.key === key);
+    return known === undefined ? key : textOf(known.label, locale, key);
+  };
   const api = useSettingsApi();
   const { run, busy, failure, clear } = useAction();
   const [entries, setEntries] = useState<readonly ImportEntry[]>([]);
   const [report, setReport] = useState<readonly ImportLine[] | undefined>();
   const [unreadable, setUnreadable] = useState(false);
-  const choose = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const file = event.target.files?.[0];
+  const [chosen, setChosen] = useState<string>();
+  const choose = async (file: File | undefined): Promise<void> => {
     setReport(undefined);
+    setChosen(file?.name);
     clear();
     if (file === undefined) return;
     const found = toImport(await file.text());
@@ -63,12 +72,13 @@ export function ImportSettings(props: {
     <Modal open width={640} title={t('settings.import.title')} footer={null} onCancel={props.onClose}>
       {failure === undefined ? null : <Refusal error={failure} />}
       <p>{t('settings.import.help')}</p>
-      <p>
-        <label>
-          {`${t('settings.import.file')} `}
-          <input type="file" accept="application/json,.json" onChange={(event) => void choose(event)} />
-        </label>
-      </p>
+      <FileDrop
+        label={t('settings.import.drop')}
+        choose={t('settings.import.choose')}
+        accept="application/json,.json"
+        {...(chosen === undefined ? {} : { hint: chosen })}
+        onFiles={(files) => void choose(files[0])}
+      />
       {unreadable ? <Alert type="error" showIcon title={t('settings.import.unreadable')} /> : null}
       {report === undefined ? null : (
         <>
@@ -79,7 +89,7 @@ export function ImportSettings(props: {
             rowKey={(line) => line.key}
             empty={t('settings.import.nothing')}
             columns={[
-              { key: 'key', title: t('settings.import.setting'), render: (line) => line.key },
+              { key: 'key', title: t('settings.import.setting'), render: (line) => nameOf(line.key) },
               {
                 key: 'result',
                 title: t('settings.import.change'),

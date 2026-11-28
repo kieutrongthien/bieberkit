@@ -80,6 +80,12 @@ async function checkScreen(page: Page, name: string): Promise<void> {
 
 const menu = (page: Page) => page.getByRole('navigation', { name: 'Main menu' });
 
+/** UI-39: no code is the text of a screen. What is in a closed "Technical details" or in a tooltip is not read here. */
+async function expectNoCodes(page: Page, codes: readonly string[]): Promise<void> {
+  const shown = await page.getByRole('main').innerText();
+  expect(codes.filter((code) => shown.includes(code))).toEqual([]);
+}
+
 /** Chooses an option of an Ant Design select, which lists them at the end of the document. */
 async function pick(page: Page, label: string, option: string, type = false): Promise<void> {
   const box = page.getByRole('combobox', { name: label });
@@ -435,29 +441,38 @@ test.describe('UI-28 the roles screens', () => {
     await page.goto('/admin/');
     await menu(page).getByRole('menuitem', { name: 'Roles' }).click();
     await expect(page).toHaveURL(/\/admin\/roles$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'admin', exact: true })).toBeVisible();
+    await expectNoCodes(page, ['users.read', 'roles.manage']);
     await checkScreen(page, 'roles-list');
 
     await page.getByRole('button', { name: 'Add a role' }).click();
     const drawer = page.getByRole('dialog');
     await drawer.getByLabel('Role name').fill(name);
-    await drawer.getByRole('checkbox', { name: 'users.read', exact: true }).check();
+    // A permission is found by its name.
+    await drawer.getByRole('searchbox', { name: 'Search permissions' }).fill('view people');
+    await drawer.getByRole('checkbox', { name: 'View people', exact: true }).check();
     await checkScreen(page, 'roles-new');
     await drawer.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page).toHaveURL(/\/admin\/roles\?role=/);
 
-    await page.getByRole('checkbox', { name: 'roles.read', exact: true }).check();
-    await page.getByRole('button', { name: 'Save' }).click();
+    // There is nothing to save until something is changed.
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'View roles', exact: true }).check();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole('checkbox', { name: 'roles.read', exact: true })).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'users.read', exact: true })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'View roles', exact: true })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'View people', exact: true })).toBeChecked();
+    await expectNoCodes(page, ['users.read', 'roles.read']);
     await checkScreen(page, 'roles-role');
 
     await page.getByRole('button', { name: 'Duplicate' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Duplicate' }).click();
-    await expect(page.getByRole('heading', { level: 2, name: `${name} copy` })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: `${name} copy` })).toBeVisible();
   });
 
   test('UI-28 ROL-04 ROL-05 the role is given and taken, and deleting it asks who takes its members', async () => {
@@ -490,49 +505,68 @@ test.describe('UI-28 the roles screens', () => {
     await expect(page.getByRole('link', { name: `${name} copy` })).toBeVisible();
   });
 
-  test('UI-28 ROL-06 a built-in role says so, and only its rule of the second factor can be changed', async () => {
+  test('UI-28 ROL-06 a built-in role reads as text, and only its rule of the second factor can be changed', async () => {
     const page = admin;
     await page.goto('/admin/roles');
     await page.getByRole('link', { name: 'admin', exact: true }).click();
     await expect(page.getByText('A built-in role.', { exact: false })).toBeVisible();
-    await expect(page.getByLabel('Role name')).toBeDisabled();
-    await expect(page.getByRole('checkbox', { name: 'users.read', exact: true })).toBeDisabled();
+    await expect(page.getByRole('textbox', { name: 'Role name' })).toHaveCount(0);
+    await expect(page.getByRole('checkbox', { name: 'View people', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('listitem').filter({ hasText: /^View people$/ })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Its members must use a second factor' })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+    await expectNoCodes(page, ['users.read', 'users.manage']);
+    await checkScreen(page, 'roles-built-in');
   });
 });
 
 const siteName = (page: Page) => page.getByRole('textbox', { name: 'Site name' });
 
+/** Takes a stored value away, which the screen asks about first. */
+async function resetSiteName(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Reset Site name' }).click();
+  await page.getByRole('dialog', { name: 'Reset Site name?' }).getByRole('button', { name: 'Reset' }).click();
+  await expect(siteName(page)).toHaveValue('BieberKit');
+}
+
 test.describe('UI-29 the settings screen', () => {
-  test('UI-29 SET-03 a setting of a group is saved, kept, and reset to the default', async () => {
+  test('UI-29 SET-03 the changes of the page are saved together, kept, and reset to the default', async () => {
     const page = admin;
     await page.goto('/admin/');
     await menu(page).getByRole('menuitem', { name: 'Settings' }).click();
     await expect(page).toHaveURL(/\/admin\/settings$/);
     await expect(siteName(page)).toHaveValue('BieberKit');
-    await checkScreen(page, 'settings-general');
+    await expect(page.getByRole('heading', { level: 2, name: 'Security' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Reset Site name' })).toHaveCount(0);
+    await expectNoCodes(page, ['settings.site.name', 'settings.site.locale']);
+    await checkScreen(page, 'settings');
     await siteName(page).fill('Screens site');
-    await page.getByRole('button', { name: 'Save Site name' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await page.reload();
     await expect(siteName(page)).toHaveValue('Screens site');
-    await page.getByRole('button', { name: 'Reset Site name' }).click();
-    await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
-    await expect(siteName(page)).toHaveValue('BieberKit');
+    await resetSiteName(page);
   });
 
-  test('UI-29 POL-05 a value that would lock the person out is refused with its reason', async () => {
+  test('UI-29 POL-05 a value that would lock the person out is refused with its reason, and the others are saved', async () => {
     const page = admin;
-    await page.goto('/admin/settings');
-    await page.getByRole('tab', { name: 'Security' }).click();
-    await expect(page).toHaveURL(/tab=security/);
+    await page.goto('/admin/settings?tab=security');
     const networks = page.getByRole('textbox', { name: 'Allowed networks for restricted roles' });
     await expect(page.getByRole('spinbutton', { name: 'Idle timeout (minutes)' })).toBeVisible();
-    await checkScreen(page, 'settings-security');
+    await siteName(page).fill('Saved beside a refusal');
     await networks.fill('203.0.113.0/24');
-    await page.getByRole('button', { name: 'Save Allowed networks for restricted roles' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'lock you out' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'was not saved' })).toHaveCount(0);
+    await expect(page.getByRole('alert').filter({ hasText: '1 settings were not saved' })).toBeVisible();
+    // What was refused stays as it was typed, and the other change is stored.
+    await expect(networks).toHaveValue('203.0.113.0/24');
+    await checkScreen(page, 'settings-refused');
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(networks).toHaveValue('');
+    await expect(siteName(page)).toHaveValue('Saved beside a refusal');
+    await resetSiteName(page);
   });
 
   test('UI-29 OPS-03 the settings are exported, and a file is shown before it is imported', async () => {
@@ -542,23 +576,21 @@ test.describe('UI-29 the settings screen', () => {
     await page.getByRole('button', { name: 'Export' }).click();
     expect((await saved).suggestedFilename()).toBe('settings.json');
     await page.getByRole('button', { name: 'Import' }).click();
-    await page.getByLabel('File').setInputFiles({
+    await page.getByLabel('Choose a file').setInputFiles({
       name: 'settings.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify({ settings: [{ key: 'settings.site.name', value: 'Imported site' }] })),
     });
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('cell', { name: 'added' })).toBeVisible();
+    // The review names the setting, not its key.
+    await expect(dialog.getByRole('cell', { name: 'Site name' })).toBeVisible();
     await checkScreen(page, 'settings-import');
     await dialog.getByRole('button', { name: 'Apply' }).click();
     await expect(siteName(page)).toHaveValue('Imported site');
-    await page.getByRole('button', { name: 'Reset Site name' }).click();
-    await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
-    await expect(siteName(page)).toHaveValue('BieberKit');
+    await resetSiteName(page);
   });
 });
-
-const bell = (page: Page) => page.getByRole('button', { name: /^Inbox, / });
 
 test.describe('UI-30 the notification screens', () => {
   const title = `Screens message ${randomUUID().slice(0, 8)}`;

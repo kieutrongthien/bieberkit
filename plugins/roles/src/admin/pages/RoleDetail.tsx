@@ -24,17 +24,22 @@
 
 import {
   AdminLink,
+  PageHeader,
   Refusal,
+  StatusBadge,
+  Technical,
   useAction,
   useAdminNavigate,
   useAdminSearch,
   useCan,
+  useCodeLabel,
   useText,
 } from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Flex, Form, Input, Modal, Result, Select, Skeleton, Tabs, Typography } from 'antd';
+import { Button, Form, Input, Modal, Result, Select, Skeleton, Tabs, Typography } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
+import { RoleFacts } from '../components/RoleFacts.tsx';
 import { RoleForm } from '../components/RoleForm.tsx';
 import { changesOf } from '../lib/roles.ts';
 import type { Role } from '../lib/roles.ts';
@@ -84,6 +89,7 @@ function Remove(props: { readonly role: Role; readonly onClose: () => void }): J
 
 export function RoleDetail(props: { readonly id: string }): JSX.Element {
   const t = useText();
+  const label = useCodeLabel();
   const api = useRolesApi();
   const navigate = useAdminNavigate();
   const manages = useCan('roles.manage');
@@ -111,17 +117,27 @@ export function RoleDetail(props: { readonly id: string }): JSX.Element {
       key: 'permissions',
       label: t('roles.tab.permissions'),
       children: (
-        <RoleForm
-          key={found.permissions.join()}
-          role={found}
-          readOnly={!manages}
-          done={t('roles.saved')}
-          save={t('roles.save')}
-          submit={async (input) => {
-            await api.change(found.id, changesOf(found, input));
-            await role.refetch();
-          }}
-        />
+        <>
+          {manages ? (
+            <RoleForm
+              key={JSON.stringify(found)}
+              role={found}
+              done={t('roles.saved')}
+              submit={async (input) => {
+                await api.change(found.id, changesOf(found, input));
+                await role.refetch();
+              }}
+            />
+          ) : (
+            <RoleFacts role={found} />
+          )}
+          <Technical
+            items={[
+              { label: t('roles.id'), value: found.id },
+              ...found.permissions.map((name) => ({ label: label('permission', name), value: name })),
+            ]}
+          />
+        </>
       ),
     },
     {
@@ -140,23 +156,26 @@ export function RoleDetail(props: { readonly id: string }): JSX.Element {
       navigate('/roles', { search: { role: made } });
     }
   };
+  const actions = (
+    <>
+      <Button onClick={() => setDialog('copy')}>{t('roles.duplicate')}</Button>
+      {found.system ? null : (
+        <Button danger onClick={() => setDialog('delete')}>
+          {t('roles.delete')}
+        </Button>
+      )}
+    </>
+  );
   return (
     <>
-      {back}
-      <Typography.Title level={2} style={{ margin: '8px 0' }}>
-        {found.name}
-      </Typography.Title>
-      {found.system ? <Alert type="info" showIcon title={t('roles.systemNote')} style={{ marginBottom: 16 }} /> : null}
-      {manages ? (
-        <Flex gap="small" wrap style={{ marginBottom: 16 }}>
-          <Button onClick={() => setDialog('copy')}>{t('roles.duplicate')}</Button>
-          {found.system ? null : (
-            <Button danger onClick={() => setDialog('delete')}>
-              {t('roles.delete')}
-            </Button>
-          )}
-        </Flex>
-      ) : null}
+      <PageHeader
+        title={found.name}
+        back={{ to: '/roles', label: t('roles.back') }}
+        {...(found.system
+          ? { badge: <StatusBadge tone="neutral">{t('roles.system')}</StatusBadge>, description: t('roles.systemNote') }
+          : {})}
+        {...(manages ? { actions } : {})}
+      />
       <Tabs
         type="card"
         className="bk-tabs bk-tabs-wrap"

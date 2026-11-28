@@ -23,6 +23,6 @@
  */
 
 declare module '*.module.css' {
-  const classes: Readonly<Record<'modules' | 'module', string>>;
+  const classes: Readonly<Record<'modules' | 'module' | 'search' | 'count', string>>;
   export default classes;
 }

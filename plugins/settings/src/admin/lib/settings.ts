@@ -134,6 +134,31 @@ export function valueOf(setting: Setting, draft: Draft): unknown {
   return draft;
 }
 
+export interface Pending {
+  readonly changes: readonly { readonly key: string; readonly value: unknown }[];
+  /** The keys whose text is not the JSON that is wanted. */
+  readonly bad: readonly string[];
+}
+
+/**
+ * What one save of the page sends: each draft that differs from what is stored, in the order of the settings. A secret that was
+ * not typed and a number that was emptied are no change.
+ */
+export function pendingOf(settings: readonly Setting[], drafts: ReadonlyMap<string, Draft>): Pending {
+  const changes: { key: string; value: unknown }[] = [];
+  const bad: string[] = [];
+  for (const setting of settings) {
+    const draft = drafts.get(setting.key);
+    if (draft === undefined || draft === null || draft === draftOf(setting)) continue;
+    try {
+      changes.push({ key: setting.key, value: valueOf(setting, draft) });
+    } catch {
+      bad.push(setting.key);
+    }
+  }
+  return { changes, bad };
+}
+
 /** The entries of a file: an export, or a list of entries. Anything else gives none. */
 export function toImport(content: string): readonly ImportEntry[] | undefined {
   let body: unknown;
