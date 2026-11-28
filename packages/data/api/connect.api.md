@@ -77,6 +77,8 @@ interface SystemScopeEntry {
 interface AuditSink {
   record(entry: SystemScopeEntry): void | Promise<void>;
 }
+declare const DEFAULT_TENANT: string;
+declare function setDefaultTenant(tenantId: string | undefined): () => void;
 declare function currentTenantId(): string | undefined;
 declare function runAsTenant<T>(tenantId: string, fn: () => T): T;
 interface DatabaseEnv {
@@ -116,5 +118,5 @@ declare function runInTransaction<T>(db: Database, fn: (em: EntityManager) => Pr
 type CommitHook = () => Promise<void> | void;
 declare function afterCommit(callback: CommitHook): void;
 declare function runInUnitOfWork<T>(db: Database, fn: (em: EntityManager) => Promise<T>): Promise<T>;
-export { upStatementsOfMigration as A, findStepRisks as C, DestructiveFinding as D, validateSteps as E, dataError as M, DestructiveKind as O, compareVersions as S, stepName as T, EncryptionKeys as _, ResolvedConnection as a, StepKind as b, currentEntityManager as c, runInUnitOfWork as d, AuditSink as f, ReferenceVisibility as g, runAsTenant as h, Orm as i, DataError as j, detectDestructive as k, resolveConnection as l, currentTenantId as m, DatabaseEnv as n, afterCommit as o, SystemScopeEntry as p, DatabaseOptions as r, createDatabase as s, Database as t, runInTransaction as u, PluginMigrationStep as v, orderSteps as w, StepRisk as x, StepDatabase as y };
+export { DestructiveKind as A, StepRisk as C, stepName as D, orderSteps as E, upStatementsOfMigration as M, DataError as N, validateSteps as O, dataError as P, StepKind as S, findStepRisks as T, setDefaultTenant as _, ResolvedConnection as a, PluginMigrationStep as b, currentEntityManager as c, runInUnitOfWork as d, AuditSink as f, runAsTenant as g, currentTenantId as h, Orm as i, detectDestructive as j, DestructiveFinding as k, resolveConnection as l, SystemScopeEntry as m, DatabaseEnv as n, afterCommit as o, DEFAULT_TENANT as p, DatabaseOptions as r, createDatabase as s, Database as t, runInTransaction as u, ReferenceVisibility as v, compareVersions as w, StepDatabase as x, EncryptionKeys as y };
 ```

@@ -16,4 +16,3 @@ The screens of the base plugins (UI-27 to UI-32): each plugin ships its own, thr
 - `roles`, `settings` and `notifications` gain the export `./admin`, with React, Ant Design and the admin packages as optional peers.
 - `media` has one new route, `GET /api/v1/media/limits` (`media.upload`), and `MediaService` has `limits()`.
 - Fixed: the file and image fields called `/api/v1/media` instead of `/api/v1/media/media`, so an upload from the admin was always `404`.
-- Not fixed: in a project with `tenancy.mode: 'single'` the media routes still answer `DATA_TENANT_REQUIRED`.

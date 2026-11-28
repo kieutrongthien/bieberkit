@@ -500,7 +500,7 @@ export default defineConfig({
 - **CFG-08** The config file never holds secrets or environment-specific values. Those come only from environment variables.
 - **CFG-09** The config is validated by a schema at build and at boot, with the same error format as env validation.
 - **CFG-10** Project modules are discovered by convention from `apps/server/src/modules/*/module.ts`. Plugins are listed explicitly, because their order and options matter.
-- **CFG-11** `tenancy.mode` is `single` (no `tenant_id` columns) or `shared-schema` (section 9.4). The `saas` template starts in `shared-schema`, the others in `single`. Switching later needs a generated migration.
+- **CFG-11** `tenancy.mode` is `single` or `shared-schema` (section 9.4). Both have the `tenant_id` columns. A `single` project has one default tenant (`DEFAULT_TENANT`), which the data layer, `storage.tenant` and `cache.tenant` use where none is set; it is not the tenant of the request, so roles and settings are unchanged (ADR 0041). The `saas` template starts in `shared-schema`, the others in `single`. Switching to `shared-schema` changes no schema: the default tenant is the first tenant.
 
 ## 9. Data layer
 
@@ -1748,6 +1748,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.44 | 2026-11-28 | CFG-11 and ADR 0041 (Proposed): a `single` project keeps the tenant columns and has one default tenant |
 | 0.8.43 | 2026-11-28 | MED-07: `GET /api/v1/media/limits` for the media screen (UI-31) |
 | 0.8.42 | 2026-11-28 | MOD-19 and 7.4: where each file of a module, a plugin and an admin part goes, with `bieberkit check layout`; `settings/` added, `i18n/` and `tests/` left out, for the texts are in `admin/messages/` and a test lies next to what it tests |
 | 0.8.41 | 2026-11-28 | `schemaVersion` 2 of `_meta`: the pages, widgets, screens and menu entries of plugins left it (UI-02, META-02), and the loader of ADR 0037 is gone; admin-core still reads version 1. The code follows ADR 0040 from here |

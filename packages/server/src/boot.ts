@@ -36,7 +36,7 @@ import {
 import type { ScopedPermission } from '@bieberkit/auth';
 import { createContainer, createLifecycle, exitCode, loadEnv, parseRole, registerModule } from '@bieberkit/core';
 import type { EnvSource, Role, SettingDef } from '@bieberkit/core';
-import { compileEntities, createDatabase, createOutboxDispatcher } from '@bieberkit/data/orm';
+import { compileEntities, createDatabase, createOutboxDispatcher, setDefaultTenant } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import { createHttpServer, registerEntityRoutes, registerMeta, registerOpenApi } from '@bieberkit/http';
 import type { HttpServer, RouteDef } from '@bieberkit/http';
@@ -53,6 +53,7 @@ import { runMigrations } from './migrations.ts';
 import { allModules, contributed, contributedRecord, entitiesOf } from './modules.ts';
 import { observe } from './observe.ts';
 import { envOwnersOf, loadProject } from './project.ts';
+import { defaultTenantOf } from './tenancy.ts';
 
 /** `dev` is web, worker and scheduler in one process, with the tables made first (section 5.2). */
 export type BootRole = Role | 'dev';
@@ -120,6 +121,9 @@ export async function boot(options: BootOptions): Promise<Running> {
 
   const lifecycle = createLifecycle();
   lifecycle.onShutdown('observability', () => seen.close());
+  // A project with one tenant has it everywhere that none is named: its web, worker and scheduler alike (CFG-11).
+  const restoreTenant = setDefaultTenant(defaultTenantOf(project));
+  lifecycle.onShutdown('tenancy', restoreTenant);
   try {
     const db = await createDatabase(env, {
       entities: [...schemas, ...authEntities],

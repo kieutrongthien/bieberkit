@@ -64,11 +64,9 @@ Each menu entry and page needs the permission shown. Each action is drawn only w
 
 One addition: `GET /api/v1/media/limits` (`media.upload`) answers `maxBytes`, `allowedTypes`, `quotaBytes` and `usedBytes`, so that the screen says the limits before a file is refused. No other route, table or permission changes.
 
-## Known gap: media in a `single` project
+## Media in a `single` project
 
-CFG-11 says that `tenancy.mode: 'single'` has no `tenant_id` columns. The server compiles entities without the mode of the project (`compileEntities` is called without `tenancy` in `server/src/{boot,migrations,seed}.ts` and `cli/src/app.ts`), so an entity with `tenant: true` still wants a tenant, and a request of a `single` project has none. Among the first-party plugins this is `media`: its routes answer `DATA_TENANT_REQUIRED` in a new project, so the library and the file fields do not work there.
-
-The tests of the plugin run with a tenant and pass; the browser tests of the file field and of the library play the media API. The fix is in tenant isolation and changes the schema of existing projects, so it is the maintainer's to design. UI-31 stays open until then.
+The media routes need a tenant. A `single` project has one default tenant (CFG-11, ADR 0041), so they work there.
 
 ## Tests
 

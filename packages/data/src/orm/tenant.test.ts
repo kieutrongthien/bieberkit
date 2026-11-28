@@ -30,7 +30,7 @@ import { describeDialects } from '../testing/dialects.ts';
 import type { DialectContext } from '../testing/dialects.ts';
 import { runInUnitOfWork } from './connect.ts';
 import type { Database } from './connect.ts';
-import { currentTenantId, runAsTenant } from './tenant.ts';
+import { currentTenantId, DEFAULT_TENANT, requireTenant, runAsTenant, setDefaultTenant } from './tenant.ts';
 import type { SystemScopeEntry } from './tenant.ts';
 
 async function failureOf(run: () => Promise<unknown>): Promise<DataError> {
@@ -53,6 +53,41 @@ async function seeded(open: DialectContext['open'], audit?: { record(entry: Syst
   const b1 = await seedCustomer(db, schemas, TENANT_B, owner, { code: 'B1' });
   return { schemas, db, owner, a1, a2, b1 };
 }
+
+describe('CFG-11 the default tenant of a project with one tenant', () => {
+  it('CFG-11 is the tenant where none is set, and a tenant that is set wins', () => {
+    const restore = setDefaultTenant(DEFAULT_TENANT);
+    try {
+      expect(currentTenantId()).toBe(DEFAULT_TENANT);
+      expect(requireTenant()).toBe(DEFAULT_TENANT);
+      runAsTenant(TENANT_A, () => expect(currentTenantId()).toBe(TENANT_A));
+    } finally {
+      restore();
+    }
+    expect(currentTenantId()).toBeUndefined();
+  });
+
+  it('CFG-11 is not written into the request context: roles, settings and the audit log still see no tenant', () => {
+    const restore = setDefaultTenant(DEFAULT_TENANT);
+    try {
+      requestContext.run({ requestId: 'r1' }, () => {
+        expect(currentTenantId()).toBe(DEFAULT_TENANT);
+        expect(requestContext.get()?.tenantId).toBeUndefined();
+      });
+    } finally {
+      restore();
+    }
+  });
+
+  it('CFG-11 restores what was there before, and takes a UUID only', () => {
+    const restore = setDefaultTenant(TENANT_A);
+    setDefaultTenant(TENANT_B)();
+    expect(currentTenantId()).toBe(TENANT_A);
+    restore();
+    expect(() => setDefaultTenant('nobody')).toThrow(DataError);
+    expect(() => requireTenant()).toThrow(DataError);
+  });
+});
 
 describe('DATA-19 the tenant of the request', () => {
   it('runAsTenant sets the tenant for the call, restores the outer one after it, and leaves nothing behind', () => {

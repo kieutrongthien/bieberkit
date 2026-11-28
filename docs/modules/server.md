@@ -56,6 +56,10 @@ contributedRecord<T>(modules, key)                        // what each module gi
 6. **`seed`.** Boots the container over the database, runs the `seed` function of each plugin in boot order, then `apps/server/src/seed.ts` (a default export that takes the services). Each seeder must be idempotent. **`diagnose`.** The environment, the database (`select 1`), the Valkey findings of `@bieberkit/cache`, the SMTP server (`verify`) and the storage, each with an `id`, a level and a fix.
 7. **Not here.** An authenticator and the administrator seed (the base plugins of M1.8), and the schedules of modules.
 
+## Tenancy
+
+`boot` and `seed` give a `single` project its one default tenant with `setDefaultTenant` for as long as the process or the seed runs; a `shared-schema` project has none (CFG-11, ADR 0041, `src/tenancy.ts`).
+
 ## Tests
 
 `boot.test.ts` (the roles start, serve and stop; the metrics on their own port and not on the public one; the migrate role makes the tables; dev; stop frees the port; an invalid environment, no project and a taken port), `seed-doctor.test.ts` (plugin seeds in order, the seed of the project, each doctor check). The CLI tests run a project that `create` made, through `main.ts` in a real process, and stop it with SIGTERM.

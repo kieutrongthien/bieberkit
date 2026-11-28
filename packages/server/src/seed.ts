@@ -27,11 +27,12 @@ import { join } from 'node:path';
 import { createContainer, createLogger, loadEnv, registerModule } from '@bieberkit/core';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import type { EnvSource, ServiceRegistry, SettingDef } from '@bieberkit/core';
-import { createDatabase, compileEntities } from '@bieberkit/data/orm';
+import { createDatabase, compileEntities, setDefaultTenant } from '@bieberkit/data/orm';
 import { authEntities } from '@bieberkit/auth';
 import { allModules, contributed, entitiesOf } from './modules.ts';
 import { createRuntimePlatform, permissionCatalog, registerRuntimeServices } from './services.ts';
 import { envOwnersOf, importFile, loadProject } from './project.ts';
+import { defaultTenantOf } from './tenancy.ts';
 import { ServerError } from './errors.ts';
 
 export interface SeedOptions {
@@ -71,6 +72,7 @@ export async function seed(options: SeedOptions = {}): Promise<Seeded> {
   });
   let platform: Awaited<ReturnType<typeof createRuntimePlatform>> | undefined;
   let result: Seeded;
+  const restoreTenant = setDefaultTenant(defaultTenantOf(project));
   try {
     platform = await createRuntimePlatform(env, {
       jobs: contributed<JobDef>(modules, 'jobs'),
@@ -113,6 +115,8 @@ export async function seed(options: SeedOptions = {}): Promise<Seeded> {
   } catch (error) {
     await Promise.allSettled([platform?.close(), db.close()]);
     throw error;
+  } finally {
+    restoreTenant();
   }
   try {
     await platform.close();

@@ -43,13 +43,12 @@ export interface AuditSink {
 
 const system = new AsyncLocalStorage<true>();
 
-/** The tenant of the request that is running, or `undefined`. It is set by the HTTP layer once per request (DATA-19). */
-export function currentTenantId(): string | undefined {
-  return requestContext.get()?.tenantId;
-}
+/** The one tenant of a project with `tenancy.mode: 'single'` (CFG-11). It is a tenant like any other, and not the nil one. */
+export const DEFAULT_TENANT: string = '01900000-0000-7000-8000-000000000001';
 
-/** Runs `fn` as the tenant `tenantId`, keeping the rest of the request context. For jobs, scripts and tests. */
-export function runAsTenant<T>(tenantId: string, fn: () => T): T {
+let fallback: string | undefined;
+
+const uuidOf = (tenantId: string): string => {
   if (!isUuid(tenantId)) {
     throw dataError(
       'DATA_UUID_INVALID',
@@ -58,8 +57,35 @@ export function runAsTenant<T>(tenantId: string, fn: () => T): T {
       'Use the UUID of the tenant.',
     );
   }
+  return tenantId.toLowerCase();
+};
+
+/**
+ * The tenant that the data layer, the storage and the cache use where none is set, for a process of a project with one tenant
+ * (CFG-11). It is not written into the request context, so what reads the tenant of a request, such as roles and settings, still
+ * sees none. The answer puts back what was there before.
+ */
+export function setDefaultTenant(tenantId: string | undefined): () => void {
+  const previous = fallback;
+  fallback = tenantId === undefined ? undefined : uuidOf(tenantId);
+  return () => {
+    fallback = previous;
+  };
+}
+
+/**
+ * The tenant that the work which is running belongs to: that of the request, set by the HTTP layer once (DATA-19), or the default
+ * tenant of a project with one tenant. `undefined` for none.
+ */
+export function currentTenantId(): string | undefined {
+  return requestContext.get()?.tenantId ?? fallback;
+}
+
+/** Runs `fn` as the tenant `tenantId`, keeping the rest of the request context. For jobs, scripts and tests. */
+export function runAsTenant<T>(tenantId: string, fn: () => T): T {
+  const tenant = uuidOf(tenantId);
   const current = requestContext.get();
-  return requestContext.run({ ...(current ?? { requestId: uuid7() }), tenantId: tenantId.toLowerCase() }, fn);
+  return requestContext.run({ ...(current ?? { requestId: uuid7() }), tenantId: tenant }, fn);
 }
 
 /** True inside `db.asSystem`, for the async call tree of the function it was given. */

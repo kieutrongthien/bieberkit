@@ -251,7 +251,9 @@ createDatabase(env, { entities, audit?: AuditSink, references?: ReferenceVisibil
 interface Database { /* slice 1 */ asSystem<T>(reason: string, fn: () => Promise<T>): Promise<T> }
 
 runAsTenant<T>(tenantId: string, fn: () => T): T        // sets requestContext().tenantId for jobs and tests
-currentTenantId(): string | undefined
+currentTenantId(): string | undefined                     // that of the request context, else the default tenant
+DEFAULT_TENANT: string                                    // the one tenant of a `single` project (ADR 0041)
+setDefaultTenant(tenantId: string | undefined): () => void // for a process; answers a function that puts back the one before
 
 softDelete(em, row): void       restore(em, row): void       // set or clear deletedAt and deletedToken
 expectVersion(row, expected: number | string): void         // If-Match, throws DATA_VERSION_STALE
@@ -285,11 +287,11 @@ Unique constraints and indexes come from `tableConstraints(def)`, translated fro
 
 ### Tenant rules
 
-- **Filter.** Every tenant entity has the filter `tenant` and, with `softDelete`, the filter `softDelete`. The tenant filter reads `requestContext().tenantId` when the query runs. No tenant is `DATA_TENANT_REQUIRED` (400), never an unfiltered read.
+- **Filter.** Every tenant entity has the filter `tenant` and, with `softDelete`, the filter `softDelete`. The tenant filter reads `currentTenantId()` when the query runs. No tenant is `DATA_TENANT_REQUIRED` (400), never an unfiltered read.
 - **No bypass.** `BieberEntityManager` overrides `applyFilters()`. Disabling the tenant filter (`filters: { tenant: false }`, `filters: false`, a list without it) on a read, `nativeUpdate` or `nativeDelete` is `DATA_TENANT_FILTER_DISABLED`, unless the call runs inside `db.asSystem()`.
 - **`asSystem(reason, fn)`.** Switches the tenant filter off for the async call tree of `fn`. A blank reason is `DATA_SYSTEM_SCOPE_REASON`. Every use is recorded through the `AuditSink`. Until the audit table of slice 6 the default sink writes a `warn` log line.
 - **Tenant on write.** `tenantId` is taken from the context on create. A different value is `DATA_TENANT_MISMATCH` (403), and changing it later is `DATA_TENANT_IMMUTABLE` (403).
-- **`tenancy: 'single'`** (CFG-11) compiles tenant entities without `tenant_id`, the unique pair and the filter. A tenant entity then behaves like a global one.
+- **`tenancy: 'single'` of `compileEntities`** compiles tenant entities without `tenant_id`, the unique pair and the filter. The server does not use it: a `single` project keeps the columns and has the default tenant (CFG-11, ADR 0041).
 - **A global entity cannot reference a tenant entity**: `compileEntities` throws `DATA_ENTITY_INVALID`, since no foreign key could keep the row inside one tenant.
 - **References (DATA-20).** A flush check counts the ids of every relation set on a created or updated row under the current filter. Fewer visible ids than given is `DATA_REFERENCE_NOT_VISIBLE` (422). `ReferenceVisibility`, when given, then filters the visible ids by the CASL read rule of `@bieberkit/auth`. The composite foreign key stays as the backstop.
 
