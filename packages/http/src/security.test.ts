@@ -44,6 +44,8 @@ describe('SEC-01 security headers', () => {
       'referrer-policy': 'strict-origin-when-cross-origin',
     });
     expect(String(response.headers['permissions-policy'])).toContain('camera=()');
+    // A feature that no browser knows is a warning in the console of every page, and keeps nothing out.
+    expect(String(response.headers['permissions-policy'])).not.toContain('interest-cohort');
   });
 
   it('SEC-01 an error, a 404 and a 304 carry them too', async () => {
