@@ -45,6 +45,7 @@ export default defineConfig({
         'identity.spec.ts',
         'account.spec.ts',
         'slots.spec.ts',
+        'base-screens.spec.ts',
       ],
       use: { browserName: 'chromium' },
     },

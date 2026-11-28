@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/users/src/admin/index.ts
- * @description The admin part of the users plugin: the sign in, the pages of a forgotten and of a new password, the screen that asks for a second factor, the notice of the days of grace, and the tabs of one's own account (UI-26, UI-34).
+ * @description The admin part of the users plugin: the screens of the people, the sign in, the pages of a forgotten and of a new password, the screen that asks for a second factor, the notice of the days of grace, and the tabs of one's own account (UI-26, UI-34).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -28,6 +28,8 @@ import { enrolmentNeeded } from './lib/rules.ts';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-users',
+  menu: [{ page: '/users', group: 'people', permission: 'users.read' }],
+  pages: [{ path: '/users', title: 'users.nav', permission: 'users.read', load: () => import('./pages/Users.tsx') }],
   signIn: { load: async () => ({ default: (await import('./pages/SignIn.tsx')).SignIn }) },
   publicPages: [
     {

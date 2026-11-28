@@ -59,6 +59,10 @@ h1.bk-title.ant-typography {
   margin-bottom: 20px;
 }
 
+.bk-narrow-wide {
+  max-width: 520px;
+}
+
 .bk-page-actions {
   display: flex;
   flex-wrap: wrap;
