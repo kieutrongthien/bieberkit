@@ -303,7 +303,7 @@ describe('UI-07 the default theme meets level AA', () => {
       const colors = mode === 'dark' ? DEFAULT_THEME.dark : DEFAULT_THEME.colors;
       const token = compileAntdTheme(DEFAULT_THEME, mode).token;
       const line = mixColors(colors.border, colors.background, 0.7);
-      expect([token['colorBorderSecondary'], token['colorSplit']], mode).toEqual([line, line]);
+      expect([token['colorBorderSecondary'], token['colorSplit']], `lines in ${mode}`).toEqual([line, line]);
     }
   });
 
