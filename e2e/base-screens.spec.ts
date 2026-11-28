@@ -266,3 +266,59 @@ test.describe('UI-28 the roles screens', () => {
     await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   });
 });
+
+const siteName = (page: Page) => page.getByRole('textbox', { name: 'Site name' });
+
+test.describe('UI-29 the settings screen', () => {
+  test('UI-29 SET-03 a setting of a group is saved, kept, and reset to the default', async () => {
+    const page = admin;
+    await page.goto('/admin/');
+    await menu(page).getByRole('menuitem', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/admin\/settings$/);
+    await expect(siteName(page)).toHaveValue('BieberKit');
+    await checkScreen(page, 'settings-general');
+    await siteName(page).fill('Screens site');
+    await page.getByRole('button', { name: 'Save Site name' }).click();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await page.reload();
+    await expect(siteName(page)).toHaveValue('Screens site');
+    await page.getByRole('button', { name: 'Reset Site name' }).click();
+    await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
+    await expect(siteName(page)).toHaveValue('BieberKit');
+  });
+
+  test('UI-29 POL-05 a value that would lock the person out is refused with its reason', async () => {
+    const page = admin;
+    await page.goto('/admin/settings');
+    await page.getByRole('tab', { name: 'Security' }).click();
+    await expect(page).toHaveURL(/tab=security/);
+    const networks = page.getByRole('textbox', { name: 'Allowed networks for restricted roles' });
+    await expect(page.getByRole('spinbutton', { name: 'Idle timeout (minutes)' })).toBeVisible();
+    await checkScreen(page, 'settings-security');
+    await networks.fill('203.0.113.0/24');
+    await page.getByRole('button', { name: 'Save Allowed networks for restricted roles' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'lock you out' })).toBeVisible();
+  });
+
+  test('UI-29 OPS-03 the settings are exported, and a file is shown before it is imported', async () => {
+    const page = admin;
+    await page.goto('/admin/settings');
+    const saved = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export' }).click();
+    expect((await saved).suggestedFilename()).toBe('settings.json');
+    await page.getByRole('button', { name: 'Import' }).click();
+    await page.getByLabel('File').setInputFiles({
+      name: 'settings.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ settings: [{ key: 'settings.site.name', value: 'Imported site' }] })),
+    });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('cell', { name: 'added' })).toBeVisible();
+    await checkScreen(page, 'settings-import');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(siteName(page)).toHaveValue('Imported site');
+    await page.getByRole('button', { name: 'Reset Site name' }).click();
+    await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
+    await expect(siteName(page)).toHaveValue('BieberKit');
+  });
+});

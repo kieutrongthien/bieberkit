@@ -1,0 +1,67 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/settings/src/admin/messages/zh.ts
+ * @description The Chinese texts of the settings screen (UI-05).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import type { MessageKey } from './en.ts';
+
+export const zh: Readonly<Record<MessageKey, string>> = {
+  'settings.nav': '设置',
+  'settings.loadError': '无法加载设置',
+  'settings.none': '没有插件声明设置项。',
+  'settings.group.general': '常规',
+  'settings.group.security': '安全',
+  'settings.scope.global': '全系统',
+  'settings.scope.tenant': '按租户',
+  'settings.default': '默认值',
+  'settings.changed': '已修改',
+  'settings.save': '保存',
+  'settings.save.named': '保存 {name}',
+  'settings.saved': '已保存',
+  'settings.reset': '重置',
+  'settings.reset.named': '重置 {name}',
+  'settings.reset.ask': '恢复默认值？',
+  'settings.reset.done': '已恢复默认值',
+  'settings.secret.stored': '已保存值。输入以替换。',
+  'settings.secret.none': '尚未保存值',
+  'settings.onePerLine': '每行一项。',
+  'settings.badJson': '这不是有效的 JSON。',
+  'settings.export': '导出',
+  'settings.import': '导入',
+  'settings.import.title': '导入设置',
+  'settings.import.help': '选择导出的文件。保存前会先显示将发生的变化。',
+  'settings.import.file': '文件',
+  'settings.import.unreadable': '该文件不是设置导出文件。',
+  'settings.import.refused': '只要有无效条目，就不会导入任何内容。',
+  'settings.import.report': '将发生的变化',
+  'settings.import.nothing': '文件中没有设置项。',
+  'settings.import.setting': '设置项',
+  'settings.import.change': '结果',
+  'settings.import.why': '原因',
+  'settings.import.result.created': '新增',
+  'settings.import.result.updated': '修改',
+  'settings.import.result.unchanged': '无变化',
+  'settings.import.result.skipped': '跳过',
+  'settings.import.result.invalid': '无效',
+  'settings.import.apply': '应用',
+  'settings.import.done': '设置已导入',
+};

@@ -1,0 +1,188 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/settings/src/admin/lib/settings.test.ts
+ * @description Tests of what the settings screen decides and calls: a control for each type, drafts, groups, the file of an import (UI-29, SET-01 to SET-07, OPS-03).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { createAdminClient } from '@bieberkit/admin-core';
+import { describe, expect, it } from 'vitest';
+import { controlOf, draftOf, groupsOf, readSetting, settingsApi, textOf, toImport, valueOf } from './settings.ts';
+import type { Setting } from './settings.ts';
+
+const setting = (over: Partial<Setting> = {}): Setting => ({
+  key: 'a.b',
+  type: 'string',
+  label: { en: 'A name', vi: 'Một tên' },
+  description: {},
+  group: 'general',
+  scope: 'global',
+  secret: false,
+  values: [],
+  default: '',
+  value: '',
+  hasValue: false,
+  ...over,
+});
+
+const json = (body: unknown, status = 200): Response =>
+  new Response(status === 204 ? null : JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+
+describe('UI-29 a setting as the screen holds it', () => {
+  it('UI-29 reads what the API says, and a group of its own when none is declared', () => {
+    expect(readSetting({ key: 'a.b', type: 'boolean', value: true, default: false, hasValue: true })).toMatchObject({
+      key: 'a.b',
+      group: 'general',
+      value: true,
+      hasValue: true,
+      secret: false,
+    });
+    expect(readSetting({ type: 'string' })).toBeUndefined();
+  });
+
+  it('UI-05 takes the text of the language, else English, else the key', () => {
+    expect(textOf({ en: 'A', vi: 'B' }, 'vi', 'k')).toBe('B');
+    expect(textOf({ en: 'A' }, 'zh', 'k')).toBe('A');
+    expect(textOf({}, 'zh', 'k')).toBe('k');
+  });
+
+  it('UI-29 puts the general group first', () => {
+    const security = setting({ key: 'a', group: 'security' });
+    const general = setting({ key: 'b', group: 'general' });
+    expect(groupsOf([security, general]).map(([group]) => group)).toEqual(['general', 'security']);
+  });
+
+  it('UI-29 keeps the other groups and their settings in the order of the API', () => {
+    const a = setting({ key: 'a', group: 'x' });
+    const b = setting({ key: 'b', group: 'y' });
+    const c = setting({ key: 'c', group: 'x' });
+    expect(groupsOf([a, b, c])).toEqual([
+      ['x', [a, c]],
+      ['y', [b]],
+    ]);
+  });
+});
+
+describe('UI-29 a control for each type', () => {
+  it('SET-02 follows the declared type, and for json what its value is', () => {
+    expect(controlOf(setting())).toBe('string');
+    expect(controlOf(setting({ type: 'boolean' }))).toBe('boolean');
+    expect(controlOf(setting({ type: 'number' }))).toBe('number');
+    expect(controlOf(setting({ type: 'enum', values: ['a'] }))).toBe('enum');
+    expect(controlOf(setting({ type: 'json', default: 30, value: 30 }))).toBe('number');
+    expect(controlOf(setting({ type: 'json', default: [], value: ['10.0.0.0/8'] }))).toBe('lines');
+    expect(controlOf(setting({ type: 'json', default: { a: 1 }, value: { a: 1 } }))).toBe('json');
+  });
+
+  it('SET-06 a secret is written and never shown, whatever its type', () => {
+    const secret = setting({ secret: true, value: '********', hasValue: true });
+    expect(controlOf(secret)).toBe('secret');
+    expect(draftOf(secret)).toBe('');
+  });
+
+  it('UI-29 turns a value into what the control holds, and back', () => {
+    const lines = setting({ type: 'json', default: [], value: ['a', 'b'] });
+    expect(draftOf(lines)).toBe('a\nb');
+    expect(valueOf(lines, ' a \n\nc ')).toEqual(['a', 'c']);
+    const object = setting({ type: 'json', default: {}, value: { a: 1 } });
+    expect(valueOf(object, draftOf(object))).toEqual({ a: 1 });
+    expect(valueOf(setting({ type: 'number' }), 5)).toBe(5);
+    expect(valueOf(setting(), 'x')).toBe('x');
+  });
+
+  it('UI-29 says that a text that is not JSON cannot be saved', () => {
+    expect(() => valueOf(setting({ type: 'json', default: {}, value: {} }), '{')).toThrow(SyntaxError);
+  });
+});
+
+describe('UI-29 the file of an import', () => {
+  it('OPS-03 takes an export, and a list of entries', () => {
+    const entries = [
+      { key: 'a.b', value: 1 },
+      { key: 'c.d', secret: true },
+    ];
+    expect(toImport(JSON.stringify({ version: 1, scope: 'global', settings: entries }))).toEqual(entries);
+    expect(toImport(JSON.stringify(entries))).toEqual(entries);
+  });
+
+  it('OPS-03 refuses anything else', () => {
+    expect(toImport('{')).toBeUndefined();
+    expect(toImport('{"settings": 1}')).toBeUndefined();
+    expect(toImport('[{"value": 1}]')).toBeUndefined();
+  });
+});
+
+describe('UI-29 the calls of the settings screen', () => {
+  interface Call {
+    readonly method: string;
+    readonly path: string;
+    readonly body: unknown;
+  }
+
+  function api(answer: (path: string) => Response = () => json({})) {
+    const calls: Call[] = [];
+    const fetcher: typeof fetch = async (input, init) => {
+      const path = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      calls.push({
+        method: init?.method ?? 'GET',
+        path,
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      });
+      return answer(path);
+    };
+    return { settings: settingsApi(createAdminClient({ fetch: fetcher })), calls };
+  }
+
+  it('UI-29 reads every page of the declarations', async () => {
+    const { settings, calls } = api((path) =>
+      path.includes('cursor=')
+        ? json({ data: [{ key: 'b' }], meta: { nextCursor: null } })
+        : json({ data: [{ key: 'a' }], meta: { nextCursor: 'n1' } }),
+    );
+    expect((await settings.list()).map((item) => item.key)).toEqual(['a', 'b']);
+    expect(calls.map((call) => call.path)).toEqual([
+      '/api/v1/settings/settings?pageSize=100',
+      '/api/v1/settings/settings?pageSize=100&cursor=n1',
+    ]);
+  });
+
+  it('SET-03 OPS-03 saves, resets, exports and imports with a dry run first', async () => {
+    const { settings, calls } = api((path) =>
+      path.includes('/import')
+        ? json({ dryRun: true, results: [{ key: 'a.b', result: 'updated' }] })
+        : json({ version: 1, scope: 'global', settings: [] }),
+    );
+    await settings.save('a.b', 5);
+    await settings.reset('a.b');
+    expect(await settings.exportStored()).toMatchObject({ version: 1 });
+    expect(await settings.importStored([{ key: 'a.b', value: 5 }], true)).toEqual([{ key: 'a.b', result: 'updated' }]);
+    await settings.importStored([{ key: 'a.b', value: 5 }], false);
+    expect(calls.map((call) => [call.method, call.path, call.body])).toEqual([
+      ['PUT', '/api/v1/settings/settings/a.b', { value: 5 }],
+      ['DELETE', '/api/v1/settings/settings/a.b', undefined],
+      ['GET', '/api/v1/settings/export', undefined],
+      ['POST', '/api/v1/settings/import?dryRun=true', { settings: [{ key: 'a.b', value: 5 }] }],
+      ['POST', '/api/v1/settings/import', { settings: [{ key: 'a.b', value: 5 }] }],
+    ]);
+  });
+});

@@ -1,0 +1,67 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/settings/src/admin/messages/en.ts
+ * @description The English texts of the settings screen (UI-05).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+export const en = {
+  'settings.nav': 'Settings',
+  'settings.loadError': 'The settings could not be loaded',
+  'settings.none': 'No plugin declares a setting.',
+  'settings.group.general': 'General',
+  'settings.group.security': 'Security',
+  'settings.scope.global': 'Whole system',
+  'settings.scope.tenant': 'Per tenant',
+  'settings.default': 'Default value',
+  'settings.changed': 'Changed',
+  'settings.save': 'Save',
+  'settings.save.named': 'Save {name}',
+  'settings.saved': 'Saved',
+  'settings.reset': 'Reset',
+  'settings.reset.named': 'Reset {name}',
+  'settings.reset.ask': 'Go back to the default value?',
+  'settings.reset.done': 'Back to the default',
+  'settings.secret.stored': 'A value is stored. Type to replace it.',
+  'settings.secret.none': 'No value stored',
+  'settings.onePerLine': 'One entry on each line.',
+  'settings.badJson': 'This is not valid JSON.',
+  'settings.export': 'Export',
+  'settings.import': 'Import',
+  'settings.import.title': 'Import settings',
+  'settings.import.help': 'Choose a file that was exported. You see what would change before anything is saved.',
+  'settings.import.file': 'File',
+  'settings.import.unreadable': 'This file is not an export of settings.',
+  'settings.import.refused': 'Nothing is imported while an entry is invalid.',
+  'settings.import.report': 'What would change',
+  'settings.import.nothing': 'The file has no settings.',
+  'settings.import.setting': 'Setting',
+  'settings.import.change': 'Result',
+  'settings.import.why': 'Reason',
+  'settings.import.result.created': 'added',
+  'settings.import.result.updated': 'changed',
+  'settings.import.result.unchanged': 'no change',
+  'settings.import.result.skipped': 'skipped',
+  'settings.import.result.invalid': 'invalid',
+  'settings.import.apply': 'Apply',
+  'settings.import.done': 'The settings were imported',
+} as const;
+
+export type MessageKey = keyof typeof en;
