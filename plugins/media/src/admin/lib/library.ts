@@ -1,0 +1,180 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/media/src/admin/lib/library.ts
+ * @description The calls and rules of the media screen: files, folders, the limits, and what is refused before it is sent (UI-31, MED-01 to MED-07).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { listOf, queryOf } from '@bieberkit/admin-core';
+import type { AdminClient } from '@bieberkit/admin-core';
+
+const BASE = '/api/v1/media';
+export const FILES: string = `${BASE}/media`;
+export const KINDS: readonly string[] = ['image', 'video', 'audio', 'document', 'other'];
+export const STATUSES: readonly string[] = ['pending', 'ready', 'rejected'];
+export const VISIBILITIES: readonly string[] = ['private', 'public'];
+
+export interface LibraryFile {
+  readonly id: string;
+  readonly filename: string;
+  readonly contentType: string;
+  readonly kind: string;
+  readonly size: number;
+  readonly status: string;
+  readonly visibility: string;
+  readonly alt: string;
+  readonly description: string;
+  readonly folderId: string | null;
+  readonly checksum: string;
+  readonly createdAt: string;
+}
+
+export interface Folder {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** What may be sent, and what the tenant holds (MED-07). */
+export interface Usage {
+  readonly maxBytes: number;
+  readonly allowedTypes: readonly string[];
+  readonly quotaBytes: number | null;
+  readonly usedBytes: number;
+}
+
+export interface FileChanges {
+  readonly alt?: string | null;
+  readonly description?: string | null;
+  readonly folderId?: string | null;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+const count = (value: unknown): number => (typeof value === 'number' ? value : 0);
+const dataOf = (body: unknown): Record<string, unknown> =>
+  isRecord(body) && isRecord(body['data']) ? body['data'] : {};
+
+export function readItem(row: Record<string, unknown>): LibraryFile | undefined {
+  if (typeof row['id'] !== 'string') return undefined;
+  return {
+    id: row['id'],
+    filename: text(row['filename']),
+    contentType: text(row['contentType']),
+    kind: text(row['kind']),
+    size: count(row['size']),
+    status: text(row['status']),
+    visibility: text(row['visibility']),
+    alt: text(row['alt']),
+    description: text(row['description']),
+    folderId: typeof row['folderId'] === 'string' ? row['folderId'] : null,
+    checksum: text(row['checksum']),
+    createdAt: text(row['createdAt']),
+  };
+}
+
+const readFolder = (row: Record<string, unknown>): Folder | undefined =>
+  typeof row['id'] === 'string' ? { id: row['id'], name: text(row['name']) } : undefined;
+
+export function readUsage(body: unknown): Usage {
+  const data = dataOf(body);
+  return {
+    maxBytes: count(data['maxBytes']),
+    allowedTypes: Array.isArray(data['allowedTypes']) ? data['allowedTypes'].map(text) : [],
+    quotaBytes: typeof data['quotaBytes'] === 'number' ? data['quotaBytes'] : null,
+    usedBytes: count(data['usedBytes']),
+  };
+}
+
+export function uploadProblem(
+  usage: Usage,
+  file: { readonly size: number; readonly type: string },
+): 'empty' | 'type' | 'size' | 'quota' | undefined {
+  if (file.size <= 0) return 'empty';
+  // A browser gives no type for a file that it does not know. The server sees the bytes, so it decides then.
+  if (file.type !== '' && !usage.allowedTypes.includes(file.type)) return 'type';
+  if (file.size > usage.maxBytes) return 'size';
+  return usage.quotaBytes !== null && usage.usedBytes + file.size > usage.quotaBytes ? 'quota' : undefined;
+}
+
+/** The folders that are open, outermost first, as the address holds them: their ids with dots between. */
+export const trailOf = (query: string | undefined): readonly string[] =>
+  (query ?? '').split('.').filter((id) => id !== '');
+
+export interface LibraryApi {
+  limits(): Promise<Usage>;
+  get(id: string): Promise<LibraryFile | undefined>;
+  /** The folders in a folder, or those at the top. */
+  folders(parentId?: string): Promise<readonly Folder[]>;
+  createFolder(name: string, parentId?: string): Promise<void>;
+  renameFolder(id: string, name: string): Promise<void>;
+  removeFolder(id: string): Promise<void>;
+  update(id: string, changes: FileChanges): Promise<void>;
+  remove(id: string): Promise<void>;
+  /** An address that gives the file for a while. */
+  address(id: string): Promise<string>;
+}
+
+const file = (id: string): string => `${FILES}/${encodeURIComponent(id)}`;
+const folder = (id: string): string => `${BASE}/folders/${encodeURIComponent(id)}`;
+
+export function libraryApi(client: Pick<AdminClient, 'request'>): LibraryApi {
+  return {
+    async limits() {
+      return readUsage(await client.request('GET', `${BASE}/limits`));
+    },
+    async get(id) {
+      return readItem(dataOf(await client.request('GET', file(id))));
+    },
+    async folders(parentId) {
+      const found: Folder[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = listOf(
+          await client.request('GET', `${BASE}/folders${queryOf({ parentId, pageSize: 100, cursor })}`),
+          readFolder,
+        );
+        found.push(...page.rows);
+        cursor = page.nextCursor;
+      } while (cursor !== undefined);
+      return found;
+    },
+    async createFolder(name, parentId) {
+      await client.request('POST', `${BASE}/folders`, {
+        body: { name, ...(parentId === undefined ? {} : { parentId }) },
+      });
+    },
+    async renameFolder(id, name) {
+      await client.request('PATCH', folder(id), { body: { name } });
+    },
+    async removeFolder(id) {
+      await client.request('DELETE', folder(id));
+    },
+    async update(id, changes) {
+      await client.request('PATCH', file(id), { body: changes });
+    },
+    async remove(id) {
+      await client.request('DELETE', file(id));
+    },
+    async address(id) {
+      const answer = await client.request('GET', `${file(id)}/url`);
+      return text(isRecord(answer) ? answer['url'] : undefined);
+    },
+  };
+}

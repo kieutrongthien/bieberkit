@@ -25,6 +25,7 @@
 import type { RouteDef } from '@bieberkit/http';
 import { fileRoutes } from './files.ts';
 import { folderRoutes } from './folders.ts';
+import { limitRoutes } from './limits.ts';
 
 /** Every route of the plugin, in the order that they are added to the server. */
-export const routes: readonly RouteDef[] = [...fileRoutes, ...folderRoutes];
+export const routes: readonly RouteDef[] = [...fileRoutes, ...folderRoutes, ...limitRoutes];

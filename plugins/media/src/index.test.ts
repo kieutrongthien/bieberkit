@@ -443,6 +443,37 @@ describeDialects('MED the media plugin', ({ open }) => {
     await app.close();
   });
 
+  it('MED-07 UI-31 the limits say the largest file, the types, the quota of the tenant and what it holds', async () => {
+    const { app, uploader } = await world({
+      pluginEnv: { MEDIA_MAX_SIZE_MB: 1, MEDIA_ALLOWED_TYPES: 'image/png,text/plain', MEDIA_TENANT_QUOTA_MB: 2 },
+    });
+    const LIMITS = '/api/v1/media/limits';
+    const MB = 1024 * 1024;
+    const limits = {
+      maxBytes: MB,
+      allowedTypes: ['image/png', 'text/plain'],
+      quotaBytes: 2 * MB,
+      usedBytes: 0,
+    };
+    expect(dataOf((await uploader.get(LIMITS)).body)).toEqual(limits);
+    // A file that waits for its upload holds its place in the quota, as the check of a new file counts it.
+    await uploader.post(MEDIA, { filename: 'later.png', contentType: 'image/png', size: 900 });
+    await uploaded(app, uploader, { filename: 'logo.png', contentType: 'image/png' }, PNG);
+    expect(dataOf((await uploader.get(LIMITS)).body)).toEqual({ ...limits, usedBytes: 900 + PNG.length });
+    const other = app.withTenant('0190a0a0-0000-7000-8000-000000000003');
+    const elsewhere = await other.actingAs(other.newUser(), ['uploader']);
+    expect(dataOf((await elsewhere.get(LIMITS)).body)['usedBytes']).toBe(0);
+    const reader = await app.actingAs(app.newUser(), ['reader']);
+    expect((await reader.get(LIMITS)).status).toBe(403);
+    await app.close();
+  });
+
+  it('MED-07 UI-31 without a quota, the limits say that there is none', async () => {
+    const { app, uploader } = await world();
+    expect(dataOf((await uploader.get('/api/v1/media/limits')).body)).toMatchObject({ quotaBytes: null });
+    await app.close();
+  });
+
   it('BPL-05 each change writes its audit entry in its transaction', async () => {
     const { app, uploader, manager } = await world();
     const folder = String(dataOf((await manager.post(FOLDERS, { name: 'One' })).body)['id']);

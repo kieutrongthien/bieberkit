@@ -27,13 +27,19 @@ import type { AdminClient } from '@bieberkit/admin-core';
 import { uploadName } from './rules.ts';
 import type { MediaFile } from './rules.ts';
 
+/** Where a file goes and who may read it. Without them: no folder, and private. */
+export interface UploadOptions {
+  readonly folderId?: string;
+  readonly visibility?: 'private' | 'public';
+}
+
 export interface MediaApi {
   /**
    * Sends a file to the library and answers its record, ready to be named by a field: the record is made, the file goes straight to
    * the storage with the signed URL, and the upload is confirmed (ADR 0036). A disk that cannot sign is an `AdminApiError` with the
    * code `STORAGE_SIGNING_UNSUPPORTED`.
    */
-  uploadFile(file: File): Promise<MediaFile>;
+  uploadFile(file: File, options?: UploadOptions): Promise<MediaFile>;
   /** The record of a file. */
   mediaFile(id: string): Promise<MediaFile>;
   /** An address that shows the file for a while. */
@@ -43,7 +49,7 @@ export interface MediaApi {
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 const text = (value: unknown, fallback: string): string => (typeof value === 'string' ? value : fallback);
 
-const MEDIA_PATH = '/api/v1/media';
+const MEDIA_PATH = '/api/v1/media/media';
 
 function fileOf(body: unknown): MediaFile {
   const data = isRecord(body) && isRecord(body['data']) ? body['data'] : {};
@@ -65,13 +71,14 @@ export function mediaApi(
   const record = async (id: string): Promise<MediaFile> =>
     fileOf(await client.request('GET', `${MEDIA_PATH}/${encodeURIComponent(id)}`));
   return {
-    async uploadFile(file) {
+    async uploadFile(file, options = {}) {
       const made = fileOf(
         await client.request('POST', MEDIA_PATH, {
           body: {
             filename: uploadName(file.name),
             contentType: file.type === '' ? 'application/octet-stream' : file.type,
             size: file.size,
+            ...options,
           },
         }),
       );

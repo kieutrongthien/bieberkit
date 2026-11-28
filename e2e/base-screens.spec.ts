@@ -378,3 +378,130 @@ test.describe('UI-30 the notification screens', () => {
     await expect(choice).toBeChecked();
   });
 });
+
+interface Played {
+  readonly folders: { id: string; name: string; parentId: string | null }[];
+  readonly files: Record<string, unknown>[];
+  readonly seen: string[];
+}
+
+/**
+ * The media routes, played by the page: a project in `single` mode refuses the real ones, which want a tenant (see the note of
+ * UI-31 in the roadmap), and the disk of this project cannot sign. The tests of the plugin hold the server.
+ */
+async function playLibrary(page: Page): Promise<Played> {
+  const played: Played = { folders: [], files: [], seen: [] };
+  await page.route('**/api/v1/media/**', async (route) => {
+    const url = new URL(route.request().url());
+    const method = route.request().method();
+    const path = url.pathname.replace('/api/v1/media/', '');
+    const [kind, id, step] = path.split('/');
+    const sent: Record<string, unknown> =
+      route.request().postData() === null ? {} : JSON.parse(route.request().postData() ?? '{}');
+    played.seen.push(`${method} ${path}`);
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    const list = (data: unknown[]) => json({ data, meta: { pageSize: 20, nextCursor: null } });
+    const none = () => route.fulfill({ status: 204 });
+    if (kind === 'limits')
+      return json({
+        data: { maxBytes: 26214400, allowedTypes: ['image/png', 'text/plain'], quotaBytes: null, usedBytes: 0 },
+      });
+    if (kind === 'folders') {
+      const at = played.folders.findIndex((folder) => folder.id === id);
+      if (method === 'POST') {
+        const parentId = typeof sent['parentId'] === 'string' ? sent['parentId'] : null;
+        played.folders.push({ id: randomUUID(), name: String(sent['name']), parentId });
+        return json({ data: played.folders.at(-1) }, 201);
+      }
+      if (method === 'DELETE') {
+        played.folders.splice(at, 1);
+        return none();
+      }
+      return list(played.folders.filter((folder) => folder.parentId === url.searchParams.get('parentId')));
+    }
+    const at = played.files.findIndex((file) => file['id'] === id);
+    const found = played.files[at];
+    if (step === 'upload-url')
+      return json({ code: 'STORAGE_SIGNING_UNSUPPORTED', detail: 'The local disk cannot sign URLs.' }, 500);
+    if (id === undefined && method === 'POST') {
+      const made = {
+        id: randomUUID(),
+        ...sent,
+        kind: 'document',
+        status: 'pending',
+        folderId: sent['folderId'] ?? null,
+        createdAt: new Date().toISOString(),
+      };
+      played.files.push(made);
+      return json({ data: made }, 201);
+    }
+    if (id === undefined) {
+      const folderId = url.searchParams.get('folderId');
+      return list(played.files.filter((file) => folderId === null || file['folderId'] === folderId));
+    }
+    if (method === 'DELETE') {
+      played.files.splice(at, 1);
+      return none();
+    }
+    if (method === 'PATCH') Object.assign(found ?? {}, sent);
+    return json({ data: found });
+  });
+  return played;
+}
+
+const note = (type: string, filename: string) => ({ name: filename, mimeType: type, buffer: Buffer.from('hello') });
+
+test.describe('UI-31 the media screen', () => {
+  const folder = 'Screens folder';
+  const name = 'notes.txt';
+
+  test('UI-31 MED-03 to MED-07 limits, folders, upload, description, moving and deleting', async () => {
+    const page = admin;
+    const played = await playLibrary(page);
+    await page.goto('/admin/');
+    await menu(page).getByRole('menuitem', { name: 'Media' }).click();
+    await expect(page.getByText('Up to 25.0 MB a file.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'New folder' }).click();
+    await page.getByLabel('Folder name').fill(folder);
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: `Open the folder ${folder}` }).click();
+    await expect(page).toHaveURL(/folder=/);
+    await expect(page.getByText('No files here.')).toBeVisible();
+
+    // A type that the project does not take is not sent.
+    await page.getByLabel('Upload files').setInputFiles(note('application/x-msdownload', 'tool.exe'));
+    await expect(page.getByRole('alert').filter({ hasText: 'This type of file is not allowed' })).toBeVisible();
+    expect(played.seen.filter((call) => call === 'POST media')).toEqual([]);
+    await page.getByLabel('Upload files').setInputFiles(note('text/plain', name));
+    await expect(page.getByRole('alert').filter({ hasText: 'Use an S3 disk' })).toBeVisible();
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Waiting for upload' })).toBeVisible();
+    await checkScreen(page, 'media-folder');
+    await page.reload();
+    await expect(page.getByRole('navigation', { name: 'Folder' }).getByRole('button', { name: folder })).toBeVisible();
+
+    await page.getByRole('button', { name, exact: true }).click();
+    const drawer = page.getByRole('dialog', { name });
+    await drawer.getByLabel('Alternative text').fill('Notes of the test');
+    await drawer.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await checkScreen(page, 'media-file');
+    await drawer.getByRole('button', { name: 'Move' }).click();
+    await page.getByRole('button', { name: 'Move here' }).click();
+    await expect(page.getByText('The file was moved')).toBeVisible();
+    await drawer.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByText('No files here.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Delete folder' }).click();
+    await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByRole('button', { name: `Open the folder ${folder}` })).toHaveCount(0);
+    await page.getByRole('button', { name, exact: true }).click();
+    await expect(page.getByRole('dialog', { name }).getByLabel('Alternative text')).toHaveValue('Notes of the test');
+    await page.getByRole('dialog', { name }).getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    expect(played.files).toEqual([]);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+});

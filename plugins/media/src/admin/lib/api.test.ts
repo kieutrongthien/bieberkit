@@ -24,6 +24,7 @@
 
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
+import pkg from '../../../package.json' with { type: 'json' };
 import { mediaApi } from './api.ts';
 import type { MediaApi } from './api.ts';
 
@@ -50,6 +51,12 @@ function fake(answer: (call: Call) => Response): { fetch: typeof fetch; calls: C
   return { fetch: fetcher, calls };
 }
 
+const isRoute = (call: Call): boolean =>
+  pkg.bieberkit.routes.some((route) => {
+    const [method, path] = route.split(' ');
+    return method === call.method && new RegExp(`^${String(path).replaceAll(/:[a-z]+/gi, '[^/]+')}$`).test(call.url);
+  });
+
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -67,7 +74,7 @@ describe('UI-11 the media library', () => {
       status: 'pending',
     };
     const { fetch: fetcher, calls } = fake((call) => {
-      if (call.url === '/api/v1/media' && call.method === 'POST') return json({ data: made }, 201);
+      if (call.url === '/api/v1/media/media' && call.method === 'POST') return json({ data: made }, 201);
       if (call.url.endsWith('/upload-url'))
         return json({
           url: 'https://bucket.test/k?sig=1',
@@ -83,19 +90,21 @@ describe('UI-11 the media library', () => {
     const done = await api(fetcher).uploadFile(file);
     expect(done).toMatchObject({ id: 'm1', status: 'ready' });
     expect(calls.map((call) => [call.method, call.url])).toEqual([
-      ['POST', '/api/v1/media'],
-      ['POST', '/api/v1/media/m1/upload-url'],
+      ['POST', '/api/v1/media/media'],
+      ['POST', '/api/v1/media/media/m1/upload-url'],
       ['PUT', 'https://bucket.test/k?sig=1'],
-      ['POST', '/api/v1/media/m1/confirm'],
-      ['GET', '/api/v1/media/m1'],
+      ['POST', '/api/v1/media/media/m1/confirm'],
+      ['GET', '/api/v1/media/media/m1'],
     ]);
+    // A path that the plugin does not serve is a screen that cannot work: each call is one of its declared routes.
+    for (const call of calls.filter((each) => each.url.startsWith('/'))) expect(call).toSatisfy(isRoute);
     expect(calls[0]?.body).toEqual({ filename: 'Logo_new_.png', contentType: 'image/png', size: 4 });
     expect(calls[2]?.headers['content-type']).toBe('image/png');
   });
 
   it('UI-11 a disk that cannot sign is an error with its code, and a storage that refuses the bytes is one too', async () => {
     const unsupported = fake((call) =>
-      call.url === '/api/v1/media'
+      call.url === '/api/v1/media/media'
         ? json(
             {
               data: {
@@ -116,7 +125,7 @@ describe('UI-11 the media library', () => {
       code: 'STORAGE_SIGNING_UNSUPPORTED',
     });
     const refused = fake((call) => {
-      if (call.url === '/api/v1/media')
+      if (call.url === '/api/v1/media/media')
         return json(
           {
             data: { id: 'm1', filename: 'a.png', contentType: 'image/png', kind: 'image', size: 1, status: 'pending' },
@@ -130,6 +139,15 @@ describe('UI-11 the media library', () => {
     await expect(api(refused.fetch).uploadFile(file)).rejects.toMatchObject({
       code: 'ADMIN_UPLOAD_REFUSED',
     });
+  });
+
+  it('UI-31 a file of the library goes into the folder that is open, with who may read it', async () => {
+    const { fetch: fetcher, calls } = fake(() => json({ code: 'MEDIA_TYPE_REFUSED', detail: 'No.' }, 422));
+    const file = new File([new Uint8Array([1])], 'a.png', { type: 'image/png' });
+    await expect(api(fetcher).uploadFile(file, { folderId: 'f1', visibility: 'public' })).rejects.toMatchObject({
+      code: 'MEDIA_TYPE_REFUSED',
+    });
+    expect(calls[0]?.body).toMatchObject({ folderId: 'f1', visibility: 'public' });
   });
 
   it('UI-11 reads the record of a file and an address that shows it', async () => {

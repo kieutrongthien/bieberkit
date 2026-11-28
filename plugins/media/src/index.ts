@@ -40,7 +40,7 @@ export { Media } from './entities/media.ts';
 export { DEFAULT_ALLOWED_TYPES, kindOf, pathOf } from './services/content.ts';
 export { deleteObjectJob } from './jobs/delete-object.ts';
 export { prunePendingJob } from './jobs/prune-pending.ts';
-export type { FolderView, MediaLimits, MediaService, MediaView } from './services/types.ts';
+export type { FolderView, MediaLimits, MediaService, MediaUsage, MediaView } from './services/types.ts';
 
 declare module '@bieberkit/core' {
   interface ServiceRegistry {

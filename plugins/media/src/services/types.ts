@@ -31,6 +31,16 @@ export interface MediaLimits {
   readonly quotaBytes?: number;
 }
 
+/** What the tenant of the request may send, and what it holds (MED-07). */
+export interface MediaUsage {
+  readonly maxBytes: number;
+  readonly allowedTypes: readonly string[];
+  /** `null` when the project sets no quota. */
+  readonly quotaBytes: number | null;
+  /** The bytes of the `pending` and `ready` files: what a quota counts. */
+  readonly usedBytes: number;
+}
+
 export interface MediaView {
   readonly id: string;
   readonly filename: string;
@@ -92,6 +102,7 @@ export interface MediaQuery {
 }
 
 export interface MediaService {
+  limits(): Promise<MediaUsage>;
   create(input: NewMedia): Promise<MediaView>;
   get(id: string): Promise<MediaView>;
   list(query: MediaQuery): Promise<Page<MediaView>>;

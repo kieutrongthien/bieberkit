@@ -66,15 +66,20 @@ function audit(em: EntityManager, action: string, entity: string, recordId: stri
   recordAudit(em, { action, entity, recordId, data });
 }
 
-/** The bytes that the tenant holds in `pending` and `ready` files, without `except`, plus `size` must fit the quota (MED-07). */
-async function checkQuota(em: EntityManager, limits: MediaLimits, size: number, except?: string): Promise<void> {
-  if (limits.quotaBytes === undefined) return;
+/** The bytes that the tenant holds in `pending` and `ready` files, without `except`. */
+async function usedBytes(em: EntityManager, except?: string): Promise<number> {
   const rows: unknown[] = await em.find(
     classOf(em, Media.name),
     { status: { $in: ['pending', 'ready'] }, ...(except === undefined ? {} : { id: { $ne: except } }) },
     { fields: ['id', 'size'] },
   );
-  const used = rows.reduce<number>((sum, row) => sum + Number(read(row, 'size')), 0);
+  return rows.reduce<number>((sum, row) => sum + Number(read(row, 'size')), 0);
+}
+
+/** What the tenant holds, without `except`, plus `size` must fit the quota (MED-07). */
+async function checkQuota(em: EntityManager, limits: MediaLimits, size: number, except?: string): Promise<void> {
+  if (limits.quotaBytes === undefined) return;
+  const used = await usedBytes(em, except);
   if (used + size > limits.quotaBytes) {
     fail(
       'MEDIA_QUOTA_EXCEEDED',
@@ -180,6 +185,14 @@ export function createMediaService(input: {
   }
 
   const service: MediaService = {
+    limits: () =>
+      runInUnitOfWork(db, async (em) => ({
+        maxBytes: limits.maxBytes,
+        allowedTypes: limits.allowedTypes,
+        quotaBytes: limits.quotaBytes ?? null,
+        usedBytes: await usedBytes(em),
+      })),
+
     create: (file) =>
       runInTransaction(db, async (em) => {
         checkLimits(limits, file.contentType, file.size);

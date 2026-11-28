@@ -87,6 +87,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         'DELETE /api/v1/media/folders/:id',
         'DELETE /api/v1/media/media/:id',
         'GET /api/v1/media/folders',
+        'GET /api/v1/media/limits',
         'GET /api/v1/media/media',
         'GET /api/v1/media/media/:id',
         'GET /api/v1/media/media/:id/content',

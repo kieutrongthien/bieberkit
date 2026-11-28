@@ -518,13 +518,13 @@ async function playMedia(
 ): Promise<string[]> {
   const seen: string[] = [];
   const record = (status: string) => ({ data: { ...file, size: 5, status } });
-  await page.route('**/api/v1/media**', async (route) => {
+  await page.route('**/api/v1/media/**', async (route) => {
     const url = new URL(route.request().url());
     const key = `${route.request().method()} ${url.pathname}`;
     seen.push(key);
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-    if (key === 'POST /api/v1/media') return json(record('pending'), 201);
+    if (key === 'POST /api/v1/media/media') return json(record('pending'), 201);
     if (key.endsWith('/upload-url'))
       return json({
         url: `${url.origin}/__bucket/${file.id}`,
@@ -585,10 +585,10 @@ test('UI-11 a file is picked, goes to the library and then to the bucket, and th
     .setInputFiles({ name: 'contract.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-') });
   await expect(page.getByText('contract.pdf (5 B)')).toBeVisible();
   expect(seen.slice(0, 4)).toEqual([
-    'POST /api/v1/media',
-    'POST /api/v1/media/0198aaaa-0000-7000-8000-000000000001/upload-url',
+    'POST /api/v1/media/media',
+    'POST /api/v1/media/media/0198aaaa-0000-7000-8000-000000000001/upload-url',
     'PUT bucket',
-    'POST /api/v1/media/0198aaaa-0000-7000-8000-000000000001/confirm',
+    'POST /api/v1/media/media/0198aaaa-0000-7000-8000-000000000001/confirm',
   ]);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect.poll(() => sent['attachment']).toBe('0198aaaa-0000-7000-8000-000000000001');

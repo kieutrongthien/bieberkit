@@ -31,6 +31,8 @@ const control = async (): Promise<{ default: AdminView }> => ({
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-media',
+  menu: [{ page: '/media', group: 'content', permission: 'media.read' }],
+  pages: [{ path: '/media', title: 'media.nav', permission: 'media.read', load: () => import('./pages/Media.tsx') }],
   fields: [
     { id: 'file', widget: 'file', load: control },
     { id: 'image', widget: 'image', load: control },
