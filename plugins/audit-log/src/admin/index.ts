@@ -27,6 +27,15 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-audit-log',
+  menu: [{ page: '/audit-log', group: 'system', permission: 'audit-log.read' }],
+  pages: [
+    {
+      path: '/audit-log',
+      title: 'audit-log.nav',
+      permission: 'audit-log.read',
+      load: () => import('./pages/AuditLog.tsx'),
+    },
+  ],
   recordTabs: [
     {
       id: 'history',
