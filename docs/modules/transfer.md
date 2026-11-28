@@ -27,7 +27,7 @@
 - Package: `@bieberkit/transfer`
 - Layer: contracts
 - Spec sections: IO-01 to IO-04 (and IO-05, IO-06, which this adds), PERF-05, Q-09, Q-10, API-17
-- Status: Draft. Decision: ADR 0045
+- Status: **Approved by the maintainer on 2026-11-28.** Decision: ADR 0045
 
 ## Purpose
 
@@ -160,4 +160,4 @@ States: `uploading`, `uploaded`, `checking`, `checked`, `running`, `exporting`, 
 
 ## Open questions
 
-The license of the XLSX reader (ADR 0045), for the maintainer.
+None. The XLSX reader is an optional peer of the project (ADR 0045).

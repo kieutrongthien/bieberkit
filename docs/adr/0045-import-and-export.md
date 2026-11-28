@@ -24,7 +24,7 @@
 
 # 0045. Import and export
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: Bieber Kieu
 - Requirements: IO-01 to IO-04, PERF-05, Q-09, Q-10, API-13, API-17, AUD-01, SEC-08, PDP-01, UI-40
@@ -61,6 +61,8 @@ The maintainer chose the whole of the spec on 2026-11-28, and the five points be
 | 3. Our own reader on `fflate` and `saxen`                                                               | No new license; about 250 lines of parser to write, test against files of Excel, LibreOffice and Google Sheets, and keep safe                                                                        |
 
 ## Decision
+
+Accepted by the maintainer on 2026-11-28, with option 1 for the license: `read-excel-file` is an optional peer.
 
 1. **A:** `@bieberkit/transfer`, layer contracts. A _transfer_ says for one kind of data its columns, the permission to export and to import, how rows are read, and how one row is checked and written. A module contributes `transfers`. Every entity with `api.list` gets an export and every entity with `api.create` an import without declaring one.
 2. **The same path as the API.** The transfer of an entity reads with the list route and writes with the create and update routes, as the bulk job does: the same validation, conditions, row scope, field masks, audit and events.
