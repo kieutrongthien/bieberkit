@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/users/src/admin/tabs/PersonSessions.tsx
- * @description The sessions of a person, and ending one or all of them (USR-09, UI-27).
+ * @description The sessions of a person: where they are signed in, and ending one or all of them (UI-27, USR-08).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,25 +22,33 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DataList, Refusal, useAction, useText } from '@bieberkit/admin-antd';
+import { DataList, EmptyState, Refusal, useAction, useConfirm, useText, When } from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from 'antd';
 import type { JSX } from 'react';
 import type { PersonSession } from '../lib/people.ts';
 import { deviceOf } from '../lib/rules.ts';
-import { useDate, usePeopleApi } from '../lib/usePeople.ts';
+import { usePeopleApi } from '../lib/usePeople.ts';
 
 export function PersonSessions(props: { readonly id: string }): JSX.Element {
   const { id } = props;
   const t = useText();
-  const date = useDate();
   const api = usePeopleApi();
+  const confirm = useConfirm();
   const { run, busy, failure } = useAction();
   const sessions = useQuery({ queryKey: ['users', 'sessions', id], queryFn: () => api.sessions(id) });
   const end = async (task: () => Promise<void>): Promise<void> => {
     if (await run(task, t('users.person.ended'))) await sessions.refetch();
   };
-  if (sessions.isError) return <Refusal error={sessions.error} />;
+  const endAll = async (): Promise<void> => {
+    const yes = await confirm({
+      title: t('users.person.endAllAsk'),
+      text: t('users.person.endAllText'),
+      confirm: t('users.person.endAll'),
+      danger: true,
+    });
+    if (yes) await end(() => api.endSessions(id));
+  };
   const rows = sessions.data ?? [];
   return (
     <>
@@ -50,7 +58,9 @@ export function PersonSessions(props: { readonly id: string }): JSX.Element {
         rows={rows}
         rowKey={(session) => session.id}
         loading={sessions.isPending}
-        empty={t('users.person.noSessions')}
+        error={sessions.error ?? undefined}
+        onRetry={() => void sessions.refetch()}
+        empty={<EmptyState title={t('users.person.noSessions')} text={t('users.person.noSessionsText')} />}
         columns={[
           {
             key: 'device',
@@ -62,8 +72,8 @@ export function PersonSessions(props: { readonly id: string }): JSX.Element {
             title: t('users.column.address'),
             render: (session) => session.ip || t('users.sessions.unknownAddress'),
           },
-          { key: 'started', title: t('users.column.started'), render: (session) => date(session.createdAt) },
-          { key: 'used', title: t('users.column.used'), render: (session) => date(session.lastUsedAt) },
+          { key: 'started', title: t('users.column.started'), render: (session) => <When at={session.createdAt} /> },
+          { key: 'used', title: t('users.column.used'), render: (session) => <When at={session.lastUsedAt} /> },
         ]}
         actions={(session) => (
           <Button size="small" disabled={busy} onClick={() => void end(() => api.endSession(id, session.id))}>
@@ -72,7 +82,7 @@ export function PersonSessions(props: { readonly id: string }): JSX.Element {
         )}
       />
       {rows.length === 0 ? null : (
-        <Button danger style={{ marginTop: 16 }} loading={busy} onClick={() => void end(() => api.endSessions(id))}>
+        <Button danger style={{ marginTop: 16 }} loading={busy} onClick={() => void endAll()}>
           {t('users.person.endAll')}
         </Button>
       )}

@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/users/src/admin/tabs/PersonPermissions.tsx
- * @description What a person may do, and which of their roles gives it (ROL-05, UI-27).
+ * @description What a person may do, by area and in words, with the roles that give each (UI-27, UI-39, ROL-09).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,38 +22,51 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DataList, Refusal, useText } from '@bieberkit/admin-antd';
+import { EmptyState, Refusal, StatusBadge, Technical, useCodeLabel, useText } from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
-import { Typography } from 'antd';
+import { Skeleton } from 'antd';
 import type { JSX } from 'react';
-import type { EffectivePermission } from '../lib/people.ts';
+import { byArea } from '../lib/permissions.ts';
 import { usePeopleApi } from '../lib/usePeople.ts';
 
 export function PersonPermissions(props: { readonly id: string }): JSX.Element {
   const t = useText();
+  const label = useCodeLabel();
   const api = usePeopleApi();
   const permissions = useQuery({
     queryKey: ['users', 'permissions', props.id],
     queryFn: () => api.permissions(props.id),
   });
   if (permissions.isError) return <Refusal error={permissions.error} />;
+  if (permissions.isPending) return <Skeleton active />;
+  if (permissions.data.length === 0)
+    return <EmptyState title={t('users.person.noPermissions')} text={t('users.person.noPermissionsText')} />;
   return (
-    <DataList<EffectivePermission>
-      label={t('users.person.tab.permissions')}
-      rows={permissions.data ?? []}
-      rowKey={(entry) => `${entry.permission}:${entry.condition ?? ''}`}
-      loading={permissions.isPending}
-      empty={t('users.person.noPermissions')}
-      columns={[
-        { key: 'permission', title: t('users.column.permission'), render: (entry) => entry.permission },
-        { key: 'from', title: t('users.column.from'), render: (entry) => entry.roles.join(', ') },
-        {
-          key: 'condition',
-          title: t('users.column.condition'),
-          render: (entry) =>
-            entry.condition === undefined ? '' : <Typography.Text code>{entry.condition}</Typography.Text>,
-        },
-      ]}
-    />
+    <>
+      <div className="bk-areas">
+        {byArea(permissions.data).map(([area, entries]) => (
+          <section key={area} className="bk-area">
+            <h2>{label('module', area)}</h2>
+            <ul>
+              {entries.map((entry) => (
+                <li key={`${entry.permission}:${entry.condition ?? ''}`}>
+                  <span>{label('permission', entry.permission)}</span>
+                  {entry.condition === undefined ? null : (
+                    <StatusBadge tone="warning">{t('users.permissions.limited')}</StatusBadge>
+                  )}
+                  <small>{t('users.permissions.from', { roles: entry.roles.join(', ') })}</small>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+      <Technical
+        items={permissions.data.map((entry) => ({
+          label: label('permission', entry.permission),
+          value: entry.condition === undefined ? entry.permission : `${entry.permission} ${entry.condition}`,
+        }))}
+      />
+    </>
   );
 }

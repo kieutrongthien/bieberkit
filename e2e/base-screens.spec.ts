@@ -116,14 +116,49 @@ test.describe('UI-27 the users screens', () => {
     await drawer.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await checkScreen(page, 'users-new');
     await drawer.getByRole('button', { name: 'Create' }).click();
-    await expect(page.getByRole('heading', { level: 2, name: 'Screens Person' })).toBeVisible();
+    // The page of a person has one heading, which is their name (UI-40).
+    await expect(page.getByRole('heading', { level: 1, name: 'Screens Person' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page).toHaveURL(/\/admin\/users\?user=/);
 
     await page.getByRole('link', { name: 'All people' }).click();
+    // The list is searched as the person types, with no key to press (UI-40).
     await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(email);
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('link', { name: 'Screens Person' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Administrator' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Screens Person' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Actions for Screens Person' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Disable' })).toBeVisible();
+    await page.getByRole('menuitem', { name: 'Open' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Screens Person' })).toBeVisible();
+
+    await page.getByRole('link', { name: 'All people' }).click();
+    await page.getByRole('searchbox', { name: 'Search by name or email' }).fill('nobody at all matches this');
+    await expect(page.getByText('Nobody matches.')).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.getByRole('link', { name: 'Administrator' })).toBeVisible();
+  });
+
+  test('UI-17 UI-40 a change of a person is saved or discarded in a bar, and leaving with it asks first', async () => {
+    const page = admin;
+    await page.goto('/admin/users');
+    await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(email);
+    await page.getByRole('link', { name: 'Screens Person' }).click();
+    await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
+    const name = page.getByLabel('Name', { exact: true });
+    await name.fill('Screens Person changed');
+    await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();
+    const asked: string[] = [];
+    page.once('dialog', (dialog) => {
+      asked.push(dialog.message());
+      void dialog.dismiss();
+    });
+    await page.getByRole('link', { name: 'All people' }).click();
+    await expect(page).toHaveURL(/\?user=/);
+    expect(asked).toEqual(['You have unsaved changes. Leave this page?']);
+    await page.getByRole('button', { name: 'Discard' }).click();
+    await expect(name).toHaveValue('Screens Person');
+    await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
   });
 
   test('UI-27 USR-05 to USR-09 a person is disabled and enabled, given groups, and their sessions and permissions are shown', async () => {
@@ -157,6 +192,21 @@ test.describe('UI-27 the users screens', () => {
     await checkScreen(page, 'users-permissions');
   });
 
+  test('UI-39 the permissions of a person are read as names, and no code of one is on the screen', async () => {
+    const page = admin;
+    await page.goto('/admin/users');
+    await page.getByRole('link', { name: 'Administrator' }).click();
+    await page.getByRole('tab', { name: 'Permissions' }).click();
+    await expect(page.getByRole('listitem').getByText('View people', { exact: true })).toBeVisible();
+    await checkScreen(page, 'users-permissions-of-admin');
+    const reply = await callApi(page, 'GET', '/api/v1/roles/permissions');
+    const found: unknown = Reflect.get(Object(reply.body), 'data');
+    const codes = (Array.isArray(found) ? found : []).map((row: unknown) => String(Reflect.get(Object(row), 'name')));
+    expect(codes.length).toBeGreaterThan(15);
+    const text = await page.locator('main').innerText();
+    expect(codes.filter((code) => text.includes(code))).toEqual([]);
+  });
+
   test('UI-27 a person without the permission is shown no entry, and the address says that it is not open', async ({
     browser,
   }) => {
@@ -186,7 +236,9 @@ test.describe('UI-27 the users screens', () => {
     await page.keyboard.press('Enter');
     await page.getByRole('link', { name: 'Screens Person' }).click();
     await page.getByRole('button', { name: 'Delete' }).click();
-    await page.getByRole('tooltip').getByRole('button', { name: 'Delete' }).click();
+    // The question names the person.
+    const question = page.getByRole('dialog', { name: /Screens Person/ });
+    await question.getByRole('button', { name: 'Delete' }).click();
     await expect(page).toHaveURL(/\/admin\/users$/);
     await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(email);
     await page.keyboard.press('Enter');

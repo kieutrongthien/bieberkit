@@ -1168,3 +1168,85 @@ input.bk-code-input {
 .bk-technical code {
   overflow-wrap: anywhere;
 }
+
+/* The sheet of the folder tabs frames what is in it, so a list inside needs no frame of its own. */
+.ant-tabs.bk-tabs .bk-sheet {
+  border: 0;
+}
+
+.ant-tabs.bk-tabs .bk-save-bar {
+  margin-top: 20px;
+}
+
+.bk-plain-list {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.bk-plain-list li {
+  min-height: 40px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bk-color-border);
+}
+
+/* What may be done, by area of the application. */
+.bk-areas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.bk-area {
+  padding: 14px 16px;
+  border: 1px solid var(--bk-color-border);
+  border-radius: 12px;
+}
+
+.bk-area h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bk-area ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bk-area li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 6px 0;
+}
+
+.bk-area small {
+  flex-basis: 100%;
+  color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-background));
+  font-size: 12px;
+}
+
+.bk-drawer-heading {
+  margin: 8px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bk-data-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bk-data-card-head > .bk-data-head {
+  min-width: 0;
+}
+
+.bk-person-secondary {
+  font-weight: 400;
+}

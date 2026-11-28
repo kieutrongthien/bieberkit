@@ -89,15 +89,16 @@ export function DataList<T>(props: {
   const t = useT();
   const compact = Grid.useBreakpoint().md === false;
   const { rowActions } = props;
+  const menu = (row: T): ReactNode =>
+    rowActions === undefined ? null : <RowMenu name={props.rowLabel?.(row) ?? rowKey(row)} actions={rowActions(row)} />;
+  // In a table the buttons of a screen and the menu of the row share the last column.
   const actions =
     props.actions === undefined && rowActions === undefined
       ? undefined
       : (row: T): ReactNode => (
           <>
             {props.actions?.(row)}
-            {rowActions === undefined ? null : (
-              <RowMenu name={props.rowLabel?.(row) ?? rowKey(row)} actions={rowActions(row)} />
-            )}
+            {menu(row)}
           </>
         );
   const failed =
@@ -127,7 +128,10 @@ export function DataList<T>(props: {
           {rows.map((row) => (
             <li key={rowKey(row)}>
               <Card size="small">
-                {first === undefined ? null : <div className="bk-data-head">{first.render(row)}</div>}
+                <div className="bk-data-card-head">
+                  {first === undefined ? null : <div className="bk-data-head">{first.render(row)}</div>}
+                  {menu(row)}
+                </div>
                 <dl className="bk-data-fields">
                   {rest.map((column) => {
                     const value = column.render(row);
@@ -140,7 +144,7 @@ export function DataList<T>(props: {
                     );
                   })}
                 </dl>
-                {actions === undefined ? null : <div className="bk-data-actions">{actions(row)}</div>}
+                {props.actions === undefined ? null : <div className="bk-data-actions">{props.actions(row)}</div>}
               </Card>
             </li>
           ))}

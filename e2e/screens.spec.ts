@@ -144,7 +144,13 @@ test('UI-03, IO-04 the export is a CSV of the filtered list, and a formula in a 
   expect(text).not.toContain('FLT-1');
 });
 
-test('UI-05 the language of the screens follows the choice in the header, and stays after a reload', async () => {
+/** The language is a choice of the menu of the account (UI-24). */
+async function chooseLanguage(page: Page, language: string): Promise<void> {
+  await page.getByRole('button', { name: /Account menu|Menu tài khoản/ }).click();
+  await page.getByRole('menuitem', { name: language }).click();
+}
+
+test('UI-05 the language of the screens follows the choice in the menu of the account, and stays after a reload', async () => {
   const page = shared;
   await page.goto('/admin/');
   const files: string[] = [];
@@ -153,12 +159,12 @@ test('UI-05 the language of the screens follows the choice in the header, and st
   await expect(page.getByRole('button', { name: 'New' })).toBeVisible();
   // The other languages are chunks of their own (UI-12): English does not read them.
   expect(files.filter((file) => /\/(vi|zh)-[\w-]+\.js$/.test(file))).toEqual([]);
-  await pick(page, 'Language', 'Tiếng Việt');
+  await chooseLanguage(page, 'Tiếng Việt');
   await expect(page.getByRole('button', { name: 'Thêm mới' })).toBeVisible();
   expect(files.some((file) => /\/vi-[\w-]+\.js$/.test(file))).toBe(true);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Thêm mới' })).toBeVisible();
-  await pick(page, /Ngôn ngữ|Language/, 'English');
+  await chooseLanguage(page, 'English');
   await expect(page.getByRole('button', { name: 'New' })).toBeVisible();
 });
 

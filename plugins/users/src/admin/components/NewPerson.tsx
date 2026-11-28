@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/users/src/admin/components/NewPerson.tsx
- * @description Adding a person: their name and email, an invitation by mail or a password, their roles and groups (USR-02, USR-04, UI-27).
+ * @description The drawer that adds a person: who they are, how they get in and what they may do (UI-27, USR-03, USR-10).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -23,7 +23,7 @@
  */
 
 import { Refusal, useAction, useAdminNavigate, useText } from '@bieberkit/admin-antd';
-import { Button, Drawer, Form, Input, Radio, Select } from 'antd';
+import { Button, Drawer, Flex, Form, Input, Radio, Select } from 'antd';
 import type { JSX } from 'react';
 import { passwordProblem } from '../lib/rules.ts';
 import type { RoleRef } from '../lib/people.ts';
@@ -68,7 +68,20 @@ export function NewPerson(props: {
   };
 
   return (
-    <Drawer open title={t('users.new.title')} onClose={props.onClose} size="default">
+    <Drawer
+      open
+      title={t('users.new.title')}
+      onClose={props.onClose}
+      size="default"
+      footer={
+        <Flex justify="flex-end" gap="small">
+          <Button onClick={props.onClose}>{t('users.cancel')}</Button>
+          <Button type="primary" loading={busy} onClick={() => form.submit()}>
+            {t('users.new.create')}
+          </Button>
+        </Flex>
+      }
+    >
       {failure === undefined ? null : <Refusal error={failure} />}
       <Form<Values>
         form={form}
@@ -78,14 +91,16 @@ export function NewPerson(props: {
         onFinish={(values) => void create(values)}
         requiredMark={false}
       >
+        <h2 className="bk-drawer-heading">{t('users.new.section.who')}</h2>
         <Form.Item label={t('users.new.name')} name="name" rules={[{ required: true, max: 120 }]}>
           <Input autoFocus />
         </Form.Item>
         <Form.Item label={t('users.auth.email')} name="email" rules={[{ required: true, type: 'email' }]}>
           <Input />
         </Form.Item>
-        <Form.Item label={t('users.new.how')} name="how">
-          <Radio.Group>
+        <h2 className="bk-drawer-heading">{t('users.new.section.signIn')}</h2>
+        <Form.Item name="how">
+          <Radio.Group aria-label={t('users.new.section.signIn')} vertical>
             <Radio value="invite">{t('users.new.invite')}</Radio>
             <Radio value="password">{t('users.new.password')}</Radio>
           </Radio.Group>
@@ -108,6 +123,7 @@ export function NewPerson(props: {
             <Input.Password autoComplete="new-password" />
           </Form.Item>
         ) : null}
+        <h2 className="bk-drawer-heading">{t('users.new.section.access')}</h2>
         {props.roles.length === 0 ? null : (
           <Form.Item label={t('users.new.roles')} name="roles">
             <Select mode="multiple" options={props.roles.map((role) => ({ value: role.id, label: role.name }))} />
@@ -116,9 +132,8 @@ export function NewPerson(props: {
         <Form.Item label={t('users.new.groups')} name="groups" extra={t('users.new.groupsHelp')}>
           <Select mode="tags" open={false} suffixIcon={null} />
         </Form.Item>
-        <Button type="primary" htmlType="submit" loading={busy}>
-          {t('users.new.create')}
-        </Button>
+        {/* The button of the footer is outside the form, so this one lets Enter send it. */}
+        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
       </Form>
     </Drawer>
   );
