@@ -76,7 +76,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0041](0041-single-is-one-tenant.md) | A `single` project is a project with one default tenant | Accepted |
 | [0042](0042-what-a-tenant-reaches.md) | A tenant reaches only what is its own | Accepted |
 | [0043](0043-image-variants-with-sharp.md) | Image variants with sharp, installed by the project | Accepted |
-| [0044](0044-local-disk-signs-its-urls.md) | The local disk signs its own URLs | Proposed |
+| [0044](0044-local-disk-signs-its-urls.md) | The local disk signs its own URLs | Accepted |
 
 ## Needed for the Phase 0 gate
 

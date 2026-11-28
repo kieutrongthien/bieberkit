@@ -24,7 +24,7 @@
 
 # 0044. The local disk signs its own URLs
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: Bieber Kieu
 - Requirements: S-01, S-03, S-04, S-05, S-06, MED-02, SEC-01
