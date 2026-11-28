@@ -27,7 +27,7 @@
 - Package: `@bieberkit/transfer`
 - Layer: contracts
 - Spec sections: IO-01 to IO-04 (and IO-05, IO-06, which this adds), PERF-05, Q-09, Q-10, API-17
-- Status: **Approved by the maintainer on 2026-11-28.** Decision: ADR 0045. The details of the import (slices 4 to 6) were added on 2026-11-29 and **wait for the maintainer's review**, together with their security tests.
+- Status: **Approved by the maintainer on 2026-11-28.** Decision: ADR 0045. The details of the import (slices 4 to 6) and their security tests were shown to the maintainer on 2026-11-29, who answered with the go-ahead to build them.
 
 ## Purpose
 
