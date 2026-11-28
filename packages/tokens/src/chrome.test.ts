@@ -122,7 +122,7 @@ describe('UI-23 the surfaces of Ant Design', () => {
     expect(light['colorBgContainer']).toBe(DEFAULT_THEME.colors.background);
     expect(light['colorBgElevated']).toBe(DEFAULT_THEME.colors.background);
     expect(dark['colorBgContainer']).toBe(DEFAULT_THEME.dark.background);
-    expect(dark['colorBgElevated']).toBe(mixColors(DEFAULT_THEME.dark.text, DEFAULT_THEME.dark.background, 0.05));
+    expect(dark['colorBgElevated']).toBe(mixColors(DEFAULT_THEME.dark.text, DEFAULT_THEME.dark.background, 0.02));
   });
 });
 

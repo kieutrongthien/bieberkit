@@ -75,9 +75,10 @@ export function compileAntdTheme(theme: Theme, mode: 'light' | 'dark'): AntdThem
       colorBgBase: colors.background,
       colorBgLayout: colors.surface,
       // Ant Design derives its surfaces from the base, which turns a tinted dark background into a bright blue. A card is the
-      // background of the theme, and in the dark what floats over it is a little lighter (UI-23).
+      // background of the theme, and in the dark what floats over it is a little lighter (UI-23). Only a little: the colored texts
+      // that Ant Design derives still read at level AA on it (UI-07).
       colorBgContainer: colors.background,
-      colorBgElevated: mode === 'dark' ? mixColors(colors.text, colors.background, 0.05) : colors.background,
+      colorBgElevated: mode === 'dark' ? mixColors(colors.text, colors.background, 0.02) : colors.background,
       colorTextBase: colors.text,
       // The text of a button that is filled with the brand color: the light tone of a dark palette carries dark text.
       ...(mode === 'dark' ? { colorTextLightSolid: colors.background } : {}),
