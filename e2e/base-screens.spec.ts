@@ -23,9 +23,10 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Download, Page } from '@playwright/test';
 import { callApi, settle, signIn } from './support.ts';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -385,7 +386,36 @@ test.describe('UI-30 the notification screens', () => {
 
 const note = (type: string, filename: string) => ({ name: filename, mimeType: type, buffer: Buffer.from('hello') });
 
+async function textOfDownload(download: Download): Promise<string> {
+  return readFileSync(await download.path(), 'utf8');
+}
+
+const PIXEL = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 test.describe('UI-31 the media screen', () => {
+  test('UI-31 MED-02 a picture goes to the local disk and is shown, private by its signed address and public by its own', async () => {
+    const page = admin;
+    for (const access of ['Private', 'Public']) {
+      const picture = `${access.toLowerCase()}-${randomUUID().slice(0, 8)}.png`;
+      await page.goto('/admin/media');
+      if (access === 'Public') await pick(page, 'Access of the new files', access);
+      await page.getByLabel('Upload files').setInputFiles({ name: picture, mimeType: 'image/png', buffer: PIXEL });
+      await page.getByRole('button', { name: picture, exact: true }).click();
+      const shown = page.getByRole('dialog', { name: picture }).getByRole('img', { name: picture });
+      await expect(shown).toBeVisible();
+      // The browser really loaded the picture, under the policy of the admin.
+      await expect.poll(() => shown.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
+      const source = (await shown.getAttribute('src')) ?? '';
+      expect(source).toMatch(access === 'Public' ? /\/_storage\/public\/[^?]+$/ : /\/_storage\/private\/[^?]+\?.*sig=/);
+      await page.getByRole('dialog', { name: picture }).getByRole('button', { name: 'Delete' }).click();
+      await page.getByRole('tooltip').getByRole('button', { name: 'OK' }).click();
+      await expect(page.getByRole('button', { name: picture, exact: true })).toHaveCount(0);
+    }
+  });
+
   const folder = `Screens ${randomUUID().slice(0, 8)}`;
   const name = `notes-${randomUUID().slice(0, 8)}.txt`;
 
@@ -409,11 +439,11 @@ test.describe('UI-31 the media screen', () => {
     await page.getByLabel('Upload files').setInputFiles(note('application/x-msdownload', 'tool.exe'));
     await expect(page.getByRole('alert').filter({ hasText: 'This type of file is not allowed' })).toBeVisible();
     expect(sent).toEqual([]);
-    // The disk of this project cannot sign, so the server itself says why the bytes cannot be sent.
+    // The local disk of this project takes the bytes at a URL that it signed (ADR 0044).
     await page.getByLabel('Upload files').setInputFiles(note('text/plain', name));
-    await expect(page.getByRole('alert').filter({ hasText: 'Use an S3 disk' })).toBeVisible();
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-    await expect(page.getByRole('cell', { name: 'Waiting for upload' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Ready' })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await checkScreen(page, 'media-folder');
     await page.reload();
     await expect(page.getByRole('navigation', { name: 'Folder' }).getByRole('button', { name: folder })).toBeVisible();
@@ -424,6 +454,9 @@ test.describe('UI-31 the media screen', () => {
     await drawer.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await checkScreen(page, 'media-file');
+    const saving = page.waitForEvent('download');
+    await drawer.getByRole('button', { name: 'Download' }).click();
+    expect(await textOfDownload(await saving)).toBe('hello');
     await drawer.getByRole('button', { name: 'Move' }).click();
     await page.getByRole('button', { name: 'Move here' }).click();
     await expect(page.getByText('The file was moved')).toBeVisible();

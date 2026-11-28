@@ -47,6 +47,7 @@ import {
 } from '@bieberkit/http';
 import type { Fragment, HttpServer, RouteDef } from '@bieberkit/http';
 import { createScheduler, schedulesOf } from '@bieberkit/queue';
+import { DEFAULT_MAX_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { registerClientReports } from './client-reports.ts';
 import { ServerError } from './errors.ts';
@@ -54,7 +55,13 @@ import { parseTheme } from '@bieberkit/tokens';
 import { adminDirectory, adminLocation, hasAdmin, registerAdmin, storageOrigin } from './admin.ts';
 import { migrate } from './migrate.ts';
 import { settingsOf, settingsPolicyReader } from './policy.ts';
-import { createRuntimePlatform, permissionCatalog, registerRuntimeServices } from './services.ts';
+import {
+  createRuntimePlatform,
+  LOCAL_STORAGE_PREFIX,
+  localFilesOf,
+  permissionCatalog,
+  registerRuntimeServices,
+} from './services.ts';
 import { runMigrations } from './migrations.ts';
 import { allModules, contributed, contributedRecord, entitiesOf } from './modules.ts';
 import { observe } from './observe.ts';
@@ -222,6 +229,15 @@ export async function boot(options: BootOptions): Promise<Running> {
       // What the admin tells about itself: its errors and its Core Web Vitals (UI-21).
       registerClientReports(server, { reporter, metrics });
       for (const route of contributed<RouteDef>(modules, 'routes')) server.route(route);
+      // The local disk takes and gives its files here, at the URLs that it signed (S-01, ADR 0044).
+      const localFiles = localFilesOf(env);
+      if (localFiles !== undefined) {
+        server.mount({
+          prefix: LOCAL_STORAGE_PREFIX,
+          bytes: { limit: DEFAULT_MAX_BYTES },
+          handler: (request) => localFiles().handler(request),
+        });
+      }
       // The composition endpoints, when a module has a fragment for them (API-10).
       for (const route of compositionRoutes({
         fragments: contributed<Fragment>(modules, 'fragments'),

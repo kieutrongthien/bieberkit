@@ -33,6 +33,11 @@ import { Logger } from "@bieberkit/core";
 import { s as StoragePolicy, t as Storage } from "./storage-mmKfH8I0.js";
 import { t as Disk } from "./contract-BmeHIf6u.js";
 import { t as StorageConfig } from "./config-DfRc-h_1.js";
+interface LocalUrlOptions {
+  readonly secret: string;
+  readonly prefix: string;
+  readonly now?: () => number;
+}
 interface FlydriveDiskOptions {
   readonly name: string;
   readonly signing: boolean;
@@ -47,5 +52,11 @@ export interface StorageFromConfigOptions {
 }
 export declare function diskFromConfig(config: StorageConfig): Disk;
 export declare function createStorageFromConfig(config: StorageConfig, options?: StorageFromConfigOptions): Storage;
-export type { FlydriveDiskOptions, StorageConfig };
+export interface LocalFiles {
+  readonly storage: Storage;
+  readonly handler: (request: Request) => Promise<Response>;
+  readonly maxBytes: number;
+}
+export declare function createLocalFiles(config: StorageConfig, options: LocalUrlOptions & StorageFromConfigOptions): LocalFiles;
+export type { FlydriveDiskOptions, LocalUrlOptions, StorageConfig };
 ```

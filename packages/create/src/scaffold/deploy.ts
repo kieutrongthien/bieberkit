@@ -77,7 +77,9 @@ FROM ${IMAGES.node} AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build --chown=node:node /out ./
-# Not root, and nothing in the image to write to: the data and the files are volumes.
+# Not root, and nothing in the image to write to: the data and the files are volumes. Their folders are made here, as the user of the
+# process: a new volume takes the owner of the folder that it is mounted on, and would be root's without one.
+RUN mkdir -p storage data && chown node:node storage data
 USER node
 EXPOSE 3000
 # The process is node, never pnpm or npm, so that SIGTERM reaches the application (DEP-03). The role is the command (DEP-05).

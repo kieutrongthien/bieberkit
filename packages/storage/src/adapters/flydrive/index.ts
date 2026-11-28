@@ -36,9 +36,13 @@ import { createStorage } from '../../storage.ts';
 import type { Storage } from '../../storage.ts';
 import type { StorageConfig } from './config.ts';
 import { flydriveDisk } from './disk.ts';
+import { localHandler, signingDisk } from './local.ts';
+import type { LocalUrlOptions } from './local.ts';
+import { resolvePolicy } from '../../content.ts';
 
 export type { StorageConfig } from './config.ts';
 export { flydriveDisk } from './disk.ts';
+export type { LocalUrlOptions } from './local.ts';
 export type { FlydriveDiskOptions } from './disk.ts';
 
 export interface StorageFromConfigOptions {
@@ -110,4 +114,33 @@ export function createStorageFromConfig(config: StorageConfig, options: StorageF
     ...(options.policy === undefined ? {} : { policy: options.policy }),
     ...(options.publicBaseUrl === undefined ? {} : { publicBaseUrl: options.publicBaseUrl }),
   });
+}
+
+export interface LocalFiles {
+  readonly storage: Storage;
+  /** Answers below the prefix of the URLs. A server mounts it there, with the body of a request as a stream. */
+  readonly handler: (request: Request) => Promise<Response>;
+  /** The largest body that the handler takes, which is the largest file of the policy. */
+  readonly maxBytes: number;
+}
+
+/**
+ * The storage of the local disk as its own bucket: it signs URLs and gives public files an address, so an upload from a browser
+ * works as it does with S3 (S-01, S-04, ADR 0044).
+ */
+export function createLocalFiles(
+  config: StorageConfig,
+  options: LocalUrlOptions & StorageFromConfigOptions,
+): LocalFiles {
+  const policy = resolvePolicy(options.policy);
+  const disk = signingDisk(diskFromConfig({ ...config, STORAGE_DISK: 'local' }), options);
+  return {
+    storage: createStorage({
+      disk,
+      ...(options.policy === undefined ? {} : { policy: options.policy }),
+      ...(options.publicBaseUrl === undefined ? {} : { publicBaseUrl: options.publicBaseUrl }),
+    }),
+    handler: localHandler({ ...options, root: resolve(config.STORAGE_LOCAL_ROOT), policy }),
+    maxBytes: policy.maxBytes,
+  };
 }

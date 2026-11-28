@@ -174,6 +174,9 @@ interface StageContext {
 type StageHook = (context: StageContext) => void | Promise<void>;
 interface MountDef {
   readonly prefix: string;
+  readonly bytes?: {
+    readonly limit: number;
+  };
   readonly handler: (request: Request) => Promise<Response>;
 }
 interface HttpServerOptions {

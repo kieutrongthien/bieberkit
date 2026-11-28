@@ -894,7 +894,7 @@ A setting is declared in code with `defineSetting` of `@bieberkit/core` and cont
 The logic is in the `media` service of the plugin; the routes under `/api/v1/media` are thin over it, and `media.Media` and `media.Folder` are tenant entities with no generated routes. Every change writes its audit entry `media.file.<verb>` or `media.folder.<verb>` in its transaction (BPL-05), and every list uses a keyset cursor with a page of at most 100 (BPL-06).
 
 - **MED-01** `POST /api/v1/media/media` takes `filename` (one safe path segment with an extension), `contentType`, `size`, `visibility` (`private` by default, or `public`), `alt`, `description` and `folderId`. The visibility is fixed when the record is made and is the key prefix of S-05: the object lives at `<visibility>/<tenant>/media/<id>/<filename>`. Nothing changes it later; another visibility is a new upload.
-- **MED-02** `GET .../media/:id/url` answers `{ url, expiresAt }` for a `ready` file: the public URL of a public file, a signed URL of five minutes for a private file, and, on a disk that cannot sign, the URL of `GET .../media/:id/content`, which streams the file after the permission check with its verified type, `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`. A private file never gets a public URL. A file that is not `ready` is `MEDIA_NOT_READY` (409).
+- **MED-02** `GET .../media/:id/url` answers `{ url, expiresAt }` for a `ready` file: the public URL of a public file, a signed URL of five minutes for a private file, and, on a disk that cannot sign (none of the disks of the framework), the URL of `GET .../media/:id/content`, which streams the file after the permission check with its verified type, `X-Content-Type-Options: nosniff` and `Content-Disposition: attachment`. A private file never gets a public URL. A file that is not `ready` is `MEDIA_NOT_READY` (409).
 - **MED-03** `DELETE .../media/:id` removes the record and writes the outbox event `media.file.deleted` with the path in the same transaction; a subscription (BPL-04) gives it to the job `media.delete-object`, which deletes the object after commit, retries up to 10 times and is left dead on a final failure. The job `media.prune-pending`, on the schedule `41 * * * *`, deletes the records still `pending` after `MEDIA_PENDING_TTL_HOURS` (default 24) in every tenant, with their objects, through the same event (`media.file.expired`).
 - **MED-04** Confirm stores the SHA-256 of the bytes (`checksum`, hex), read from the storage before the transaction. `PATCH .../media/:id` changes `alt`, `description` and `folderId` only; any other field is a validation error, and an unknown folder is `MEDIA_FOLDER_NOT_FOUND` (404).
 - **MED-05** Folders are `bk_media_folders`: `GET /api/v1/media/folders?parentId=`, `POST` (`name`, `parentId`), `PATCH .../:id` (renames) and `DELETE .../:id`. A name is unique inside its parent (`MEDIA_FOLDER_NAME_TAKEN`, 409), a folder is at most 8 deep (`MEDIA_FOLDER_TOO_DEEP`, 422), and a folder with files or folders is not deleted (`MEDIA_FOLDER_NOT_EMPTY`, 409). Files have the `tags` feature (MOD-13).
@@ -1111,10 +1111,10 @@ await queue.dispatch(sendInvoice, { invoiceId })
 ### 15.3 Storage
 
 - API: `put`, `get`, `stream`, `exists`, `delete`, `copy`, `move`, `url`, `signedUrl`, `signedUploadUrl`.
-- **S-01** Browsers upload directly to the bucket through signed upload URLs. The API then confirms the upload and records it in the `media` plugin.
+- **S-01** Browsers upload through signed upload URLs: to the bucket, or on the local disk to the web role, which answers the URLs that the disk signs (ADR 0044). The API then confirms the upload and records it in the `media` plugin.
 - **S-02** Uploads are checked for size, MIME type by content sniffing, and an allowed extension list. A virus-scan hook MAY run as a job.
 - **S-03** Files are private by default. Public access is granted per file through `visibility: 'public'` or short-lived signed URLs.
-- **S-04** `local` is allowed in production only with `APP_SINGLE_NODE=true`.
+- **S-04** `local` is allowed in production only with `APP_SINGLE_NODE=true`. It is its own bucket: signed URLs and the addresses of public files are paths below `/api/v1/_storage`. The signature covers the method, the file, the expiry, the content type, the size and the download name; an upload writes once; `public/` alone is read without a signature, and a file is served so that a browser never runs it (ADR 0044).
 - **S-05** Visibility is a key prefix, `private/` or `public/`, on every disk, so it works on a local folder, S3 and R2 with no ACL. A file has one copy, and a public file is served by a bucket policy, a CDN or a static folder that allows `public/` only (ADR 0017).
 - **S-06** A signed upload fixes the size and the content type of the file, and `confirmUpload` reads the first bytes and deletes the object when they are not what the extension says. The content type of a client is never kept for a ready file: a pending record holds it only to sign the upload, and confirm replaces it with the verified type.
 
@@ -1749,6 +1749,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.48 | 2026-11-28 | S-01, S-04, MED-02 and ADR 0044 (Proposed): the local disk signs its URLs and takes uploads |
 | 0.8.47 | 2026-11-28 | SEO-08 and ADR 0043: image variants with `sharp` installed by the project; section 3 on optional peers |
 | 0.8.46 | 2026-11-28 | COMP-01, SEO-07: fragments are a contribution of a module; the CDN purge keys (`docs/modules/composition.md`) |
 | 0.8.45 | 2026-11-28 | DATA-19, USR-03, USR-07, NTF-01, NTF-07 and ADR 0042 (accepted the same day): what a request of a tenant reaches |

@@ -232,3 +232,110 @@ describe('AUTH-09 mount in the pipeline', () => {
     expect(seen).toEqual([]);
   });
 });
+
+/** A handler that answers the bytes that it got, with what it saw of the request. */
+const bytesBack = async (request: Request): Promise<Response> => {
+  const body = new Uint8Array(await request.arrayBuffer());
+  return new Response(body.length === 0 ? null : body, {
+    status: 200,
+    headers: {
+      'content-type': 'application/octet-stream',
+      'x-method': request.method,
+      'x-sent-type': request.headers.get('content-type') ?? '',
+    },
+  });
+};
+
+async function listening(limit: number) {
+  const { server } = testServer();
+  server.mount({ prefix: '/api/files', bytes: { limit }, handler: bytesBack });
+  server.route({ ...okRoute('/api/v1/t/json'), method: 'POST' });
+  const { address } = await server.listen({ port: 0, host: '127.0.0.1' });
+  const send = (path: string, type: string, body: Uint8Array): Promise<Response> =>
+    fetch(`${address}${path}`, { method: 'PUT', headers: { 'content-type': type }, body });
+  return { server, address, send };
+}
+
+describe('S-01 a mount that takes bytes', () => {
+  const all256 = Uint8Array.from({ length: 256 }, (_value, index) => index);
+
+  it('S-01 gives the handler every byte as it was sent, of any type, JSON included, and answers bytes', async () => {
+    const { server, address, send } = await listening(1024);
+    for (const type of ['image/png', 'application/json', 'text/plain']) {
+      const answer = await send('/api/files/a', type, all256);
+      expect([type, answer.status, answer.headers.get('x-sent-type')]).toEqual([type, 200, type]);
+      expect(Buffer.from(await answer.arrayBuffer()).equals(Buffer.from(all256))).toBe(true);
+    }
+    const read = await fetch(`${address}/api/files/a`);
+    expect([read.status, read.headers.get('x-method'), read.headers.get('etag')]).toEqual([200, 'GET', null]);
+    await server.stop({ drainMs: 0 });
+  });
+
+  it('API-03 takes more than the body limit of the API, up to its own, and refuses what is larger', async () => {
+    const { server, send } = await listening(3 * 1024 * 1024);
+    const large = new Uint8Array(2 * 1024 * 1024);
+    expect((await send('/api/files/a', 'image/png', large)).status).toBe(200);
+    const over = await send('/api/files/a', 'image/png', new Uint8Array(3 * 1024 * 1024 + 1));
+    expect([over.status, Reflect.get(Object(await over.json()), 'code')]).toEqual([413, 'HTTP_BODY_TOO_LARGE']);
+    await server.stop({ drainMs: 0 });
+  });
+
+  it('REQ-02 SEC-01 SEC-03 a byte mount passes the stages of the pipeline as every route does', async () => {
+    let refused = false;
+    const seen: string[] = [];
+    const { server } = testServer({
+      ipLimiter: { hit: async () => (refused ? { allowed: false, retryAfterSeconds: 5 } : { allowed: true }) },
+      authenticator: {
+        authenticate: async (request) =>
+          request.headers['cookie'] === undefined ? undefined : { id: 'u1', kind: 'user', via: 'cookie' },
+      },
+    });
+    server.stage('afterAuth', (context) => {
+      seen.push(context.method);
+    });
+    server.mount({ prefix: '/api/files', bytes: { limit: 1024 }, handler: bytesBack });
+    const put = (headers: Record<string, string> = {}) =>
+      server.inject({
+        method: 'PUT',
+        url: '/api/files/a',
+        headers: { 'content-type': 'image/png', ...headers },
+        payload: 'x',
+      });
+    const plain = await put();
+    expect([plain.statusCode, plain.headers['x-content-type-options']]).toEqual([200, 'nosniff']);
+    expect(plain.headers['x-request-id']).toBeDefined();
+    expect(seen).toEqual(['PUT']);
+    // A browser that signed in with a cookie, from another site.
+    const crossSite = await put({ cookie: 'a=b', origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' });
+    expect(crossSite.statusCode).toBe(403);
+    refused = true;
+    expect((await put()).statusCode).toBe(429);
+  });
+
+  it('S-01 sends an answer that has no body and no type, as an upload is answered', async () => {
+    const { server } = testServer();
+    server.mount({
+      prefix: '/api/files',
+      bytes: { limit: 1024 },
+      handler: async () => new Response(null, { status: 200 }),
+    });
+    const answer = await server.inject({
+      method: 'PUT',
+      url: '/api/files/a',
+      headers: { 'content-type': 'image/png' },
+      payload: 'x',
+    });
+    expect([answer.statusCode, answer.body]).toEqual([200, '']);
+  });
+
+  it('API-01 changes nothing for the other routes: they still speak JSON only', async () => {
+    const { server, address } = await listening(1024);
+    const other = await fetch(`${address}/api/v1/t/json`, {
+      method: 'POST',
+      headers: { 'content-type': 'image/png' },
+      body: all256,
+    });
+    expect(other.status).toBe(415);
+    await server.stop({ drainMs: 0 });
+  });
+});

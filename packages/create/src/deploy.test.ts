@@ -86,6 +86,16 @@ describe('DEP-01 the image', () => {
     expect(order).toEqual(order.toSorted((a, b) => a - b));
   });
 
+  it('S-04 makes the folders of the volumes as the user of the process, so that a new volume can be written', () => {
+    const lines = dockerfile.split('\n');
+    // A volume that is mounted where the image has nothing belongs to root, and the process is not root.
+    const made = lines.indexOf('RUN mkdir -p storage data && chown node:node storage data');
+    expect(made).toBeGreaterThan(lines.findIndex((line) => line.endsWith(' AS runtime')));
+    expect(lines.indexOf('USER node')).toBeGreaterThan(made);
+    for (const mounted of ['/app/storage', '/app/data'])
+      expect(renderComposeProduction('sqlite', 'shop', head)).toContain(`:${mounted}\n`);
+  });
+
   it('DEP-06 keeps the built admin in public/admin, where the web role serves it, and a project without an admin has none', () => {
     expect(renderDockerfile('shop', head, { admin: true })).toContain(
       'RUN mkdir -p /out/public/admin && cp -r apps/admin/dist/. /out/public/admin/',

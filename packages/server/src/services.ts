@@ -38,7 +38,8 @@ import type { QueueFromConfigOptions } from '@bieberkit/queue/redis';
 import type { Database } from '@bieberkit/data/orm';
 import type { RouteDef } from '@bieberkit/http';
 import type { Storage } from '@bieberkit/storage';
-import { createStorageFromConfig } from '@bieberkit/storage/flydrive';
+import { createLocalFiles, createStorageFromConfig } from '@bieberkit/storage/flydrive';
+import type { LocalFiles } from '@bieberkit/storage/flydrive';
 import { adminLocation, hasAdmin } from './admin.ts';
 import { authMessages } from './auth-mail.ts';
 import { settingsOf, settingsPolicyReader } from './policy.ts';
@@ -112,6 +113,19 @@ function authOfProject(project: Pick<Project, 'root' | 'config'>, env: Pick<Core
   };
 }
 
+/** Where the signed URLs of the local disk are: below the API, so they are of the same origin as the admin and the site. */
+export const LOCAL_STORAGE_PREFIX = '/api/v1/_storage';
+
+/**
+ * The files of the local disk, which is its own bucket: it signs URLs that the web role answers (S-01, ADR 0044). Made at the first
+ * use, so that a process that never touches a file makes no folder. `undefined` for another disk.
+ */
+export function localFilesOf(env: CoreEnv): (() => LocalFiles) | undefined {
+  if (env.STORAGE_DISK !== 'local') return undefined;
+  let made: LocalFiles | undefined;
+  return () => (made ??= createLocalFiles(env, { secret: env.APP_KEY, prefix: LOCAL_STORAGE_PREFIX }));
+}
+
 /** Registers framework services before the modules, including mail, queue and cache for every role. */
 
 export function registerRuntimeServices(
@@ -135,7 +149,11 @@ export function registerRuntimeServices(
   container.register('cache', { scope: 'singleton', create: () => cache });
   container.register('config', { scope: 'singleton', create: () => env });
   container.register('pluginEnv', { scope: 'singleton', create: () => extra });
-  container.register('storage', { scope: 'singleton', create: (): Storage => createStorageFromConfig(env) });
+  const local = localFilesOf(env);
+  container.register('storage', {
+    scope: 'singleton',
+    create: (): Storage => (local === undefined ? createStorageFromConfig(env) : local().storage),
+  });
   container.register('permissions', { scope: 'singleton', create: () => permissions });
   container.register('settingDeclarations', { scope: 'singleton', create: () => settings });
   container.register('database', { scope: 'singleton', create: () => db });

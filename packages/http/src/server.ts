@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { Readable, Transform } from 'node:stream';
 import { createHash } from 'node:crypto';
 import Fastify, { LogController } from 'fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -83,6 +84,11 @@ export type StageHook = (context: StageContext) => void | Promise<void>;
 export interface MountDef {
   /** A path that starts with a slash and has no slash at its end, such as `/api/auth`. */
   readonly prefix: string;
+  /**
+   * For a handler that takes and gives files: it gets the body as it arrives, of any type and of at most `limit` bytes, in the place
+   * of the `bodyLimit` of the API, and the body of its answer is sent as a stream. Without it the body is text of the API.
+   */
+  readonly bytes?: { readonly limit: number };
   readonly handler: (request: Request) => Promise<Response>;
 }
 
@@ -171,6 +177,8 @@ interface RouteState {
   readonly internal: boolean;
   /** A route of a mounted handler: it has no schema, and its answers are the handler's own, so no ETag is made for them. */
   readonly mounted?: true;
+  /** A mount that takes bytes: its body is a stream that nothing reads or changes before the handler. */
+  readonly bytes?: true;
   readonly params: ((data: unknown) => boolean) | undefined;
   readonly query: ((data: unknown) => boolean) | undefined;
   readonly body: ((data: unknown) => boolean) | undefined;
@@ -365,8 +373,7 @@ function stateOf(map: WeakMap<FastifyRequest, RequestState>, request: FastifyReq
   return state;
 }
 
-/** A request of Fastify as a web `Request`, which is what a mounted handler and the fallback take. */
-const toWebRequest = (request: FastifyRequest): Request => {
+const webHeaders = (request: FastifyRequest): Headers => {
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
     if (value === undefined || ['content-length', 'transfer-encoding', 'x-bk-client-ip'].includes(name)) continue;
@@ -374,21 +381,59 @@ const toWebRequest = (request: FastifyRequest): Request => {
   }
   // The address that TRUST_PROXY resolved is the only one that the handler may use (AUTH-10).
   headers.set('x-bk-client-ip', request.ip);
+  return headers;
+};
+
+const urlOfRequest = (request: FastifyRequest): string => `${request.protocol}://${request.host}${request.url}`;
+
+/** A request of Fastify as a web `Request`, which is what a mounted handler and the fallback take. */
+const toWebRequest = (request: FastifyRequest): Request => {
+  const headers = webHeaders(request);
   const body =
     request.method === 'GET' || request.method === 'HEAD' || request.body === undefined || request.body === null
       ? undefined
       : typeof request.body === 'string'
         ? request.body
         : JSON.stringify(request.body);
-  return new Request(`${request.protocol}://${request.host}${request.url}`, {
+  return new Request(urlOfRequest(request), {
     method: request.method,
     headers,
     ...(body === undefined ? {} : { body }),
   });
 };
 
-/** A web `Response` as the answer of Fastify: its cookies, its headers, its status and its body as bytes. */
-const sendWeb = async (reply: FastifyReply, response: Response): Promise<void> => {
+const tooLarge = (): HttpError =>
+  new HttpError('HTTP_BODY_TOO_LARGE', 413, 'The body is larger than the limit.', 'Send a smaller file.');
+
+/**
+ * The request of a byte mount: its body is the stream of the connection, cut at `limit`. The stream of the connection is piped and
+ * never destroyed, so that a refusal still reaches the client.
+ */
+const toByteRequest = (request: FastifyRequest, limit: number): Request => {
+  if (Number(request.headers['content-length'] ?? 0) > limit) throw tooLarge();
+  const source = request.body instanceof Readable ? request.body : undefined;
+  const method = request.method;
+  if (source === undefined || method === 'GET' || method === 'HEAD') {
+    return new Request(urlOfRequest(request), { method, headers: webHeaders(request) });
+  }
+  let length = 0;
+  const limited = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      length += chunk.length;
+      done(length > limit ? tooLarge() : null, chunk);
+    },
+  });
+  source.once('error', (error) => limited.destroy(error));
+  source.pipe(limited);
+  return new Request(urlOfRequest(request), {
+    method,
+    headers: webHeaders(request),
+    body: Readable.toWeb(limited) as ReadableStream<Uint8Array>,
+    duplex: 'half',
+  });
+};
+
+const copyHeaders = (reply: FastifyReply, response: Response): void => {
   for (const cookie of response.headers.getSetCookie()) void reply.header('set-cookie', cookie);
   response.headers.forEach((value, name) => {
     if (name !== 'set-cookie') void reply.header(name, value);
@@ -396,6 +441,11 @@ const sendWeb = async (reply: FastifyReply, response: Response): Promise<void> =
   const retry = response.headers.get('x-retry-after');
   if (response.status === 429 && retry !== null && response.headers.get('retry-after') === null)
     void reply.header('retry-after', retry);
+};
+
+/** A web `Response` as the answer of Fastify: its cookies, its headers, its status and its body as bytes. */
+const sendWeb = async (reply: FastifyReply, response: Response): Promise<void> => {
+  copyHeaders(reply, response);
   // The body goes out as bytes, so that a file that is not text (an image, a font) arrives as it was.
   void reply.code(response.status).send(Buffer.from(await response.arrayBuffer()));
 };
@@ -552,7 +602,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     const route = routeStateOf(request);
     if (route === undefined) return;
     // Text is Unicode NFC before it is measured or compared (SCH-05).
-    if (request.body !== undefined) request.body = normalizeInput(request.body);
+    if (request.body !== undefined && route.bytes !== true) request.body = normalizeInput(request.body);
     const issues = [];
     const parts = [
       ['params', route.params, request.params],
@@ -931,14 +981,54 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       body: undefined,
       statuses: new Set(),
     };
-    app.route({
-      method: [...MOUNT_METHODS],
-      url: `${mount.prefix}/*`,
-      config: { bk: state },
-      handler: async (request, reply) => {
-        await sendWeb(reply, await mount.handler(toWebRequest(request)));
-        return reply;
-      },
+    if (mount.bytes === undefined) {
+      app.route({
+        method: [...MOUNT_METHODS],
+        url: `${mount.prefix}/*`,
+        config: { bk: state },
+        handler: async (request, reply) => {
+          await sendWeb(reply, await mount.handler(toWebRequest(request)));
+          return reply;
+        },
+      });
+      return;
+    }
+    const { limit } = mount.bytes;
+    if (!Number.isSafeInteger(limit) || limit < 1)
+      invalidRoute(stub, 'the limit of its bytes is a whole number, 1 or more.');
+    // A scope of its own, so that its parsers are of these routes alone and every other route still speaks JSON. It has the hooks of
+    // the server, which were all added when the server was made.
+    void app.register((scope, _options, done) => {
+      scope.removeAllContentTypeParsers();
+      scope.addContentTypeParser('*', (_request, payload, parsed) => parsed(null, payload));
+      scope.route({
+        method: [...MOUNT_METHODS],
+        url: `${mount.prefix}/*`,
+        config: { bk: { ...state, bytes: true } },
+        // The limit of the API is for bodies that are held in memory. This one is counted as it passes.
+        bodyLimit: limit,
+        handler: async (request, reply) => {
+          try {
+            const response = await mount.handler(toByteRequest(request, limit));
+            copyHeaders(reply, response);
+            void reply.code(response.status);
+            await reply.send(
+              response.body === null
+                ? // No body is sent as no bytes: Fastify would take `null` for JSON, which a mount has no schema for.
+                  Buffer.alloc(0)
+                : Readable.fromWeb(response.body),
+            );
+          } finally {
+            // What the handler did not read is read and dropped, so that the connection can carry the answer.
+            if (!request.raw.readableEnded) {
+              request.raw.unpipe();
+              request.raw.resume();
+            }
+          }
+          return reply;
+        },
+      });
+      done();
     });
   };
 
