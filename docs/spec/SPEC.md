@@ -437,6 +437,7 @@ All runtime configuration comes from environment variables, validated once at bo
 | `ADMIN_URL` | URL | `APP_URL` and `/admin` | Where the admin is: a path of the application (`https://example.com/panel`), a host of its own (`https://admin.example.com`), or a path of that host. Never a path of the API (`/api`, `/health`, `/metrics`) |
 | `ADMIN_ASSETS_DIR` | path | `data/admin-assets` | Where the hashed files of the previous releases of the admin are kept for 24 hours (UI-22). The instances of a rolling deploy share it |
 | `APP_PORT` | integer | `3000` |  |
+| `APP_HOST` | an address | unset | What the web role and the metrics listen on. Unset: this machine alone in `bieberkit dev`, every address elsewhere |
 | `APP_KEY` | 32+ random bytes, base64 | generated | Secret. Encryption and signing. Rotation supported through `APP_KEY_PREVIOUS` |
 | `AUTH_SECRET` | 32+ random bytes | generated | Secret. Session signing |
 | `LOG_LEVEL` | `fatal` to `trace` | `info` |  |
@@ -1749,6 +1750,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.51 | 2026-11-28 | 8: `APP_HOST`; `bieberkit dev` answers this machine alone |
 | 0.8.50 | 2026-11-28 | API-05: the time to receive a request is kept for each one, so that a mount of files has more than a call of the API |
 | 0.8.49 | 2026-11-28 | MED-07: `MEDIA_MAX_SIZE_MB` is the limit of an upload; an allowed type that the storage cannot check stops the boot |
 | 0.8.48 | 2026-11-28 | S-01, S-04, MED-02 and ADR 0044 (Proposed): the local disk signs its URLs and takes uploads |

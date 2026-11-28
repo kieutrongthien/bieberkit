@@ -67,6 +67,7 @@ import { allModules, contributed, contributedRecord, entitiesOf } from './module
 import { observe } from './observe.ts';
 import { envOwnersOf, loadProject } from './project.ts';
 import { fragmentCacheOf } from './site.ts';
+import { listenHostsOf } from './listen.ts';
 import { defaultTenantOf } from './tenancy.ts';
 
 /** `dev` is web, worker and scheduler in one process, with the tables made first (section 5.2). */
@@ -260,7 +261,8 @@ export async function boot(options: BootOptions): Promise<Running> {
       );
       const web = server;
       lifecycle.onBoot('http', async () => {
-        port = (await web.listen({ port: env.APP_PORT })).port;
+        const host = listenHostsOf(options.role, env.APP_HOST).web;
+        port = (await web.listen({ port: env.APP_PORT, ...(host === undefined ? {} : { host }) })).port;
         web.markReady();
       });
       lifecycle.onShutdown('http', async () => {

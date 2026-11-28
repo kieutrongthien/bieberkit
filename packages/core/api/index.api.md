@@ -109,6 +109,7 @@ interface CoreEnvValues {
   ADMIN_URL: string | undefined;
   ADMIN_ASSETS_DIR: string | undefined;
   APP_PORT: number;
+  APP_HOST: string | undefined;
   APP_KEY: string | undefined;
   APP_KEY_PREVIOUS: string | undefined;
   APP_SINGLE_NODE: boolean;

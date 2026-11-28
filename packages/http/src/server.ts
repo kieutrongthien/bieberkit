@@ -463,7 +463,7 @@ const sendWeb = async (reply: FastifyReply, response: Response): Promise<void> =
 function receiveWithin(request: FastifyRequest, reply: FastifyReply, ms: number): void {
   const { raw } = request;
   // `complete` is false while the request is still coming. A request of `inject` has no such field, whatever its type says.
-  const complete: boolean | undefined = raw.complete;
+  const complete: unknown = Reflect.get(raw, 'complete');
   if (ms === 0 || complete !== false) return;
   const timer = setTimeout(() => {
     if (raw.complete) return;

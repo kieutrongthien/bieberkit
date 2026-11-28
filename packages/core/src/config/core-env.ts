@@ -42,6 +42,7 @@ export interface CoreEnvValues {
   ADMIN_URL: string | undefined;
   ADMIN_ASSETS_DIR: string | undefined;
   APP_PORT: number;
+  APP_HOST: string | undefined;
   APP_KEY: string | undefined;
   APP_KEY_PREVIOUS: string | undefined;
   APP_SINGLE_NODE: boolean;
@@ -124,6 +125,12 @@ export const coreEnv: EnvSchema<CoreEnvValues> = defineEnv({
       'Folder where the hashed files of the previous releases of the admin are kept for 24 hours (UI-22). Defaults to data/admin-assets in the project. Instances of a rolling deploy share it',
     ),
   APP_PORT: env.int({ min: 1, max: 65535 }).default(3000).describe('Port of the web role'),
+  APP_HOST: env
+    .string()
+    .optional()
+    .describe(
+      'The address that the web role and the metrics listen on. Unset: this machine alone in bieberkit dev, and every address elsewhere. Set 0.0.0.0 to reach dev from outside, as inside a container',
+    ),
   APP_KEY: env.base64().secret().optional().describe('Encryption and signing key, 32 or more random bytes in base64'),
   APP_KEY_PREVIOUS: env
     .base64()

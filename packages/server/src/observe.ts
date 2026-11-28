@@ -37,6 +37,7 @@ import type { CoreEnv, EnvOwner, ErrorReporter, Logger, Metrics, MetricsServer, 
 import type { EntityDef } from '@bieberkit/data';
 import { piiFields } from '@bieberkit/data/schema';
 import { createPinoLogger } from '@bieberkit/log/pino';
+import { listenHostsOf } from './listen.ts';
 
 export interface Observability {
   readonly logger: Logger;
@@ -85,7 +86,13 @@ export async function observe(input: ObserveInput): Promise<Observability> {
   let server: MetricsServer | undefined;
   if (input.metricsServer) {
     try {
-      server = await startMetricsServer({ metrics, port: input.env.METRICS_PORT, logger });
+      const host = listenHostsOf(input.role, input.env.APP_HOST).metrics;
+      server = await startMetricsServer({
+        metrics,
+        port: input.env.METRICS_PORT,
+        logger,
+        ...(host === undefined ? {} : { host }),
+      });
     } catch (error) {
       logger.warn('the metrics server did not start', {
         reason: error instanceof Error ? error.message : String(error),
