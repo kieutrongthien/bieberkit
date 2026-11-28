@@ -189,8 +189,12 @@ const idleMinutes: SettingDef<number> = defineSetting({
   type: 'json',
   parser: whole(525_600),
   default: DEFAULT_POLICY.session.idleMinutes,
-  label: { en: 'Idle timeout (minutes)', vi: 'Hết hạn khi không hoạt động (phút)' },
-  description: { en: 'Sign a session out after this many minutes without a request. 0 turns it off.' },
+  label: { en: 'Idle timeout (minutes)', vi: 'Hết hạn khi không hoạt động (phút)', zh: '空闲超时（分钟）' },
+  description: {
+    en: 'Sign a session out after this many minutes without a request. 0 turns it off.',
+    vi: 'Đăng xuất phiên sau số phút này không có yêu cầu nào. 0 là tắt.',
+    zh: '超过这么多分钟没有任何请求时，退出该会话。0 表示关闭。',
+  },
 });
 
 const absoluteHours: SettingDef<number> = defineSetting({
@@ -199,8 +203,12 @@ const absoluteHours: SettingDef<number> = defineSetting({
   type: 'json',
   parser: whole(365 * 24),
   default: DEFAULT_POLICY.session.absoluteHours,
-  label: { en: 'Session lifetime (hours)', vi: 'Thời hạn phiên (giờ)' },
-  description: { en: 'Sign a session out this many hours after sign in. 0 keeps the default lifetime.' },
+  label: { en: 'Session lifetime (hours)', vi: 'Thời hạn phiên (giờ)', zh: '会话有效期（小时）' },
+  description: {
+    en: 'Sign a session out this many hours after sign in. 0 keeps the default lifetime.',
+    vi: 'Đăng xuất phiên sau số giờ này kể từ lúc đăng nhập. 0 là giữ thời hạn mặc định.',
+    zh: '登录后经过这么多小时即退出会话。0 表示使用默认有效期。',
+  },
 });
 
 const maxConcurrent: SettingDef<number> = defineSetting({
@@ -209,8 +217,12 @@ const maxConcurrent: SettingDef<number> = defineSetting({
   type: 'json',
   parser: whole(100),
   default: DEFAULT_POLICY.session.maxConcurrent,
-  label: { en: 'Sessions per user', vi: 'Số phiên mỗi người dùng' },
-  description: { en: 'At sign in the oldest sessions beyond this number are revoked. 0 turns it off.' },
+  label: { en: 'Sessions per user', vi: 'Số phiên mỗi người dùng', zh: '每个用户的会话数' },
+  description: {
+    en: 'At sign in the oldest sessions beyond this number are revoked. 0 turns it off.',
+    vi: 'Khi đăng nhập, các phiên cũ nhất vượt quá số này bị thu hồi. 0 là tắt.',
+    zh: '登录时，超出此数量的最早会话会被撤销。0 表示关闭。',
+  },
 });
 
 const requiredForAll: SettingDef<boolean> = defineSetting({
@@ -218,7 +230,11 @@ const requiredForAll: SettingDef<boolean> = defineSetting({
   key: 'security.mfa.required-for-all',
   type: 'boolean',
   default: DEFAULT_POLICY.mfa.requiredForAll,
-  label: { en: 'Require a second factor for everyone', vi: 'Bắt buộc xác thực hai lớp cho mọi người' },
+  label: {
+    en: 'Require a second factor for everyone',
+    vi: 'Bắt buộc xác thực hai lớp cho mọi người',
+    zh: '要求所有人启用两步验证',
+  },
   // A person without a second factor who turns the rule on would be sent to enrol at once (POL-05).
   guard: (value, actor) => value === true && !actor.mfa,
 });
@@ -229,7 +245,11 @@ const graceDays: SettingDef<number> = defineSetting({
   type: 'json',
   parser: whole(365),
   default: DEFAULT_POLICY.mfa.graceDays,
-  label: { en: 'Days to enrol a second factor', vi: 'Số ngày để đăng ký xác thực hai lớp' },
+  label: {
+    en: 'Days to enrol a second factor',
+    vi: 'Số ngày để đăng ký xác thực hai lớp',
+    zh: '设置两步验证的期限（天）',
+  },
 });
 
 const requiredSince: SettingDef<string> = defineSetting({
@@ -237,8 +257,12 @@ const requiredSince: SettingDef<string> = defineSetting({
   key: 'security.mfa.required-since',
   type: 'string',
   default: '',
-  label: { en: 'Second factor required since', vi: 'Bắt buộc xác thực hai lớp từ' },
-  description: { en: 'An ISO date set when the rule is turned on. The grace period counts from it.' },
+  label: { en: 'Second factor required since', vi: 'Bắt buộc xác thực hai lớp từ', zh: '两步验证开始要求的日期' },
+  description: {
+    en: 'An ISO date set when the rule is turned on. The grace period counts from it.',
+    vi: 'Ngày (dạng ISO) được ghi khi bật quy tắc. Thời gian gia hạn tính từ ngày này.',
+    zh: '启用该规则时记录的日期（ISO 格式）。宽限期从该日期起算。',
+  },
 });
 
 const adminAllowlist: SettingDef<readonly string[]> = defineSetting({
@@ -256,8 +280,16 @@ const adminAllowlist: SettingDef<readonly string[]> = defineSetting({
   default: DEFAULT_POLICY.network.adminAllowlist,
   // A list that leaves out the address of the person who saves it (POL-05).
   guard: (value, actor: SettingActor) => Array.isArray(value) && !checkNetwork(value.map(String), actor.ip),
-  label: { en: 'Allowed networks for restricted roles', vi: 'Mạng được phép cho vai trò bị giới hạn' },
-  description: { en: 'CIDR ranges. Empty means no limit. A role flagged ipRestricted can sign in only from these.' },
+  label: {
+    en: 'Allowed networks for restricted roles',
+    vi: 'Mạng được phép cho vai trò bị giới hạn',
+    zh: '受限角色允许使用的网络',
+  },
+  description: {
+    en: 'CIDR ranges. Empty means no limit. People who hold a role that is limited to the allowed networks can sign in only from these.',
+    vi: 'Các dải CIDR. Để trống là không giới hạn. Người giữ vai trò bị giới hạn theo mạng chỉ đăng nhập được từ các dải này.',
+    zh: 'CIDR 地址段。留空表示不限制。拥有受网络限制角色的人只能从这些地址段登录。',
+  },
 });
 
 const notifyNewDevice: SettingDef<boolean> = defineSetting({
@@ -265,7 +297,11 @@ const notifyNewDevice: SettingDef<boolean> = defineSetting({
   key: 'security.sign-in.notify-new-device',
   type: 'boolean',
   default: DEFAULT_POLICY.signIn.notifyNewDevice,
-  label: { en: 'Tell users about sign ins from a new device', vi: 'Báo khi đăng nhập từ thiết bị mới' },
+  label: {
+    en: 'Tell users about sign ins from a new device',
+    vi: 'Báo khi đăng nhập từ thiết bị mới',
+    zh: '在新设备登录时通知用户',
+  },
 });
 
 /** The declarations of the `security` group, contributed by this package under `settings` (ADR 0030, ADR 0031). */

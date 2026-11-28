@@ -23,6 +23,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { securitySettings } from '../packages/auth/src/index.ts';
 import { createTestApp } from '../packages/testing/src/index.ts';
 import type { TestApp } from '../packages/testing/src/index.ts';
 import audit from '../plugins/audit-log/src/index.ts';
@@ -30,6 +31,7 @@ import media from '../plugins/media/src/index.ts';
 import notifications from '../plugins/notifications/src/index.ts';
 import roles from '../plugins/roles/src/index.ts';
 import settings from '../plugins/settings/src/index.ts';
+import { declarations } from '../plugins/settings/src/settings/site.ts';
 import users from '../plugins/users/src/index.ts';
 
 const PLUGINS = ['users', 'roles', 'settings', 'media', 'notifications', 'audit-log'];
@@ -83,5 +85,34 @@ describe('UI-39 the names of the codes of the base plugins', () => {
     ];
     expect(catalog.length).toBeGreaterThan(15);
     expect(wanted.filter((key) => !written.has(key))).toEqual([]);
+  });
+});
+
+describe('UI-05 the settings that the framework and the base plugins declare', () => {
+  const all = [...declarations, ...securitySettings];
+
+  it('UI-05 say their name, and their help when they have one, in each language', () => {
+    const missing = all.flatMap((setting) =>
+      [
+        { name: 'label', texts: setting.label },
+        { name: 'description', texts: setting.description },
+      ].flatMap((part) =>
+        part.texts === undefined
+          ? []
+          : LANGUAGES.filter((language) => String(Reflect.get(Object(part.texts), language) ?? '').trim() === '').map(
+              (language) => `${setting.key} ${part.name} ${language}`,
+            ),
+      ),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('UI-39 name nothing by a word of the code', () => {
+    const words = all.flatMap((setting) =>
+      Object.values({ ...setting.description })
+        .flatMap((text) => text.match(/\b[a-z]+[A-Z][A-Za-z]*\b/g) ?? [])
+        .map((word) => `${setting.key}: ${word}`),
+    );
+    expect(words).toEqual([]);
   });
 });
