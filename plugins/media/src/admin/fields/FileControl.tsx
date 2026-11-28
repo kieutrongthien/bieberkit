@@ -104,7 +104,7 @@ export function FileControl(props: FieldProps): JSX.Element {
         onChange={(event) => void pick(event.target.files?.[0])}
         style={{ maxWidth: '100%' }}
       />
-      {busy ? <Spin size="small" tip={t('media.file.sending')} /> : null}
+      {busy ? <Spin size="small" description={t('media.file.sending')} /> : null}
       {held === undefined ? null : (
         <Space wrap>
           {picture && preview.data !== undefined ? (

@@ -106,7 +106,7 @@ export function Upload(props: { readonly folderId: string | undefined; readonly 
             label: t(`media.visibility.${value}`),
           }))}
         />
-        {busy ? <Spin size="small" tip={t('media.file.sending')} /> : null}
+        {busy ? <Spin size="small" description={t('media.file.sending')} /> : null}
       </Flex>
       {limits === undefined ? null : (
         <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
