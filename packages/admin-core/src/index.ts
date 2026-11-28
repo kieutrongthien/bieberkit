@@ -126,6 +126,8 @@ export type { Related } from './related.ts';
 export { editableInline, initialLines, lineProblems, linesBody, linesChanged, MAX_LINES, newLine } from './inline.ts';
 export type { Line } from './inline.ts';
 export { labelText } from './labels.ts';
+export { cursorOf, firstPage, listOf, nextPage, previousPage, queryOf } from './cursor.ts';
+export type { CursorPages, ListAnswer } from './cursor.ts';
 export { adminSection, BUILTIN_MENU_GROUPS, parseAdminSettings, readAdminSettings } from './settings.ts';
 export type { AdminSettings, BrandSettings, MenuGroupSettings } from './settings.ts';
 export { currentEntry, DEFAULT_MENU, menuOf, searchMenu } from './menu.ts';

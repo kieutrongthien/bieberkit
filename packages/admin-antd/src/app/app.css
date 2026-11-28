@@ -59,6 +59,55 @@ h1.bk-title.ant-typography {
   margin-bottom: 20px;
 }
 
+.bk-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* Rows of a screen of a plugin, as cards on a narrow screen (UI-16) */
+.bk-data-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bk-data-head {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bk-data-fields {
+  margin: 8px 0 0;
+}
+
+.bk-data-fields > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.bk-data-fields dt {
+  color: var(--bk-color-text-secondary, inherit);
+  opacity: 0.75;
+}
+
+.bk-data-fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.bk-data-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 /* The brand, on the frame */
 .bk-logo {
   display: block;

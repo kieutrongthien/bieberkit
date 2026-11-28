@@ -24,7 +24,7 @@
 
 import { fillText } from '@bieberkit/admin-core';
 import type { AdminClient, Locale, Meta, SessionUser } from '@bieberkit/admin-core';
-import { useNavigate } from '@tanstack/react-router';
+import { useNavigate, useRouterState } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 import { adminBase } from './base.ts';
 import { useClient, useMeta as useMetaQuery, useSession as useSessionQuery } from './context.ts';
@@ -93,6 +93,21 @@ export function useAdminNavigate(): (to: string, options?: NavigateOptions) => v
 /** The whole address of a route of the admin, for a link that leaves the browser, such as one that is mailed. */
 export function useAdminAddress(): (path: string) => string {
   return useCallback((path) => `${window.location.origin}${adminBase()}${path}`, []);
+}
+
+/** The query of the address, as texts: what a screen has open, such as `?user=<id>`. */
+export function useAdminSearch(): Readonly<Record<string, string>> {
+  const search = useRouterState({ select: (state): unknown => state.location.search });
+  return useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(Object(search)).map(([name, value]) => [
+          name,
+          typeof value === 'string' ? value : JSON.stringify(value),
+        ]),
+      ),
+    [search],
+  );
 }
 
 export interface AdminNotice {
