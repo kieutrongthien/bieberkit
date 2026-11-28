@@ -1748,7 +1748,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
-| 0.8.45 | 2026-11-28 | DATA-19, USR-03, USR-07, NTF-01, NTF-07 and ADR 0042 (Proposed): what a request of a tenant reaches |
+| 0.8.45 | 2026-11-28 | DATA-19, USR-03, USR-07, NTF-01, NTF-07 and ADR 0042 (accepted the same day): what a request of a tenant reaches |
 | 0.8.44 | 2026-11-28 | CFG-11 and ADR 0041 (accepted the same day): a `single` project keeps the tenant columns and has one default tenant |
 | 0.8.43 | 2026-11-28 | MED-07: `GET /api/v1/media/limits` for the media screen (UI-31) |
 | 0.8.42 | 2026-11-28 | MOD-19 and 7.4: where each file of a module, a plugin and an admin part goes, with `bieberkit check layout`; `settings/` added, `i18n/` and `tests/` left out, for the texts are in `admin/messages/` and a test lies next to what it tests |

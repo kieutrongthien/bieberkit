@@ -24,7 +24,7 @@
 
 # 0042. A tenant reaches only what is its own
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-28
 - Deciders: Bieber Kieu
 - Requirements: DATA-09, DATA-19, ROL-01, USR-03, USR-07, NTF-01, NTF-07
