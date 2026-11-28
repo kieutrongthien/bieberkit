@@ -66,7 +66,22 @@ describe('IO-04 a CSV file', () => {
     expect(lines(['v'], [[{ a: 1 }]])[1]).toBe('"{""a"":1}"');
   });
 
+  it('IO-04 escapes a value that only looks like money, such as one of a JSON field', () => {
+    const looks = (amount: unknown, currency = 'USD') => lines(['v'], [[{ amount, currency }]])[1];
+    expect(looks('=HYPERLINK("https://evil.example","x")')).toBe(
+      '"\'=HYPERLINK(""https://evil.example"",""x"") USD"',
+    );
+    expect(looks('@SUM(A1)')).toBe("'@SUM(A1) USD");
+    expect(looks('-1+1')).toBe("'-1+1 USD");
+    // An amount below zero is a number, and stays as it is.
+    expect(looks('-5.00')).toBe('-5.00 USD');
+    expect(looks(-5)).toBe('-5 USD');
+  });
+
   it('IO-04 leaves out the character that no text file holds', () => {
     expect(csvFile(['v'], [['a\u0000b']])).toBe('﻿v\r\nab\r\n');
+    // Left out first, so that it hides nothing from the escaping.
+    expect(lines(['v'], [['\u0000=1+1']])[1]).toBe("'=1+1");
+    expect(lines(['v'], [[['\u0000@a']]])[1]).toBe("'@a");
   });
 });

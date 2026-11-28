@@ -22,27 +22,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/** A text that begins like this is run as a formula by a spreadsheet. */
-const FORMULA = /^[=+\-@\t\r]/;
-
-const isMoney = (value: object): value is { amount: unknown; currency: string } =>
-  'amount' in value && 'currency' in value && typeof value.currency === 'string';
-
-const safe = (text: string): string => (FORMULA.test(text) ? `'${text}` : text);
-
-/** The text of a value. A number is written as it is, so that `-5` stays a number; a text is escaped. */
-function textOf(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'string') return safe(value);
-  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
-  if (value instanceof Date) return value.toISOString();
-  if (Array.isArray(value)) return safe(value.map((item) => String(item)).join(', '));
-  if (typeof value === 'object' && isMoney(value)) return `${String(value.amount)} ${value.currency}`;
-  return typeof value === 'object' ? JSON.stringify(value) : '';
-}
+import { textOf } from './cells.ts';
 
 function cell(value: unknown): string {
-  // No text file holds the character of code zero.
+  // A value that is no string, such as a record of JSON, may hold the character that no text file holds.
   const text = textOf(value).replaceAll('\u0000', '');
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
