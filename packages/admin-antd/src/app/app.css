@@ -1278,6 +1278,10 @@ input.bk-code-input {
 }
 
 .bk-table-settings {
+  width: min(260px, 100%);
+}
+
+.ant-popover .bk-table-settings {
   width: 260px;
 }
 
@@ -1310,4 +1314,31 @@ input.bk-code-input {
 /* A table that keeps its header in view scrolls inside, so its rounded frame must not cut the header off. */
 .bk-table.ant-table-wrapper {
   overflow: clip;
+}
+
+/* The tools of a table stand at the right of its filters, and wrap under them when there is no room. */
+.bk-table-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/*
+ * A chosen row and the bar of the choice lie on the tint of the identity with its ink, which read at level AA together in both
+ * palettes (UI-23). The surfaces that Ant Design derives for a chosen row do not carry the color of a link in the dark.
+ */
+.bk-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-selected > td,
+.bk-table.ant-table-wrapper .ant-table-tbody > tr.ant-table-row-selected > td.ant-table-cell-row-hover {
+  background: var(--bk-chrome-tint);
+}
+
+.bk-table.ant-table-wrapper tr.ant-table-row-selected a,
+.bk-selection-bar .ant-btn.ant-btn-link,
+.bk-selection-bar .ant-btn.ant-btn-link:hover {
+  color: var(--bk-chrome-ink);
+}
+
+.bk-selection-bar .ant-btn.ant-btn-link {
+  text-decoration: underline;
 }

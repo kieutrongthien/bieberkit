@@ -105,6 +105,22 @@ function SortSelect<T>(props: {
   );
 }
 
+/**
+ * The table draws an unseen row to measure its columns, with a copy of the header and so with the box that chooses every row. The
+ * row is hidden from a screen reader, so nothing in it may take the focus (UI-07). Ant Design has no setting for this, so the row is
+ * marked inert when it is drawn, also when it is drawn again.
+ */
+function keepMeasureRowInert(frame: HTMLElement | null): (() => void) | undefined {
+  if (frame === null) return undefined;
+  const mark = (): void => {
+    for (const row of frame.querySelectorAll('.ant-table-measure-row')) row.setAttribute('inert', '');
+  };
+  mark();
+  const observer = new MutationObserver(mark);
+  observer.observe(frame, { childList: true, subtree: true });
+  return () => observer.disconnect();
+}
+
 export function DataList<T>(props: {
   /** What the list holds, which names it for a screen reader. */
   readonly label: string;
@@ -217,67 +233,74 @@ export function DataList<T>(props: {
   return (
     <>
       {failed}
-      <Table<{ readonly row: T }>
-        className="bk-table"
-        scroll={{ x: 'max-content' }}
-        // The header stays in view while a long page is read.
-        sticky
-        aria-label={props.label}
-        size={layout.density === 'compact' ? 'small' : 'middle'}
-        pagination={false}
-        rowKey={(item) => rowKey(item.row)}
-        dataSource={rows.map((row) => ({ row }))}
-        {...(selection === undefined
-          ? {}
-          : {
-              rowSelection: {
-                selectedRowKeys: keys.filter((key) => chosen.has(key)),
-                onChange: (now) => selection.choose(rows, now.map(String)),
-                getTitleCheckboxProps: () => ({ 'aria-label': t('table.chooseAll') }),
-                getCheckboxProps: (item) => ({ 'aria-label': t('table.chooseRow', { name: nameOf(item.row) }) }),
-              },
-            })}
-        // The server sorts: the table only says which header was pressed.
-        {...(onSort === undefined
-          ? {}
-          : {
-              onChange: (_page, _filters, sorter, extra) => {
-                if (extra.action !== 'sort') return;
-                const one = Array.isArray(sorter) ? sorter[0] : sorter;
-                const column = props.columns.find((candidate) => candidate.key === one?.columnKey);
-                if (column?.sortKey === undefined || one?.order === undefined || one.order === null) onSort(undefined);
-                else onSort(one.order === 'descend' ? `-${column.sortKey}` : column.sortKey);
-              },
-            })}
-        columns={[
-          ...columns.map((column) => ({
-            key: column.key,
-            title: column.title,
-            ...(onSort === undefined || column.sortKey === undefined
-              ? {}
-              : {
-                  sorter: true,
-                  sortOrder:
-                    sort === column.sortKey
-                      ? ('ascend' as const)
-                      : sort === `-${column.sortKey}`
-                        ? ('descend' as const)
-                        : null,
-                }),
-            render: (_value: unknown, item: { readonly row: T }) => column.render(item.row),
-          })),
-          ...(actions === undefined
-            ? []
-            : [
-                {
-                  key: '_actions',
-                  title: '',
-                  align: 'right' as const,
-                  render: (_value: unknown, item: { readonly row: T }) => actions(item.row),
+      <div ref={keepMeasureRowInert}>
+        <Table<{ readonly row: T }>
+          className="bk-table"
+          scroll={{ x: 'max-content' }}
+          // The header stays in view while a long page is read.
+          sticky
+          aria-label={props.label}
+          size={layout.density === 'compact' ? 'small' : 'middle'}
+          pagination={false}
+          rowKey={(item) => rowKey(item.row)}
+          dataSource={rows.map((row) => ({ row }))}
+          {...(selection === undefined
+            ? {}
+            : {
+                rowSelection: {
+                  fixed: true,
+                  selectedRowKeys: keys.filter((key) => chosen.has(key)),
+                  onChange: (now) => selection.choose(rows, now.map(String)),
+                  getTitleCheckboxProps: () => ({ 'aria-label': t('table.chooseAll') }),
+                  getCheckboxProps: (item) => ({ 'aria-label': t('table.chooseRow', { name: nameOf(item.row) }) }),
                 },
-              ]),
-        ]}
-      />
+              })}
+          // The server sorts: the table only says which header was pressed.
+          {...(onSort === undefined
+            ? {}
+            : {
+                onChange: (_page, _filters, sorter, extra) => {
+                  if (extra.action !== 'sort') return;
+                  const one = Array.isArray(sorter) ? sorter[0] : sorter;
+                  const column = props.columns.find((candidate) => candidate.key === one?.columnKey);
+                  if (column?.sortKey === undefined || one?.order === undefined || one.order === null)
+                    onSort(undefined);
+                  else onSort(one.order === 'descend' ? `-${column.sortKey}` : column.sortKey);
+                },
+              })}
+          columns={[
+            ...columns.map((column, index) => ({
+              key: column.key,
+              title: column.title,
+              // The column that names the row stays in view while the others scroll between it and the actions.
+              ...(index === 0 ? { fixed: 'left' as const } : {}),
+              ...(onSort === undefined || column.sortKey === undefined
+                ? {}
+                : {
+                    sorter: true,
+                    sortOrder:
+                      sort === column.sortKey
+                        ? ('ascend' as const)
+                        : sort === `-${column.sortKey}`
+                          ? ('descend' as const)
+                          : null,
+                  }),
+              render: (_value: unknown, item: { readonly row: T }) => column.render(item.row),
+            })),
+            ...(actions === undefined
+              ? []
+              : [
+                  {
+                    key: '_actions',
+                    title: '',
+                    align: 'right' as const,
+                    fixed: 'right' as const,
+                    render: (_value: unknown, item: { readonly row: T }) => actions(item.row),
+                  },
+                ]),
+          ]}
+        />
+      </div>
     </>
   );
 }

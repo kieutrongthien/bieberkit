@@ -22,7 +22,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Button, Checkbox, Flex, Popover, Segmented } from 'antd';
+import { Button, Checkbox, Drawer, Flex, Grid, Popover, Segmented } from 'antd';
+import { useState } from 'react';
 import type { JSX } from 'react';
 import { useT } from '../lib/language.tsx';
 import { arrange, isShown, moved, toggled } from '../lib/table.ts';
@@ -43,6 +44,8 @@ export function TableSettings(props: {
 }): JSX.Element {
   const { columns, layout, onChange } = props;
   const t = useT();
+  const compact = Grid.useBreakpoint().md === false;
+  const [open, setOpen] = useState(false);
   const ordered = arrange(columns, layout);
   const content = (
     <div className="bk-table-settings">
@@ -93,9 +96,24 @@ export function TableSettings(props: {
       </Flex>
     </div>
   );
+  const button = (
+    <Button icon={<Icon names={['columns']} size={16} />} {...(compact ? { onClick: () => setOpen(true) } : {})}>
+      {t('table.columns')}
+    </Button>
+  );
+  // A box beside the button does not fit a phone, so there it rises from the foot of the screen.
+  if (compact)
+    return (
+      <>
+        {button}
+        <Drawer open={open} title={t('table.columns')} placement="bottom" onClose={() => setOpen(false)}>
+          {content}
+        </Drawer>
+      </>
+    );
   return (
     <Popover trigger="click" placement="bottomRight" content={content} destroyOnHidden>
-      <Button icon={<Icon names={['columns']} size={16} />}>{t('table.columns')}</Button>
+      {button}
     </Popover>
   );
 }

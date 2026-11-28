@@ -23,6 +23,7 @@
  */
 
 import type { AdminClient } from '@bieberkit/admin-core';
+import type { Assignment } from './roles.ts';
 
 export const USERS = '/api/v1/users/users';
 
@@ -118,6 +119,8 @@ export interface PeopleApi {
   permissions(id: string): Promise<readonly EffectivePermission[]>;
   /** The roles of the project, for a person who may read them. */
   roles(): Promise<readonly RoleRef[]>;
+  /** Gives one role to many people, with the answer for each (ROL-05). */
+  assignRole(roleId: string, userIds: readonly string[]): Promise<readonly Assignment[]>;
 }
 
 /** The path of one person. */
@@ -166,6 +169,16 @@ export function peopleApi(client: Pick<AdminClient, 'request'>): PeopleApi {
     },
     async roles() {
       return roleRefs(data(await client.request('GET', '/api/v1/roles/roles')));
+    },
+    async assignRole(roleId, userIds) {
+      const body = await client.request('POST', `/api/v1/roles/roles/${encodeURIComponent(roleId)}/assign`, {
+        body: { userIds },
+      });
+      return records(isRecord(body) ? body['results'] : undefined).map((entry) => ({
+        userId: text(entry['userId']),
+        result: text(entry['result']),
+        ...(typeof entry['code'] === 'string' ? { code: entry['code'] } : {}),
+      }));
     },
   };
 }

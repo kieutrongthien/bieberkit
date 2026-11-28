@@ -246,6 +246,138 @@ test.describe('UI-27 the users screens', () => {
   });
 });
 
+/** The names in the rows of the table of the people, in their order. */
+const namesShown = (page: Page): Promise<string[]> => page.locator('tbody .bk-person-name').allInnerTexts();
+
+test.describe('UI-40 the table of the people', () => {
+  const prefix = `Table ${randomUUID().slice(0, 8)}`;
+  const people = ['Alpha', 'Bravo', 'Charlie'].map((name) => ({
+    name: `${prefix} ${name}`,
+    email: `${name.toLowerCase()}-${randomUUID()}@example.com`,
+  }));
+
+  async function found(page: Page): Promise<void> {
+    await page.goto('/admin/users');
+    await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(prefix);
+    await expect(page.getByRole('link', { name: `${prefix} Charlie` })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Administrator' })).toHaveCount(0);
+  }
+
+  test('UI-40 the people are sorted by a header, and a column that is chosen stays after a reload', async () => {
+    const page = admin;
+    await page.goto('/admin/');
+    for (const person of people) {
+      const made = await callApi(page, 'POST', '/api/v1/users/users', { ...person, password: PASSWORD });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+    }
+    await found(page);
+    // The newest first until a header is pressed.
+    await expect.poll(() => namesShown(page)).toEqual(people.map((person) => person.name).toReversed());
+    await page.getByRole('columnheader', { name: 'Person' }).click();
+    await expect.poll(() => namesShown(page)).toEqual(people.map((person) => person.name));
+    await expect(page.getByRole('columnheader', { name: 'Person' })).toHaveAttribute('aria-sort', 'ascending');
+    await page.getByRole('columnheader', { name: 'Person' }).click();
+    await expect.poll(() => namesShown(page)).toEqual(people.map((person) => person.name).toReversed());
+
+    await expect(page.getByRole('columnheader', { name: 'Email' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('checkbox', { name: 'Email' }).check();
+    await page.getByRole('checkbox', { name: 'Second factor' }).uncheck();
+    await page.getByRole('button', { name: 'Move Added up' }).click();
+    await checkScreen(page, 'users-columns');
+    // With more columns than the screen holds, the name and the actions of a row stay in view.
+    await page.setViewportSize({ width: 900, height: 800 });
+    const menuOfRow = page.getByRole('button', { name: `Actions for ${prefix} Alpha` });
+    await expect(menuOfRow).toBeInViewport();
+    await expect(page.getByRole('link', { name: `${prefix} Alpha` })).toBeInViewport();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.reload();
+    await expect(page.getByRole('columnheader', { name: 'Email' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Second factor' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('button', { name: 'Reset the table' }).click();
+    await expect(page.getByRole('columnheader', { name: 'Email' })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: 'Second factor' })).toBeVisible();
+  });
+
+  test('UI-40 a view keeps the filters under a name and brings them back', async () => {
+    const page = admin;
+    await found(page);
+    await page.getByRole('combobox', { name: 'State' }).click();
+    await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)').getByTitle('Not signed in yet').click();
+    await page.getByRole('button', { name: 'Views' }).click();
+    await page.getByRole('menuitem', { name: 'Save this view' }).click();
+    await page.getByRole('dialog').getByLabel('Name of the view').fill('Waiting people');
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(page.getByRole('searchbox', { name: 'Search by name or email' })).toHaveValue('');
+    await page.reload();
+    await page.getByRole('button', { name: 'Views' }).click();
+    await page.getByRole('menuitem', { name: 'Waiting people', exact: true }).click();
+    await expect(page.getByRole('searchbox', { name: 'Search by name or email' })).toHaveValue(prefix);
+    await expect(page.locator('.ant-select-content-has-value').filter({ hasText: 'Not signed in yet' })).toBeVisible();
+    await page.getByRole('button', { name: 'Views' }).click();
+    await page.getByRole('menuitem', { name: 'Delete the view Waiting people' }).click();
+  });
+
+  test('UI-40 IO-04 the chosen people are exported to a file that a spreadsheet reads', async () => {
+    const page = admin;
+    await found(page);
+    await page.getByRole('checkbox', { name: `Choose ${prefix} Alpha` }).check();
+    await page.getByRole('checkbox', { name: `Choose ${prefix} Bravo` }).check();
+    await expect(page.getByText('2 selected')).toBeVisible();
+    const read = async (item: string): Promise<string> => {
+      const saving = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Export' }).click();
+      await page.getByRole('menuitem', { name: item }).click();
+      return readFileSync(await (await saving).path(), 'utf8');
+    };
+    const chosen = await read('Chosen rows (CSV)');
+    expect(chosen.startsWith('\uFEFFPerson,Email,State,')).toBe(true);
+    expect(chosen.trimEnd().split('\r\n')).toHaveLength(3);
+    expect(chosen).toContain(people[0]?.email);
+    expect(chosen).not.toContain(people[2]?.email);
+    const all = await read('All matching rows (CSV)');
+    expect(all.trimEnd().split('\r\n')).toHaveLength(4);
+    for (const person of people) expect(all).toContain(person.email);
+  });
+
+  test('UI-40 an action on the chosen people answers what was done, and names who was refused', async () => {
+    const page = admin;
+    await found(page);
+    // The administrator is among them: the server refuses that a person disables their own account.
+    await page.getByRole('checkbox', { name: 'Choose every row of this page' }).check();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    // Other filters, so the choice is dropped.
+    await expect(page.getByRole('group', { name: /selected/ })).toHaveCount(0);
+
+    await page.getByRole('searchbox', { name: 'Search by name or email' }).fill('admin@example.com');
+    await expect(page.getByRole('link', { name: `${prefix} Alpha` })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Choose Administrator' }).check();
+    await page.getByRole('button', { name: 'Disable (1)' }).click();
+    await page.getByRole('dialog').getByLabel('Reason').fill('A test of the answer');
+    await page.getByRole('dialog').getByRole('button', { name: 'Disable' }).click();
+    const refused = page.getByRole('alert').filter({ hasText: '1 not done' });
+    await expect(refused).toContainText('0 done');
+    await expect(refused).toContainText('Administrator');
+
+    await found(page);
+    await page.getByRole('checkbox', { name: 'Choose every row of this page' }).check();
+    await expect(page.getByText('3 selected')).toBeVisible();
+    await checkScreen(page, 'users-chosen');
+    await page.getByRole('button', { name: 'Disable (3)' }).click();
+    await page.getByRole('dialog').getByLabel('Reason').fill('A test of many');
+    await page.getByRole('dialog').getByRole('button', { name: 'Disable' }).click();
+    await expect(page.getByText('3 done')).toBeVisible();
+    await expect(page.locator('tbody').getByText('Disabled', { exact: true })).toHaveCount(3);
+
+    await page.getByRole('checkbox', { name: 'Choose every row of this page' }).check();
+    await page.getByRole('button', { name: 'Delete (3)' }).click();
+    await page.getByRole('dialog', { name: 'Delete 3 people?' }).getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByText('Nobody matches.')).toBeVisible();
+  });
+});
+
 test.describe('UI-28 the roles screens', () => {
   const name = `ops ${randomUUID().slice(0, 8)}`;
 

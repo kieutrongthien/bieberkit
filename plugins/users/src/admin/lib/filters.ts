@@ -1,0 +1,33 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/users/src/admin/lib/filters.ts
+ * @description The filters of the list of people that are not a value of the API as it is (UI-27).
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+const DAY_MS = 86_400_000;
+
+/** The first instant of the day that many days ago, for `createdFrom`. A word that is no number of days filters nothing. */
+export function sinceOf(days: string | undefined, now: number): string | undefined {
+  if (days === undefined || !/^[1-9]\d*$/.test(days)) return undefined;
+  const start = new Date(now - Number(days) * DAY_MS);
+  start.setUTCHours(0, 0, 0, 0);
+  return start.toISOString();
+}
