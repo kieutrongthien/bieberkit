@@ -42,6 +42,8 @@ import {
   compositionRoutes,
   createHttpServer,
   registerEntityRoutes,
+  registerJobRoutes,
+  createBulkJob,
   registerMeta,
   registerOpenApi,
 } from '@bieberkit/http';
@@ -170,8 +172,17 @@ export async function boot(options: BootOptions): Promise<Running> {
 
     let port: number | undefined;
     let server: HttpServer | undefined;
+    // One authorizer for the requests and for the jobs that run as the person who asked: a worker without it would check nothing.
+    const authorizer = createAuthorizer({
+      db,
+      entities,
+      schemas,
+      scoped: contributedRecord<ScopedPermission>(modules, 'scopedPermissions'),
+    });
+    // The job that a bulk call above 100 rows runs as (API-14, PERF-05).
+    const bulk = createBulkJob({ db, schemas, authorizer });
     const platform = await createRuntimePlatform(env, {
-      jobs: contributed<JobDef>(modules, 'jobs'),
+      jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job],
       subscriptions: contributed<QueueSubscription>(modules, 'subscriptions'),
       db,
       logger,
@@ -204,8 +215,6 @@ export async function boot(options: BootOptions): Promise<Running> {
     }
 
     if (roles.includes('web')) {
-      const scoped = contributedRecord<ScopedPermission>(modules, 'scopedPermissions');
-      const authorizer = createAuthorizer({ db, entities, schemas, scoped });
       // Sign in with Better Auth under /api/auth, and the session cookie that gives a request its principal (AUTH-01, AUTH-09).
       const { auth } = container.services;
       server = createHttpServer(env, {
@@ -224,7 +233,8 @@ export async function boot(options: BootOptions): Promise<Running> {
       });
       authorizer.install(server);
       registerAuthRoutes(server, { auth, db });
-      registerEntityRoutes(server, schemas, { db });
+      registerEntityRoutes(server, schemas, { db, bulk: bulk.over(queue) });
+      registerJobRoutes(server, { queue });
       // What the admin reads to draw its menu, its lists and its forms (UI-02).
       registerMeta(server, entities, { permissions: permissionCatalog(project, modules) });
       // What the admin tells about itself: its errors and its Core Web Vitals (UI-21).
