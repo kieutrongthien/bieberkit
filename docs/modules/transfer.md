@@ -76,18 +76,18 @@ Subpaths: `@bieberkit/transfer` (declarations, CSV, engine, routes, jobs, tables
 
 Every route needs a signed-in principal. The permission of the transfer is asked in the handler (`ctx.can`). A transfer is read and changed only by the person and the tenant that made it; for anyone else it does not exist (404).
 
-| Route                                                      | Does                                                                                                |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/transfers/definitions`                        | What the caller may export or import, with the columns that they may read or write                  |
-| `GET /api/v1/transfers/definitions/:name/template?format=` | An empty file with the headers                                                                      |
-| `POST /api/v1/transfers/exports`                           | `{ definition, format, filters?, sort?, ids? }` → 202 `{ id }`                                      |
-| `POST /api/v1/transfers/imports`                           | `{ definition, filename, size }` → 201 `{ id, upload }`, a signed upload (S-01)                     |
-| `POST /api/v1/transfers/imports/:id/uploaded`              | Checks the file and answers its headers, 20 sample rows and a suggested mapping                     |
-| `POST /api/v1/transfers/imports/:id/check`                 | `{ mapping, policy }` → 202; the dry run of every row                                               |
-| `POST /api/v1/transfers/imports/:id/run`                   | → 202; only after a dry run of the same file, mapping and policy, with at least one row that passed |
-| `GET /api/v1/transfers/:id`                                | State, counts, the first 50 problems, signed links to the result or the file of failed rows         |
-| `GET /api/v1/transfers`                                    | The transfers of the caller, newest first, paged                                                    |
-| `DELETE /api/v1/transfers/:id`                             | Cancels one that waits or runs, and removes its files                                               |
+| Route                                                      | Does                                                                                                                                                                                   |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/transfers/definitions`                        | What the caller may export or import, with the columns that they may read or write                                                                                                     |
+| `GET /api/v1/transfers/definitions/:name/template?format=` | An empty file with the headers                                                                                                                                                         |
+| `POST /api/v1/transfers/exports`                           | `{ definition, format, query?, ids? }` → 202 `{ data: { id } }`. `query` is the query of the list (its filters, search and sort); one that the list refuses the caller is refused here |
+| `POST /api/v1/transfers/imports`                           | `{ definition, filename, size }` → 201 `{ id, upload }`, a signed upload (S-01)                                                                                                        |
+| `POST /api/v1/transfers/imports/:id/uploaded`              | Checks the file and answers its headers, 20 sample rows and a suggested mapping                                                                                                        |
+| `POST /api/v1/transfers/imports/:id/check`                 | `{ mapping, policy }` → 202; the dry run of every row                                                                                                                                  |
+| `POST /api/v1/transfers/imports/:id/run`                   | → 202; only after a dry run of the same file, mapping and policy, with at least one row that passed                                                                                    |
+| `GET /api/v1/transfers/:id`                                | State, counts, the first 50 problems, signed links to the result or the file of failed rows                                                                                            |
+| `GET /api/v1/transfers`                                    | The transfers of the caller, newest first, paged                                                                                                                                       |
+| `DELETE /api/v1/transfers/:id`                             | Cancels one that waits or runs, and removes its files                                                                                                                                  |
 
 States: `uploading`, `uploaded`, `checking`, `checked`, `running`, `exporting`, `done`, `failed`, `cancelled`.
 
@@ -112,16 +112,17 @@ States: `uploading`, `uploaded`, `checking`, `checked`, `running`, `exporting`, 
 
 ## Errors
 
-| Code                                                 | Status  | Fix                                                         |
-| ---------------------------------------------------- | ------- | ----------------------------------------------------------- |
-| `TRANSFER_UNKNOWN`                                   | 404     | Ask `/transfers/definitions` for what you may use           |
-| `TRANSFER_NOT_FOUND`                                 | 404     | Check the id; a transfer is only its owner's                |
-| `TRANSFER_STATE`                                     | 409     | Wait for the step before, or start again                    |
-| `TRANSFER_FILE_TOO_LARGE` / `TRANSFER_TOO_MANY_ROWS` | 413     | Split the file, or narrow the filters                       |
-| `TRANSFER_FILE_UNREADABLE`                           | 422     | Save as CSV UTF-8 or XLSX                                   |
-| `TRANSFER_MAPPING_INVALID`                           | 422     | Map every column that is required, each once                |
-| `TRANSFER_XLSX_UNAVAILABLE`                          | 501     | Install the XLSX reader that the message names, or send CSV |
-| `DATA_ENTITY_IMPORT_KEY`                             | at boot | `importKey` names one field with `unique`                   |
+| Code                                                 | Status                              | Fix                                                                                        |
+| ---------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| `TRANSFER_UNKNOWN`                                   | 404                                 | Ask `/transfers/definitions` for what you may use                                          |
+| `TRANSFER_FORBIDDEN`                                 | the state of a transfer that failed | A right that the transfer needs was taken away while it waited; ask again once you hold it |
+| `TRANSFER_NOT_FOUND`                                 | 404                                 | Check the id; a transfer is only its owner's                                               |
+| `TRANSFER_STATE`                                     | 409                                 | Wait for the step before, or start again                                                   |
+| `TRANSFER_FILE_TOO_LARGE` / `TRANSFER_TOO_MANY_ROWS` | 413                                 | Split the file, or narrow the filters                                                      |
+| `TRANSFER_FILE_UNREADABLE`                           | 422                                 | Save as CSV UTF-8 or XLSX                                                                  |
+| `TRANSFER_MAPPING_INVALID`                           | 422                                 | Map every column that is required, each once                                               |
+| `TRANSFER_XLSX_UNAVAILABLE`                          | 501                                 | Install the XLSX reader that the message names, or send CSV                                |
+| `DATA_ENTITY_IMPORT_KEY`                             | at boot                             | `importKey` names one field with `unique`                                                  |
 
 ## Configuration
 
