@@ -25,7 +25,8 @@
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts' },
+  // The task of the thread is a file of its own, which stands next to the adapter that starts it.
+  entry: { index: 'src/index.ts', xlsx: 'src/adapters/xlsx/index.ts', 'xlsx-task': 'src/adapters/xlsx/xlsx-task.ts' },
   format: 'esm',
   platform: 'node',
   target: 'node24.12',

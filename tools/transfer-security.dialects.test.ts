@@ -22,13 +22,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { expect, it } from 'vitest';
+import { afterAll, expect, it } from 'vitest';
 import { assignRole, createRole, disableUser, revokeRole } from '../packages/auth/src/index.ts';
 import { defineModule } from '../packages/core/src/index.ts';
 import { defineEntity, f, uuid7 } from '../packages/data/src/index.ts';
 import { AuditLog, runInUnitOfWork } from '../packages/data/src/orm/index.ts';
+import { createWorkerPool } from '../packages/queue/src/index.ts';
 import { createTestApp, describeDialects } from '../packages/testing/src/index.ts';
 import type { Client, Reply, TestApp } from '../packages/testing/src/index.ts';
+import { createXlsx } from '../packages/transfer/src/adapters/xlsx/index.ts';
+import { defineTransfer } from '../packages/transfer/src/index.ts';
 import users from '../plugins/users/src/index.ts';
 
 const TRANSFERS = '/api/v1/transfers';
@@ -77,6 +80,23 @@ const ROLES = {
   seeder: ['shop.item.create', 'shop.item.read', 'shop.item.read-price', 'shop.item.edit-price'],
   member: [],
 };
+
+const sheets = createWorkerPool({ size: 1, maxHeapMb: 256 });
+const xlsx = createXlsx({ pool: sheets });
+afterAll(() => sheets.close());
+
+/** A kind of data with a value that is longer than a cell of a spreadsheet holds. */
+const long = defineModule({
+  name: 'long',
+  transfers: [
+    defineTransfer({
+      name: 'long.notes',
+      label: { en: 'Notes' },
+      columns: [{ key: 'body', label: { en: 'Body' }, kind: 'text' }],
+      export: { permission: 'shop.item.read', read: async () => ({ rows: [{ body: 'x'.repeat(40_000) }] }) },
+    }),
+  ],
+});
 
 interface Transfer {
   readonly id: string;
@@ -327,6 +347,41 @@ describeDialects('IO-05 what an export reaches', ({ open }) => {
     const text = (await exported(app, reader, { definition: 'shop.Item' })).join('\n');
     for (const name of ["'=1+1", "'+cmd", "'-2", "'@SUM(A1)"]) expect(text).toContain(name);
     expect(text).not.toMatch(/(^|,)"?[=+@-]/m);
+    await app.close();
+  });
+
+  it('IO-01 IO-04 an XLSX export holds the columns that the caller may read, with formulas escaped', async () => {
+    const { app, make } = await start();
+    await make({ name: '=1+1', price: PRICE });
+    const reader = await app.actingAs(app.newUser(), ['reader']);
+    const id = await ask(reader, { definition: 'shop.Item', format: 'xlsx' });
+    await app.runOutbox();
+    const done = await stateOf(reader, id);
+    expect(done, `answered ${JSON.stringify(done)}`).toMatchObject({ state: 'done', rows: 1 });
+    const url = new URL(done.file?.url ?? '');
+    expect(url.pathname).toMatch(/\.xlsx$/);
+    const file = app.disk.files.get(keyOf(url.href));
+    const { rows } = await xlsx.read(file?.bytes ?? new Uint8Array(), { maxFileBytes: 1_000_000, maxRows: 10 });
+    const headers = (rows[0] ?? []).map((header) => String(header).toLowerCase());
+    expect(headers).toContain('name');
+    expect(headers).not.toContain('price');
+    expect(rows[1]).toContain("'=1+1");
+    expect(JSON.stringify(rows)).not.toContain(String(PRICE));
+    await app.close();
+  });
+
+  it('IO-01 a value that no cell holds ends an XLSX export with that reason, and CSV keeps it', async () => {
+    const app = await createTestApp({ open, modules: [users.module, shop, long], roles: ROLES, tenant: TENANT_A });
+    const reader = await app.actingAs(app.newUser(), ['reader']);
+    const id = await ask(reader, { definition: 'long.notes', format: 'xlsx' });
+    await app.runOutbox();
+    const failed = await stateOf(reader, id);
+    expect(failed, `answered ${JSON.stringify(failed)}`).toMatchObject({
+      state: 'failed',
+      error: { code: 'TRANSFER_CELL_TOO_LONG' },
+    });
+    expect(failed.file).toBeUndefined();
+    expect((await exported(app, reader, { definition: 'long.notes' }))[1]).toHaveLength(40_000);
     await app.close();
   });
 

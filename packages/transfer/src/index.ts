@@ -31,6 +31,10 @@ export type {
   TransferContext,
   TransferDef,
   TransferExport,
+  XlsxCodec,
+  XlsxLimits,
+  XlsxSheet,
+  XlsxValue,
 } from './contract.ts';
 export { entityTransfers } from './entity-transfer.ts';
 export { DEFAULT_MAX_ROWS, DEFAULT_RETENTION_HOURS, pruneTransfers } from './engine.ts';

@@ -28,6 +28,8 @@ import { csvFile } from './csv.ts';
 const lines = (headers: readonly string[], rows: readonly (readonly unknown[])[]): string[] =>
   csvFile(headers, rows).split('\r\n');
 
+const looks = (amount: unknown) => lines(['v'], [[{ amount, currency: 'USD' }]])[1];
+
 describe('IO-04 a CSV file', () => {
   it('IO-04 starts with a byte order mark, and has a line of headers and a line for each row', () => {
     expect(
@@ -67,10 +69,7 @@ describe('IO-04 a CSV file', () => {
   });
 
   it('IO-04 escapes a value that only looks like money, such as one of a JSON field', () => {
-    const looks = (amount: unknown, currency = 'USD') => lines(['v'], [[{ amount, currency }]])[1];
-    expect(looks('=HYPERLINK("https://evil.example","x")')).toBe(
-      '"\'=HYPERLINK(""https://evil.example"",""x"") USD"',
-    );
+    expect(looks('=HYPERLINK("https://evil.example","x")')).toBe('"\'=HYPERLINK(""https://evil.example"",""x"") USD"');
     expect(looks('@SUM(A1)')).toBe("'@SUM(A1) USD");
     expect(looks('-1+1')).toBe("'-1+1 USD");
     // An amount below zero is a number, and stays as it is.

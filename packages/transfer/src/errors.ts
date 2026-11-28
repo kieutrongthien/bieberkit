@@ -48,5 +48,35 @@ export const transferForbidden = (): HttpError =>
     'Ask an administrator for the permission to read this data.',
   );
 
+export const tooManyRows = (most: number): HttpError =>
+  new HttpError(
+    'TRANSFER_TOO_MANY_ROWS',
+    413,
+    `A transfer holds at most ${String(most)} rows.`,
+    'Split the file, or narrow the filters.',
+  );
+
+export const fileTooLarge = (message: string, fix = 'Split the file into smaller ones, or send CSV.'): HttpError =>
+  new HttpError('TRANSFER_FILE_TOO_LARGE', 413, message, fix);
+
+export const fileUnreadable = (message: string, fix = 'Save the file again as CSV UTF-8 or XLSX.'): HttpError =>
+  new HttpError('TRANSFER_FILE_UNREADABLE', 422, message, fix);
+
+export const cellTooLong = (most: number): HttpError =>
+  new HttpError(
+    'TRANSFER_CELL_TOO_LONG',
+    422,
+    `A value is longer than the ${String(most)} characters that a cell of a spreadsheet holds.`,
+    'Export as CSV, which keeps the whole value.',
+  );
+
+export const xlsxUnavailable = (reader: string): HttpError =>
+  new HttpError(
+    'TRANSFER_XLSX_UNAVAILABLE',
+    501,
+    'This installation cannot read XLSX files.',
+    `Add the package "${reader}" to the application, or send CSV.`,
+  );
+
 export const unauthenticated = (): HttpError =>
   new HttpError('HTTP_UNAUTHENTICATED', 401, 'Sign in to do this.', 'Send a valid session or API key.');

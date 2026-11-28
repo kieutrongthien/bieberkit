@@ -26,6 +26,7 @@
 *.jpg binary
 *.ico binary
 *.woff2 binary
+*.xlsx binary
 
 pnpm-lock.yaml linguist-generated=true -diff
 docs/spec/SPEC.md linguist-documentation=true

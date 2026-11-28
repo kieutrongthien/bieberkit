@@ -29,6 +29,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./xlsx": {
+      "@bieberkit/source": "./src/adapters/xlsx/index.ts",
+      "types": "./dist/xlsx.d.ts",
+      "default": "./dist/xlsx.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -36,6 +41,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./xlsx": {
+        "types": "./dist/xlsx.d.ts",
+        "default": "./dist/xlsx.js"
       },
       "./package.json": "./package.json"
     },
@@ -52,8 +61,21 @@
     "@bieberkit/queue": "workspace:*",
     "@bieberkit/storage": "workspace:*",
     "@mikro-orm/core": "7.2.9",
+    "fflate": "0.8.3",
     "kysely": "0.29.8",
+    "write-excel-file": "4.1.1",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "read-excel-file": "9.3.20"
+  },
+  "peerDependencies": {
+    "read-excel-file": "^9.3.0"
+  },
+  "peerDependenciesMeta": {
+    "read-excel-file": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=24.12"

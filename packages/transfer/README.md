@@ -38,3 +38,7 @@ const contacts = defineTransfer({
 
 export default defineModule({ name: 'crm', transfers: [contacts] });
 ```
+
+## XLSX
+
+`@bieberkit/transfer/xlsx` writes and reads XLSX on a thread of a worker pool. Writing is built in. Reading needs `read-excel-file` in the application; without it the answer is `TRANSFER_XLSX_UNAVAILABLE`. A file that someone sent is unpacked by this package within its budget, each part only as long as the directory of the zip says, and only what was checked is given to the reader.

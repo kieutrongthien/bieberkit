@@ -82,7 +82,16 @@ CSV is read and written by our own code: the format is small and the escaping of
 
 ## Evidence
 
-Versions, licenses, dependencies and release dates read from the npm registry on 2026-11-28. Every version that is named is older than the `minimumReleaseAge` of 7 days. Not yet measured: the memory and time of reading 50,000 rows, which the first slice that reads XLSX measures before it sets the limits.
+Versions, licenses, dependencies and release dates read from the npm registry on 2026-11-28. Every version that is named is older than the `minimumReleaseAge` of 7 days. Measured with the XLSX adapter on 2026-11-28 (Node.js 26, 50,000 rows, texts with diacritics, numbers and dates; the memory is the growth of the resident size of the process):
+
+| Columns | Write        | Read         | File, unpacked | Memory: write, read          |
+| ------- | ------------ | ------------ | -------------- | ---------------------------- |
+| 10      | 5.6 to 7.9 s | 1.8 to 3.4 s | 2.5 MB, 25 MB  | about 390 MB, 73 to 157 MB   |
+| 20      | 8.6 to 14 s  | 3.2 to 3.3 s | 4.3 MB, 43 MB  | 500 to 610 MB, 170 to 240 MB |
+
+All of these ran with a heap of 256 MB for the thread, which gets 512 MB. The limits stay as proposed: 10 MB a file, unpacked at most 10 times that, 50,000 rows. An XLSX of that many rows holds a worker for some seconds and some hundred MB, on one thread for each process.
+
+The size is not only read from the directory of the zip: `fflate` makes a part exactly as long as the directory says and cuts the rest without an error. The adapter inflates each part with `node:zlib` up to that length, compares the length and the checksum, and gives the reader a zip that it packs again from what it checked. The reader is the `universal` build of `read-excel-file`, which parses in one thread, so that the memory of the thread holds for all of it.
 
 ## Consequences
 

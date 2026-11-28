@@ -49,10 +49,11 @@ import type { Message, PreparedMessage } from '@bieberkit/mail';
 import type { Database, OrmSchema } from '@bieberkit/data/orm';
 import { compositionRoutes, createHttpServer, registerEntityRoutes } from '@bieberkit/http';
 import type { Fragment, HttpServer, Principal, RouteDef } from '@bieberkit/http';
-import { applySubscriptions, createQueue } from '@bieberkit/queue';
+import { applySubscriptions, createQueue, createWorkerPool } from '@bieberkit/queue';
 import { createMemoryDisk, createStorage } from '@bieberkit/storage';
 import { createTransfers, entityTransfers } from '@bieberkit/transfer';
 import type { TransferDef } from '@bieberkit/transfer';
+import { createXlsx } from '@bieberkit/transfer/xlsx';
 import type { MemoryDisk, MemoryDiskOptions } from '@bieberkit/storage';
 import type { JobDef, Queue, QueueSubscription } from '@bieberkit/queue';
 import { createClient, TENANT_HEADER, USER_HEADER } from './client.ts';
@@ -200,8 +201,11 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     acquired.push(() => mailer.close());
     const container = createContainer();
     // The exports, as a server wires them. Their jobs read the services when they run, after the modules booted.
+    const sheets = createWorkerPool({ size: 1 });
+    acquired.push(() => sheets.close());
     const transfers = createTransfers({
       db,
+      xlsx: createXlsx({ pool: sheets }),
       authorizer,
       definitions: [...entityTransfers(schemas, db), ...contributed<TransferDef>(modules, 'transfers')],
       services: () => container.services,
@@ -384,6 +388,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         close: async () => {
           await server.stop({ drainMs: 0 });
           await Promise.all([queue.close(), mailer.close(), cache.close()]);
+          await sheets.close();
           await db.close();
         },
       };

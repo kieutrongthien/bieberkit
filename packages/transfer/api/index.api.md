@@ -28,50 +28,14 @@
 Generated from the built declaration files by `pnpm api:update`. Do not edit by hand. A change here is a change to the public API and needs a changeset (spec section 22.3).
 
 ```ts
-import { Authorizer, Principal, RouteContext, RouteDef } from "@bieberkit/http";
+import { Authorizer, Principal, RouteDef } from "@bieberkit/http";
 import { Database, OrmSchema } from "@bieberkit/data/orm";
 import { EntitySchema } from "@mikro-orm/core";
 import { JobDef, Queue, Schedule } from "@bieberkit/queue";
 import { PluginMigrationStep } from "@bieberkit/data";
 import { ServiceRegistry } from "@bieberkit/core";
 import { Storage } from "@bieberkit/storage";
-type ColumnKind = "text" | "integer" | "decimal" | "boolean" | "date" | "dateTime" | "choice";
-interface TransferColumn {
-  readonly key: string;
-  readonly label: Readonly<Record<string, string>>;
-  readonly kind: ColumnKind;
-  readonly values?: readonly string[];
-}
-type TransferContext = Pick<RouteContext, "principal" | "tenantId" | "requestId" | "log" | "services" | "can" | "access" | "allows">;
-interface ReadInput {
-  readonly query: Readonly<Record<string, string>>;
-  readonly ids?: readonly string[];
-  readonly cursor?: string;
-  readonly limit: number;
-}
-interface ReadPage {
-  readonly rows: readonly Readonly<Record<string, unknown>>[];
-  readonly nextCursor?: string;
-}
-interface TransferExport {
-  readonly permission: string;
-  permits?(context: TransferContext): Promise<boolean>;
-  readable?(context: TransferContext): Promise<ReadonlySet<string> | undefined>;
-  reach?(context: TransferContext): Promise<string | undefined>;
-  read(input: ReadInput, context: TransferContext): Promise<ReadPage>;
-}
-interface TransferDef {
-  readonly name: string;
-  readonly label: Readonly<Record<string, string>>;
-  readonly columns: readonly TransferColumn[];
-  readonly export?: TransferExport;
-}
-export declare function defineTransfer(def: TransferDef): TransferDef;
-declare module "@bieberkit/core" {
-  interface ModuleContributions {
-    readonly transfers?: readonly TransferDef[];
-  }
-}
+import { a as TransferContext, c as XlsxCodec, d as XlsxValue, f as defineTransfer, i as TransferColumn, l as XlsxLimits, n as ReadInput, o as TransferDef, r as ReadPage, s as TransferExport, t as ColumnKind, u as XlsxSheet } from "./contract-BKehaxYp.js";
 export declare function entityTransfers(schemas: readonly OrmSchema[], db: Database): TransferDef[];
 export declare const TRANSFER_PLUGIN = "@bieberkit/transfer";
 export declare const TRANSFER_TABLE = "bk_transfers";
@@ -83,6 +47,7 @@ interface EngineOptions {
   readonly db: Database;
   readonly authorizer?: Authorizer;
   readonly definitions: ReadonlyMap<string, TransferDef>;
+  readonly xlsx: XlsxCodec;
   readonly services: () => ServiceRegistry;
   readonly active?: (principal: Principal) => Promise<boolean>;
   readonly maxRows?: number;
@@ -106,5 +71,5 @@ interface Transfers {
 }
 export declare function createTransfers(options: TransfersOptions): Transfers;
 export declare const packageName: string;
-export type { ColumnKind, PruneInput, ReadInput, ReadPage, TransferColumn, TransferContext, TransferDef, TransferExport, Transfers, TransfersOptions };
+export { type ColumnKind, type PruneInput, type ReadInput, type ReadPage, type TransferColumn, type TransferContext, type TransferDef, type TransferExport, type Transfers, type TransfersOptions, type XlsxCodec, type XlsxLimits, type XlsxSheet, type XlsxValue, defineTransfer };
 ```

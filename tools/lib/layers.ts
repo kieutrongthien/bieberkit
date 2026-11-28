@@ -88,4 +88,6 @@ export const DRIVER_LIBRARIES: readonly string[] = [
   '@aws-sdk/s3-request-presigner',
   '@sentry/node',
   'sharp',
+  'read-excel-file',
+  'write-excel-file',
 ];

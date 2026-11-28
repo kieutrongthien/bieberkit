@@ -27,6 +27,36 @@ import type { RouteContext } from '@bieberkit/http';
 
 export type ColumnKind = 'text' | 'integer' | 'decimal' | 'boolean' | 'date' | 'dateTime' | 'choice';
 
+/** What a cell of a file that was read holds. */
+export type XlsxValue = string | number | boolean | Date | null;
+
+export interface XlsxSheet {
+  /** The name of the sheet. What a spreadsheet does not allow in it is left out. */
+  readonly sheet: string;
+  readonly columns: readonly { readonly label: string; readonly kind: ColumnKind }[];
+  /** The values of each row, in the order of the columns. */
+  readonly rows: readonly (readonly unknown[])[];
+}
+
+export interface XlsxLimits {
+  /** The largest file. Its parts may unpack to ten times this. */
+  readonly maxFileBytes: number;
+  /** Rows below the header. */
+  readonly maxRows: number;
+  /** Defaults to 200. */
+  readonly maxColumns?: number;
+  /** Defaults to 32,767, the most that a cell of a spreadsheet holds. */
+  readonly maxCellLength?: number;
+}
+
+/** Writes and reads XLSX. `@bieberkit/transfer/xlsx` makes one; without it the exports are CSV only. */
+export interface XlsxCodec {
+  /** One sheet with a line of headers. A text is escaped as in CSV (IO-04). */
+  write(sheet: XlsxSheet): Promise<Uint8Array>;
+  /** The first sheet of a file that someone sent: all its rows, with the headers. */
+  read(file: Uint8Array, limits: XlsxLimits): Promise<{ readonly rows: readonly (readonly XlsxValue[])[] }>;
+}
+
 export interface TransferColumn {
   /** Stable: the name of the value in a row. */
   readonly key: string;

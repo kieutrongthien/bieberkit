@@ -92,6 +92,7 @@ const EXEMPT_EXT = new Set([
   '.ttf',
   '.otf',
   '.pdf',
+  '.xlsx',
   '.zip',
   '.gz',
   '.tgz',

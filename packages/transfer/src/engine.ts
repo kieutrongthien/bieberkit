@@ -33,7 +33,7 @@ import type { Authorizer, Principal, RequestInfo } from '@bieberkit/http';
 import { defineJob } from '@bieberkit/queue';
 import type { JobContext, JobDef } from '@bieberkit/queue';
 import type { Storage } from '@bieberkit/storage';
-import type { TransferColumn, TransferContext, TransferDef, TransferExport } from './contract.ts';
+import type { TransferColumn, TransferContext, TransferDef, TransferExport, XlsxCodec } from './contract.ts';
 import { csvFile } from './csv.ts';
 import { Transfer } from './tables.ts';
 import type { TransferRow } from './tables.ts';
@@ -53,6 +53,8 @@ export interface EngineOptions {
   readonly db: Database;
   readonly authorizer?: Authorizer;
   readonly definitions: ReadonlyMap<string, TransferDef>;
+  /** Writes the exports in XLSX: `createXlsx` of `@bieberkit/transfer/xlsx`. */
+  readonly xlsx: XlsxCodec;
   /** The services of the process, read when a job runs: the modules have booted then. */
   readonly services: () => ServiceRegistry;
   /** Whether the account of a principal is still open. A role stays on an account that is disabled. */
@@ -74,6 +76,10 @@ function endOf(error: unknown): string | undefined {
   if (error instanceof Stop) return error.code;
   const status: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'status') : undefined;
   if (status === 401 || status === 403) return 'TRANSFER_FORBIDDEN';
+  // What the file itself refuses keeps its code, which says what to do.
+  const code: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined;
+  if (typeof code === 'string' && code.startsWith('TRANSFER_') && typeof status === 'number' && status < 500)
+    return code;
   return typeof status === 'number' && status < 500 ? 'TRANSFER_QUERY_REFUSED' : undefined;
 }
 
@@ -193,10 +199,16 @@ async function produce(options: EngineOptions, row: TransferRow, job: JobContext
   const columns = await columnsFor(found, context);
   const rows = await rowsOf(def, context, row, options.maxRows ?? DEFAULT_MAX_ROWS);
   const reach = await def.reach?.(context);
-  const text = csvFile(
-    columns.map((column) => column.label['en'] ?? column.key),
-    rows.map((item) => columns.map((column) => item[column.key])),
-  );
+  const headers = columns.map((column) => column.label['en'] ?? column.key);
+  const values = rows.map((item) => columns.map((column) => item[column.key]));
+  const file =
+    row.format === 'xlsx'
+      ? await options.xlsx.write({
+          sheet: found.label['en'] ?? found.name,
+          columns: columns.map((column, at) => ({ label: headers[at] ?? column.key, kind: column.kind })),
+          rows: values,
+        })
+      : csvFile(headers, values);
   // The name cannot be guessed, and is not the id of the transfer, which the caller knows.
   const path = `transfers/${randomUUID()}/${fileNameOf(row.definition, row.createdAt, row.format)}`;
   // The path is kept before the file is written, so that the prune finds the file of a job that died.
@@ -204,7 +216,7 @@ async function produce(options: EngineOptions, row: TransferRow, job: JobContext
     await em.nativeUpdate(Transfer, { id: row.id }, { filePath: path });
   });
   const storage = storageOf(context.services.storage, row.tenant);
-  await storage.put(path, text, { visibility: 'private', maxBytes: MAX_FILE_BYTES });
+  await storage.put(path, file, { visibility: 'private', maxBytes: MAX_FILE_BYTES });
   // The state and the audit entry are written together, or neither.
   const kept = await runInTransaction(db, async (em) => {
     const current = await em.findOne(Transfer, { id: row.id });

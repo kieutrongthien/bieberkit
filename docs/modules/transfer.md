@@ -94,7 +94,7 @@ States: `uploading`, `uploaded`, `checking`, `checked`, `running`, `exporting`, 
 ## Behavior
 
 1. **IO-01** An export writes every row that the filters match, or the `ids`, with the columns that the caller may read. A masked field is not a column. Above `TRANSFER_MAX_ROWS` it fails and says to narrow the filters.
-2. **IO-04** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return starts with `'`, in CSV and XLSX. CSV is UTF-8 with a byte order mark.
+2. **IO-04** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return starts with `'`, in CSV and XLSX. A value with the shape of money is escaped too, unless its amount is a number. CSV is UTF-8 with a byte order mark. XLSX has one sheet and no formula; a number, a switch and a date are cells of their kind where the spreadsheet keeps them whole (15 digits, from 1900-03-01), and text where it does not. Times are in UTC. A value longer than 32,767 characters ends an XLSX export with `TRANSFER_CELL_TOO_LONG`: it is never cut.
 3. A CSV that comes in is UTF-8, with or without the mark, divided by commas or semicolons (read from the header). Another encoding is refused with how to save the file.
 4. **IO-02** A run works on the rows that passed. Each row has its own transaction, which also keeps how far the import came, so a job that is delivered again continues and creates nothing twice (Q-01).
 5. The failed rows come back as a file of the format that was sent: the cells as they were, plus a column of why.
@@ -102,7 +102,7 @@ States: `uploading`, `uploaded`, `checking`, `checked`, `running`, `exporting`, 
 7. **IO-05** Both jobs run on the queue `reports` as the principal that asked, in their tenant (Q-10); the permission, the rows and the fields are asked again, so a right that was taken away while the job waited is honored. One right that is missing ends the transfer. So does an account that was disabled or deleted, whose roles stay.
 8. **IO-05** The audit log gets `transfer.export` (kind, format, the names of the filters and never their values, rows) when the file is made and again when a link to it is given, and `transfer.import` at the end of a run (kind, policy, created, updated, skipped, failed). Each row that is written also leaves the audit of its write path. No audit entry holds the values of rows.
 9. **IO-05** Files are private, under the tenant, with a random name. A job `transfer.prune` removes files and rows older than `TRANSFER_RETENTION_HOURS`. A link to a file lives 5 minutes. It is given only while the caller may still export the kind of data, read every column of the file, and reach every row or the same rows as when it was made. A caller with a key gets only a file that a key with no more permissions made.
-10. **Safety** Size at most `TRANSFER_MAX_FILE_MB`, rows at most `TRANSFER_MAX_ROWS`, 200 columns, a cell at most 32,767 characters. Of an XLSX the size that its parts unpack to is read from the zip directory first (at most 10 times the limit of the file); it is parsed in a thread of the pool with its own memory (Q-09).
+10. **Safety** Size at most `TRANSFER_MAX_FILE_MB`, rows at most `TRANSFER_MAX_ROWS`, 200 columns, a cell at most 32,767 characters. An XLSX is a zip of at most 1,000 parts that unpack to at most 10 times the limit of the file, counted from its directory first; a part that is not as long as the directory says, or whose checksum is wrong, refuses the file. What was checked is packed again, and only that is parsed. Writing and reading run on a thread of the pool with its own memory of 512 MB (Q-09); a file that asks for more ends the thread and is refused. A switch of a file of LibreOffice is the number 1 or 0, so an import takes both.
 11. A column of an import that is not mapped is not written. A header that maps to no column is listed and ignored.
 12. **IO-06** `users.people` imports name, email, roles and groups. It has no column of a password. A new person is made without one and invited. Roles follow the rule of the role screens: nobody gives more than they have. Invitations of an import leave at `USERS_IMPORT_INVITES_PER_MINUTE`; the limit for one address of AUTH-06 stays.
 
@@ -112,17 +112,18 @@ States: `uploading`, `uploaded`, `checking`, `checked`, `running`, `exporting`, 
 
 ## Errors
 
-| Code                                                 | Status                              | Fix                                                                                        |
-| ---------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------ |
-| `TRANSFER_UNKNOWN`                                   | 404                                 | Ask `/transfers/definitions` for what you may use                                          |
-| `TRANSFER_FORBIDDEN`                                 | the state of a transfer that failed | A right that the transfer needs was taken away while it waited; ask again once you hold it |
-| `TRANSFER_NOT_FOUND`                                 | 404                                 | Check the id; a transfer is only its owner's                                               |
-| `TRANSFER_STATE`                                     | 409                                 | Wait for the step before, or start again                                                   |
-| `TRANSFER_FILE_TOO_LARGE` / `TRANSFER_TOO_MANY_ROWS` | 413                                 | Split the file, or narrow the filters                                                      |
-| `TRANSFER_FILE_UNREADABLE`                           | 422                                 | Save as CSV UTF-8 or XLSX                                                                  |
-| `TRANSFER_MAPPING_INVALID`                           | 422                                 | Map every column that is required, each once                                               |
-| `TRANSFER_XLSX_UNAVAILABLE`                          | 501                                 | Install the XLSX reader that the message names, or send CSV                                |
-| `DATA_ENTITY_IMPORT_KEY`                             | at boot                             | `importKey` names one field with `unique`                                                  |
+| Code                                                 | Status                                      | Fix                                                                                        |
+| ---------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `TRANSFER_UNKNOWN`                                   | 404                                         | Ask `/transfers/definitions` for what you may use                                          |
+| `TRANSFER_FORBIDDEN`                                 | the state of a transfer that failed         | A right that the transfer needs was taken away while it waited; ask again once you hold it |
+| `TRANSFER_NOT_FOUND`                                 | 404                                         | Check the id; a transfer is only its owner's                                               |
+| `TRANSFER_STATE`                                     | 409                                         | Wait for the step before, or start again                                                   |
+| `TRANSFER_FILE_TOO_LARGE` / `TRANSFER_TOO_MANY_ROWS` | 413                                         | Split the file, or narrow the filters                                                      |
+| `TRANSFER_FILE_UNREADABLE`                           | 422                                         | Save as CSV UTF-8 or XLSX                                                                  |
+| `TRANSFER_CELL_TOO_LONG`                             | 422, or the state of a transfer that failed | Export as CSV, which keeps the whole value                                                 |
+| `TRANSFER_MAPPING_INVALID`                           | 422                                         | Map every column that is required, each once                                               |
+| `TRANSFER_XLSX_UNAVAILABLE`                          | 501                                         | Install the XLSX reader that the message names, or send CSV                                |
+| `DATA_ENTITY_IMPORT_KEY`                             | at boot                                     | `importKey` names one field with `unique`                                                  |
 
 ## Configuration
 

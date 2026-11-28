@@ -55,12 +55,13 @@ import {
   registerOpenApi,
 } from '@bieberkit/http';
 import type { Fragment, HttpServer, RouteDef } from '@bieberkit/http';
-import { createScheduler, schedulesOf } from '@bieberkit/queue';
+import { createScheduler, createWorkerPool, schedulesOf } from '@bieberkit/queue';
 import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { registerClientReports } from './client-reports.ts';
 import { createTransfers, entityTransfers, transferEntities } from '@bieberkit/transfer';
 import type { TransferDef } from '@bieberkit/transfer';
+import { createXlsx } from '@bieberkit/transfer/xlsx';
 import { ServerError } from './errors.ts';
 import { parseTheme } from '@bieberkit/tokens';
 import { adminDirectory, adminLocation, hasAdmin, registerAdmin, storageOrigin } from './admin.ts';
@@ -103,6 +104,9 @@ export interface Running {
   /** Runs the shutdown of section 19.4 and answers the exit code: 0, or 1 after a timeout or a failed hook. */
   stop(): Promise<number>;
 }
+
+/** The memory of the thread of a sheet, in MB. Measured with 50,000 rows of 20 columns (ADR 0045). */
+const SHEET_HEAP_MB = 512;
 
 const ROLES_OF: Readonly<Record<BootRole, readonly Role[]>> = {
   web: ['web'],
@@ -192,9 +196,14 @@ export async function boot(options: BootOptions): Promise<Running> {
     const bulk = createBulkJob({ db, schemas, authorizer });
     const container = createContainer();
     // The exports: of every entity with a list, and what the modules declare. Their jobs ask the same authorizer (IO-01, IO-05).
+    // A sheet is written and read on a thread with its own memory, so that a large one blocks nothing else (Q-09). It starts when
+    // there is one, and closes after the queue, whose jobs use it: the hooks of a shutdown run last to first.
+    const sheets = createWorkerPool({ size: 1, maxHeapMb: SHEET_HEAP_MB, logger });
+    lifecycle.onShutdown('spreadsheets', () => sheets.close());
     const transfers = createTransfers({
       db,
       authorizer,
+      xlsx: createXlsx({ pool: sheets }),
       definitions: [...entityTransfers(schemas, db), ...contributed<TransferDef>(modules, 'transfers')],
       services: () => container.services,
       // A role stays on an account that is disabled or deleted, so the account is asked too. A key is of its user.

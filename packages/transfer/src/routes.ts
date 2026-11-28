@@ -110,7 +110,7 @@ const ownedBy = (principal: Principal, tenantId: string | undefined): Record<str
 
 const asBody = z.object({
   definition: z.string(),
-  format: z.literal('csv'),
+  format: z.enum(['csv', 'xlsx']),
   query: z.optional(z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]))),
   ids: z.optional(z.array(z.string())),
 });
@@ -210,7 +210,7 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
         type: 'object',
         properties: {
           definition: { type: 'string', maxLength: 200 },
-          format: { type: 'string', enum: ['csv'] },
+          format: { type: 'string', enum: ['csv', 'xlsx'] },
           query: {
             type: 'object',
             maxProperties: 30,
