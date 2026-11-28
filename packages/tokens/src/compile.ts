@@ -87,6 +87,9 @@ export function compileAntdTheme(theme: Theme, mode: 'light' | 'dark'): AntdThem
       colorTextTertiary: mixColors(colors.text, colors.background, 0.7),
       colorTextSecondary: mixColors(colors.text, colors.background, 0.8),
       colorBorder: colors.border,
+      // The lighter lines: in the dark Ant Design derives them from the background, which turns them bright blue (UI-23).
+      colorBorderSecondary: mixColors(colors.border, colors.background, 0.7),
+      colorSplit: mixColors(colors.border, colors.background, 0.7),
       borderRadius: theme.radius,
       sizeUnit: theme.spacing,
       fontFamily: theme.fonts.sans,

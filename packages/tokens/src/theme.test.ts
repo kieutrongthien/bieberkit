@@ -297,6 +297,16 @@ describe('UI-07 the default theme meets level AA', () => {
     }
   });
 
+  it('UI-23 the lines that Ant Design derives are those of the border of the theme, in both palettes', () => {
+    // In the dark it derives them from the background, which gives a bright blue on a tinted one.
+    for (const mode of ['light', 'dark'] as const) {
+      const colors = mode === 'dark' ? DEFAULT_THEME.dark : DEFAULT_THEME.colors;
+      const token = compileAntdTheme(DEFAULT_THEME, mode).token;
+      const line = mixColors(colors.border, colors.background, 0.7);
+      expect([token['colorBorderSecondary'], token['colorSplit']], mode).toEqual([line, line]);
+    }
+  });
+
   it('UI-07 the dark palette reads on its own background, and the text of a button on its fill', () => {
     const { dark } = DEFAULT_THEME;
     for (const key of ['primary', 'success', 'warning', 'danger', 'info', 'text'] as const) {
