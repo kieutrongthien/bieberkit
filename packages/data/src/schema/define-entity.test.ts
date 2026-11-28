@@ -390,3 +390,37 @@ describe('tableConstraints (DATA-07, DATA-15, DATA-16, DATA-26)', () => {
     ).toBe('crm_things_a_uq');
   });
 });
+
+const withImportKey = (importKey: string, fields: Parameters<typeof defineEntity>[0]['fields']) => () =>
+  defineEntity({ name: 'crm.Contact', table: 'crm_contacts', importKey, fields: { id: f.id(), ...fields } });
+const refusalOf = (run: () => unknown): unknown => {
+  try {
+    run();
+    return 'accepted';
+  } catch (error) {
+    return typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : error;
+  }
+};
+
+describe('IO-03 the key of an import', () => {
+  it('IO-03 names a unique text, email or whole number, and the entity keeps it', () => {
+    expect(withImportKey('code', { code: f.string({ max: 40 }).unique() })().importKey).toBe('code');
+    expect(withImportKey('email', { email: f.email().unique() })().importKey).toBe('email');
+    expect(withImportKey('number', { number: f.int().unique() })().importKey).toBe('number');
+    expect(defineEntity({ name: 'crm.Note', table: 'crm_notes', fields: { id: f.id() } }).importKey).toBeUndefined();
+  });
+
+  it('IO-03 refuses a field that is not there, not unique, or of a kind that cannot match a cell of a file', () => {
+    const refused = [
+      withImportKey('missing', { code: f.string({ max: 40 }).unique() }),
+      withImportKey('code', { code: f.string({ max: 40 }) }),
+      withImportKey('id', {}),
+      withImportKey('toString', {}),
+      withImportKey('on', { on: f.boolean().unique() }),
+      withImportKey('day', { day: f.date().unique() }),
+      withImportKey('number', { number: f.sequence({ pattern: 'C-{seq:4}' }).unique() }),
+    ];
+    for (const [at, run] of refused.entries())
+      expect(refusalOf(run), `case ${String(at)}`).toBe('DATA_ENTITY_IMPORT_KEY');
+  });
+});
