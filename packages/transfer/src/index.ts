@@ -25,6 +25,12 @@
 export { defineTransfer } from './contract.ts';
 export type {
   ColumnKind,
+  ImportColumn,
+  ImportContext,
+  ImportOutcome,
+  ImportPolicy,
+  ImportTransaction,
+  TransferImport,
   ReadInput,
   ReadPage,
   TransferColumn,
@@ -39,7 +45,9 @@ export type {
 export { entityTransfers } from './entity-transfer.ts';
 export { DEFAULT_MAX_ROWS, DEFAULT_RETENTION_HOURS, pruneTransfers } from './engine.ts';
 export type { PruneInput } from './engine.ts';
-export { TRANSFERS_PATH } from './routes.ts';
+export { TRANSFERS_PATH } from './route-parts.ts';
+export { DEFAULT_MAX_FILE_BYTES } from './import-file.ts';
+export { IMPORT_TABLE, PROBLEM_TABLE } from './tables.ts';
 export { TRANSFER_PLUGIN, TRANSFER_TABLE, transferEntities, transferMigrationSteps } from './tables.ts';
 export { createTransfers } from './transfers.ts';
 export type { Transfers, TransfersOptions } from './transfers.ts';

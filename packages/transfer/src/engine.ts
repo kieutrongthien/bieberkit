@@ -35,7 +35,7 @@ import type { JobContext, JobDef } from '@bieberkit/queue';
 import type { Storage } from '@bieberkit/storage';
 import type { TransferColumn, TransferContext, TransferDef, TransferExport, XlsxCodec } from './contract.ts';
 import { csvFile } from './csv.ts';
-import { Transfer } from './tables.ts';
+import { Transfer, TransferImportState, TransferProblem } from './tables.ts';
 import type { TransferRow } from './tables.ts';
 
 export const EXPORT_JOB = 'transfer.export';
@@ -47,7 +47,7 @@ export const DEFAULT_RETENTION_HOURS = 24;
 /** The largest file of an export: far above what the most rows make, so that only the rows limit a person. */
 const MAX_FILE_BYTES = 512 * 1024 * 1024;
 const PAGE = 100;
-const ATTEMPTS = 3;
+export const ATTEMPTS = 3;
 
 export interface EngineOptions {
   readonly db: Database;
@@ -60,19 +60,23 @@ export interface EngineOptions {
   /** Whether the account of a principal is still open. A role stays on an account that is disabled. */
   readonly active?: (principal: Principal) => Promise<boolean>;
   readonly maxRows?: number;
+  /** The largest file of an import. Defaults to 10 MB. */
+  readonly maxFileBytes?: number;
+  /** The rows of one turn of an import at most. Without it a turn ends by its time. For tests. */
+  readonly rowsPerTurn?: number;
 }
 
-/** Ends an export for a reason that trying again would not change. */
-class Stop extends Error {
+/** Ends a transfer for a reason that trying again would not change. */
+export class Stop extends Error {
   readonly code: string;
   constructor(code: string) {
-    super(`The export ended: ${code}.`);
+    super(`The transfer ended: ${code}.`);
     this.code = code;
   }
 }
 
-/** Why an export ends, or `undefined` for a failure that another try may pass. */
-function endOf(error: unknown): string | undefined {
+/** Why a transfer ends, or `undefined` for a failure that another try may pass. */
+export function endOf(error: unknown): string | undefined {
   if (error instanceof Stop) return error.code;
   const status: unknown = typeof error === 'object' && error !== null ? Reflect.get(error, 'status') : undefined;
   if (status === 401 || status === 403) return 'TRANSFER_FORBIDDEN';
@@ -195,11 +199,15 @@ export async function requestExport(db: Database, input: NewTransfer): Promise<s
   });
 }
 
-async function produce(options: EngineOptions, row: TransferRow, job: JobContext): Promise<void> {
-  const { db } = options;
+/** What the authorizer answers about the person who asked, in a job: no request, and their principal as it was kept. */
+export function contextFor(
+  options: EngineOptions,
+  row: Pick<TransferRow, 'principal' | 'tenant'>,
+  job: Pick<JobContext, 'requestId' | 'log'>,
+): TransferContext {
   const principal = principalOf(row);
-  const info: RequestInfo = { method: 'POST', path: '/api/v1/transfers/exports', headers: {}, ip: '127.0.0.1' };
-  const context: TransferContext = {
+  const info: RequestInfo = { method: 'POST', path: '/api/v1/transfers', headers: {}, ip: '127.0.0.1' };
+  return {
     principal,
     tenantId: row.tenant ?? undefined,
     requestId: job.requestId,
@@ -207,6 +215,28 @@ async function produce(options: EngineOptions, row: TransferRow, job: JobContext
     services: options.services(),
     ...authorizationFor(options.authorizer, principal, info),
   };
+}
+
+/**
+ * Runs `fn` as the person who asked, in their tenant, with a request id of its own: the authorizer keeps what it read for one
+ * request, so each time the rights are read again.
+ */
+export function asAsker<T>(
+  row: Pick<TransferRow, 'userId' | 'tenant'>,
+  fn: (requestId: string) => Promise<T>,
+): Promise<T> {
+  const requestId = `transfer-${randomUUID()}`;
+  return requestContext.run(
+    { requestId, userId: row.userId, ...(row.tenant == null ? {} : { tenantId: row.tenant }) },
+    () => inTenant(row.tenant, () => fn(requestId)),
+  );
+}
+
+async function produce(options: EngineOptions, row: TransferRow, job: JobContext): Promise<void> {
+  const { db } = options;
+  const context = contextFor(options, row, job);
+  const { principal } = context;
+  if (principal === undefined) throw new Stop('TRANSFER_FORBIDDEN');
   const found = options.definitions.get(row.definition);
   const def = found?.export;
   if (found === undefined || def === undefined) throw new Stop('TRANSFER_UNKNOWN');
@@ -261,22 +291,16 @@ async function run(options: EngineOptions, id: string, job: JobContext): Promise
   const row = await runInUnitOfWork(options.db, (em) => em.findOne(Transfer, { id }));
   // Delivered again after it ended, or deleted while it waited (Q-01).
   if (row === null || row.state !== 'exporting') return;
-  // A request id of this run alone: the authorizer keeps what it read for one request, and another try must read the rights again.
-  const requestId = `transfer-${randomUUID()}`;
-  await requestContext.run(
-    { requestId, userId: row.userId, ...(row.tenant == null ? {} : { tenantId: row.tenant }) },
-    () =>
-      inTenant(row.tenant, async () => {
-        try {
-          await produce(options, row, { ...job, requestId });
-        } catch (error) {
-          const code = endOf(error) ?? (job.attempt >= ATTEMPTS ? 'TRANSFER_FAILED' : undefined);
-          if (code === undefined) throw error;
-          await end(options.db, row.id, code);
-          if (code === 'TRANSFER_FAILED') throw error;
-        }
-      }),
-  );
+  await asAsker(row, async (requestId) => {
+    try {
+      await produce(options, row, { ...job, requestId });
+    } catch (error) {
+      const code = endOf(error) ?? (job.attempt >= ATTEMPTS ? 'TRANSFER_FAILED' : undefined);
+      if (code === undefined) throw error;
+      await end(options.db, row.id, code);
+      if (code === 'TRANSFER_FAILED') throw error;
+    }
+  });
 }
 
 export function exportJob(options: EngineOptions): JobDef<{ id: string }> {
@@ -306,21 +330,37 @@ export async function pruneTransfers(input: PruneInput): Promise<number> {
       em.find(Transfer, { expiresAt: { $lt: now } }, { limit: PAGE, orderBy: { id: 'asc' } }),
     );
     for (const row of old) {
-      // The file first: a record with no file is removed on the next run, a file with no record would stay.
-      if (row.filePath != null) {
-        const path = row.filePath;
-        await inTenant(row.tenant, async () => {
-          const storage = storageOf(input.storage, row.tenant);
-          if (await storage.exists(path)) await storage.delete(path);
-        });
-      }
-      await runInUnitOfWork(input.db, async (em) => {
-        await em.nativeDelete(Transfer, { id: row.id });
-      });
+      await removeTransfer(input, row);
       removed += 1;
     }
     if (old.length < PAGE) return removed;
   }
+}
+
+/** Removes the files of a transfer: the file of an export, or the upload, the source and the failed rows of an import. */
+export async function removeFiles(
+  input: { readonly db: Database; readonly storage: Storage },
+  row: Pick<TransferRow, 'id' | 'tenant' | 'filePath'>,
+): Promise<void> {
+  const state = await runInUnitOfWork(input.db, (em) => em.findOne(TransferImportState, { transferId: row.id }));
+  const paths = [row.filePath, state?.uploadPath, state?.failedPath].filter((path) => path != null);
+  await inTenant(row.tenant, async () => {
+    const storage = storageOf(input.storage, row.tenant);
+    for (const path of paths) if (await storage.exists(path)) await storage.delete(path);
+  });
+}
+
+/** Removes a transfer with everything of it. The files first: a record with no file is removed again, a file with no record stays. */
+export async function removeTransfer(
+  input: { readonly db: Database; readonly storage: Storage },
+  row: Pick<TransferRow, 'id' | 'tenant' | 'filePath'>,
+): Promise<void> {
+  await removeFiles(input, row);
+  await runInTransaction(input.db, async (em) => {
+    await em.nativeDelete(TransferProblem, { transferId: row.id });
+    await em.nativeDelete(TransferImportState, { transferId: row.id });
+    await em.nativeDelete(Transfer, { id: row.id });
+  });
 }
 
 export function pruneJob(options: Pick<EngineOptions, 'db' | 'services'>): JobDef<Record<string, never>> {

@@ -62,6 +62,7 @@ export interface CoreEnvValues {
   CACHE_PREFIX: string | undefined;
   STORAGE_DISK: 'local' | 's3';
   STORAGE_LOCAL_ROOT: string;
+  TRANSFER_MAX_FILE_MB: number;
   TRANSFER_MAX_ROWS: number;
   TRANSFER_RETENTION_HOURS: number;
   S3_BUCKET: string | undefined;
@@ -178,7 +179,11 @@ export const coreEnv: EnvSchema<CoreEnvValues> = defineEnv({
   CACHE_PREFIX: env.string().optional().describe('Isolates apps that share one Valkey. Defaults to APP_NAME'),
   STORAGE_DISK: env.enum(['local', 's3']).default('local').describe('Storage disk'),
   STORAGE_LOCAL_ROOT: env.string().default('./storage').describe('Folder of the local disk'),
-  TRANSFER_MAX_ROWS: env.int({ min: 1, max: 1_000_000 }).default(50_000).describe('Most rows of one export (IO-05)'),
+  TRANSFER_MAX_FILE_MB: env.int({ min: 1, max: 100 }).default(10).describe('Largest file of an import, in MB (IO-05)'),
+  TRANSFER_MAX_ROWS: env
+    .int({ min: 1, max: 1_000_000 })
+    .default(50_000)
+    .describe('Most rows of one export or import (IO-05)'),
   TRANSFER_RETENTION_HOURS: env
     .int({ min: 1, max: 720 })
     .default(24)

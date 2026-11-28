@@ -200,6 +200,21 @@ const CASES: Readonly<Record<string, Case>> = {
   'GET /api/v1/transfers': blind((b) => b.get('/api/v1/transfers')),
   'GET /api/v1/transfers/:id': refused((b, ids) => b.get(`/api/v1/transfers/${ids.transfer}`)),
   'DELETE /api/v1/transfers/:id': refused((b, ids) => b.delete(`/api/v1/transfers/${ids.transfer}`, 1)),
+  'GET /api/v1/transfers/definitions/:name/template': blind((b) =>
+    b.get('/api/v1/transfers/definitions/users.people/template?format=csv'),
+  ),
+  'POST /api/v1/transfers/imports': blind((b) =>
+    b.post('/api/v1/transfers/imports', { definition: 'users.people', filename: 'a.csv', size: 10 }),
+  ),
+  'POST /api/v1/transfers/imports/:id/uploaded': refused((b, ids) =>
+    b.post(`/api/v1/transfers/imports/${ids.transfer}/uploaded`, {}),
+  ),
+  'POST /api/v1/transfers/imports/:id/check': refused((b, ids) =>
+    b.post(`/api/v1/transfers/imports/${ids.transfer}/check`, { mapping: { name: 0 }, policy: 'fail' }),
+  ),
+  'POST /api/v1/transfers/imports/:id/run': refused((b, ids) =>
+    b.post(`/api/v1/transfers/imports/${ids.transfer}/run`, {}),
+  ),
 };
 
 const record = (value: unknown): Record<string, unknown> => Object(value);

@@ -29,6 +29,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { RouteContext } from "@bieberkit/http";
+import { recordAudit } from "@bieberkit/data/orm";
 type ColumnKind = "text" | "integer" | "decimal" | "boolean" | "date" | "dateTime" | "choice";
 type XlsxValue = string | number | boolean | Date | null;
 interface XlsxSheet {
@@ -75,11 +76,30 @@ interface TransferExport {
   reach?(context: TransferContext): Promise<string | undefined>;
   read(input: ReadInput, context: TransferContext): Promise<ReadPage>;
 }
+type ImportPolicy = "skip" | "overwrite" | "fail";
+type ImportOutcome = "created" | "updated" | "skipped";
+interface ImportColumn extends TransferColumn {
+  readonly required?: boolean;
+}
+interface ImportContext extends TransferContext {
+  readonly policy: ImportPolicy;
+}
+type ImportTransaction = Parameters<typeof recordAudit>[0];
+interface TransferImport {
+  readonly permission: string;
+  readonly columns: readonly ImportColumn[];
+  readonly key?: string;
+  keyOf?(row: Readonly<Record<string, unknown>>): string | undefined;
+  policies?(context: TransferContext): Promise<readonly ImportPolicy[]>;
+  writable?(context: TransferContext): Promise<ReadonlySet<string> | undefined>;
+  write(row: Readonly<Record<string, unknown>>, context: ImportContext, within: (em: ImportTransaction, outcome: ImportOutcome) => Promise<void>): Promise<ImportOutcome>;
+}
 interface TransferDef {
   readonly name: string;
   readonly label: Readonly<Record<string, string>>;
   readonly columns: readonly TransferColumn[];
   readonly export?: TransferExport;
+  readonly import?: TransferImport;
 }
 declare function defineTransfer(def: TransferDef): TransferDef;
 declare module "@bieberkit/core" {
@@ -87,5 +107,5 @@ declare module "@bieberkit/core" {
     readonly transfers?: readonly TransferDef[];
   }
 }
-export { TransferContext as a, XlsxCodec as c, XlsxValue as d, defineTransfer as f, TransferColumn as i, XlsxLimits as l, ReadInput as n, TransferDef as o, ReadPage as r, TransferExport as s, ColumnKind as t, XlsxSheet as u };
+export { XlsxValue as _, ImportPolicy as a, ReadPage as c, TransferDef as d, TransferExport as f, XlsxSheet as g, XlsxLimits as h, ImportOutcome as i, TransferColumn as l, XlsxCodec as m, ImportColumn as n, ImportTransaction as o, TransferImport as p, ImportContext as r, ReadInput as s, ColumnKind as t, TransferContext as u, defineTransfer as v };
 ```

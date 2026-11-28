@@ -34,7 +34,20 @@ export const TRANSFER_PLUGIN = '@bieberkit/transfer';
 
 export const TRANSFER_TABLE = 'bk_transfers';
 
-export type TransferState = 'exporting' | 'done' | 'failed';
+export const IMPORT_TABLE = 'bk_transfer_imports';
+export const PROBLEM_TABLE = 'bk_transfer_problems';
+
+export type TransferState =
+  | 'uploading'
+  | 'inspecting'
+  | 'uploaded'
+  | 'checking'
+  | 'checked'
+  | 'running'
+  | 'exporting'
+  | 'done'
+  | 'failed'
+  | 'cancelled';
 
 export interface TransferRow {
   id: string;
@@ -95,7 +108,81 @@ export const Transfer: EntitySchema<TransferRow> = new EntitySchema<TransferRow>
   },
 });
 
-export const transferEntities: readonly EntitySchema[] = [Transfer];
+/** What an import has besides its transfer. Its source file is `filePath` of the transfer. */
+export interface TransferImportRow {
+  transferId: string;
+  filename: string;
+  /** Where the upload link writes. The file is moved away from it when it is confirmed. */
+  uploadPath: string;
+  size: number;
+  sha256?: string | null;
+  headersText?: string | null;
+  sampleText?: string | null;
+  mappingText?: string | null;
+  policy?: string | null;
+  /** `check` or `run` while a job may work on the rows, and `stopped` after a cancel. It guards the checkpoint. */
+  phase?: string | null;
+  /** The rows that the dry run or the run has done, in the order of the file. */
+  processed: number;
+  createdCount: number;
+  updatedCount: number;
+  skippedCount: number;
+  failedCount: number;
+  failedPath?: string | null;
+  runAt?: Date | null;
+}
+
+export const TransferImportState: EntitySchema<TransferImportRow> = new EntitySchema<TransferImportRow>({
+  name: 'bkTransferImport',
+  tableName: IMPORT_TABLE,
+  properties: {
+    transferId: { type: Uuid7Type, primary: true, fieldName: 'transfer_id' },
+    filename: { type: 'string', length: 255 },
+    uploadPath: { type: 'string', length: 512, fieldName: 'upload_path' },
+    size: { type: 'integer' },
+    sha256: { type: 'string', length: 64, nullable: true },
+    headersText: { type: 'text', fieldName: 'headers_text', nullable: true },
+    sampleText: { type: 'text', fieldName: 'sample_text', nullable: true },
+    mappingText: { type: 'text', fieldName: 'mapping_text', nullable: true },
+    policy: { type: 'string', length: 10, nullable: true },
+    phase: { type: 'string', length: 10, nullable: true },
+    processed: { type: 'integer' },
+    createdCount: { type: 'integer', fieldName: 'created_count' },
+    updatedCount: { type: 'integer', fieldName: 'updated_count' },
+    skippedCount: { type: 'integer', fieldName: 'skipped_count' },
+    failedCount: { type: 'integer', fieldName: 'failed_count' },
+    failedPath: { type: 'string', length: 512, fieldName: 'failed_path', nullable: true },
+    runAt: { ...instant('run_at'), nullable: true },
+  },
+});
+
+/** Why one row of an import was refused. `row` is the line that a spreadsheet shows: the header is 1. */
+export interface TransferProblemRow {
+  id: string;
+  transferId: string;
+  row: number;
+  column?: string | null;
+  code: string;
+  message: string;
+}
+
+export const TransferProblem: EntitySchema<TransferProblemRow> = new EntitySchema<TransferProblemRow>({
+  name: 'bkTransferProblem',
+  tableName: PROBLEM_TABLE,
+  properties: {
+    id: { type: Uuid7Type, primary: true, onCreate: () => uuid7() },
+    transferId: { type: Uuid7Type, fieldName: 'transfer_id' },
+    row: { type: 'integer', fieldName: 'row_number' },
+    column: { type: 'string', length: 200, fieldName: 'column_key', nullable: true },
+    code: { type: 'string', length: 60 },
+    message: { type: 'text' },
+  },
+});
+
+export const transferEntities: readonly EntitySchema[] = [Transfer, TransferImportState, TransferProblem];
+
+/** A sample of 20 rows of 200 cells may pass the 64 KB of a `text` of MySQL. */
+const longText = (dialect: Dialect): ReturnType<typeof sql.raw> => sql.raw(dialect === 'mysql' ? 'longtext' : 'text');
 
 const instantType = (dialect: Dialect): ReturnType<typeof sql.raw> =>
   sql.raw(dialect === 'postgres' ? 'timestamptz(3)' : dialect === 'mysql' ? 'datetime(3)' : 'datetime');
@@ -140,5 +227,47 @@ export const transferMigrationSteps: readonly PluginMigrationStep[] = [
   }),
   step('transfers-expiry-index', async (trx) => {
     await trx.schema.createIndex('bk_transfers_expiry_index').on(TRANSFER_TABLE).columns(['expires_at']).execute();
+  }),
+  step('imports-create', async (trx, dialect) => {
+    await trx.schema
+      .createTable(IMPORT_TABLE)
+      .addColumn('transfer_id', uuidType(dialect), (column) => column.notNull())
+      .addColumn('filename', 'varchar(255)', (column) => column.notNull())
+      .addColumn('upload_path', 'varchar(512)', (column) => column.notNull())
+      .addColumn('size', 'integer', (column) => column.notNull())
+      .addColumn('sha256', 'varchar(64)')
+      .addColumn('headers_text', longText(dialect))
+      .addColumn('sample_text', longText(dialect))
+      .addColumn('mapping_text', 'text')
+      .addColumn('policy', 'varchar(10)')
+      .addColumn('phase', 'varchar(10)')
+      .addColumn('processed', 'integer', (column) => column.notNull())
+      .addColumn('created_count', 'integer', (column) => column.notNull())
+      .addColumn('updated_count', 'integer', (column) => column.notNull())
+      .addColumn('skipped_count', 'integer', (column) => column.notNull())
+      .addColumn('failed_count', 'integer', (column) => column.notNull())
+      .addColumn('failed_path', 'varchar(512)')
+      .addColumn('run_at', instantType(dialect))
+      .addPrimaryKeyConstraint(`${IMPORT_TABLE}_pkey`, ['transfer_id'])
+      .execute();
+  }),
+  step('problems-create', async (trx, dialect) => {
+    await trx.schema
+      .createTable(PROBLEM_TABLE)
+      .addColumn('id', uuidType(dialect), (column) => column.notNull())
+      .addColumn('transfer_id', uuidType(dialect), (column) => column.notNull())
+      .addColumn('row_number', 'integer', (column) => column.notNull())
+      .addColumn('column_key', 'varchar(200)')
+      .addColumn('code', 'varchar(60)', (column) => column.notNull())
+      .addColumn('message', 'text', (column) => column.notNull())
+      .addPrimaryKeyConstraint(`${PROBLEM_TABLE}_pkey`, ['id'])
+      .execute();
+  }),
+  step('problems-row-index', async (trx) => {
+    await trx.schema
+      .createIndex('bk_transfer_problems_row_index')
+      .on(PROBLEM_TABLE)
+      .columns(['transfer_id', 'row_number'])
+      .execute();
   }),
 ];

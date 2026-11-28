@@ -23,48 +23,44 @@
  */
 
 import { z } from 'zod';
-import { decodeCursor, encodeCursor, isUuid, pageSize } from '@bieberkit/data';
+import { decodeCursor, encodeCursor, pageSize } from '@bieberkit/data';
 import { recordAudit, runInUnitOfWork } from '@bieberkit/data/orm';
 import { defineRoute } from '@bieberkit/http';
-import type { Principal, RouteContext, RouteDef } from '@bieberkit/http';
+import type { RouteContext, RouteDef } from '@bieberkit/http';
 import {
   columnsFor,
   DEFAULT_RETENTION_HOURS,
   fileNameOf,
   inTenant,
   mayExport,
-  principalOf,
+  removeTransfer,
   requestExport,
   storageOf,
 } from './engine.ts';
 import type { EngineOptions } from './engine.ts';
-import { transferForbidden, transferNotFound, unauthenticated, unknownTransfer } from './errors.ts';
+import { transferForbidden, unknownTransfer } from './errors.ts';
+import { deleteImport, importDetail, importRoutes, importView, LANGUAGE } from './import-routes.ts';
+import {
+  byId,
+  hasRightsOf,
+  isOpen,
+  keptPrincipal,
+  LINK_MS,
+  ownedBy,
+  ownTransfer,
+  principalIn,
+  text,
+  TRANSFERS_PATH,
+} from './route-parts.ts';
 import { Transfer } from './tables.ts';
 import type { TransferRow } from './tables.ts';
 
-export const TRANSFERS_PATH = '/api/v1/transfers';
-
-const LINK_MS = 5 * 60_000;
 const HOUR_MS = 3_600_000;
 const MAX_IDS = 1000;
-/** A language of two letters, with a region or without. */
-const LANGUAGE = '^[a-z]{2}(-[A-Z]{2})?$';
 
 export interface RouteOptions extends EngineOptions {
   readonly retentionHours?: number;
 }
-
-/**
- * The routes name no permission, because it is that of the kind of data that is asked for: each handler asks for a principal and
- * then asks the authorizer. The sign in rules and the check of the origin run for them as for every route.
- */
-function principalIn(context: RouteContext): Principal {
-  if (context.principal === undefined) throw unauthenticated();
-  return context.principal;
-}
-
-const isOpen = { type: 'object', additionalProperties: true } as const;
-const text = { type: 'string' } as const;
 
 const view = {
   type: 'object',
@@ -84,11 +80,30 @@ const view = {
       required: ['url', 'name', 'expiresAt'],
     },
     error: { type: 'object', properties: { code: text }, required: ['code'] },
+    // Of an import.
+    filename: text,
+    headers: { type: 'array', items: text },
+    sample: { type: 'array', items: { type: 'array', items: text } },
+    mapping: { type: 'object', additionalProperties: { type: 'integer' } },
+    policy: text,
+    counts: { type: 'object', additionalProperties: { type: 'integer' } },
+    processed: { type: 'integer' },
+    problems: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { row: { type: 'integer' }, column: text, code: text, message: text },
+        required: ['row', 'code', 'message'],
+      },
+    },
+    failedFile: {
+      type: 'object',
+      properties: { url: text, name: text, expiresAt: text },
+      required: ['url', 'name', 'expiresAt'],
+    },
   },
   required: ['id', 'kind', 'definition', 'format', 'state', 'createdAt', 'expiresAt'],
 } as const;
-
-const byId = { type: 'object', properties: { id: { type: 'string', maxLength: 64 } }, required: ['id'] } as const;
 
 const viewOf = (row: TransferRow): Record<string, unknown> => ({
   id: row.id,
@@ -101,13 +116,6 @@ const viewOf = (row: TransferRow): Record<string, unknown> => ({
   ...(row.finishedAt == null ? {} : { finishedAt: row.finishedAt.toISOString() }),
   expiresAt: row.expiresAt.toISOString(),
   ...(row.errorCode == null ? {} : { error: { code: row.errorCode } }),
-});
-
-/** What the transfers of the caller are matched by: the person and the tenant that asked, within their time. */
-const ownedBy = (principal: Principal, tenantId: string | undefined): Record<string, unknown> => ({
-  userId: principal.id,
-  tenant: tenantId ?? null,
-  expiresAt: { $gt: new Date() },
 });
 
 const asBody = z.object({
@@ -124,12 +132,7 @@ const asBody = z.object({
  * that asks lacks: a key does not fetch what a person exported with the rights of their roles.
  */
 async function mayHave(options: RouteOptions, row: TransferRow, context: RouteContext): Promise<boolean> {
-  const principal = principalIn(context);
-  const maker = principalOf(row);
-  if (principal.grants !== undefined) {
-    const held = new Set(principal.grants);
-    if (maker.grants === undefined || !maker.grants.every((grant) => held.has(grant))) return false;
-  }
+  if (!hasRightsOf(row, principalIn(context))) return false;
   const found = options.definitions.get(row.definition);
   const def = found?.export;
   if (found === undefined || def === undefined || !(await mayExport(def, context))) return false;
@@ -148,16 +151,6 @@ async function mayHave(options: RouteOptions, row: TransferRow, context: RouteCo
 export function transferRoutes(options: RouteOptions): RouteDef[] {
   const { db, definitions } = options;
   const retention = (options.retentionHours ?? DEFAULT_RETENTION_HOURS) * HOUR_MS;
-
-  const own = async (context: RouteContext): Promise<TransferRow> => {
-    const principal = principalIn(context);
-    const id = String(context.params['id']);
-    const row = isUuid(id)
-      ? await runInUnitOfWork(db, (em) => em.findOne(Transfer, { id, ...ownedBy(principal, context.tenantId) }))
-      : null;
-    if (row === null) throw transferNotFound();
-    return row;
-  };
 
   const definitionsRoute = defineRoute({
     method: 'GET',
@@ -184,6 +177,28 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
                       required: ['key', 'label', 'kind'],
                     },
                   },
+                  import: {
+                    type: 'object',
+                    properties: {
+                      key: text,
+                      policies: { type: 'array', items: text },
+                      columns: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            key: text,
+                            label: isOpen,
+                            kind: text,
+                            values: { type: 'array', items: text },
+                            required: { type: 'boolean' },
+                          },
+                          required: ['key', 'label', 'kind', 'required'],
+                        },
+                      },
+                    },
+                    required: ['policies', 'columns'],
+                  },
                 },
                 required: ['name', 'label', 'export', 'columns'],
               },
@@ -197,8 +212,16 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
       principalIn(context);
       const data: Record<string, unknown>[] = [];
       for (const def of definitions.values()) {
-        if (def.export === undefined || !(await mayExport(def.export, context))) continue;
-        data.push({ name: def.name, label: def.label, export: true, columns: await columnsFor(def, context) });
+        const exports = def.export !== undefined && (await mayExport(def.export, context));
+        const imports = def.import === undefined ? undefined : await importView(def.import, context);
+        if (!exports && imports === undefined) continue;
+        data.push({
+          name: def.name,
+          label: def.label,
+          export: exports,
+          columns: exports ? await columnsFor(def, context) : [],
+          ...(imports === undefined ? {} : { import: imports }),
+        });
       }
       return { data };
     },
@@ -242,7 +265,7 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
       const query = Object.fromEntries(Object.entries(body.query ?? {}).map(([key, value]) => [key, String(value)]));
       // One row is read now, so that a query that the caller may not make is refused to their face, with the reason.
       await def.read({ query, ...(body.ids === undefined ? {} : { ids: body.ids.slice(0, 1) }), limit: 1 }, context);
-      const { id: userId, kind, mfa, grants, tenantId } = principal;
+      const userId = principal.id;
       const now = new Date();
       const id = await requestExport(db, {
         tenant: context.tenantId ?? null,
@@ -252,8 +275,7 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
         language: body.language ?? null,
         queryText: JSON.stringify(query),
         idsText: body.ids === undefined ? null : JSON.stringify(body.ids),
-        // What the authorizer reads, and no session: a session id is a credential in spirit.
-        principal: JSON.stringify({ id: userId, kind, mfa, grants, tenantId }),
+        principal: keptPrincipal(principal),
         createdAt: now,
         expiresAt: new Date(now.getTime() + retention),
       });
@@ -269,7 +291,12 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
     schema: {
       query: {
         type: 'object',
-        properties: { pageSize: { type: 'integer', minimum: 1 }, cursor: { type: 'string', maxLength: 1024 } },
+        properties: {
+          pageSize: { type: 'integer', minimum: 1 },
+          cursor: { type: 'string', maxLength: 1024 },
+          kind: { type: 'string', enum: ['export', 'import'] },
+          definition: { type: 'string', maxLength: 200 },
+        },
         additionalProperties: false,
       },
       response: {
@@ -292,10 +319,16 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
       const size = pageSize(context.query['pageSize'], 20);
       const cursor = context.query['cursor'];
       const after = typeof cursor === 'string' && cursor !== '' ? String(decodeCursor(cursor)[0]) : undefined;
+      const { kind, definition } = context.query;
       const rows = await runInUnitOfWork(db, (em) =>
         em.find(
           Transfer,
-          { ...ownedBy(principal, context.tenantId), ...(after === undefined ? {} : { id: { $lt: after } }) },
+          {
+            ...ownedBy(principal, context.tenantId),
+            ...(typeof kind === 'string' ? { kind } : {}),
+            ...(typeof definition === 'string' ? { definition } : {}),
+            ...(after === undefined ? {} : { id: { $lt: after } }),
+          },
           { orderBy: { id: 'desc' }, limit: size + 1 },
         ),
       );
@@ -320,7 +353,8 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
       response: { 200: { type: 'object', properties: { data: view }, required: ['data'] } },
     },
     handler: async (context) => {
-      const row = await own(context);
+      const row = await ownTransfer(db, context);
+      if (row.kind === 'import') return { data: { ...viewOf(row), ...(await importDetail(options, row, context)) } };
       if (row.state !== 'done' || row.filePath == null) return { data: viewOf(row) };
       if (!(await mayHave(options, row, context))) throw transferForbidden();
       const path = row.filePath;
@@ -349,21 +383,13 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
     public: true,
     schema: { params: byId, response: { 204: { type: 'null' } } },
     handler: async (context) => {
-      const row = await own(context);
-      if (row.filePath != null) {
-        const path = row.filePath;
-        await inTenant(row.tenant, async () => {
-          const storage = storageOf(context.services.storage, row.tenant);
-          if (await storage.exists(path)) await storage.delete(path);
-        });
-      }
-      await runInUnitOfWork(db, async (em) => {
-        await em.nativeDelete(Transfer, { id: row.id });
-      });
+      const row = await ownTransfer(db, context);
+      if (row.kind === 'import') await deleteImport(options, row, context);
+      else await removeTransfer({ db, storage: context.services.storage }, row);
       context.status(204);
       return undefined;
     },
   });
 
-  return [definitionsRoute, create, list, one, remove];
+  return [definitionsRoute, create, list, one, remove, ...importRoutes(options)];
 }

@@ -453,7 +453,8 @@ All runtime configuration comes from environment variables, validated once at bo
 | `CACHE_PREFIX` | string | `APP_NAME` | Isolates apps that share one Valkey |
 | `STORAGE_DISK` | `local`, `s3` | `local` |  |
 | `STORAGE_LOCAL_ROOT` | path | `./storage` |  |
-| `TRANSFER_MAX_ROWS` | integer | `50000` | Most rows of one export (IO-05) |
+| `TRANSFER_MAX_FILE_MB` | integer | `10` | Largest file of an import, in MB (IO-05) |
+| `TRANSFER_MAX_ROWS` | integer | `50000` | Most rows of one export or import (IO-05) |
 | `TRANSFER_RETENTION_HOURS` | integer | `24` | Hours that an exported file is kept (IO-05) |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` | strings | empty | `S3_ENDPOINT` for R2 and MinIO |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | strings | empty | Secrets |
@@ -1162,10 +1163,10 @@ await queue.dispatch(sendInvoice, { invoiceId })
 ### 15.9 Import and export
 
 - **IO-01** Any entity with `api.list` can be exported to CSV or XLSX, and any entity with `api.create` can be imported, with the same field masks and permissions as the API.
-- **IO-02** Imports run as queued jobs: upload, column mapping, a dry run that validates every row, then the real run. Progress streams to the admin UI (RT-01), and failed rows come back as a downloadable error file.
-- **IO-03** Imports match existing records by a declared natural key (for example `code`) to update instead of duplicate.
+- **IO-02** Imports run as queued jobs: upload through a signed link, a job that reads the headers and suggests a mapping, a dry run of every row, then the real run of the rows that passed. No file is read in a web request. The dry run is the write of each row, rolled back, so it refuses what the run would and leaves nothing behind. Each row of a run has its own transaction, which also moves the checkpoint, so a job that is delivered again, two workers at once and a cancel write nothing twice. Failed rows come back as a file of the format that was sent, with why. Progress is asked for until realtime is built (RT-01).
+- **IO-03** Imports match existing records by a declared natural key (`importKey`, for example `code`) to update instead of duplicate. The person chooses what happens to a record that exists: skip, overwrite or fail (API-17). Overwrite changes only the mapped columns that have a value, needs the right to change records, and reaches only the rows of that right, at the version that was read (API-13). Two rows of one file with the same key fail the second. A caller who may not read and write a masked key cannot match by it.
 - **IO-04** Exported spreadsheet cells that start with `=`, `+`, `-` or `@` are escaped to prevent formula injection.
-- **IO-05** An export runs in the worker as the person who asked, in their tenant. Their account, the permission, the rows and the fields are checked again then, so a right that was taken away while it waited ends it. A transfer is read only by that person in that tenant; for anyone else it does not exist. A link to its file is signed, lives 5 minutes, and is given only while the caller may still read every column and row of it; a caller with an API key gets only a file that a key with no more permissions made. Files are private and are removed with the record after `TRANSFER_RETENTION_HOURS`. The audit log says who exported which kind of data, how many rows and by which filters, and holds no value of a row or of a filter. At most `TRANSFER_MAX_ROWS` rows leave in one export. An export is CSV or XLSX, with headers in the language that is asked for; XLSX is written and read on a thread with its own memory (Q-09), and a file that someone sends is unpacked within a budget and only as far as its zip says. The query of an export is that of the list, checked when it is asked for (`docs/modules/transfer.md`).
+- **IO-05** An export runs in the worker as the person who asked, in their tenant. Their account, the permission, the rows and the fields are checked again then, so a right that was taken away while it waited ends it. A transfer is read only by that person in that tenant; for anyone else it does not exist. A link to its file is signed, lives 5 minutes, and is given only while the caller may still read every column and row of it; a caller with an API key gets only a file that a key with no more permissions made. Files are private and are removed with the record after `TRANSFER_RETENTION_HOURS`. The audit log says who exported which kind of data, how many rows and by which filters, and holds no value of a row or of a filter. At most `TRANSFER_MAX_ROWS` rows leave in one export. An export is CSV or XLSX, with headers in the language that is asked for; XLSX is written and read on a thread with its own memory (Q-09), and a file that someone sends is unpacked within a budget and only as far as its zip says. The query of an export is that of the list, checked when it is asked for (`docs/modules/transfer.md`). An import is held to the same rules, and its owner's rights are asked again as it runs, after every 100 rows at least. The file that was checked is the file that runs: it is moved away from the name that the upload link writes to, and its SHA-256 is compared. A file of an import is at most `TRANSFER_MAX_FILE_MB`, and a person has at most 5 imports that are not done.
 
 ## 16. Admin UI and public site
 
@@ -1763,6 +1764,7 @@ Open questions:
 | 0.8.54 | 2026-11-28 | IO-05: exports in XLSX, written on a thread with its own memory (section 15.9) |
 | 0.8.55 | 2026-11-28 | UI-40 and IO-05: the admin exports through the server, in the language of the admin (section 15.9) |
 | 0.8.56 | 2026-11-29 | IO-03: `importKey` of `defineEntity` (section 10.1) |
+| 0.8.57 | 2026-11-29 | IO-02, IO-03 and IO-05: the imports of `@bieberkit/transfer`, with `TRANSFER_MAX_FILE_MB` (sections 9, 15.9) |
 | 0.8.52 | 2026-11-28 | UI-06, UI-24, UI-27, new UI-39 and UI-40: light by default with the choice of a person, the frame, the Users screens and the advanced table (`docs/modules/admin-ux.md`) |
 | 0.8.51 | 2026-11-28 | 8: `APP_HOST`; `bieberkit dev` answers this machine alone |
 | 0.8.50 | 2026-11-28 | API-05: the time to receive a request is kept for each one, so that a mount of files has more than a call of the API |

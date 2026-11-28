@@ -212,6 +212,7 @@ export async function boot(options: BootOptions): Promise<Running> {
         const user = await runInUnitOfWork(db, (em) => em.findOne(AuthUser, { id: principal.id }));
         return user !== null && user.deletedAt == null && user.disabledAt == null;
       },
+      maxFileBytes: env.TRANSFER_MAX_FILE_MB * 1024 * 1024,
       maxRows: env.TRANSFER_MAX_ROWS,
       retentionHours: env.TRANSFER_RETENTION_HOURS,
     });

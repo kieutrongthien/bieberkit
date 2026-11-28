@@ -23,6 +23,7 @@
  */
 
 import { BkError } from '@bieberkit/core';
+import type { recordAudit } from '@bieberkit/data/orm';
 import type { RouteContext } from '@bieberkit/http';
 
 export type ColumnKind = 'text' | 'integer' | 'decimal' | 'boolean' | 'date' | 'dateTime' | 'choice';
@@ -106,12 +107,55 @@ export interface TransferExport {
   read(input: ReadInput, context: TransferContext): Promise<ReadPage>;
 }
 
+/** What happens to a row whose key belongs to a record (IO-03, API-17). */
+export type ImportPolicy = 'skip' | 'overwrite' | 'fail';
+
+export type ImportOutcome = 'created' | 'updated' | 'skipped';
+
+export interface ImportColumn extends TransferColumn {
+  /** A new record needs it, so it must be mapped. */
+  readonly required?: boolean;
+}
+
+export interface ImportContext extends TransferContext {
+  readonly policy: ImportPolicy;
+}
+
+/** The transaction that writes a row, as the writes of `@bieberkit/data/orm` take it. */
+export type ImportTransaction = Parameters<typeof recordAudit>[0];
+
+export interface TransferImport {
+  /** What a person needs to import this. */
+  readonly permission: string;
+  readonly columns: readonly ImportColumn[];
+  /** The column that matches a record. Without it an import only creates. */
+  readonly key?: string;
+  /** The value of the key of a row as records are compared by it, so that two rows of one file with the same one are seen. */
+  keyOf?(row: Readonly<Record<string, unknown>>): string | undefined;
+  /** The policies that the caller may import with, none when they may not. Without it, all for who holds `permission`. */
+  policies?(context: TransferContext): Promise<readonly ImportPolicy[]>;
+  /** The keys of the columns that the caller may write. Without it, or with `undefined`, every column. */
+  writable?(context: TransferContext): Promise<ReadonlySet<string> | undefined>;
+  /**
+   * Writes one row inside one transaction, and calls `within` last in it with what was done: it throws in the dry run, so that
+   * nothing stays, and it moves the checkpoint of the import in a run. A row that is skipped needs no transaction and no call.
+   * An error with a status below 500 fails the row; another is tried again.
+   */
+  write(
+    row: Readonly<Record<string, unknown>>,
+    context: ImportContext,
+    within: (em: ImportTransaction, outcome: ImportOutcome) => Promise<void>,
+  ): Promise<ImportOutcome>;
+}
+
 export interface TransferDef {
   /** `<module>.<what>`, such as `users.people`, or the name of an entity. */
   readonly name: string;
   readonly label: Readonly<Record<string, string>>;
+  /** The columns of an export. */
   readonly columns: readonly TransferColumn[];
   readonly export?: TransferExport;
+  readonly import?: TransferImport;
 }
 
 const NAME = /^[a-z][a-z0-9-]*\.[A-Za-z][A-Za-z0-9-]*$/;

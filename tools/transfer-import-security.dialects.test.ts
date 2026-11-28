@@ -728,10 +728,10 @@ describeDialects('IO-05 what an import reaches and changes', ({ open }) => {
     const entries = await runInUnitOfWork(app.db, (em) => em.find(AuditLog, {}));
     const ofImport = entries.filter((entry) => entry.action === 'transfer.import');
     expect(ofImport).toHaveLength(1);
-    expect(ofImport[0]).toMatchObject({ entity: 'shop.Item', userId: user });
+    expect(ofImport[0]).toMatchObject({ entity: 'shop.Item', actorId: user });
     expect(JSON.stringify(ofImport[0])).toMatch(/created.{0,4}1/);
     expect(JSON.stringify(entries)).not.toContain(MARK);
-    expect(JSON.stringify(app.logger.entries)).not.toContain(MARK);
+    expect(JSON.stringify(app.logger.lines)).not.toContain(MARK);
     await app.close();
   });
 

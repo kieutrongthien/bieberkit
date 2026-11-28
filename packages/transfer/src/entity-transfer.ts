@@ -26,9 +26,10 @@ import { apiFields } from '@bieberkit/data/schema';
 import type { FieldDef } from '@bieberkit/data';
 import { entityOfSchema } from '@bieberkit/data/orm';
 import type { Database, OrmSchema } from '@bieberkit/data/orm';
-import { entityPath, entityRoutes, permissionOf, ValidationFailed } from '@bieberkit/http';
+import { entityPath, entityRoutes, entityWriter, permissionOf, ValidationFailed } from '@bieberkit/http';
 import type { RouteContext, RouteDef } from '@bieberkit/http';
 import type { ColumnKind, ReadInput, ReadPage, TransferColumn, TransferContext, TransferDef } from './contract.ts';
+import { entityImport } from './entity-import.ts';
 
 /** What a person may put in the query of a list: its filters, its search, its order and its language. */
 const ALLOWED = /^(?:filter\[[A-Za-z][A-Za-z0-9]*\]\[(?:eq|ne|in|lt|lte|gt|gte|null)\]|sort|q|locale)$/;
@@ -90,7 +91,7 @@ async function readThrough(list: RouteDef, input: ReadInput, context: TransferCo
   };
 }
 
-function transferOf(schema: OrmSchema, list: RouteDef): TransferDef {
+function transferOf(schema: OrmSchema, list: RouteDef, imports: TransferDef['import']): TransferDef {
   const def = entityOfSchema(schema);
   const fields = apiFields(def).filter((field) => field.key !== 'id');
   const masked = new Set(Object.keys(def.permissions.fields ?? {}));
@@ -123,14 +124,17 @@ function transferOf(schema: OrmSchema, list: RouteDef): TransferDef {
       },
       read: (input, context) => readThrough(list, input, context),
     },
+    ...(imports === undefined ? {} : { import: imports }),
   };
 }
 
-/** One transfer for each entity with `api.list`. */
+/** One transfer for each entity with `api.list`, which can be imported too when it has `api.create`. */
 export function entityTransfers(schemas: readonly OrmSchema[], db: Database): TransferDef[] {
   return schemas.flatMap((schema) => {
-    const url = entityPath(entityOfSchema(schema));
+    const def = entityOfSchema(schema);
+    const url = entityPath(def);
     const list = entityRoutes(schema, { db, schemas }).find((route) => route.method === 'GET' && route.url === url);
-    return list === undefined ? [] : [transferOf(schema, list)];
+    if (list === undefined) return [];
+    return [transferOf(schema, list, entityImport(def, { db, writer: entityWriter(schema, { db, schemas }) }))];
   });
 }

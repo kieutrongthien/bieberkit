@@ -28,6 +28,8 @@ import type { RouteDef } from '@bieberkit/http';
 import type { TransferDef } from './contract.ts';
 import { EXPORT_REQUESTED, exportJob, PRUNE_JOB, pruneJob } from './engine.ts';
 import type { EngineOptions } from './engine.ts';
+import { IMPORT_JOBS, importJob } from './import-engine.ts';
+import type { ImportStep } from './import-engine.ts';
 import { transferRoutes } from './routes.ts';
 
 export interface TransfersOptions extends Omit<EngineOptions, 'definitions'> {
@@ -60,10 +62,15 @@ export function createTransfers(options: TransfersOptions): Transfers {
   const engine = { ...options, definitions };
   const job = exportJob(engine);
   const prune = pruneJob(engine);
+  const steps: readonly ImportStep[] = ['inspect', 'check', 'run'];
+  const imports = steps.map((step) => ({ step, job: importJob(engine, step) }));
   return {
-    jobs: [job, prune],
+    jobs: [job, prune, ...imports.map((item) => item.job)],
     schedules: [{ name: PRUNE_JOB, cron: '41 * * * *', job: prune, input: {} }],
-    subscribe: (queue) => queue.subscribe(EXPORT_REQUESTED, job),
+    subscribe: (queue) => {
+      queue.subscribe(EXPORT_REQUESTED, job);
+      for (const item of imports) queue.subscribe(IMPORT_JOBS[item.step].event, item.job);
+    },
     routes: transferRoutes(engine),
   };
 }

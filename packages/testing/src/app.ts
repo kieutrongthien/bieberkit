@@ -72,6 +72,12 @@ export interface TestUser {
 }
 
 export interface TestAppOptions {
+  /** The limits of the imports of the app, and how many rows one turn of one does, so that a test can stop between two. */
+  readonly transfers?: {
+    readonly rowsPerTurn?: number;
+    readonly maxFileBytes?: number;
+    readonly maxRows?: number;
+  };
   /** The modules under test. Their entities, routes, jobs and conditions are booted. */
   readonly modules?: readonly ModuleDef[];
   /** Entities that no module declares, for a test that needs one more. */
@@ -210,6 +216,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       definitions: [...entityTransfers(schemas, db), ...contributed<TransferDef>(modules, 'transfers')],
       services: () => container.services,
       active: async (principal) => accountOpen(db, principal.id),
+      ...options.transfers,
     });
     const queue = await createQueue({
       driver: 'sync',

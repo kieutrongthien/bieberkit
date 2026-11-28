@@ -95,6 +95,11 @@ interface TestUser {
   readonly id: string;
 }
 interface TestAppOptions {
+  readonly transfers?: {
+    readonly rowsPerTurn?: number;
+    readonly maxFileBytes?: number;
+    readonly maxRows?: number;
+  };
   readonly modules?: readonly ModuleDef[];
   readonly entities?: readonly EntityDef<string>[];
   readonly roles?: Readonly<Record<string, readonly string[]>>;

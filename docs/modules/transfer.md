@@ -41,27 +41,28 @@ interface TransferColumn {
   readonly label: Readonly<Record<string, string>>;
   readonly kind: 'text' | 'integer' | 'decimal' | 'boolean' | 'date' | 'dateTime' | 'choice';
   readonly values?: readonly string[];     // of a choice
-  readonly requiredOnImport?: boolean;
-  readonly readOnly?: boolean;             // exported, never imported
 }
 
 interface TransferDef {
   readonly name: string;                   // '<module>.<what>', such as 'users.people'
   readonly label: Readonly<Record<string, string>>;
-  readonly columns: readonly TransferColumn[];
+  readonly columns: readonly TransferColumn[];   // of an export
   readonly export?: {
     readonly permission: string;
-    read(input: { filters; sort?; ids?; cursor? }, context): Promise<{ rows: Row[]; nextCursor?: string }>;
+    read(input: { query; ids?; cursor?; limit }, context): Promise<{ rows: Row[]; nextCursor?: string }>;
   };
   readonly import?: {
     readonly permission: string;
+    readonly columns: readonly (TransferColumn & { readonly required?: boolean })[];
     readonly key?: string;                 // the column that matches a record (IO-03)
+    /** The value of the key of a row as records are compared, so that two rows of one file with the same one are seen. */
+    keyOf?(row: Row): string | undefined;
     /** The policies that the caller may import with, none when they may not. Without it, all of them for who holds `permission`. */
     policies?(context): Promise<readonly ('skip' | 'overwrite' | 'fail')[]>;
-    /** The columns that the caller may write. Without it, every column that is not read only. */
+    /** The columns that the caller may write. Without it, every column. */
     writable?(context): Promise<ReadonlySet<string> | undefined>;
-    /** Writes one row inside one transaction, and calls `within` last in it. */
-    write(row: Row, context: ImportContext, within: (em) => Promise<void>): Promise<'created' | 'updated' | 'skipped'>;
+    /** Writes one row inside one transaction, and calls `within` last in it with what was done. */
+    write(row: Row, context: ImportContext, within: (em, outcome) => Promise<void>): Promise<'created' | 'updated' | 'skipped'>;
   };
 }
 
@@ -70,7 +71,7 @@ defineTransfer(def: TransferDef): TransferDef
 // an entity: defineEntity({ ..., importKey: 'code' })   // one field with `unique`
 ```
 
-`ImportContext` holds the principal, the tenant, the policy and the services. **The dry run is the write itself:** `within` throws, so the transaction of the row is rolled back with everything that it wrote: the row, its events, its audit entry and the numbers that it took. So the dry run refuses exactly what the run would. In the run, `within` moves the checkpoint of the import, in the same transaction as the row.
+`ImportContext` holds the principal, the tenant, the policy and the services. A row that is skipped needs no transaction and no call of `within`. **The dry run is the write itself:** `within` throws, so the transaction of the row is rolled back with everything that it wrote: the row, its events, its audit entry and the numbers that it took. So the dry run refuses exactly what the run would. In the run, `within` moves the checkpoint of the import, in the same transaction as the row.
 
 An entity writes through `entityWriter(schema, …)` of `@bieberkit/http`: the create and update of its routes as functions of a transaction, with the check of the body that the server makes before a handler runs. A route and an import so refuse the same.
 
@@ -115,7 +116,7 @@ States of an import: `uploading`, `inspecting`, `uploaded`, `checking`, `checked
 
 ## Tables
 
-`bk_transfers` (id, tenant, user, kind, definition, format, state, files, mapping, policy, query, counts, checkpoint, expiry) and `bk_transfer_problems` (transfer, row, column, code, message), of the package; `bk_auth_pending_invitations` (id, user, tenant, who invited, when), of `@bieberkit/auth`. Their steps are of phase `expand`, on SQLite, PostgreSQL and MySQL.
+`bk_transfers` (id, tenant, user, kind, definition, format, state, file, query, expiry), `bk_transfer_imports` (transfer, file name, upload path, SHA-256, headers, sample, mapping, policy, checkpoint, counts) and `bk_transfer_problems` (transfer, row, column, code, message), of the package; `bk_auth_pending_invitations` (id, user, tenant, who invited, when), of `@bieberkit/auth`. Their steps are of phase `expand`, on SQLite, PostgreSQL and MySQL.
 
 ## Errors
 

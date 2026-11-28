@@ -78,5 +78,32 @@ export const xlsxUnavailable = (reader: string): HttpError =>
     `Add the package "${reader}" to the application, or send CSV.`,
   );
 
+export const transferState = (): HttpError =>
+  new HttpError(
+    'TRANSFER_STATE',
+    409,
+    'This transfer is not at the step for that.',
+    'Wait for the step before, or start again.',
+  );
+
+export const mappingInvalid = (message: string): HttpError =>
+  new HttpError('TRANSFER_MAPPING_INVALID', 422, message, 'Map every column that is required, each once.');
+
+export const tooManyOpen = (most: number): HttpError =>
+  new HttpError(
+    'TRANSFER_TOO_MANY_OPEN',
+    409,
+    `You have ${String(most)} imports that are not done.`,
+    'Finish or cancel one of your imports.',
+  );
+
+export const importForbidden = (): HttpError =>
+  new HttpError(
+    'TRANSFER_FORBIDDEN',
+    403,
+    'You may not import this.',
+    'Ask an administrator for the permission to create this data.',
+  );
+
 export const unauthenticated = (): HttpError =>
   new HttpError('HTTP_UNAUTHENTICATED', 401, 'Sign in to do this.', 'Send a valid session or API key.');

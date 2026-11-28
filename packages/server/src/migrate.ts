@@ -33,7 +33,7 @@ import { ServerError } from './errors.ts';
 
 /** The tables that the steps make. The schema of the entities must not make them a second time. */
 const STEP_TABLES =
-  /\bbk_(?:auth_|audit_|migration|plugin_migrations|outbox|sequences|comments|attachments|timeline|tags|jobs|locks|transfers)/;
+  /\bbk_(?:auth_|audit_|migration|plugin_migrations|outbox|sequences|comments|attachments|timeline|tags|jobs|locks|transfer)/;
 
 export interface Migrated {
   /** The steps that were applied now. */

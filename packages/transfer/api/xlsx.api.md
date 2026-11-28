@@ -29,7 +29,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { WorkerPool } from "@bieberkit/queue";
-import { c as XlsxCodec, d as XlsxValue, l as XlsxLimits, u as XlsxSheet } from "./contract-BKehaxYp.js";
+import { _ as XlsxValue, g as XlsxSheet, h as XlsxLimits, m as XlsxCodec } from "./contract-CwuqT4RQ.js";
 export interface XlsxOptions {
   readonly pool: WorkerPool;
   readonly reader?: string;

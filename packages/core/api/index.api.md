@@ -129,6 +129,7 @@ interface CoreEnvValues {
   CACHE_PREFIX: string | undefined;
   STORAGE_DISK: "local" | "s3";
   STORAGE_LOCAL_ROOT: string;
+  TRANSFER_MAX_FILE_MB: number;
   TRANSFER_MAX_ROWS: number;
   TRANSFER_RETENTION_HOURS: number;
   S3_BUCKET: string | undefined;
