@@ -972,7 +972,7 @@ The API is REST over JSON on Fastify 5, described by an OpenAPI 3.1 document gen
 - **API-02** Every route declares a permission or is explicitly marked `public: true`. `bieberkit check` fails on routes with neither.
 - **API-03** Request body limit defaults to 1 MB. Uploads go directly to storage through signed URLs (section 15).
 - **API-04** Every response carries `x-request-id`. Incoming trace context headers are honored.
-- **API-05** Server timeouts: 30 s request timeout, keep-alive timeout above the load balancer idle timeout.
+- **API-05** Server timeouts: a request has 30 s to arrive, body included (`HTTP_REQUEST_TIMEOUT`, 408), and what its handler takes is not counted; a mount that takes files has its own time, 10 minutes by default; keep-alive timeout above the load balancer idle timeout.
 - **API-06** `openapi.json` is served in development. In production it is served only when `API_DOCS_PUBLIC=true` or to users with the `system.api-docs` permission.
 - **API-07** The project client package is regenerated from `openapi.json` on every `bieberkit build`, and CI fails when the committed client is out of date.
 
@@ -1749,6 +1749,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.50 | 2026-11-28 | API-05: the time to receive a request is kept for each one, so that a mount of files has more than a call of the API |
 | 0.8.49 | 2026-11-28 | MED-07: `MEDIA_MAX_SIZE_MB` is the limit of an upload; an allowed type that the storage cannot check stops the boot |
 | 0.8.48 | 2026-11-28 | S-01, S-04, MED-02 and ADR 0044 (Proposed): the local disk signs its URLs and takes uploads |
 | 0.8.47 | 2026-11-28 | SEO-08 and ADR 0043: image variants with `sharp` installed by the project; section 3 on optional peers |

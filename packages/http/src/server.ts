@@ -88,7 +88,11 @@ export interface MountDef {
    * For a handler that takes and gives files: it gets the body as it arrives, of any type and of at most `limit` bytes, in the place
    * of the `bodyLimit` of the API, and the body of its answer is sent as a stream. Without it the body is text of the API.
    */
-  readonly bytes?: { readonly limit: number };
+  readonly bytes?: {
+    readonly limit: number;
+    /** Milliseconds that a body has to arrive, in the place of the `requestTimeoutMs` of the API. 600 000 by default. */
+    readonly timeoutMs?: number;
+  };
   readonly handler: (request: Request) => Promise<Response>;
 }
 
@@ -101,7 +105,7 @@ export interface HttpServerOptions {
   readonly userLimiter?: RateLimiter;
   /** Bytes. Defaults to 1 MiB (API-03). */
   readonly bodyLimit?: number;
-  /** Milliseconds. Defaults to 30 000 (API-05). */
+  /** Milliseconds that a request has to arrive, body included. Defaults to 30 000, and 0 sets no limit (API-05). */
   readonly requestTimeoutMs?: number;
   /** Milliseconds. Defaults to 65 000, above the 60 seconds that load balancers commonly wait. */
   readonly keepAliveTimeoutMs?: number;
@@ -170,6 +174,8 @@ export interface HttpServer {
 
 const DEFAULT_BODY_LIMIT = 1_048_576;
 const DEFAULT_REQUEST_TIMEOUT = 30_000;
+/** A file of 25 MB arrives in ten minutes on a line of 42 kB a second. */
+const DEFAULT_BYTES_TIMEOUT = 600_000;
 const DEFAULT_KEEP_ALIVE = 65_000;
 
 interface RouteState {
@@ -177,8 +183,8 @@ interface RouteState {
   readonly internal: boolean;
   /** A route of a mounted handler: it has no schema, and its answers are the handler's own, so no ETag is made for them. */
   readonly mounted?: true;
-  /** A mount that takes bytes: its body is a stream that nothing reads or changes before the handler. */
-  readonly bytes?: true;
+  /** A mount that takes bytes: its body is a stream that nothing reads or changes before the handler, with a time of its own. */
+  readonly bytes?: { readonly timeoutMs: number };
   readonly params: ((data: unknown) => boolean) | undefined;
   readonly query: ((data: unknown) => boolean) | undefined;
   readonly body: ((data: unknown) => boolean) | undefined;
@@ -451,6 +457,39 @@ const sendWeb = async (reply: FastifyReply, response: Response): Promise<void> =
 };
 
 /**
+ * Ends a request whose body has not all arrived after `ms`, with 408 when nothing was answered yet. What the handler takes is not
+ * counted: only the arriving of the request. `ms` of 0 sets no limit.
+ */
+function receiveWithin(request: FastifyRequest, reply: FastifyReply, ms: number): void {
+  const { raw } = request;
+  // `complete` is false while the request is still coming. A request of `inject` has no such field, whatever its type says.
+  const complete: boolean | undefined = raw.complete;
+  if (ms === 0 || complete !== false) return;
+  const timer = setTimeout(() => {
+    if (raw.complete) return;
+    if (reply.raw.headersSent) {
+      raw.destroy();
+      return;
+    }
+    void reply.hijack();
+    reply.raw.writeHead(408, { 'content-type': 'application/problem+json', connection: 'close' });
+    reply.raw.end(
+      JSON.stringify({
+        type: 'urn:bieberkit:error:HTTP_REQUEST_TIMEOUT',
+        title: 'Request Timeout',
+        status: 408,
+        code: 'HTTP_REQUEST_TIMEOUT',
+        detail: 'The request took too long to arrive.',
+        fix: 'Send it again, over a faster connection when the body is large.',
+      }),
+      () => raw.destroy(),
+    );
+  }, ms);
+  timer.unref();
+  raw.once('close', () => clearTimeout(timer));
+}
+
+/**
  * The HTTP server of a project. Fastify stays behind this facade: a plugin adds routes and the four named stage hooks, and
  * nothing else, so no plugin can skip a stage or reorder them (REQ-01, REQ-02).
  */
@@ -474,7 +513,9 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     // A number is the count of proxies in front of the server, which is a function of the hop for Fastify.
     trustProxy: trustProxyOf(env.TRUST_PROXY),
     bodyLimit,
-    requestTimeout: requestTimeoutMs,
+    // The time that Node allows for a request is one for the whole server, and a file needs more than a call of the API: each
+    // request is held to its own time below. Node still limits the time that the headers may take.
+    requestTimeout: 0,
     keepAliveTimeout: keepAliveTimeoutMs,
     requestIdHeader: false,
     genReqId: (request) => requestIdOf(request.headers['x-request-id']),
@@ -495,6 +536,12 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
   // One Ajv checks the body as it is, and one coerces what comes as text: `?size=10` is a number.
   const strictAjv: AjvInstance = createAjv();
   const coercingAjv: AjvInstance = createAjv({ coerceTypes: true });
+  // Stage 1: the time that the request has to arrive (API-05).
+  app.addHook('onRequest', (request, reply, done) => {
+    receiveWithin(request, reply, routeStateOf(request)?.bytes?.timeoutMs ?? requestTimeoutMs);
+    done();
+  });
+
   // Stage 1: the id, the trace and the context of the request. The context is made around `done`, so every later hook, the
   // handler and the services it calls run inside it.
   app.addHook('onRequest', (request, reply, done) => {
@@ -602,7 +649,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     const route = routeStateOf(request);
     if (route === undefined) return;
     // Text is Unicode NFC before it is measured or compared (SCH-05).
-    if (request.body !== undefined && route.bytes !== true) request.body = normalizeInput(request.body);
+    if (request.body !== undefined && route.bytes === undefined) request.body = normalizeInput(request.body);
     const issues = [];
     const parts = [
       ['params', route.params, request.params],
@@ -993,7 +1040,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       });
       return;
     }
-    const { limit } = mount.bytes;
+    const { limit, timeoutMs = DEFAULT_BYTES_TIMEOUT } = mount.bytes;
     if (!Number.isSafeInteger(limit) || limit < 1)
       invalidRoute(stub, 'the limit of its bytes is a whole number, 1 or more.');
     // A scope of its own, so that its parsers are of these routes alone and every other route still speaks JSON. It has the hooks of
@@ -1004,7 +1051,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       scope.route({
         method: [...MOUNT_METHODS],
         url: `${mount.prefix}/*`,
-        config: { bk: { ...state, bytes: true } },
+        config: { bk: { ...state, bytes: { timeoutMs } } },
         // The limit of the API is for bodies that are held in memory. This one is counted as it passes.
         bodyLimit: limit,
         handler: async (request, reply) => {
@@ -1023,6 +1070,8 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
             if (!request.raw.readableEnded) {
               request.raw.unpipe();
               request.raw.resume();
+              // Nobody waits for what was not read, so it has the time of a call of the API and not that of a file.
+              receiveWithin(request, reply, requestTimeoutMs);
             }
           }
           return reply;

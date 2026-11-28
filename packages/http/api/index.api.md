@@ -176,6 +176,7 @@ interface MountDef {
   readonly prefix: string;
   readonly bytes?: {
     readonly limit: number;
+    readonly timeoutMs?: number;
   };
   readonly handler: (request: Request) => Promise<Response>;
 }

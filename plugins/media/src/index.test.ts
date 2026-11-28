@@ -88,6 +88,8 @@ async function uploaded(app: TestApp, client: Client, file: NewFile, bytes: Uint
   return id;
 }
 
+const declaredTypes = (text: string): unknown => readEnv(plugin.envSchema, { MEDIA_ALLOWED_TYPES: text });
+
 const declaredWidths = (text: string): unknown =>
   Reflect.get(readEnv(plugin.envSchema, { MEDIA_IMAGE_WIDTHS: text }), 'MEDIA_IMAGE_WIDTHS');
 
@@ -614,10 +616,9 @@ describeDialects('MED the media plugin', ({ open }) => {
   }, 30_000);
 
   it('MED-07 S-02 refuses at start a type that the storage has no way to check, such as SVG, which can run script', () => {
-    const read = (text: string): unknown => readEnv(plugin.envSchema, { MEDIA_ALLOWED_TYPES: text });
-    expect(() => read('image/png,video/mp4,application/zip')).not.toThrow();
+    expect(() => declaredTypes('image/png,video/mp4,application/zip')).not.toThrow();
     for (const unchecked of ['image/png,image/svg+xml', 'text/html', 'audio/wav'])
-      expect(() => read(unchecked)).toThrow(/MEDIA_ALLOWED_TYPES/);
+      expect(() => declaredTypes(unchecked)).toThrow(/MEDIA_ALLOWED_TYPES/);
   });
 
   it('BPL-05 each change writes its audit entry in its transaction', async () => {

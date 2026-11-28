@@ -61,7 +61,7 @@ A. `createLocalFiles` of `@bieberkit/storage/flydrive` gives the storage and a h
 - Easier: a new project takes files with no other service.
 - Harder: on this disk the web role carries the bytes. Like any signed URL, one that leaks works until it expires.
 - A change of `APP_KEY` ends the URLs that are out; they live five minutes.
-- A slow upload is cut by the request timeout of the server (30 s).
+- An upload has ten minutes to arrive, and not the 30 s of a call of the API (API-05).
 - Use S3 for more than one server (S-04).
 
 ## Spec changes
