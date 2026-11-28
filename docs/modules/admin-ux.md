@@ -67,7 +67,7 @@ They go in `@bieberkit/admin-antd` and are exported, so that a plugin of a proje
 | `FilterBar`    | Search while typing, filters, "Clear", the count of active filters, a drawer on a phone                              |
 | `EmptyState`   | Picture, title, sentence, next action                                                                                |
 | `StatusBadge`  | A tone (neutral, info, success, warning, danger) with a dot and a text, so color is not the only sign                |
-| `Person`       | Initials, name and a second line                                                                                     |
+| `PersonCell`   | Initials, name and a second line                                                                                     |
 | `FormSection`  | Title and help on the left, controls on the right; one column when narrow                                            |
 | `SaveBar`      | The bar of R5                                                                                                        |
 | `useConfirm`   | The question of R5                                                                                                   |
