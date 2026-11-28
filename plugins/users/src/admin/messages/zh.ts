@@ -121,6 +121,7 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'users.nav': '用户',
   'users.list.label': '人员',
   'users.add': '添加人员',
+  'users.import.invited': '新用户将在几分钟内收到邀请邮件。',
   'users.loadError': '无法加载人员列表',
   'users.search': '按姓名或邮箱搜索',
   'users.filter.status': '状态',

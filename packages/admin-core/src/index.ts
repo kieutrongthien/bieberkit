@@ -92,6 +92,29 @@ export type { KeyPress, Shortcut } from './shortcuts.ts';
 export { dedupe, errorReport, ratingOf, routeShape, sampled, vitalReport } from './reporting.ts';
 export type { ErrorReport, Vital, VitalReport } from './reporting.ts';
 export { askExport, cancelExport, exportProblem, MOST_CHOSEN, pollDelay, readExport } from './transfers.ts';
+export {
+  checkImport,
+  importFileProblem,
+  importProblem,
+  importStep,
+  missingColumns,
+  openImport,
+  readImport,
+  readImportRights,
+  removeImport,
+  runImport,
+  sendImport,
+  templateAddress,
+} from './imports.ts';
+export type {
+  ImportColumnRight,
+  ImportPolicy,
+  ImportProblemRow,
+  ImportRights,
+  ImportState,
+  ImportStep,
+  ImportView,
+} from './imports.ts';
 export type { ExportAnswer, ExportAsked, ExportedFile, ExportFormat } from './transfers.ts';
 export {
   bulkSummary,

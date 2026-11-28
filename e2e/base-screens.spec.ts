@@ -753,3 +753,117 @@ test.describe('UI-32 the audit log screen', () => {
     await expect(page.getByRole('cell', { name: reason, exact: true })).toHaveCount(0);
   });
 });
+
+const csvUpload = (name: string, lines: readonly string[]) => ({
+  name,
+  mimeType: 'text/csv',
+  buffer: Buffer.from(`${lines.join('\r\n')}\r\n`),
+});
+
+async function openPeopleImport(page: Page) {
+  await page.goto('/admin/users');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Import Users' });
+}
+
+test.describe('IO-02 IO-06 the import of people', () => {
+  // The worker reads the file, checks every row and writes them, and each step is checked at both widths and both palettes.
+  test.describe.configure({ timeout: 90_000 });
+  const prefix = `Import ${randomUUID().slice(0, 8)}`;
+  const emails = [`ann-${randomUUID()}@example.com`, `bo-${randomUUID()}@example.com`];
+  test('IO-02 a file is mapped, checked and imported, and the rows that fail come back as a file', async () => {
+    const page = admin;
+    const window = await openPeopleImport(page);
+    await expect(window.getByLabel('Choose a file')).toBeAttached();
+    await checkScreen(page, 'import-file');
+    await window
+      .getByLabel('Choose a file')
+      .setInputFiles(
+        csvUpload('people.csv', [
+          'Name,Email',
+          `${prefix} Ann,${emails[0] ?? ''}`,
+          `${prefix} Bo,${emails[1] ?? ''}`,
+          `${prefix} Wrong,no address`,
+        ]),
+      );
+    // The headers suggest their columns.
+    await expect(window.getByText('File: people.csv. Rows: 3.')).toBeVisible();
+    await expect(window.getByRole('region', { name: 'First rows of the file' })).toContainText(`${prefix} Ann`);
+    await checkScreen(page, 'import-columns');
+    await window.getByRole('button', { name: 'Check the file' }).click();
+    await expect(window.getByText('Rows that can be imported: 2')).toBeVisible();
+    await expect(window.getByText('Rows that cannot be imported: 1')).toBeVisible();
+    await expect(window.getByRole('listitem').filter({ hasText: 'Row 4' })).toContainText('Email');
+    await checkScreen(page, 'import-result');
+    const saving = page.waitForEvent('download');
+    await window.getByRole('button', { name: 'Download the failed rows' }).click();
+    const failed = readFileSync(await (await saving).path(), 'utf8');
+    expect(failed).toContain('Name,Email,Error');
+    expect(failed).toContain(`${prefix} Wrong`);
+    expect(failed).not.toContain(`${prefix} Ann`);
+    await window.getByRole('button', { name: 'Import the rows (2)' }).click();
+    await expect(window.getByText('The import is done.')).toBeVisible();
+    await expect(window.getByText('Added: 2')).toBeVisible();
+    await expect(window.getByText('New people get their invitation')).toBeVisible();
+    await checkScreen(page, 'import-done');
+    await window.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(prefix);
+    await expect(page.getByRole('link', { name: `${prefix} Ann` })).toBeVisible();
+    await expect(page.getByRole('link', { name: `${prefix} Bo` })).toBeVisible();
+  });
+
+  test('IO-01 IO-03 an exported Excel file comes back in, and the people who are there are left as they are', async () => {
+    const page = admin;
+    await page.goto('/admin/users');
+    await page.getByRole('searchbox', { name: 'Search by name or email' }).fill(prefix);
+    await expect(page.getByRole('link', { name: `${prefix} Bo` })).toBeVisible();
+    // The search is applied after the person stops typing: the others leave the list when it is.
+    await expect(page.getByRole('link', { name: 'Administrator' })).toHaveCount(0);
+    const exported = await exportFile(page, 'Excel');
+    const path = await exported.path();
+    await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Done' }).click();
+    const window = await openPeopleImport(page);
+    await window.getByLabel('Choose a file').setInputFiles({
+      name: 'people.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer: readFileSync(path),
+    });
+    await expect(window.getByRole('radio', { name: 'Leave it as it is' })).toBeChecked();
+    await window.getByRole('button', { name: 'Check the file' }).click();
+    await expect(window.getByText('Rows that can be imported: 2')).toBeVisible();
+    await window.getByRole('button', { name: 'Import the rows (2)' }).click();
+    await expect(window.getByText('Left as they were: 2')).toBeVisible();
+    await expect(window.getByText('Added: 0')).toBeVisible();
+    await window.getByRole('button', { name: 'Done' }).click();
+  });
+
+  test('IO-02 a window that is closed goes on where it was, and a file can be discarded', async () => {
+    const page = admin;
+    const window = await openPeopleImport(page);
+    await window
+      .getByLabel('Choose a file')
+      .setInputFiles(csvUpload('later.csv', ['Name,Email', 'Later,later@example.com']));
+    await expect(window.getByText('File: later.csv. Rows: 1.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    const again = await openPeopleImport(page);
+    await expect(again.getByText('File: later.csv. Rows: 1.')).toBeVisible();
+    await again.getByRole('button', { name: 'Discard this file' }).click();
+    await expect(again.getByLabel('Choose a file')).toBeAttached();
+    await page.keyboard.press('Escape');
+  });
+
+  test('IO-02 a file that cannot be read says so, and another may be chosen', async () => {
+    const page = admin;
+    const window = await openPeopleImport(page);
+    await window
+      .getByLabel('Choose a file')
+      .setInputFiles({ name: 'photo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-') });
+    await expect(window.getByRole('alert')).toContainText('.csv or .xlsx');
+    await window
+      .getByLabel('Choose a file')
+      .setInputFiles({ name: 'latin.csv', mimeType: 'text/csv', buffer: Buffer.from([0x4e, 0x0a, 0xe9, 0xff]) });
+    await expect(window.getByRole('alert')).toContainText('cannot be read');
+    await checkScreen(page, 'import-refused');
+  });
+});

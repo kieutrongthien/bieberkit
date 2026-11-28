@@ -119,6 +119,7 @@ export const en = {
   'users.nav': 'Users',
   'users.list.label': 'People',
   'users.add': 'Add a person',
+  'users.import.invited': 'New people get their invitation by email over the next minutes.',
   'users.loadError': 'The people could not be loaded',
   'users.search': 'Search by name or email',
   'users.filter.status': 'State',

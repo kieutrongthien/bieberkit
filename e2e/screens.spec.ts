@@ -162,6 +162,24 @@ test('UI-03, IO-01, IO-04 the export is a file of the filtered list, and a formu
   expect(xml).not.toMatch(/<f[ >/]/);
 });
 
+test('IO-01 IO-02 records of an entity are imported from the generic list', async () => {
+  const page = shared;
+  await page.goto('/admin/crm/accounts');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  const window = page.getByRole('dialog', { name: /^Import / });
+  await window.getByLabel('Choose a file').setInputFiles({
+    name: 'accounts.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('code,name,tier\r\nIMP-1,Imported one,vip\r\nIMP-2,Imported two,none-of-them\r\n'),
+  });
+  await window.getByRole('button', { name: 'Check the file' }).click();
+  await expect(window.getByText('Rows that can be imported: 1')).toBeVisible();
+  await window.getByRole('button', { name: 'Import the rows (1)' }).click();
+  await expect(window.getByText('Added: 1')).toBeVisible();
+  await window.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('link', { name: 'IMP-1' })).toBeVisible();
+});
+
 /** The language is a choice of the menu of the account (UI-24). */
 async function chooseLanguage(page: Page, language: string): Promise<void> {
   await page.getByRole('button', { name: /Account menu|Menu tài khoản/ }).click();

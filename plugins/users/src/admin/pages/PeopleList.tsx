@@ -29,6 +29,7 @@ import {
   EmptyState,
   ExportButton,
   FilterBar,
+  ImportButton,
   PageHeader,
   Pager,
   PersonCell,
@@ -244,6 +245,14 @@ export function PeopleList(): JSX.Element {
               }}
             />
             <TableSettings columns={columns} layout={layout} onChange={setLayout} onReset={reset} />
+            {manages ? (
+              <ImportButton
+                definition="users.people"
+                name={t('users.nav')}
+                doneNote={t('users.import.invited')}
+                onImported={list.refresh}
+              />
+            ) : null}
             <ExportButton definition="users.people" query={query} chosen={selection.rows.map(keyOf)} />
           </div>
         }

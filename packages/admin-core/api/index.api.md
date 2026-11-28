@@ -394,6 +394,60 @@ declare const en: {
   readonly "table.viewName": "Name of the view";
   readonly "table.viewDelete": "Delete the view {name}";
   readonly "table.export": "Export";
+  readonly "import.open": "Import";
+  readonly "import.title": "Import {name}";
+  readonly "import.step.file": "File";
+  readonly "import.step.columns": "Columns";
+  readonly "import.step.result": "Check";
+  readonly "import.step.run": "Import";
+  readonly "import.drop": "Drop a CSV or Excel file here, or choose one";
+  readonly "import.choose": "Choose a file";
+  readonly "import.sending": "Sending the file…";
+  readonly "import.template.xlsx": "Empty Excel file with the headers";
+  readonly "import.template.csv": "Empty CSV file with the headers";
+  readonly "import.reading": "Reading the file…";
+  readonly "import.file": "File: {name}. Rows: {count}.";
+  readonly "import.column": "Column of the data";
+  readonly "import.source": "Column of the file";
+  readonly "import.skipColumn": "Not imported";
+  readonly "import.required": "required";
+  readonly "import.sample": "First rows of the file";
+  readonly "import.policy": "A record that exists already, found by {key}";
+  readonly "import.policy.skip": "Leave it as it is";
+  readonly "import.policy.overwrite": "Change the mapped columns";
+  readonly "import.policy.fail": "Report it as a failed row";
+  readonly "import.missing": "Choose a column of the file for: {names}";
+  readonly "import.check": "Check the file";
+  readonly "import.checking": "Checking every row. Nothing is saved yet…";
+  readonly "import.passed": "Rows that can be imported: {count}";
+  readonly "import.failedCount": "Rows that cannot be imported: {count}";
+  readonly "import.nothing": "No row can be imported. Fix the file and send it again.";
+  readonly "import.problems": "First problems";
+  readonly "import.row": "Row {row}";
+  readonly "import.failedFile": "Download the failed rows";
+  readonly "import.back": "Change the columns";
+  readonly "import.run": "Import the rows ({count})";
+  readonly "import.running": "Importing. You can close this window; the import goes on.";
+  readonly "import.progress": "Progress of the import";
+  readonly "import.cancel": "Cancel the import";
+  readonly "import.cancelAsk": "Cancel the import? The rows that are imported already stay.";
+  readonly "import.keep": "Keep importing";
+  readonly "import.done": "The import is done.";
+  readonly "import.cancelled": "The import was cancelled.";
+  readonly "import.created": "Added: {count}";
+  readonly "import.updated": "Changed: {count}";
+  readonly "import.skipped": "Left as they were: {count}";
+  readonly "import.again": "Import another file";
+  readonly "import.discard": "Discard this file";
+  readonly "import.failed.type": "Choose a file that ends in .csv or .xlsx.";
+  readonly "import.failed.empty": "The file is empty.";
+  readonly "import.failed.unreadable": "The file cannot be read. Save it again as CSV UTF-8 or Excel.";
+  readonly "import.failed.rows": "The file has more rows than one import takes. Split it.";
+  readonly "import.failed.large": "The file is too large. Split it.";
+  readonly "import.failed.forbidden": "You may not import this data.";
+  readonly "import.failed.open": "You have several imports that are not done. Finish or discard one first.";
+  readonly "import.failed.xlsx": "This installation cannot read Excel files. Send CSV.";
+  readonly "import.failed.other": "The import could not go on. Try again in a moment.";
   readonly "export.title": "Export";
   readonly "export.what": "Rows to export";
   readonly "export.all": "All rows that match the filters";
@@ -646,6 +700,78 @@ export declare function readExport(client: Pick<AdminClient, "request">, id: str
 export declare function cancelExport(client: Pick<AdminClient, "request">, id: string): Promise<void>;
 export declare const pollDelay: (asked: number) => number;
 export declare function exportProblem(reason: unknown): MessageKey;
+type Calls = Pick<AdminClient, "request">;
+type ImportPolicy = "skip" | "overwrite" | "fail";
+interface ImportColumnRight {
+  readonly key: string;
+  readonly label: Readonly<Record<string, string>>;
+  readonly kind: string;
+  readonly values?: readonly string[];
+  readonly required: boolean;
+}
+interface ImportRights {
+  readonly key?: string;
+  readonly policies: readonly ImportPolicy[];
+  readonly columns: readonly ImportColumnRight[];
+}
+type ImportState = "uploading" | "inspecting" | "uploaded" | "checking" | "checked" | "running" | "done" | "failed" | "cancelled";
+interface ImportProblemRow {
+  readonly row: number;
+  readonly column?: string;
+  readonly code: string;
+  readonly message: string;
+}
+interface ImportView {
+  readonly state: ImportState;
+  readonly filename: string;
+  readonly headers: readonly string[];
+  readonly sample: readonly (readonly string[])[];
+  readonly mapping: Readonly<Record<string, number>>;
+  readonly policy?: ImportPolicy;
+  readonly rows: number;
+  readonly processed: number;
+  readonly counts?: Readonly<Record<string, number>>;
+  readonly problems: readonly ImportProblemRow[];
+  readonly failedFile?: {
+    readonly url: string;
+    readonly name: string;
+  };
+  readonly code?: string;
+}
+export declare function readImportRights(client: Calls, definition: string): Promise<ImportRights | undefined>;
+export declare function importFileProblem(file: {
+  readonly name: string;
+  readonly size: number;
+}): MessageKey | undefined;
+export declare const templateAddress: (definition: string, format: "csv" | "xlsx", language: string) => string;
+export declare function removeImport(client: Calls, id: string): Promise<void>;
+export declare function sendImport<File extends {
+  readonly name: string;
+  readonly size: number;
+}>(client: Calls, asked: {
+  readonly definition: string;
+  readonly file: File;
+  readonly language?: string;
+}, send: (url: string, init: {
+  method: string;
+  headers: Record<string, string>;
+  body: File;
+  credentials: "omit";
+}) => Promise<{
+  readonly ok: boolean;
+  readonly status: number;
+}>): Promise<string>;
+export declare function checkImport(client: Calls, id: string, mapping: Readonly<Record<string, number>>, policy: ImportPolicy): Promise<void>;
+export declare function runImport(client: Calls, id: string): Promise<void>;
+export declare function readImport(client: Calls, id: string): Promise<ImportView>;
+export declare function openImport(client: Calls, definition: string): Promise<string | undefined>;
+type ImportStep = "file" | "columns" | "result" | "run";
+export declare function importStep(state: ImportState): {
+  readonly step: ImportStep;
+  readonly busy: boolean;
+};
+export declare function missingColumns(rights: ImportRights, mapping: Readonly<Record<string, number>>, policy: ImportPolicy): string[];
+export declare function importProblem(reason: unknown): MessageKey;
 export declare function stateKeyOf(entity: MetaEntity): string | undefined;
 export declare function transitionsFor(entity: MetaEntity, row: Row): readonly MetaTransition[];
 export declare function commonTransitions(entity: MetaEntity, rows: readonly Row[]): readonly MetaTransition[];
@@ -754,5 +880,5 @@ export declare function currentEntry(groups: readonly MenuGroup[], path: string)
   readonly entry: MenuEntry;
 } | undefined;
 export declare const packageName = "@bieberkit/admin-core";
-export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
+export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
 ```

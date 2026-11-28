@@ -58,6 +58,7 @@ import type { ScreenProps } from '../slots/slot-props.ts';
 import { Slot, useAllowed, useRegistry } from '../slots/slots.tsx';
 import { CardRows } from './CardRows.tsx';
 import { ExportButton } from '../components/ExportButton.tsx';
+import { ImportButton } from '../components/ImportButton.tsx';
 import { useShortcuts } from '../lib/shortcuts.ts';
 
 const isSession = (value: unknown): value is { readonly id: string } =>
@@ -391,6 +392,13 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
       title={<h1 className="bk-card-title">{labelOf(entity, locale)}</h1>}
       extra={
         <Space>
+          {allows(entity, 'create') ? (
+            <ImportButton
+              definition={entity.name}
+              name={labelOf(entity, locale)}
+              onImported={() => void queries.invalidateQueries({ queryKey: ['list', entity.name] })}
+            />
+          ) : null}
           <ExportButton
             definition={entity.name}
             query={{ ...filterParams(entity, filters), ...(sort === undefined ? {} : { sort }) }}

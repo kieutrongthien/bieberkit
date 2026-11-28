@@ -38,6 +38,7 @@ const PATHS: Readonly<Record<string, string>> = {
   columns: 'M4 5h16v14H4zM10 5v14M15 5v14',
   views: 'M6 4h12v17l-6-4-6 4z',
   download: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  upload: 'M12 15V4M7 8l5-5 5 5M5 20h14',
   back: 'M19 12H5M11 6l-6 6 6 6',
   more: 'M4 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M10.8 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0M17.6 12a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0',
   inbox: 'M4 13l2.5-8h11L20 13v6H4zM4 13h4.5l1.5 3h4l1.5-3H20',

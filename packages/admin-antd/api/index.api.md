@@ -49,6 +49,7 @@ import { FilterBar, FilterChoice, FilterSearch } from "./components/FilterBar.js
 import { FolderArt, Icon } from "./components/icons.js";
 import { FormSection } from "./components/FormSection.js";
 import { GateShell } from "./components/GateShell.js";
+import { ImportButton, ImportButtonProps } from "./components/ImportButton.js";
 import { Pager } from "./components/Pager.js";
 import { PersonCell } from "./components/PersonCell.js";
 import { Question, useConfirm } from "./lib/useConfirm.js";
@@ -64,5 +65,5 @@ import { Technical, TechnicalItem } from "./components/Technical.js";
 import { When } from "./components/When.js";
 import { useTableLayout } from "./lib/useTableState.js";
 export declare const packageName: string;
-export { type Action, type AdminComponent, type AdminLanguage, AdminLink, type AdminNotice, type AdminPart, AuthLinks, AuthShell, type BackLink, type BulkOutcomes, BulkResult, CodeInput, type CodeKind, type CursorList, type DataColumn, DataList, type Density, EmptyState, ExportButton, type ExportSource, type FieldProps, FilterBar, type FilterChoice, type FilterSearch, FolderArt, FormSection, type GateProps, GateShell, Icon, type NavigateOptions, type NoticeProps, PageHeader, Pager, PersonCell, type Question, type RecordTabProps, Refusal, type RefusalText, type RowAction, SaveBar, SavedViews, type ScreenProps, type Selection, SelectionBar, type SettingColumn, type SignInProps, type StartOptions, StatusBadge, type StatusTone, type TableLayout, TableSettings, type TableView, Technical, type TechnicalItem, type Text, When, refusalOf, runForEach, startAdmin, useAction, useAdminAddress, useAdminClient, useAdminNavigate, useAdminSearch, useCan, useCodeLabel, useConfirm, useCursorList, useLanguage, useMeta, useNotice, useSelection, useSession, useTableLayout, usePluginText as useText };
+export { type Action, type AdminComponent, type AdminLanguage, AdminLink, type AdminNotice, type AdminPart, AuthLinks, AuthShell, type BackLink, type BulkOutcomes, BulkResult, CodeInput, type CodeKind, type CursorList, type DataColumn, DataList, type Density, EmptyState, ExportButton, type ExportSource, type FieldProps, FilterBar, type FilterChoice, type FilterSearch, FolderArt, FormSection, type GateProps, GateShell, Icon, ImportButton, type ImportButtonProps, type NavigateOptions, type NoticeProps, PageHeader, Pager, PersonCell, type Question, type RecordTabProps, Refusal, type RefusalText, type RowAction, SaveBar, SavedViews, type ScreenProps, type Selection, SelectionBar, type SettingColumn, type SignInProps, type StartOptions, StatusBadge, type StatusTone, type TableLayout, TableSettings, type TableView, Technical, type TechnicalItem, type Text, When, refusalOf, runForEach, startAdmin, useAction, useAdminAddress, useAdminClient, useAdminNavigate, useAdminSearch, useCan, useCodeLabel, useConfirm, useCursorList, useLanguage, useMeta, useNotice, useSelection, useSession, useTableLayout, usePluginText as useText };
 ```

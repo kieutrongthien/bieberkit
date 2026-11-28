@@ -49,6 +49,8 @@ export { TableSettings } from './components/TableSettings.tsx';
 export type { SettingColumn } from './components/TableSettings.tsx';
 export { SavedViews } from './components/SavedViews.tsx';
 export { ExportButton } from './components/ExportButton.tsx';
+export { ImportButton } from './components/ImportButton.tsx';
+export type { ImportButtonProps } from './components/ImportButton.tsx';
 export type { ExportSource } from './components/ExportDialog.tsx';
 export { SelectionBar } from './components/SelectionBar.tsx';
 export { BulkResult } from './components/BulkResult.tsx';

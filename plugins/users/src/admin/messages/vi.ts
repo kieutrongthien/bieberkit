@@ -122,6 +122,7 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'users.nav': 'Người dùng',
   'users.list.label': 'Người dùng',
   'users.add': 'Thêm người dùng',
+  'users.import.invited': 'Người mới sẽ nhận thư mời qua email trong ít phút tới.',
   'users.loadError': 'Không tải được danh sách người dùng',
   'users.search': 'Tìm theo tên hoặc email',
   'users.filter.status': 'Trạng thái',
