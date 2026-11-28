@@ -25,7 +25,7 @@
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
 import pkg from '../../../package.json' with { type: 'json' };
-import { libraryApi, readItem, readUsage, trailOf, uploadProblem } from './library.ts';
+import { libraryApi, readItem, readUsage, trailOf, typeNames, uploadProblem } from './library.ts';
 
 interface Call {
   readonly method: string;
@@ -87,6 +87,24 @@ describe('UI-31 a file of the library', () => {
     expect(uploadProblem({ ...usage, quotaBytes: null }, picked(10))).toBeUndefined();
     // A browser gives no type for a file that it does not know: the server decides from the bytes.
     expect(uploadProblem(usage, picked(10, ''))).toBeUndefined();
+  });
+
+  it('UI-31 names the types that may be sent as people name files, each once', () => {
+    expect(
+      typeNames([
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+        'application/pdf',
+        'text/plain',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/msword',
+      ]),
+    ).toBe('JPG, PNG, WebP, PDF, TXT, Word, Excel, PowerPoint');
+    // A type that is not known is said as it is, so that nothing is hidden.
+    expect(typeNames(['application/x-thing', 'video/mp4'])).toBe('application/x-thing, MP4');
   });
 
   it('MED-05 keeps the folders that are open in the address', () => {

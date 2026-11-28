@@ -28,7 +28,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Alert, Flex, Select, Spin, Typography } from 'antd';
 import { useState } from 'react';
 import type { ChangeEvent, JSX } from 'react';
-import { uploadProblem, VISIBILITIES } from '../lib/library.ts';
+import { typeNames, uploadProblem, VISIBILITIES } from '../lib/library.ts';
 import type { Usage } from '../lib/library.ts';
 import { sizeText } from '../lib/rules.ts';
 import { useLibraryApi } from '../lib/useLibrary.ts';
@@ -114,7 +114,7 @@ export function Upload(props: { readonly folderId: string | undefined; readonly 
           {limits.quotaBytes === null
             ? t('media.upload.used', { used: sizeText(limits.usedBytes) })
             : t('media.upload.held', { used: sizeText(limits.usedBytes), quota: sizeText(limits.quotaBytes) })}{' '}
-          {t('media.upload.types', { types: limits.allowedTypes.join(', ') })}
+          {t('media.upload.types', { types: typeNames(limits.allowedTypes) })}
         </Typography.Paragraph>
       )}
       {problems.length === 0 ? null : (

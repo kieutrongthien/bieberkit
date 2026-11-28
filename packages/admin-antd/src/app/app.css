@@ -445,6 +445,11 @@ h1.bk-title.ant-typography {
   box-shadow: none;
 }
 
+.bk-card-title {
+  margin: 0;
+  font: inherit;
+}
+
 .ant-layout-content.bk-content > .ant-card > .ant-card-head {
   min-height: 0;
   margin-bottom: 16px;

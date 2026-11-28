@@ -288,7 +288,7 @@ function Editor(props: {
   const details = (
     <>
       {base === undefined || (computed.length === 0 && (entity.transitions ?? []).length === 0) ? null : (
-        <Space direction="vertical" style={{ width: '100%', marginBottom: 16 }}>
+        <Space orientation="vertical" style={{ width: '100%', marginBottom: 16 }}>
           {computed.length === 0 ? null : (
             <Descriptions
               size="small"
@@ -309,7 +309,7 @@ function Editor(props: {
           style={{ marginBottom: 16 }}
           message={t('form.conflictTitle')}
           description={
-            <Space direction="vertical" style={{ width: '100%' }}>
+            <Space orientation="vertical" style={{ width: '100%' }}>
               {when === '' ? null : <span>{t('conflict.changedBy', { who, when })}</span>}
               {differing.length === 0 ? null : (
                 <Table
@@ -414,7 +414,11 @@ function Editor(props: {
   );
 
   return (
-    <Card title={t(updating ? 'form.edit' : 'form.new', { name: labelOf(entity, locale) })}>
+    <Card
+      title={
+        <h1 className="bk-card-title">{t(updating ? 'form.edit' : 'form.new', { name: labelOf(entity, locale) })}</h1>
+      }
+    >
       {id === undefined ? (
         details
       ) : (

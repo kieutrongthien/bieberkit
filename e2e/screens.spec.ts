@@ -664,3 +664,11 @@ test('UI-19 a list that the server cannot answer is an error message after the r
   await expect(page.getByRole('menuitem', { name: 'Account' })).toBeVisible();
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
+
+test('UI-07 a generic list and a generic form name themselves in the heading of the page', async () => {
+  const page = shared;
+  await page.goto('/admin/crm/accounts');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Account');
+  await page.goto('/admin/crm/accounts/new');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('New Account');
+});

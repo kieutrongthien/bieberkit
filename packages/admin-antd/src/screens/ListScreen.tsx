@@ -147,7 +147,7 @@ function FilterBar(props: {
     setValue('');
   };
   return (
-    <Space direction="vertical" size="small" style={{ width: '100%', marginBottom: 12 }}>
+    <Space orientation="vertical" size="small" style={{ width: '100%', marginBottom: 12 }}>
       <Space wrap>
         <Select
           ref={fieldRef}
@@ -441,7 +441,7 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
 
   return (
     <Card
-      title={labelOf(entity, locale)}
+      title={<h1 className="bk-card-title">{labelOf(entity, locale)}</h1>}
       extra={
         <Space>
           <Button loading={exporting} onClick={() => void exportCsv()}>
@@ -488,7 +488,7 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
       {list.isError ? (
         <Result status="error" title={t('list.loadError')} subTitle={list.error.message} />
       ) : compact ? (
-        <Space direction="vertical" style={{ width: '100%' }}>
+        <Space orientation="vertical" style={{ width: '100%' }}>
           <Select
             allowClear
             aria-label={t('list.sort')}

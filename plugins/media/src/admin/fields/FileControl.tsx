@@ -93,7 +93,7 @@ export function FileControl(props: FieldProps): JSX.Element {
 
   const accept = acceptAttribute(field);
   return (
-    <Space direction="vertical" size="small" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="small" style={{ width: '100%' }}>
       <input
         ref={input}
         {...(id === undefined ? {} : { id })}

@@ -52,7 +52,7 @@ export function CardRows(props: {
   if (rows.length === 0) return <Empty />;
   const chosen = new Set((selected ?? []).map((row) => String(row['id'])));
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <div role="list" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {rows.map((row) => {
           const id = String(row['id']);

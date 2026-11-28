@@ -102,6 +102,31 @@ export function readUsage(body: unknown): Usage {
   };
 }
 
+/** The names that people know the common types by. */
+const TYPE_NAMES: Readonly<Record<string, string>> = {
+  'image/jpeg': 'JPG',
+  'image/png': 'PNG',
+  'image/gif': 'GIF',
+  'image/webp': 'WebP',
+  'image/avif': 'AVIF',
+  'application/pdf': 'PDF',
+  'text/plain': 'TXT',
+  'text/csv': 'CSV',
+  'video/mp4': 'MP4',
+  'audio/mpeg': 'MP3',
+  'application/zip': 'ZIP',
+  'application/msword': 'Word',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word',
+  'application/vnd.ms-excel': 'Excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel',
+  'application/vnd.ms-powerpoint': 'PowerPoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'PowerPoint',
+};
+
+/** The types in one short line. A type without a name here is written as it is. */
+export const typeNames = (types: readonly string[]): string =>
+  [...new Set(types.map((type) => TYPE_NAMES[type] ?? type))].join(', ');
+
 export function uploadProblem(
   usage: Usage,
   file: { readonly size: number; readonly type: string },
