@@ -98,7 +98,7 @@ export function areasOf(permissions: readonly string[]): readonly string[] {
   return [...new Set(permissions.map((name) => name.split('.')[0] ?? name))].toSorted((a, b) => a.localeCompare(b));
 }
 
-/** A text as it is searched: in one case and with no marks on its letters, so that "xoa" finds "Xoá" and "đ" is found by "d". */
+/** A text as it is searched: in one case and with no marks on its letters, so that "xoa" finds "Xóa" and "đ" is found by "d". */
 const searched = (value: string): string =>
   value.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
 

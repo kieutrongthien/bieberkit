@@ -164,6 +164,9 @@ export function createApp(admin: Registry): () => JSX.Element {
     return (
       <ConfigProvider
         locale={antd}
+        // Ant Design puts a space between the two characters of a Chinese button, as in "删 除". The name that a screen reader
+        // says has none, so the two would not be the same text.
+        button={{ autoInsertSpace: false }}
         // Where Ant Design has nothing to show, the admin shows its empty folder (UI-23).
         renderEmpty={() => <Empty image={<FolderArt />} />}
         theme={{

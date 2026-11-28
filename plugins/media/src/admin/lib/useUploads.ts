@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useText } from '@bieberkit/admin-antd';
+import { useAdminClient, useLanguage, useText } from '@bieberkit/admin-antd';
 import { AdminApiError } from '@bieberkit/admin-core';
 import { useCallback, useRef, useState } from 'react';
 import { mediaApi } from './api.ts';
@@ -51,6 +51,7 @@ export interface Uploads {
 
 export function useUploads(sent: () => void): Uploads {
   const t = useText();
+  const { locale } = useLanguage();
   const client = useAdminClient();
   const [files, setFiles] = useState<readonly Upload[]>([]);
   const [waiting, setWaiting] = useState(0);
@@ -70,7 +71,9 @@ export function useUploads(sent: () => void): Uploads {
         const key = (next.current += 1);
         const refused = limits === undefined ? undefined : uploadProblem(limits, file);
         const why =
-          refused === undefined ? undefined : t(`media.upload.${refused}`, { size: sizeText(limits?.maxBytes ?? 0) });
+          refused === undefined
+            ? undefined
+            : t(`media.upload.${refused}`, { size: sizeText(limits?.maxBytes ?? 0, locale) });
         setFiles((held) => [
           ...held,
           {

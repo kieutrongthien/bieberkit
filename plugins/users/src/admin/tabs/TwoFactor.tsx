@@ -22,9 +22,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useSession, useText } from '@bieberkit/admin-antd';
+import { FormSection, useSession, useText } from '@bieberkit/admin-antd';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Flex, Skeleton, Tag, Typography } from 'antd';
+import { Alert, Button, Flex, Skeleton, Tag } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
 import styles from '../components/account.module.css';
@@ -85,30 +85,26 @@ export function TwoFactorTab(): JSX.Element {
   }
 
   return (
-    <Flex vertical gap="middle" align="flex-start">
-      <Flex gap="small" align="center" wrap>
-        <Typography.Title level={2} className={styles.stepTitle}>
-          {t('users.account.tab.factor')}
-        </Typography.Title>
+    <FormSection title={t('users.account.tab.factor')} description={t('users.factor.explain')}>
+      <Flex vertical gap="middle" align="flex-start">
         {/* Colors of the theme: the ones that Ant Design derives from a dark green do not read. */}
         <Tag className={on ? styles.stateOn : ''}>{t(on ? 'users.factor.on' : 'users.factor.off')}</Tag>
+        {on ? (
+          <Flex gap="small" wrap>
+            <Button onClick={() => setStep({ name: 'renew' })}>{t('users.factor.newCodes')}</Button>
+            {required ? null : (
+              <Button danger onClick={() => setStep({ name: 'off' })}>
+                {t('users.factor.turnOff')}
+              </Button>
+            )}
+          </Flex>
+        ) : (
+          <Button type="primary" onClick={() => setStep({ name: 'setup' })}>
+            {t('users.factor.setUp')}
+          </Button>
+        )}
+        {on && required ? <Alert type="info" showIcon title={t('users.factor.required')} /> : null}
       </Flex>
-      <Typography.Paragraph style={{ margin: 0 }}>{t('users.factor.explain')}</Typography.Paragraph>
-      {on ? (
-        <Flex gap="small" wrap>
-          <Button onClick={() => setStep({ name: 'renew' })}>{t('users.factor.newCodes')}</Button>
-          {required ? null : (
-            <Button danger onClick={() => setStep({ name: 'off' })}>
-              {t('users.factor.turnOff')}
-            </Button>
-          )}
-        </Flex>
-      ) : (
-        <Button type="primary" onClick={() => setStep({ name: 'setup' })}>
-          {t('users.factor.setUp')}
-        </Button>
-      )}
-      {on && required ? <Alert type="info" showIcon title={t('users.factor.required')} /> : null}
-    </Flex>
+    </FormSection>
   );
 }

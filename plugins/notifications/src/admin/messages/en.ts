@@ -97,6 +97,22 @@ export const en = {
   'notifications.codes.audit.notifications.notification.pruned': 'removed old notifications',
   'notifications.codes.audit.notifications.preferences.updated': 'changed which notifications reach them',
   'notifications.codes.entity.notifications.Notification': 'Notification',
+  'notifications.codes.field.notifications.Notification.userId': 'Recipient',
+  'notifications.codes.field.notifications.Notification.title': 'Title',
+  'notifications.codes.field.notifications.Notification.body': 'Message',
+  'notifications.codes.field.notifications.Notification.level': 'Level',
+  'notifications.codes.field.notifications.Notification.category': 'Category',
+  'notifications.codes.field.notifications.Notification.link': 'Link',
+  'notifications.codes.field.notifications.Notification.data': 'Extra data',
+  'notifications.codes.field.notifications.Notification.dedupeKey': 'Duplicate key',
+  'notifications.codes.field.notifications.Notification.readAt': 'Read at',
+  'notifications.codes.field.notifications.Notification.expiresAt': 'Expires at',
+  'notifications.codes.field.notifications.Notification.createdAt': 'Sent at',
+  'notifications.codes.field.notifications.Notification.updatedAt': 'Changed at',
+  'notifications.codes.value.info': 'Information',
+  'notifications.codes.value.success': 'Success',
+  'notifications.codes.value.warning': 'Warning',
+  'notifications.codes.value.error': 'Error',
 } as const;
 
 export type MessageKey = keyof typeof en;

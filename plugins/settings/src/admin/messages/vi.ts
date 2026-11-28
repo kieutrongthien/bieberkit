@@ -65,7 +65,7 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'settings.retry': 'Thử lại',
   'settings.notSaved': '{count} cài đặt chưa được lưu. Lý do ghi phía trên từng cài đặt.',
   'settings.reset.ask': 'Đặt lại {name}?',
-  'settings.reset.text': 'Giá trị đã lưu bị xoá và giá trị mặc định được áp dụng.',
+  'settings.reset.text': 'Giá trị đã lưu bị xóa và giá trị mặc định được áp dụng.',
   'settings.import.drop': 'Thả tệp đã xuất vào đây, hoặc chọn tệp',
   'settings.import.choose': 'Chọn tệp',
   'settings.codes.value.en': 'English',

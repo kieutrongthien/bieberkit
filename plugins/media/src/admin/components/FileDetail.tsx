@@ -30,6 +30,7 @@ import {
   useAction,
   useCan,
   useConfirm,
+  useLanguage,
   useText,
   When,
 } from '@bieberkit/admin-antd';
@@ -71,6 +72,7 @@ function Contents(props: {
 }): JSX.Element {
   const { file, changed } = props;
   const t = useText();
+  const { locale } = useLanguage();
   const api = useLibraryApi();
   const confirm = useConfirm();
   const manages = useCan('media.manage');
@@ -141,7 +143,7 @@ function Contents(props: {
         </div>
         <div>
           <dt>{t('media.column.size')}</dt>
-          <dd>{sizeText(file.size)}</dd>
+          <dd>{sizeText(file.size, locale)}</dd>
         </div>
         <div>
           <dt>{t('media.column.visibility')}</dt>

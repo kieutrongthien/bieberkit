@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { FileDrop, useText } from '@bieberkit/admin-antd';
+import { FileDrop, useLanguage, useText } from '@bieberkit/admin-antd';
 import { Alert, Button, Progress, Select } from 'antd';
 import type { JSX } from 'react';
 import { typeNames, VISIBILITIES } from '../lib/library.ts';
@@ -41,15 +41,19 @@ export function UploadPanel(props: {
   readonly onFiles: (files: readonly File[]) => void;
 }): JSX.Element {
   const t = useText();
+  const { locale } = useLanguage();
   const { limits, uploads } = props;
   const words =
     limits === undefined
       ? undefined
       : [
-          t('media.upload.limit', { size: sizeText(limits.maxBytes) }),
+          t('media.upload.limit', { size: sizeText(limits.maxBytes, locale) }),
           limits.quotaBytes === null
-            ? t('media.upload.used', { used: sizeText(limits.usedBytes) })
-            : t('media.upload.held', { used: sizeText(limits.usedBytes), quota: sizeText(limits.quotaBytes) }),
+            ? t('media.upload.used', { used: sizeText(limits.usedBytes, locale) })
+            : t('media.upload.held', {
+                used: sizeText(limits.usedBytes, locale),
+                quota: sizeText(limits.quotaBytes, locale),
+              }),
           t('media.upload.types', { types: typeNames(limits.allowedTypes) }),
         ].join(' ');
   const failed = uploads.files.filter((file) => file.state === 'failed');

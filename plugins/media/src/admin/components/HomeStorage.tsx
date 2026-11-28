@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AdminLink, Refusal, useText } from '@bieberkit/admin-antd';
+import { AdminLink, Refusal, useLanguage, useText } from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
 import { Progress, Skeleton } from 'antd';
 import type { JSX } from 'react';
@@ -31,6 +31,7 @@ import { useLibraryApi } from '../lib/useLibrary.ts';
 
 export function HomeStorage(): JSX.Element {
   const t = useText();
+  const { locale } = useLanguage();
   const api = useLibraryApi();
   const limits = useQuery({ queryKey: ['media', 'limits'], queryFn: () => api.limits() });
   if (limits.isPending) return <Skeleton active paragraph={{ rows: 2 }} />;
@@ -41,12 +42,12 @@ export function HomeStorage(): JSX.Element {
       <dl className="bk-home-numbers">
         <div>
           <dt>{t('media.home.used')}</dt>
-          <dd>{sizeText(usedBytes)}</dd>
+          <dd>{sizeText(usedBytes, locale)}</dd>
         </div>
         {quotaBytes === null ? null : (
           <div>
             <dt>{t('media.home.quota')}</dt>
-            <dd>{sizeText(quotaBytes)}</dd>
+            <dd>{sizeText(quotaBytes, locale)}</dd>
           </div>
         )}
       </dl>

@@ -70,7 +70,17 @@ describe('UI-11 a file that was picked', () => {
   });
 
   it('UI-11 a size is shown the way that people read it, and a file is a picture when it is an image that was uploaded', () => {
-    expect([sizeText(12), sizeText(2048), sizeText(5 * 1024 * 1024)]).toEqual(['12 B', '2.0 kB', '5.0 MB']);
+    expect([sizeText(12, 'en'), sizeText(2048, 'en'), sizeText(5 * 1024 * 1024, 'en')]).toEqual([
+      '12 B',
+      '2.0 kB',
+      '5.0 MB',
+    ]);
+    // The number is written as the language writes one.
+    expect([sizeText(2048, 'vi'), sizeText(1500 * 1024 * 1024, 'vi'), sizeText(2048, 'zh')]).toEqual([
+      '2,0 kB',
+      '1.500,0 MB',
+      '2.0 kB',
+    ]);
     const file: MediaFile = {
       id: 'm',
       filename: 'a.png',

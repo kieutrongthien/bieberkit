@@ -974,3 +974,67 @@ test.describe('IO-02 IO-06 the import of people', () => {
     await checkScreen(page, 'import-refused');
   });
 });
+
+/** The routes of the shell and of the base plugins that need no record. */
+const EVERY_SCREEN: readonly string[] = [
+  '/admin/',
+  '/admin/users',
+  '/admin/roles',
+  '/admin/settings',
+  '/admin/audit-log',
+  '/admin/audit-log?tab=holds',
+  '/admin/inbox',
+  '/admin/inbox?tab=preferences',
+  '/admin/send-notification',
+  '/admin/media',
+  '/admin/notifications/notifications',
+  '/admin/account',
+  '/admin/account?tab=password',
+  '/admin/account?tab=factor',
+  '/admin/account?tab=sessions',
+];
+
+/** A key of the texts that reached the screen, such as `users.person.profile`. */
+const SHOWN_KEY =
+  /\b(?:users|roles|settings|media|notifications|audit-log|list|form|common|welcome|table|import|export)\.[a-z][A-Za-z-]*(?:\.[A-Za-z0-9-]+)*\b/g;
+
+/** The addresses of people and the names of files, which look like keys and are not. */
+const NOT_KEYS = /\S+@\S+|\b[\w-]+\.(?:csv|xlsx|txt|pdf|png|jpg|ndjson|json)\b/g;
+
+test.describe('UI-05 every base screen in the other languages', () => {
+  test.describe.configure({ timeout: 180_000 });
+
+  test.afterAll(async () => {
+    await admin.evaluate(() => window.localStorage.removeItem('bk-admin-language'));
+    await admin.setViewportSize({ width: 1280, height: 800 });
+  });
+
+  for (const language of ['vi', 'zh']) {
+    test(`UI-05 UI-06 in ${language} shows no key, says what it shows and fits 360 px`, async () => {
+      const page = admin;
+      await page.evaluate((value) => window.localStorage.setItem('bk-admin-language', value), language);
+      for (const route of EVERY_SCREEN) {
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.goto(route);
+        await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+        await page.waitForLoadState('networkidle');
+        await settle(page);
+        await expect(page.locator('html')).toHaveAttribute('lang', language);
+        const shown = (await page.getByRole('main').innerText()).replaceAll(NOT_KEYS, ' ');
+        expect(shown.match(SHOWN_KEY) ?? [], `keys on ${route}`).toEqual([]);
+        // The name that a screen reader says contains the text that is seen, in every language.
+        const named = await new AxeBuilder({ page }).withRules(['label-content-name-mismatch']).analyze();
+        expect(
+          named.violations.flatMap((found) => found.nodes.map((node) => node.html)),
+          `names on ${route}`,
+        ).toEqual([]);
+        await page.setViewportSize({ width: 360, height: 740 });
+        await settle(page);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+          `${route} scrolls sideways`,
+        ).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+});

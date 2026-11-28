@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useText } from '@bieberkit/admin-antd';
+import { useAdminClient, useLanguage, useText } from '@bieberkit/admin-antd';
 import type { FieldProps } from '@bieberkit/admin-antd';
 import { AdminApiError } from '@bieberkit/admin-core';
 import { useQuery } from '@tanstack/react-query';
@@ -42,6 +42,7 @@ export function FileControl(props: FieldProps): JSX.Element {
   const client = useAdminClient();
   const api = useMemo(() => mediaApi(client), [client]);
   const t = useText();
+  const { locale } = useLanguage();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
@@ -114,7 +115,7 @@ export function FileControl(props: FieldProps): JSX.Element {
               style={{ maxHeight: 64, maxWidth: 160, borderRadius: 4 }}
             />
           ) : null}
-          <span>{file.data === undefined ? held : `${file.data.filename} (${sizeText(file.data.size)})`}</span>
+          <span>{file.data === undefined ? held : `${file.data.filename} (${sizeText(file.data.size, locale)})`}</span>
           <Button size="small" onClick={() => onChange?.(null)} aria-label={t('media.file.removeNamed', { name })}>
             {t('media.file.remove')}
           </Button>

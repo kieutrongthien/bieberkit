@@ -89,7 +89,7 @@ describe('UI-39 what a role opens and how its permissions are found', () => {
   ];
   const names: Readonly<Record<string, string>> = {
     'users.read': 'Xem người dùng',
-    'users.manage': 'Thêm, sửa và xoá người dùng',
+    'users.manage': 'Thêm, sửa và xóa người dùng',
     'media.upload': 'Tải tệp lên',
   };
   const found = (q: string): string[] =>
@@ -97,7 +97,7 @@ describe('UI-39 what a role opens and how its permissions are found', () => {
 
   it('UI-39 finds a permission by its name, whatever the case and the marks of the letters', () => {
     expect(found('xem nguoi')).toEqual(['users.read']);
-    expect(found('XOÁ')).toEqual(['users.manage']);
+    expect(found('XÓA')).toEqual(['users.manage']);
     expect(found('tai tep')).toEqual(['media.upload']);
   });
 

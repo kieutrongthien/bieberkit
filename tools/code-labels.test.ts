@@ -26,6 +26,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { securitySettings } from '../packages/auth/src/index.ts';
+import type { ModuleDef } from '../packages/core/src/index.ts';
+import type { EntityDef } from '../packages/data/src/index.ts';
 import { createTestApp } from '../packages/testing/src/index.ts';
 import type { TestApp } from '../packages/testing/src/index.ts';
 import audit from '../plugins/audit-log/src/index.ts';
@@ -48,9 +50,7 @@ let app: TestApp;
 let catalog: readonly Permission[] = [];
 
 beforeAll(async () => {
-  app = await createTestApp({
-    modules: [users.module, roles.module, settings.module, notifications.module, media.module, audit.module],
-  });
+  app = await createTestApp({ modules: BASE.map((plugin) => plugin.module) });
   const admin = await app.actingAs(app.newUser(), ['admin']);
   const reply = await admin.get('/api/v1/roles/permissions');
   const found: unknown = reply.body['data'];
@@ -116,6 +116,53 @@ describe('UI-05 the settings that the framework and the base plugins declare', (
         .map((word) => `${setting.key}: ${word}`),
     );
     expect(words).toEqual([]);
+  });
+});
+
+interface ShownField {
+  readonly key: string;
+  readonly values: readonly string[];
+}
+
+const BASE = [users, roles, settings, notifications, media, audit];
+
+const isEntity = (value: unknown): value is EntityDef<string> =>
+  typeof value === 'object' && value !== null && 'fields' in value && 'api' in value;
+
+function declaredBy(module: ModuleDef): readonly EntityDef<string>[] {
+  const found: unknown = Reflect.get(Object(module.contributions), 'entities');
+  return Array.isArray(found) ? found.filter(isEntity) : [];
+}
+
+/** The entities of the base plugins that have an API, so the generic screens show them: their fields under the keys of the API. */
+function shownEntities(): readonly { readonly name: string; readonly fields: readonly ShownField[] }[] {
+  return BASE.flatMap((plugin) => declaredBy(plugin.module))
+    .filter((entity) => Object.values(entity.api).includes(true))
+    .map((entity) => ({
+      name: entity.name,
+      fields: Object.entries(entity.fields).map(([name, field]) => ({
+        key: field.kind === 'belongsTo' ? `${name}Id` : name,
+        values: field.values ?? [],
+      })),
+    }));
+}
+
+describe('UI-39 the names of what the generic screens show of the base plugins', () => {
+  it.each(LANGUAGES)('UI-39 every field and every choice of their entities has a name in %s', async (language) => {
+    const texts = await textsOf(language);
+    const written = new Set(
+      Object.entries(texts)
+        .filter(([, text]) => text !== '')
+        .map(([key]) => key.replace(/^[^.]+\.codes\./, '')),
+    );
+    const entities = shownEntities();
+    expect(entities.map((entity) => entity.name)).toContain('notifications.Notification');
+    const wanted = entities.flatMap((entity) =>
+      entity.fields
+        .filter((field) => field.key !== 'id')
+        .flatMap((field) => [`field.${entity.name}.${field.key}`, ...field.values.map((value) => `value.${value}`)]),
+    );
+    expect(wanted.filter((key) => !written.has(key))).toEqual([]);
   });
 });
 

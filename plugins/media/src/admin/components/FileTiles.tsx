@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { StatusBadge, useText } from '@bieberkit/admin-antd';
+import { StatusBadge, useLanguage, useText } from '@bieberkit/admin-antd';
 import type { Selection } from '@bieberkit/admin-antd';
 import { Checkbox } from 'antd';
 import type { JSX } from 'react';
@@ -51,6 +51,7 @@ export function FileTiles(props: {
   readonly onOpen: (id: string) => void;
 }): JSX.Element {
   const t = useText();
+  const { locale } = useLanguage();
   const { files, selection } = props;
   const chosen = new Set(selection?.keys);
   const choose = (id: string, on: boolean): void =>
@@ -82,7 +83,7 @@ export function FileTiles(props: {
             </span>
           </button>
           <div className={styles.meta}>
-            <span>{sizeText(file.size)}</span>
+            <span>{sizeText(file.size, locale)}</span>
             {file.status === 'ready' ? null : (
               <StatusBadge tone={file.status === 'rejected' ? 'danger' : 'warning'}>
                 {t(`media.status.${file.status}`)}

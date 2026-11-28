@@ -56,11 +56,12 @@ export function fileProblem(
   return undefined;
 }
 
-/** The size of a file as people read it. */
-export function sizeText(bytes: number): string {
+/** The size of a file as people read it, with the number written as the language writes one. */
+export function sizeText(bytes: number, locale: string): string {
   if (bytes < 1024) return `${String(bytes)} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} kB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  const [amount, unit] = bytes < 1024 * 1024 ? [bytes / 1024, 'kB'] : [bytes / (1024 * 1024), 'MB'];
+  const number = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(amount);
+  return `${number} ${unit}`;
 }
 
 /** Whether a media record can be shown as a picture: it is an image that was uploaded. */

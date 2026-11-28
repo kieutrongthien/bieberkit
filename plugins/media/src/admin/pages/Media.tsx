@@ -35,6 +35,7 @@ import {
   useCan,
   useCursorList,
   useSelection,
+  useLanguage,
   useText,
   When,
 } from '@bieberkit/admin-antd';
@@ -73,6 +74,7 @@ function keptView(): 'grid' | 'list' {
 
 export default function Media(): JSX.Element {
   const t = useText();
+  const { locale } = useLanguage();
   const api = useLibraryApi();
   const navigate = useAdminNavigate();
   const uploadsFiles = useCan('media.upload');
@@ -238,7 +240,7 @@ export default function Media(): JSX.Element {
                   ),
                 },
                 { key: 'kind', title: t('media.column.kind'), render: (item) => t(`media.kind.${item.kind}`) },
-                { key: 'size', title: t('media.column.size'), render: (item) => sizeText(item.size) },
+                { key: 'size', title: t('media.column.size'), render: (item) => sizeText(item.size, locale) },
                 { key: 'status', title: t('media.column.status'), render: (item) => t(`media.status.${item.status}`) },
                 {
                   key: 'visibility',
