@@ -408,7 +408,7 @@ The identity, the frame and the account screens:
 - [ ] Realtime: SSE `/api/v1/events`, Valkey fan-out, heartbeat, shutdown hint (RT-01 to RT-05)
 - [ ] Workflows with persistence, compensation, wait on event or timer, admin view (WF-01 to WF-06)
 - [ ] Search contract with `database` driver and Vietnamese normalization (SR-01, SR-02)
-- [ ] Import and export with dry run, error file and formula escaping (IO-01 to IO-04)
+- [x] Import and export with dry run, error file and formula escaping (IO-01 to IO-04), with their rules of ownership and the import of people (IO-05, IO-06). `@bieberkit/transfer`, ADR 0045, `docs/modules/transfer.md`. Evidence: `tools/transfer-security.dialects.test.ts` and `tools/transfer-import-security.dialects.test.ts` (SQLite, PostgreSQL, MySQL), `packages/transfer/src/**/*.test.ts`, the export and import cases of `e2e/base-screens.spec.ts` and `e2e/screens.spec.ts` with axe. Progress is asked for, not streamed, until realtime (RT-01). Not tested: a file written by Microsoft Excel itself; 50,000 rows on PostgreSQL and MySQL (measured on SQLite, ADR 0045)
 - [ ] PDF documents rendered in the worker (MOD-14)
 - [ ] `webhooks` plugin with signed, retried deliveries (WH-01 to WH-03)
 - [ ] `privacy` plugin: consent, data subject requests, retention, crypto-shredded audit, PII inventory in `check` (PDP-01 to PDP-06)
