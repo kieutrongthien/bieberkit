@@ -341,6 +341,8 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
         dependencies: {
           ...pins(['@bieberkit/core', '@bieberkit/data', '@bieberkit/http', '@bieberkit/queue', '@bieberkit/server']),
           ...pluginPins,
+          // Reads the XLSX files of an import. An optional peer of `@bieberkit/transfer`: without it, CSV alone (ADR 0045).
+          'read-excel-file': '9.3.20',
           zod: '4.6.7',
         },
       }),

@@ -341,6 +341,14 @@ describe('section 6 the files of a new project', () => {
     });
   });
 
+  it('IO-01 a new project has the reader of XLSX, at the version that the framework is tested with', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
+    const server = JSON.parse(read(cwd, 'demo/apps/server/package.json'));
+    const tested = JSON.parse(readFileSync(new URL('../../transfer/package.json', import.meta.url), 'utf8'));
+    expect(server.dependencies['read-excel-file']).toBe(tested.devDependencies['read-excel-file']);
+  });
+
   it('4.2 the root declares what bieberkit.config.ts and the editor need: core, and the types of Node.js', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
