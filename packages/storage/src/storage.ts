@@ -131,6 +131,63 @@ const safeName = (name: string): string => name.replace(/[^\w. -]/g, '_').slice(
 const notFound = (path: string): StorageError =>
   storageError('STORAGE_NOT_FOUND', 404, `There is no file at ${path}.`, 'Check the path.');
 
+/** A stream that is checked as it passes: its first bytes against the rule of its type, and its length against the limit. */
+async function guarded(
+  source: Readable,
+  rule: ReturnType<typeof ruleFor>,
+  limit: number,
+): Promise<{ stream: Readable; size: () => number; failure: () => unknown; contentType: string }> {
+  const iterator = source[Symbol.asyncIterator]();
+  const held: Uint8Array[] = [];
+  let heldLength = 0;
+  let ended = false;
+  while (heldLength < SNIFF_BYTES && !ended) {
+    const next = await iterator.next();
+    if (next.done === true) ended = true;
+    else {
+      const chunk: Uint8Array = next.value;
+      held.push(chunk);
+      heldLength += chunk.length;
+      if (heldLength > limit) {
+        source.destroy();
+        throw tooLarge(limit);
+      }
+    }
+  }
+  const head = concat(held, heldLength).subarray(0, SNIFF_BYTES);
+  const contentType = await checkContent(rule, head, ended && heldLength <= SNIFF_BYTES).catch((error: unknown) => {
+    source.destroy();
+    throw error;
+  });
+  let total = 0;
+  let failure: unknown;
+  async function* body(): AsyncGenerator<Uint8Array> {
+    for (const chunk of held) {
+      total += chunk.length;
+      yield chunk;
+    }
+    if (ended) return;
+    for (;;) {
+      const next = await iterator.next();
+      if (next.done === true) return;
+      const chunk: Uint8Array = next.value;
+      total += chunk.length;
+      if (total > limit) {
+        failure = tooLarge(limit);
+        source.destroy();
+        throw failure;
+      }
+      yield chunk;
+    }
+  }
+  return {
+    stream: Readable.from(body(), { objectMode: false }),
+    size: () => total,
+    failure: () => failure,
+    contentType,
+  };
+}
+
 export function createStorage(options: StorageOptions): Storage {
   const { disk } = options;
   const policy = resolvePolicy(options.policy);
@@ -153,63 +210,6 @@ export function createStorage(options: StorageOptions): Storage {
         return { visibility, size: found.size, lastModified: found.lastModified, contentType: found.contentType };
     }
     return undefined;
-  }
-
-  /** Reads the stream far enough to know what it is, then gives back a stream of all of it that stops at the limit. */
-  async function guarded(
-    source: Readable,
-    rule: ReturnType<typeof ruleFor>,
-    limit: number,
-  ): Promise<{ stream: Readable; size: () => number; failure: () => unknown; contentType: string }> {
-    const iterator = source[Symbol.asyncIterator]();
-    const held: Uint8Array[] = [];
-    let heldLength = 0;
-    let ended = false;
-    while (heldLength < SNIFF_BYTES && !ended) {
-      const next = await iterator.next();
-      if (next.done === true) ended = true;
-      else {
-        const chunk: Uint8Array = next.value;
-        held.push(chunk);
-        heldLength += chunk.length;
-        if (heldLength > limit) {
-          source.destroy();
-          throw tooLarge(limit);
-        }
-      }
-    }
-    const head = concat(held, heldLength).subarray(0, SNIFF_BYTES);
-    const contentType = await checkContent(rule, head, ended && heldLength <= SNIFF_BYTES).catch((error: unknown) => {
-      source.destroy();
-      throw error;
-    });
-    let total = 0;
-    let failure: unknown;
-    async function* body(): AsyncGenerator<Uint8Array> {
-      for (const chunk of held) {
-        total += chunk.length;
-        yield chunk;
-      }
-      if (ended) return;
-      for (;;) {
-        const next = await iterator.next();
-        if (next.done === true) return;
-        const chunk: Uint8Array = next.value;
-        total += chunk.length;
-        if (total > limit) {
-          failure = tooLarge(limit);
-          source.destroy();
-          throw failure;
-        }
-        yield chunk;
-      }
-    }
-    return {
-      stream: Readable.from(body(), { objectMode: false }),
-      size: () => total,
-      failure: () => failure,
-      contentType,
-    };
   }
 
   function requireSigning(): void {
