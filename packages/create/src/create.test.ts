@@ -604,7 +604,11 @@ describe('section 5.1 the choices', () => {
       return Object.keys(manifest.peerDependencies ?? {});
     });
     expect(asked).toContain('@tanstack/react-query');
-    expect([...new Set(asked)].filter((name) => made.dependencies[name] === undefined)).toEqual([]);
+    // A driver of the server that a project installs when it wants it is no part of the screens (ADR 0043).
+    const ofServer = new Set(['sharp']);
+    expect([...new Set(asked)].filter((name) => !ofServer.has(name) && made.dependencies[name] === undefined)).toEqual(
+      [],
+    );
   });
 });
 
