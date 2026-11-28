@@ -49,6 +49,7 @@ const PACKAGES = [
   'storage',
   'admin-core',
   'admin-antd',
+  'transfer',
 ];
 // What the admin of the project is built with, linked from where the library of the admin has it, so that there is one copy.
 const ADMIN_TOOLS = ['vite', '@vitejs/plugin-react', 'react', 'react-dom', 'antd'];

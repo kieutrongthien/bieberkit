@@ -24,6 +24,7 @@
 
 import { join } from 'node:path';
 import { AUTH_PLUGIN, authMigrationSteps } from '@bieberkit/auth';
+import { TRANSFER_PLUGIN, transferMigrationSteps } from '@bieberkit/transfer';
 import { createLogger, loadEnv } from '@bieberkit/core';
 import type { CoreEnv, EnvSource } from '@bieberkit/core';
 import type { PluginMigrationStep } from '@bieberkit/data';
@@ -59,8 +60,8 @@ export function stepsOf(
   pluginSteps: readonly PluginMigrationStep[],
   plugins: readonly string[],
 ): { steps: PluginMigrationStep[]; order: string[] } {
-  const steps: PluginMigrationStep[] = [...dataMigrationSteps, ...authMigrationSteps];
-  const order = [DATA_PLUGIN, AUTH_PLUGIN];
+  const steps: PluginMigrationStep[] = [...dataMigrationSteps, ...authMigrationSteps, ...transferMigrationSteps];
+  const order = [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN];
   if (env.QUEUE_DRIVER === 'database') {
     steps.push(...queueMigrationSteps);
     order.push(QUEUE_PLUGIN);

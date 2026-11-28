@@ -38,7 +38,7 @@ export { BULK_JOB, createBulkJob, JOBS_PATH, registerJobRoutes } from './bulk-jo
 export type { BulkJob, BulkJobOptions } from './bulk-job.ts';
 export { MAX_BULK, MAX_BULK_INLINE } from './bulk.ts';
 export type { BulkInput, BulkQueue } from './bulk.ts';
-export { entityRoutes, pathOf as entityPath, registerEntityRoutes } from './entity-routes.ts';
+export { entityRoutes, pathOf as entityPath, registerEntityRoutes, permissionOf } from './entity-routes.ts';
 export type { EntityRoutesContext } from './entity-routes.ts';
 export { META_SCHEMA, registerMeta } from './meta.ts';
 export { openApiDocument, registerOpenApi } from './openapi.ts';

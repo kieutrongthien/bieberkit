@@ -1,0 +1,61 @@
+{
+  "name": "@bieberkit/transfer",
+  "version": "0.4.1",
+  "description": "Import and export of data with the rules of the API.",
+  "keywords": [
+    "bieberkit"
+  ],
+  "homepage": "https://github.com/kieutrongthien/bieberkit#readme",
+  "bugs": {
+    "url": "https://github.com/kieutrongthien/bieberkit/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Bieber Kieu <kieutrongthien@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kieutrongthien/bieberkit.git",
+    "directory": "packages/transfer"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@bieberkit/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@bieberkit/core": "workspace:*",
+    "@bieberkit/data": "workspace:*",
+    "@bieberkit/http": "workspace:*",
+    "@bieberkit/queue": "workspace:*",
+    "@bieberkit/storage": "workspace:*",
+    "@mikro-orm/core": "7.2.9",
+    "kysely": "0.29.8",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "node": ">=24.12"
+  }
+}

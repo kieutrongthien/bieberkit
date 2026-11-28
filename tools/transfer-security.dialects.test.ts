@@ -23,7 +23,7 @@
  */
 
 import { expect, it } from 'vitest';
-import { assignRole, createRole, revokeRole } from '../packages/auth/src/index.ts';
+import { assignRole, createRole, disableUser, revokeRole } from '../packages/auth/src/index.ts';
 import { defineModule } from '../packages/core/src/index.ts';
 import { defineEntity, f, uuid7 } from '../packages/data/src/index.ts';
 import { AuditLog, runInUnitOfWork } from '../packages/data/src/orm/index.ts';
@@ -47,7 +47,8 @@ const Item = defineEntity({
     id: f.id(),
     name: f.string({ min: 1, max: 120 }).index(),
     owner: f.string({ max: 36 }).optional().index(),
-    price: f.int().optional().index(),
+    // Always set, so that the list can sort by it: the case of a sort on a masked field needs a sort that is allowed.
+    price: f.int().default(0).index(),
     note: f.string({ max: 200 }).optional().pii(),
   },
   permissions: {
@@ -123,6 +124,20 @@ async function exported(app: TestApp, client: Client, body: Record<string, unkno
     .replace(/^\uFEFF/, '')
     .trimEnd()
     .split('\r\n');
+}
+
+/** A real account of a tenant, with a role of these permissions, and its id. */
+async function account(app: TestApp, tenant: string, name: string, permissions: readonly string[]): Promise<string> {
+  const manager = await app.withTenant(tenant).actingAs(app.newUser(), ['admin']);
+  const role = await createRole(app.db, { tenantId: tenant, name: `role of ${name}`, permissions });
+  const made = await manager.post('/api/v1/users/users', {
+    name,
+    email: `${name}@example.test`,
+    password: 'correct horse battery staple',
+    roles: [role],
+  });
+  expect(made.status, `answered ${JSON.stringify(made.body)}`).toBe(201);
+  return String(made.body['id'] ?? dataOf(made)['id']);
 }
 
 /** The keys of the columns of the first definition that the caller is shown. */
@@ -244,6 +259,23 @@ describeDialects('IO-05 what an export reaches', ({ open }) => {
     await app.close();
   });
 
+  it('Q-10 IO-05 an account that is disabled while the job waits ends the transfer, and no file is made', async () => {
+    const { app, make } = await start();
+    await make({ name: 'Chair' });
+    const user = await account(app, TENANT_A, 'leaving-soon', ROLES.reader);
+    const client = await app.actingAs(user);
+    expect(await exported(app, client, { definition: 'shop.Item' })).toHaveLength(2);
+
+    const before = app.disk.files.size;
+    const id = await ask(client, { definition: 'shop.Item' });
+    // The roles stay on the account: only the account is closed.
+    await disableUser(app.db, { userId: user, reason: 'Left the company', actorId: null });
+    await app.runOutbox();
+    expect(await stateOf(client, id)).toMatchObject({ state: 'failed', error: { code: 'TRANSFER_FORBIDDEN' } });
+    expect(app.disk.files.size).toBe(before);
+    await app.close();
+  });
+
   it('IO-01 a field that the caller may not read is no column and is in no file, and with the permission it is', async () => {
     const { app, make } = await start();
     await make({ name: 'Chair', price: PRICE });
@@ -336,6 +368,56 @@ describeDialects('IO-05 what an export reaches', ({ open }) => {
     await app.close();
   });
 
+  it('IO-05 the link is given only to a caller who may still read all that the file holds', async () => {
+    const { app, make } = await start();
+    const user = app.newUser().id;
+    await make({ name: 'Mine', owner: user, price: PRICE });
+    await make({ name: 'zz-of-another-owner', owner: uuid7() });
+    const roleOf = async (name: keyof typeof ROLES): Promise<string> => {
+      const roleId = await createRole(app.db, { tenantId: TENANT_A, name: `later ${name}`, permissions: ROLES[name] });
+      await assignRole(app.db, { tenantId: TENANT_A, userId: user, roleId });
+      return roleId;
+    };
+    let held = await roleOf('pricing');
+    const client = await app.actingAs(user);
+    const id = await ask(client, { definition: 'shop.Item' });
+    await app.runOutbox();
+    expect((await stateOf(client, id)).file).toBeDefined();
+
+    // Fewer fields, fewer rows, then nothing: each time the file holds more than the person may read now.
+    for (const name of ['reader', 'own', 'nothing'] as const) {
+      await revokeRole(app.db, { tenantId: TENANT_A, userId: user, roleId: held });
+      held = await roleOf(name);
+      const reply = await client.get(`${TRANSFERS}/${id}`);
+      expect([reply.status, reply.body['code']], `as ${name}`).toEqual([403, 'TRANSFER_FORBIDDEN']);
+      expect(JSON.stringify(reply.body), `as ${name}`).not.toContain('memory://');
+    }
+    // The person may still delete what they asked for.
+    expect((await client.delete(`${TRANSFERS}/${id}`, 1)).status).toBe(204);
+    await app.close();
+  });
+
+  it('IO-05 a key does not fetch what its person exported with the rights of their roles', async () => {
+    const { app, make } = await start();
+    await make({ name: 'Chair', price: PRICE });
+    const person = await app.actingAs(app.newUser(), ['pricing']);
+    const id = await ask(person, { definition: 'shop.Item' });
+    await app.runOutbox();
+    expect((await stateOf(person, id)).file).toBeDefined();
+    for (const grants of ['shop.item.read', 'shop.item.read,shop.item.read-price']) {
+      const reply = await person.get(`${TRANSFERS}/${id}`, { 'x-test-grants': grants });
+      expect([reply.status, reply.body['code']], `with ${grants}`).toEqual([403, 'TRANSFER_FORBIDDEN']);
+    }
+    // What a key exported itself it fetches, with the same permissions and not with fewer.
+    const key = { 'x-test-grants': 'shop.item.read,shop.item.read-price' };
+    const asked = await person.post(`${TRANSFERS}/exports`, { definition: 'shop.Item', format: 'csv' }, key);
+    const own = String(dataOf(asked)['id']);
+    await app.runOutbox();
+    expect((await person.get(`${TRANSFERS}/${own}`, key)).status).toBe(200);
+    expect((await person.get(`${TRANSFERS}/${own}`, { 'x-test-grants': 'shop.item.read' })).status).toBe(403);
+    await app.close();
+  });
+
   it('IO-05 after the retention the file and the record of a transfer are gone', async () => {
     const { app, make } = await start();
     await make({ name: 'Chair' });
@@ -378,20 +460,8 @@ describeDialects('IO-05 what an export reaches', ({ open }) => {
 
   it('DATA-19 an export of people holds those of the tenant only, and needs users.read', async () => {
     const { app } = await start();
-    const member = async (tenant: string, name: string): Promise<void> => {
-      const view = app.withTenant(tenant);
-      const manager = await view.actingAs(app.newUser(), ['admin']);
-      const role = await createRole(app.db, { tenantId: tenant, name: `people of ${name}`, permissions: [] });
-      const made = await manager.post('/api/v1/users/users', {
-        name,
-        email: `${name}@example.test`,
-        password: 'correct horse battery staple',
-        roles: [role],
-      });
-      expect(made.status, `answered ${JSON.stringify(made.body)}`).toBe(201);
-    };
-    await member(TENANT_A, 'anna-of-a');
-    await member(TENANT_B, 'zz-bob-of-b');
+    await account(app, TENANT_A, 'anna-of-a', []);
+    await account(app, TENANT_B, 'zz-bob-of-b', []);
     const admin = await app.actingAs(app.newUser(), ['admin']);
     const text = (await exported(app, admin, { definition: 'users.people' })).join('\n');
     expect(text).toContain('anna-of-a@example.test');

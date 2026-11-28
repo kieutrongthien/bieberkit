@@ -95,7 +95,7 @@ export const field = (value: unknown, name: string): unknown => Reflect.get(Obje
 const services = new WeakMap<object, UserService>();
 
 /** One service for each auth instance, so that its rate counters are shared by the requests. */
-export function usersOf(ctx: RouteContext): UserService {
+export function usersOf(ctx: Pick<RouteContext, 'services'>): UserService {
   const { auth, database, pluginEnv } = ctx.services;
   let found = services.get(auth);
   if (found === undefined) {
@@ -112,7 +112,7 @@ export function usersOf(ctx: RouteContext): UserService {
 
 export const actorOf = (ctx: RouteContext): string | null => ctx.principal?.id ?? null;
 
-export const tenantOf = (ctx: RouteContext): { tenantId?: string } =>
+export const tenantOf = (ctx: Pick<RouteContext, 'tenantId'>): { tenantId?: string } =>
   ctx.tenantId === undefined ? {} : { tenantId: ctx.tenantId };
 
 export const idOf = (ctx: RouteContext): string => String(ctx.params['id']);
@@ -121,7 +121,9 @@ export const idOf = (ctx: RouteContext): string => String(ctx.params['id']);
  * The tenant, and the groups that limit the caller when a role of theirs was given for some groups only (ROL-09). The same lookup
  * that every by-id route does first, so a user outside the groups is `USERS_NOT_FOUND`.
  */
-export async function lookupOf(ctx: RouteContext): Promise<{ tenantId?: string; groupIds?: readonly string[] }> {
+export async function lookupOf(
+  ctx: Pick<RouteContext, 'principal' | 'tenantId' | 'services'>,
+): Promise<{ tenantId?: string; groupIds?: readonly string[] }> {
   const principal = ctx.principal;
   const groupIds =
     principal?.kind === 'user'

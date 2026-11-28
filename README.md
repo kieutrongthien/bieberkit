@@ -132,7 +132,7 @@ Imports point downward only, and `pnpm check:layers` enforces it (PKG-01).
 flowchart TB
   tools["<b>Tools</b><br/>bieberkit (CLI) · create-bieberkit · mcp"]
   product["<b>Product</b><br/>admin-core · admin-antd · site-kit · tokens · content · testing"]
-  contracts["<b>Contracts</b><br/>http · data · auth · queue · cache · storage · mail · search · log"]
+  contracts["<b>Contracts</b><br/>http · data · auth · queue · cache · storage · mail · search · log · transfer"]
   foundation["<b>Foundation</b><br/>core (Node.js built-ins only, no runtime dependency)"]
   tools --> product --> contracts --> foundation
 ```
@@ -143,13 +143,13 @@ Driver libraries (BullMQ, BentoCache, FlyDrive, mail transports) are imported on
 
 ## What is in the repository
 
-| Area                     | Packages                                                                   | State                         |
-| ------------------------ | -------------------------------------------------------------------------- | ----------------------------- |
-| Foundation and contracts | `core`, `data`, `http`, `auth`, `queue`, `cache`, `storage`, `mail`, `log` | Built, tested on 3 dialects   |
-| Runtime and tooling      | `server`, `testing`, `cli` (`bieberkit`), `create` (`create-bieberkit`)    | Built                         |
-| Admin                    | `admin-core`, `admin-antd`                                                 | Thin slice: login, list, form |
-| Content and public site  | `content`, `site-kit`, `tokens`                                            | Planned (Phase 2)             |
-| Search and agents        | `search`, `mcp`                                                            | Planned                       |
+| Area                     | Packages                                                                               | State                         |
+| ------------------------ | -------------------------------------------------------------------------------------- | ----------------------------- |
+| Foundation and contracts | `core`, `data`, `http`, `auth`, `queue`, `cache`, `storage`, `mail`, `log`, `transfer` | Built, tested on 3 dialects   |
+| Runtime and tooling      | `server`, `testing`, `cli` (`bieberkit`), `create` (`create-bieberkit`)                | Built                         |
+| Admin                    | `admin-core`, `admin-antd`                                                             | Thin slice: login, list, form |
+| Content and public site  | `content`, `site-kit`, `tokens`                                                        | Planned (Phase 2)             |
+| Search and agents        | `search`, `mcp`                                                                        | Planned                       |
 
 | Plugin (`plugins/`) | What it gives a project                                       | State                     |
 | ------------------- | ------------------------------------------------------------- | ------------------------- |

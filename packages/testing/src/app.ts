@@ -22,11 +22,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createAuth, createAuthorizer, assignRole, buildPermissionRegistry, createRole } from '@bieberkit/auth';
+import {
+  assignRole,
+  AuthUser,
+  buildPermissionRegistry,
+  createAuth,
+  createAuthorizer,
+  createRole,
+} from '@bieberkit/auth';
 import type { AccessAuthorizer, ScopedPermission } from '@bieberkit/auth';
 import { createContainer, loadEnv, registerModule } from '@bieberkit/core';
 import type { ModuleDef, ServiceRegistry, SettingDef } from '@bieberkit/core';
-import { resolveExtensions, uuid7 } from '@bieberkit/data';
+import { isUuid, resolveExtensions, uuid7 } from '@bieberkit/data';
 import type { EntityDef, ExtensionDef, ExtensionRef } from '@bieberkit/data';
 import {
   compileEntities,
@@ -34,6 +41,7 @@ import {
   currentEntityManager,
   emitEvent,
   mirrorAudit,
+  runInUnitOfWork,
 } from '@bieberkit/data/orm';
 import { createCache, createMemoryEngine } from '@bieberkit/cache';
 import { createMailer, createMemoryTransport, MAIL_JOB, prepareMessage } from '@bieberkit/mail';
@@ -43,6 +51,8 @@ import { compositionRoutes, createHttpServer, registerEntityRoutes } from '@bieb
 import type { Fragment, HttpServer, Principal, RouteDef } from '@bieberkit/http';
 import { applySubscriptions, createQueue } from '@bieberkit/queue';
 import { createMemoryDisk, createStorage } from '@bieberkit/storage';
+import { createTransfers, entityTransfers } from '@bieberkit/transfer';
+import type { TransferDef } from '@bieberkit/transfer';
 import type { MemoryDisk, MemoryDiskOptions } from '@bieberkit/storage';
 import type { JobDef, Queue, QueueSubscription } from '@bieberkit/queue';
 import { createClient, TENANT_HEADER, USER_HEADER } from './client.ts';
@@ -143,6 +153,13 @@ function contributed<T>(modules: readonly ModuleDef[], key: string): T[] {
   });
 }
 
+/** Whether no account of this id is closed. A test calls as users that no table holds, which are open. */
+async function accountOpen(db: Database, id: string): Promise<boolean> {
+  if (!isUuid(id)) return true;
+  const user = await runInUnitOfWork(db, (em) => em.findOne(AuthUser, { id }));
+  return user === null || (user.deletedAt == null && user.disabledAt == null);
+}
+
 /** Boots the modules over a fresh database, so a test calls the API as a user would (TST-02). */
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const modules = options.modules ?? [];
@@ -181,13 +198,23 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       from,
     });
     acquired.push(() => mailer.close());
+    const container = createContainer();
+    // The exports, as a server wires them. Their jobs read the services when they run, after the modules booted.
+    const transfers = createTransfers({
+      db,
+      authorizer,
+      definitions: [...entityTransfers(schemas, db), ...contributed<TransferDef>(modules, 'transfers')],
+      services: () => container.services,
+      active: async (principal) => accountOpen(db, principal.id),
+    });
     const queue = await createQueue({
       driver: 'sync',
-      jobs: [...contributed<JobDef>(modules, 'jobs'), mailer.job],
+      jobs: [...contributed<JobDef>(modules, 'jobs'), ...transfers.jobs, mailer.job],
       logger,
     });
     acquired.push(() => queue.close());
     queue.subscribe(MAIL_JOB, mailer.job);
+    transfers.subscribe(queue);
     applySubscriptions(queue, contributed<QueueSubscription>(modules, 'subscriptions'));
     const mail = mailer.over(queue);
     const sendAuthMessage = async (message: Message): Promise<void> => {
@@ -201,7 +228,6 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     const cache = createCache({ engine: createMemoryEngine() });
     acquired.push(() => cache.close());
     const dispatcher = createOutboxDispatcher(db, { publisher: queue.publisher, logger });
-    const container = createContainer();
     container.register('mail', { scope: 'singleton', create: () => mail });
     container.register('queue', { scope: 'singleton', create: () => queue });
     container.register('cache', { scope: 'singleton', create: () => cache });
@@ -253,10 +279,13 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
             const enrolBy = first(request.headers['x-test-mfa-enrol-by']);
             // The rule for everyone (POL-02) is said with this one.
             const forAll = first(request.headers['x-test-mfa-for-all']) === 'true';
+            // A test calls as a key of the user with this header: its permissions take the place of the roles (AUTH-07).
+            const grants = first(request.headers['x-test-grants']);
             return {
               id,
-              kind: 'user',
+              kind: grants === undefined ? 'user' : 'apiKey',
               via: 'token',
+              ...(grants === undefined ? {} : { grants: grants.split(',').filter((grant) => grant !== '') }),
               ...(enrolBy === undefined ? {} : { mfaEnrolBy: enrolBy }),
               ...(forAll ? { mfaForAll: true as const } : {}),
             };
@@ -277,6 +306,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     authorizer.install(server);
     registerEntityRoutes(server, schemas, { db });
     for (const route of contributed<RouteDef>(modules, 'routes')) server.route(route);
+    for (const route of transfers.routes) server.route(route);
     for (const route of compositionRoutes({
       fragments: contributed<Fragment>(modules, 'fragments'),
       cache: { remember: (key, tags, ttlMs, load) => cache.tags(tags).remember(key, ttlMs, load) },

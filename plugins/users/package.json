@@ -61,7 +61,8 @@
     "@bieberkit/auth": "workspace:*",
     "@bieberkit/core": "workspace:*",
     "@bieberkit/data": "workspace:*",
-    "@bieberkit/http": "workspace:*"
+    "@bieberkit/http": "workspace:*",
+    "@bieberkit/transfer": "workspace:*"
   },
   "devDependencies": {
     "@bieberkit/admin-antd": "workspace:*",

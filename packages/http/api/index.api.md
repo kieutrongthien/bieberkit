@@ -316,6 +316,7 @@ interface EntityRoutesContext {
   readonly background?: true;
 }
 declare function pathOf(def: EntityDef<string>): string;
+export declare function permissionOf(def: EntityDef<string>, action: "read" | "create" | "update" | "delete"): string;
 export declare function entityRoutes(schema: OrmSchema, context: EntityRoutesContext): RouteDef[];
 export declare function registerEntityRoutes(server: HttpServer, schemas: readonly OrmSchema[], options: {
   db: Database;

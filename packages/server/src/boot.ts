@@ -25,6 +25,7 @@
 import { join } from 'node:path';
 import {
   authEntities,
+  AuthUser,
   auditNetworkDenied,
   createAuthenticator,
   restrictedRoleLookup,
@@ -36,7 +37,13 @@ import {
 import type { ScopedPermission } from '@bieberkit/auth';
 import { createContainer, createLifecycle, exitCode, loadEnv, parseRole, registerModule } from '@bieberkit/core';
 import type { EnvSource, Role, SettingDef } from '@bieberkit/core';
-import { compileEntities, createDatabase, createOutboxDispatcher, setDefaultTenant } from '@bieberkit/data/orm';
+import {
+  compileEntities,
+  createDatabase,
+  createOutboxDispatcher,
+  runInUnitOfWork,
+  setDefaultTenant,
+} from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import {
   compositionRoutes,
@@ -52,6 +59,8 @@ import { createScheduler, schedulesOf } from '@bieberkit/queue';
 import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { registerClientReports } from './client-reports.ts';
+import { createTransfers, entityTransfers, transferEntities } from '@bieberkit/transfer';
+import type { TransferDef } from '@bieberkit/transfer';
 import { ServerError } from './errors.ts';
 import { parseTheme } from '@bieberkit/tokens';
 import { adminDirectory, adminLocation, hasAdmin, registerAdmin, storageOrigin } from './admin.ts';
@@ -143,7 +152,7 @@ export async function boot(options: BootOptions): Promise<Running> {
   lifecycle.onShutdown('tenancy', restoreTenant);
   try {
     const db = await createDatabase(env, {
-      entities: [...schemas, ...authEntities],
+      entities: [...schemas, ...authEntities, ...transferEntities],
       audit: 'table',
       // The audit-log plugin copies each entry to the log after commit when it is asked to (AUD-07).
       auditMirror: extra['AUDIT_LOG_MIRROR'] === true,
@@ -181,8 +190,24 @@ export async function boot(options: BootOptions): Promise<Running> {
     });
     // The job that a bulk call above 100 rows runs as (API-14, PERF-05).
     const bulk = createBulkJob({ db, schemas, authorizer });
+    const container = createContainer();
+    // The exports: of every entity with a list, and what the modules declare. Their jobs ask the same authorizer (IO-01, IO-05).
+    const transfers = createTransfers({
+      db,
+      authorizer,
+      definitions: [...entityTransfers(schemas, db), ...contributed<TransferDef>(modules, 'transfers')],
+      services: () => container.services,
+      // A role stays on an account that is disabled or deleted, so the account is asked too. A key is of its user.
+      active: async (principal) => {
+        if (principal.kind === 'service') return true;
+        const user = await runInUnitOfWork(db, (em) => em.findOne(AuthUser, { id: principal.id }));
+        return user !== null && user.deletedAt == null && user.disabledAt == null;
+      },
+      maxRows: env.TRANSFER_MAX_ROWS,
+      retentionHours: env.TRANSFER_RETENTION_HOURS,
+    });
     const platform = await createRuntimePlatform(env, {
-      jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job],
+      jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job, ...transfers.jobs],
       subscriptions: contributed<QueueSubscription>(modules, 'subscriptions'),
       db,
       logger,
@@ -192,7 +217,7 @@ export async function boot(options: BootOptions): Promise<Running> {
     });
     const { queue } = platform;
     lifecycle.onShutdown('platform', () => platform.close());
-    const container = createContainer();
+    transfers.subscribe(queue);
     registerRuntimeServices(container, {
       project,
       env,
@@ -235,6 +260,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       registerAuthRoutes(server, { auth, db });
       registerEntityRoutes(server, schemas, { db, bulk: bulk.over(queue) });
       registerJobRoutes(server, { queue });
+      for (const route of transfers.routes) server.route(route);
       // What the admin reads to draw its menu, its lists and its forms (UI-02).
       registerMeta(server, entities, { permissions: permissionCatalog(project, modules) });
       // What the admin tells about itself: its errors and its Core Web Vitals (UI-21).
@@ -302,7 +328,7 @@ export async function boot(options: BootOptions): Promise<Running> {
 
     if (roles.includes('scheduler')) {
       // The schedules of the modules, ticked under the lock of Q-07, so only one scheduler runs each tick.
-      const scheduler = await createScheduler(queue, schedulesOf(modules), { db });
+      const scheduler = await createScheduler(queue, [...schedulesOf(modules), ...transfers.schedules], { db });
       lifecycle.onBoot('scheduler', () => scheduler.start());
       lifecycle.onShutdown('scheduler', () => scheduler.stop());
     }

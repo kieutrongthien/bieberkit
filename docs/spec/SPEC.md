@@ -163,6 +163,7 @@ bieberkit/
 │   ├── mail/        @bieberkit/mail      mail contract and drivers
 │   ├── search/      @bieberkit/search    search contract and database driver
 │   ├── log/         @bieberkit/log       logger contract and pino adapter
+│   ├── transfer/    @bieberkit/transfer  import and export with the rules of the API (ADR 0045)
 │   ├── admin-core/  @bieberkit/admin-core  headless admin: metadata, routing, state
 │   ├── admin-antd/  @bieberkit/admin-antd  default UI adapter on Ant Design
 │   ├── tokens/      @bieberkit/tokens    design tokens to Ant Design and CSS variables
@@ -452,6 +453,8 @@ All runtime configuration comes from environment variables, validated once at bo
 | `CACHE_PREFIX` | string | `APP_NAME` | Isolates apps that share one Valkey |
 | `STORAGE_DISK` | `local`, `s3` | `local` |  |
 | `STORAGE_LOCAL_ROOT` | path | `./storage` |  |
+| `TRANSFER_MAX_ROWS` | integer | `50000` | Most rows of one export (IO-05) |
+| `TRANSFER_RETENTION_HOURS` | integer | `24` | Hours that an exported file is kept (IO-05) |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` | strings | empty | `S3_ENDPOINT` for R2 and MinIO |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | strings | empty | Secrets |
 | `S3_FORCE_PATH_STYLE` | boolean | `false` | MinIO |
@@ -1159,6 +1162,7 @@ await queue.dispatch(sendInvoice, { invoiceId })
 - **IO-02** Imports run as queued jobs: upload, column mapping, a dry run that validates every row, then the real run. Progress streams to the admin UI (RT-01), and failed rows come back as a downloadable error file.
 - **IO-03** Imports match existing records by a declared natural key (for example `code`) to update instead of duplicate.
 - **IO-04** Exported spreadsheet cells that start with `=`, `+`, `-` or `@` are escaped to prevent formula injection.
+- **IO-05** An export runs in the worker as the person who asked, in their tenant. Their account, the permission, the rows and the fields are checked again then, so a right that was taken away while it waited ends it. A transfer is read only by that person in that tenant; for anyone else it does not exist. A link to its file is signed, lives 5 minutes, and is given only while the caller may still read every column and row of it; a caller with an API key gets only a file that a key with no more permissions made. Files are private and are removed with the record after `TRANSFER_RETENTION_HOURS`. The audit log says who exported which kind of data, how many rows and by which filters, and holds no value of a row or of a filter. At most `TRANSFER_MAX_ROWS` rows leave in one export. The query of an export is that of the list, checked when it is asked for (`docs/modules/transfer.md`).
 
 ## 16. Admin UI and public site
 
@@ -1752,6 +1756,8 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.53 | 2026-11-28 | IO-05 and ADR 0045: the exports of `@bieberkit/transfer`, with `TRANSFER_MAX_ROWS` and `TRANSFER_RETENTION_HOURS` (sections 4.1, 9, 15.9) |
+| 0.8.52 | 2026-11-28 | UI-06, UI-24, UI-27, new UI-39 and UI-40: light by default with the choice of a person, the frame, the Users screens and the advanced table (`docs/modules/admin-ux.md`) |
 | 0.8.51 | 2026-11-28 | 8: `APP_HOST`; `bieberkit dev` answers this machine alone |
 | 0.8.50 | 2026-11-28 | API-05: the time to receive a request is kept for each one, so that a mount of files has more than a call of the API |
 | 0.8.49 | 2026-11-28 | MED-07: `MEDIA_MAX_SIZE_MB` is the limit of an upload; an allowed type that the storage cannot check stops the boot |

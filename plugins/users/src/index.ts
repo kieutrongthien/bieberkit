@@ -28,6 +28,7 @@ import { runInUnitOfWork } from '@bieberkit/data/orm';
 import { ADMIN_ROLE_NAME, AuthRole, AuthUser, NIL_TENANT, assignRole } from '@bieberkit/auth';
 import pkg from '../package.json' with { type: 'json' };
 import { routes } from './routes/index.ts';
+import { peopleExport } from './routes/people-export.ts';
 export { routes } from './routes/index.ts';
 
 const plugin: PluginDef = definePlugin({
@@ -53,6 +54,8 @@ const plugin: PluginDef = definePlugin({
   },
   permissions: ['users.read', 'users.manage', 'users.revoke-sessions', 'users.reset-mfa', 'users.override-external'],
   routes,
+  // The export of the people (IO-01).
+  transfers: [peopleExport],
   /** Makes the administrator account and gives it the administrator role. It does nothing when the account has the role already. */
   async seed(services) {
     const { auth, database, pluginEnv } = services;

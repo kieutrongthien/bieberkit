@@ -53,7 +53,8 @@
     "@bieberkit/http": "workspace:*",
     "@bieberkit/mail": "workspace:*",
     "@bieberkit/queue": "workspace:*",
-    "@bieberkit/storage": "workspace:*"
+    "@bieberkit/storage": "workspace:*",
+    "@bieberkit/transfer": "workspace:*"
   },
   "devDependencies": {
     "@bieberkit/admin-core": "workspace:*",

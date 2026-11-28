@@ -66,6 +66,7 @@ interface Ids {
   readonly note: string;
   readonly entry: string;
   readonly hold: string;
+  readonly transfer: string;
 }
 
 /** What a route of another tenant must do: refuse, or answer without showing anything of tenant A. */
@@ -190,6 +191,15 @@ const CASES: Readonly<Record<string, Case>> = {
   'GET /api/v1/audit-log/holds': blind((b) => b.get(`${AUDIT}/holds`)),
   'POST /api/v1/audit-log/holds': blind((b) => b.post(`${AUDIT}/holds`, { entity: 'roles.Role', reason: 'of-b' })),
   'DELETE /api/v1/audit-log/holds/:id': refused((b, ids) => b.delete(`${AUDIT}/holds/${ids.hold}`, 1)),
+
+  // The exports of the framework, which every server has (IO-05). What a file holds is checked in transfer-security.
+  'GET /api/v1/transfers/definitions': blind((b) => b.get('/api/v1/transfers/definitions')),
+  'POST /api/v1/transfers/exports': blind((b, ids) =>
+    b.post('/api/v1/transfers/exports', { definition: 'users.people', format: 'csv', ids: [ids.victim] }),
+  ),
+  'GET /api/v1/transfers': blind((b) => b.get('/api/v1/transfers')),
+  'GET /api/v1/transfers/:id': refused((b, ids) => b.get(`/api/v1/transfers/${ids.transfer}`)),
+  'DELETE /api/v1/transfers/:id': refused((b, ids) => b.delete(`/api/v1/transfers/${ids.transfer}`, 1)),
 };
 
 const record = (value: unknown): Record<string, unknown> => Object(value);
@@ -226,6 +236,7 @@ async function ofA(): Promise<unknown> {
     folders: await read(owner, FOLDERS),
     setting: await read(owner, `${SETTINGS}/probe.note`),
     holds: await read(owner, `${AUDIT}/holds`),
+    transfers: await read(owner, '/api/v1/transfers'),
     notes: rows(await system.get(`${NOTES}/notifications?pageSize=100`))
       .filter((row) => String(row['title']).startsWith('zzmark'))
       .map((row) => [row['title'], row['readAt']]),
@@ -263,7 +274,10 @@ beforeAll(async () => {
   const hold = String((await owner.post(`${AUDIT}/holds`, { recordId: role, reason: 'zzmark-hold' })).body['id']);
   const note = String(rows(await system.get(`${NOTES}/notifications?pageSize=100`))[0]?.['id']);
   const entry = String(rows(await owner.get(`${AUDIT}/entries`))[0]?.['id']);
-  ids = { victim, role, media: file, folder, note, entry, hold };
+  const transfer = String(
+    data(await owner.post('/api/v1/transfers/exports', { definition: 'users.people', format: 'csv' }))['id'],
+  );
+  ids = { victim, role, media: file, folder, note, entry, hold, transfer };
 });
 
 afterAll(async () => {
@@ -285,7 +299,7 @@ describe('DATA-19 no route of a plugin reaches another tenant', () => {
   it('DATA-09 a person with every permission in tenant B sees and changes nothing of tenant A', async () => {
     const before = await ofA();
     const mails = app.mailbox.length;
-    const marks = ['zzmark', ids.victim, ids.role, ids.media, ids.note, ids.hold];
+    const marks = ['zzmark', ids.victim, ids.role, ids.media, ids.note, ids.hold, ids.transfer];
     const failures: string[] = [];
     for (const [route, one] of Object.entries(CASES)) {
       if ('open' in one) continue;
