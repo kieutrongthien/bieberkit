@@ -522,6 +522,13 @@ test.describe('UI-28 the roles screens', () => {
 
 const siteName = (page: Page) => page.getByRole('textbox', { name: 'Site name' });
 
+const group = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'Groups of settings' }).getByRole('button', { name: new RegExp(`^${name}`) });
+
+/** The main colour that a page is drawn with. */
+const primary = (on: Page): Promise<string> =>
+  on.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bk-color-primary').trim());
+
 /** Takes a stored value away, which the screen asks about first. */
 async function resetSiteName(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Reset Site name' }).click();
@@ -536,7 +543,14 @@ test.describe('UI-29 the settings screen', () => {
     await menu(page).getByRole('menuitem', { name: 'Settings' }).click();
     await expect(page).toHaveURL(/\/admin\/settings$/);
     await expect(siteName(page)).toHaveValue('BieberKit');
+    // One group at a time, chosen at the side; the first is open.
+    await expect(page.getByRole('heading', { level: 2, name: 'Appearance' })).toBeVisible();
+    await expect(group(page, 'Appearance')).toHaveAttribute('aria-current', 'page');
+    await group(page, 'Security').click();
+    await expect(page).toHaveURL(/tab=security/);
     await expect(page.getByRole('heading', { level: 2, name: 'Security' })).toBeVisible();
+    await expect(siteName(page)).toHaveCount(0);
+    await group(page, 'Appearance').click();
     await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Reset Site name' })).toHaveCount(0);
     await expectNoCodes(page, ['settings.site.name', 'settings.site.locale']);
@@ -551,31 +565,105 @@ test.describe('UI-29 the settings screen', () => {
 
   test('UI-29 POL-05 a value that would lock the person out is refused with its reason, and the others are saved', async () => {
     const page = admin;
-    await page.goto('/admin/settings?tab=security');
+    await page.goto('/admin/settings');
     const networks = page.getByRole('textbox', { name: 'Allowed networks for restricted roles' });
-    await expect(page.getByRole('spinbutton', { name: 'Idle timeout (minutes)' })).toBeVisible();
     await siteName(page).fill('Saved beside a refusal');
+    // A change waits in its group while another is open, and the group says so.
+    await expect(group(page, 'Appearance')).toContainText('not saved yet');
+    await group(page, 'Security').click();
+    await expect(page.getByRole('spinbutton', { name: 'Idle timeout (minutes)' })).toBeVisible();
     await networks.fill('203.0.113.0/24');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'lock you out' })).toBeVisible();
     await expect(page.getByRole('alert').filter({ hasText: 'was not saved' })).toHaveCount(0);
     await expect(page.getByRole('alert').filter({ hasText: '1 settings were not saved' })).toBeVisible();
+    await expect(group(page, 'Security')).toContainText('refused');
     // What was refused stays as it was typed, and the other change is stored.
     await expect(networks).toHaveValue('203.0.113.0/24');
     await checkScreen(page, 'settings-refused');
     await page.getByRole('button', { name: 'Discard' }).click();
     await expect(networks).toHaveValue('');
+    await group(page, 'Appearance').click();
     await expect(siteName(page)).toHaveValue('Saved beside a refusal');
     await resetSiteName(page);
+  });
+
+  test('UI-29 SET-05 a setting is found from any group, says where its value comes from, and takes its kind of control', async () => {
+    const page = admin;
+    await page.goto('/admin/settings');
+    await page.getByRole('searchbox', { name: 'Find a setting' }).fill('invitation');
+    const days = page.getByRole('region', { name: 'Days that an invitation lasts' });
+    await expect(days).toContainText('Default');
+    await expect(days).toContainText('From 1 to 30.');
+    await expect(siteName(page)).toHaveCount(0);
+    await days.getByRole('spinbutton').fill('9');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(days).toContainText('Set by an administrator');
+    await days.getByRole('button', { name: 'Reset Days that an invitation lasts' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Reset' }).click();
+    await expect(days).toContainText('Default');
+    await page.getByRole('searchbox', { name: 'Find a setting' }).fill('no such thing');
+    await expect(page.getByText('No setting matches')).toBeVisible();
+    await group(page, 'Files').click();
+    await expect(page.getByRole('combobox', { name: 'Types of file that may be uploaded' })).toBeVisible();
+    await expect(page.getByRole('spinbutton', { name: 'Largest file (MB)' })).toHaveValue('25');
+    await checkScreen(page, 'settings-files');
+  });
+
+  test('UI-33 UI-06 the name and the colour that are saved show at once and on the sign in, and a reset takes them away', async ({
+    browser,
+  }) => {
+    const page = admin;
+    await page.goto('/admin/settings');
+    const before = await primary(page);
+    await siteName(page).fill('Acme Works');
+    await page.getByRole('textbox', { name: 'Main colour' }).fill('#0a7d55');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.locator('.bk-rail-brand')).toContainText('Acme Works');
+    await expect(page).toHaveTitle('Acme Works');
+    await expect.poll(() => primary(page)).toBe('#0a7d55');
+    const stranger = await browserOf(browser);
+    try {
+      await stranger.goto('/admin/');
+      await expect(stranger.locator('.bk-login-brand')).toContainText('Acme Works');
+      await expect.poll(() => primary(stranger)).toBe('#0a7d55');
+    } finally {
+      await stranger.context().close();
+    }
+    await page.getByRole('button', { name: 'Reset Main colour' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Reset' }).click();
+    await expect.poll(() => primary(page)).toBe(before);
+    await resetSiteName(page);
+    await expect(page.locator('.bk-rail-brand')).not.toContainText('Acme Works');
+  });
+
+  test('UI-29 CFG-05 the system page says what the server runs on without a secret, and tries the mail', async () => {
+    const page = admin;
+    await page.goto('/admin/');
+    await menu(page).getByRole('menuitem', { name: 'System', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/system$/);
+    const services = page.getByRole('table', { name: 'Services' });
+    await expect(services.getByRole('row', { name: /Database sqlite Working/ })).toBeVisible();
+    await expect(services.getByRole('row', { name: /Email log Working/ })).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Find a variable' }).fill('DATABASE_URL');
+    const url = page.getByRole('table', { name: 'Configuration' }).getByRole('row', { name: /^DATABASE_URL/ });
+    await expect(url).toContainText('Secret: not shown');
+    await expect(url).not.toContainText('bk-e2e');
+    await page.getByRole('button', { name: 'Send a test email' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'A test email was sent to admin@example.com.' }),
+    ).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Find a variable' }).fill('');
+    await checkScreen(page, 'system');
   });
 
   test('UI-29 OPS-03 the settings are exported, and a file is shown before it is imported', async () => {
     const page = admin;
     await page.goto('/admin/settings');
     const saved = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export' }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     expect((await saved).suggestedFilename()).toBe('settings.json');
-    await page.getByRole('button', { name: 'Import' }).click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
     await page.getByLabel('Choose a file').setInputFiles({
       name: 'settings.json',
       mimeType: 'application/json',
@@ -1087,6 +1175,9 @@ const EVERY_SCREEN: readonly string[] = [
   '/admin/users',
   '/admin/roles',
   '/admin/settings',
+  '/admin/settings?tab=security',
+  '/admin/settings?tab=media',
+  '/admin/system',
   '/admin/audit-log',
   '/admin/audit-log?tab=holds',
   '/admin/inbox',

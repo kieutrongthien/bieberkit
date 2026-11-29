@@ -101,7 +101,7 @@ const plugin: PluginDef = definePlugin({
     MEDIA_AUDIT_DOWNLOADS: env
       .boolean()
       .default(false)
-      .describe('Write media.file.downloaded to the audit log when a private file is read (OPS-04)'),
+      .describe('Record in the audit log each read of a private file (OPS-04)'),
   },
   permissions: ['media.read', 'media.upload', 'media.manage'],
   entities: [Media, Folder],

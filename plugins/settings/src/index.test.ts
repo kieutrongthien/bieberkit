@@ -100,7 +100,7 @@ async function auditOf(app: TestApp): Promise<{ action: string; data: unknown }[
 
 it('12 the plugin names its permissions and declares the settings of the site', () => {
   expect(plugin.name).toBe('@bieberkit/plugin-settings');
-  expect(plugin.permissions).toEqual(['settings.read', 'settings.manage']);
+  expect(plugin.permissions).toEqual(['settings.read', 'settings.manage', 'settings.system']);
   expect(plugin.module.contributions['settings']).toEqual(expect.arrayContaining([siteName]));
   expect(siteName).toMatchObject({ key: 'settings.site.name', type: 'string', public: true });
 });
@@ -134,6 +134,21 @@ describeDialects('SET-05 a setting that names a variable of the server', ({ open
     expect(plain).not.toHaveProperty('env');
     await app.close();
   });
+
+  it('SET-05 CFG-01 a variable that gives what the declaration gives is not said to come from the server', async () => {
+    // A server reads its variables with the defaults of their own filled in, so one that nobody set looks the same as this.
+    const app = await createTestApp({
+      modules: [plugin.module, shop],
+      open,
+      tenant: NIL,
+      pluginEnv: { SHOP_UPLOAD_MB: 25 },
+      roles: { manager: ['settings.read'] },
+    });
+    const manager = await app.actingAs(app.newUser(), ['manager']);
+    const shown = (await manager.get(`${SETTINGS}/shop.upload-mb`)).body;
+    expect(shown).toMatchObject({ env: 'SHOP_UPLOAD_MB', fromServer: false, value: 25, default: 25 });
+    await app.close();
+  });
 });
 
 describeDialects('SET-05 a setting that is read while a caller holds a transaction', ({ open }) => {
@@ -159,6 +174,63 @@ describeDialects('SET-05 a setting that is read while a caller holds a transacti
     clearTimeout(timer);
     await app.close();
   }, 20_000);
+});
+
+describeDialects('CFG-05 what the server says about itself', ({ open }) => {
+  const report = {
+    application: {
+      name: 'demo',
+      version: '1.2.3',
+      environment: 'test',
+      url: 'http://localhost:3000',
+      node: 'v24.12.0',
+      roles: ['web'],
+      startedAt: '2026-11-29T00:00:00.000Z',
+    },
+    services: [{ name: 'mail' as const, driver: 'log', status: 'ok' as const }],
+    plugins: [{ name: '@bieberkit/plugin-settings', version: '1.0.0', permissions: ['settings.system'] }],
+    variables: [{ key: 'SMTP_URL', description: 'SMTP connection URL', secret: true, set: false }],
+  };
+  const asked: string[] = [];
+  const system = {
+    report: async () => report,
+    testMail: async (userId: string) => {
+      asked.push(userId);
+      return { sent: false, to: 'ada@example.test', problem: 'refused' };
+    },
+  };
+  const roles = { operator: ['settings.system'], manager: ['settings.read', 'settings.manage'] };
+  const SYSTEM = '/api/v1/settings/system';
+
+  it('CFG-05 AUTHZ-01 is shown and the mail is tried only with settings.system', async () => {
+    const app = await createTestApp({ modules: [plugin.module, shop], open, tenant: NIL, system, roles });
+    const operator = app.newUser();
+    const asOperator = await app.actingAs(operator, ['operator']);
+    const shown = await asOperator.get(SYSTEM);
+    expect([shown.status, shown.body['data']]).toEqual([200, report]);
+    const tried = await asOperator.post(`${SYSTEM}/test-mail`, {});
+    expect([tried.status, tried.body['data']]).toEqual([
+      200,
+      { sent: false, to: 'ada@example.test', problem: 'refused' },
+    ]);
+    expect(asked).toEqual([operator.id]);
+    const manager = await app.actingAs(app.newUser(), ['manager']);
+    expect([(await manager.get(SYSTEM)).status, (await manager.post(`${SYSTEM}/test-mail`, {})).status]).toEqual([
+      403, 403,
+    ]);
+    expect((await app.anonymous().get(SYSTEM)).status).toBe(401);
+    expect(asked).toHaveLength(1);
+    await app.close();
+  });
+
+  it('SET-04 is of the whole server, so nobody inside a tenant is told, whatever their role there', async () => {
+    const app = await createTestApp({ modules: [plugin.module, shop], open, system, roles });
+    const inside = await app.actingAs(app.newUser(), ['operator']);
+    for (const reply of [await inside.get(SYSTEM), await inside.post(`${SYSTEM}/test-mail`, {})]) {
+      expect([reply.status, reply.body['code']]).toEqual([403, 'SETTINGS_SCOPE_REFUSED']);
+    }
+    await app.close();
+  });
 });
 
 describeDialects('SET the settings plugin', ({ open }) => {

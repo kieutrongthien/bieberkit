@@ -25,9 +25,15 @@
 import { Refusal, StatusBadge, useCodeLabel, useLanguage, useText } from '@bieberkit/admin-antd';
 import { Button, Flex, Form, Input, InputNumber, Select, Switch, Typography } from 'antd';
 import type { JSX } from 'react';
-import { controlOf, textOf } from '../lib/settings.ts';
+import { controlOf, sourceOf, textOf } from '../lib/settings.ts';
 import type { Draft, Setting } from '../lib/settings.ts';
 import styles from './settings.module.css';
+
+/** The main colour that the page is drawn with, as the swatch takes it. */
+function colorInUse(): string {
+  const found = getComputedStyle(document.documentElement).getPropertyValue('--bk-color-primary').trim();
+  return /^#[0-9a-f]{6}$/i.test(found) ? found : '#000000';
+}
 
 function SettingControl(props: {
   readonly id: string;
@@ -52,6 +58,7 @@ function SettingControl(props: {
           onChange={onChange}
         />
       );
+    // No bounds of the box: it would change what was typed without a word. The range is written under it, and the server says no.
     case 'number':
       return (
         <InputNumber
@@ -60,6 +67,37 @@ function SettingControl(props: {
           value={typeof draft === 'number' ? draft : null}
           onChange={onChange}
         />
+      );
+    case 'choices':
+      return (
+        <Select
+          {...common}
+          mode="multiple"
+          style={{ width: '100%' }}
+          value={Array.isArray(draft) ? [...draft] : []}
+          options={setting.values.map((value) => ({ value, label: label('value', value) }))}
+          onChange={onChange}
+        />
+      );
+    case 'color':
+      return (
+        <Flex gap="small">
+          <input
+            type="color"
+            className={styles.swatch}
+            disabled={disabled}
+            aria-label={t('settings.color.pick')}
+            // With nothing typed it shows the colour that is in use, so that it does not look set to black.
+            value={/^#[0-9a-f]{6}$/i.test(String(draft)) ? String(draft) : colorInUse()}
+            onChange={(event) => onChange(event.target.value)}
+          />
+          <Input
+            {...common}
+            placeholder="#4f46e5"
+            value={String(draft)}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        </Flex>
       );
     case 'secret':
       return (
@@ -106,6 +144,13 @@ export function SettingRow(props: {
   const name = textOf(setting.label, locale, setting.key);
   const help = textOf(setting.description, locale, '');
   const byLine = controlOf(setting) === 'lines';
+  const range =
+    setting.min === undefined
+      ? ''
+      : setting.max === undefined
+        ? t('settings.atLeast', { min: setting.min })
+        : t('settings.range', { min: setting.min, max: setting.max });
+  const source = sourceOf(setting);
   return (
     <section className={styles.setting} aria-label={name}>
       {failure === undefined ? null : <Refusal error={failure} />}
@@ -113,12 +158,13 @@ export function SettingRow(props: {
         <Form.Item
           label={name}
           htmlFor={id}
-          {...(help === '' && !byLine
+          {...(help === '' && range === '' && !byLine
             ? {}
             : {
                 extra: (
                   <>
                     {help === '' ? null : <span className={styles.help}>{help}</span>}
+                    {range === '' ? null : <span className={styles.help}>{range}</span>}
                     {byLine ? <span className={styles.help}>{t('settings.onePerLine')}</span> : null}
                   </>
                 ),
@@ -132,16 +178,22 @@ export function SettingRow(props: {
         <Typography.Text type="secondary">
           {t(setting.scope === 'tenant' ? 'settings.scope.tenant' : 'settings.scope.global')}
         </Typography.Text>
-        {setting.hasValue ? (
+        {source === 'stored' ? (
           <>
-            <StatusBadge tone="info">{t('settings.changed')}</StatusBadge>
+            <StatusBadge tone="info">{t('settings.source.stored')}</StatusBadge>
             {manages ? (
               <Button size="small" aria-label={t('settings.reset.named', { name })} onClick={() => props.onReset(name)}>
                 {t('settings.reset')}
               </Button>
             ) : null}
           </>
-        ) : null}
+        ) : (
+          <Typography.Text type="secondary">
+            {source === 'server'
+              ? t('settings.source.server', { env: setting.env ?? '' })
+              : t('settings.source.default')}
+          </Typography.Text>
+        )}
       </Flex>
     </section>
   );

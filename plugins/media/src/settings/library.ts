@@ -88,13 +88,22 @@ export const pendingHours: SettingDef<number> = defineSetting({
   },
 });
 
+const widths = z
+  .array(z.int().check(z.gte(16, 'a width is at least 16'), z.lte(8192, 'a width is at most 8192')))
+  .check(z.maxLength(8, 'at most 8 widths'));
+
+/** Each text of digits as its number. Anything else is left for the check to refuse. */
+const asNumbers = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map((item: unknown) => (typeof item === 'string' && /^\d+$/.test(item) ? Number(item) : item))
+    : value;
+
 export const imageWidths: SettingDef<readonly number[]> = defineSetting<readonly number[]>({
   key: 'media.images.widths',
   type: 'json',
   default: [],
-  parser: z
-    .array(z.int().check(z.gte(16, 'a width is at least 16'), z.lte(8192, 'a width is at most 8192')))
-    .check(z.maxLength(8, 'at most 8 widths')),
+  // A screen that takes one width to a line sends texts while the list is empty and cannot tell it holds numbers.
+  parser: { parse: (value) => widths.parse(asNumbers(value)) },
   env: 'MEDIA_IMAGE_WIDTHS',
   group: GROUP,
   label: {

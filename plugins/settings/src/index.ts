@@ -56,7 +56,7 @@ const plugin: PluginDef = definePlugin({
   version: pkg.version,
   core: '*',
   dialects: ['postgres', 'mysql', 'sqlite'],
-  permissions: ['settings.read', 'settings.manage'],
+  permissions: ['settings.read', 'settings.manage', 'settings.system'],
   entities: [Setting],
   routes,
   settings: declarations,

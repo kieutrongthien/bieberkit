@@ -27,10 +27,12 @@ import { describe, expect, it } from 'vitest';
 import {
   controlOf,
   draftOf,
+  findSettings,
   groupsOf,
   pendingOf,
   readSetting,
   settingsApi,
+  sourceOf,
   textOf,
   toImport,
   valueOf,
@@ -49,6 +51,7 @@ const setting = (over: Partial<Setting> = {}): Setting => ({
   default: '',
   value: '',
   hasValue: false,
+  fromServer: false,
   ...over,
 });
 
@@ -240,5 +243,72 @@ describe('UI-29 the calls of the settings screen', () => {
       ['POST', '/api/v1/settings/import?dryRun=true', { settings: [{ key: 'a.b', value: 5 }] }],
       ['POST', '/api/v1/settings/import', { settings: [{ key: 'a.b', value: 5 }] }],
     ]);
+  });
+});
+
+describe('UI-29 SET-05 the controls of a setting', () => {
+  it('UI-29 offers a choice of what a list may hold, a colour for the main colour, and one line for each number', () => {
+    expect(controlOf(setting({ type: 'json', values: ['image/png'], default: [], value: [] }))).toBe('choices');
+    expect(controlOf(setting({ key: 'settings.site.color', type: 'json', default: '', value: '' }))).toBe('color');
+    const widths = setting({ type: 'json', default: [], value: [320, 640] });
+    expect(controlOf(widths)).toBe('lines');
+    expect(draftOf(widths)).toBe('320\n640');
+    expect(valueOf(widths, '320\n 800 \n')).toEqual([320, 800]);
+    // A list of texts stays one of texts, also when each looks like a number.
+    expect(valueOf(setting({ type: 'json', default: ['1'], value: [] }), '2')).toEqual(['2']);
+  });
+
+  it('UI-29 compares the choices of a list, not the list itself, and sends them as they are', () => {
+    const types = setting({ key: 'm.types', type: 'json', values: ['a', 'b'], default: ['a'], value: ['a'] });
+    expect(pendingOf([types], new Map([['m.types', draftOf(types)]])).changes).toEqual([]);
+    expect(pendingOf([types], new Map([['m.types', ['a', 'b']]])).changes).toEqual([
+      { key: 'm.types', value: ['a', 'b'] },
+    ]);
+  });
+});
+
+const inGroup = (group: string) => setting({ key: `${group}.x`, group });
+const ofLooks = (key: string) => setting({ key, group: 'appearance' });
+
+describe('UI-29 SET-05 where a value comes from, and finding a setting', () => {
+  it('SET-05 reads the variable, whether the server gave it, and the bounds of a number', () => {
+    const read = readSetting({ key: 'a.b', type: 'number', env: 'A_B', fromServer: true, min: 1, max: 9 });
+    expect(read).toMatchObject({ env: 'A_B', fromServer: true, min: 1, max: 9 });
+    expect(readSetting({ key: 'a.b', type: 'number' })).toMatchObject({ fromServer: false });
+  });
+
+  it('SET-05 says that a value was stored here, that the server gave it, or that it is the default', () => {
+    expect(sourceOf(setting({ hasValue: true, fromServer: true }))).toBe('stored');
+    expect(sourceOf(setting({ fromServer: true, env: 'A_B' }))).toBe('server');
+    expect(sourceOf(setting({ env: 'A_B' }))).toBe('default');
+  });
+
+  it('UI-29 shows the groups in one order, those that it does not know last', () => {
+    const groups = ['zeta', 'media', 'security', 'appearance', 'general'].map(inGroup);
+    expect(groupsOf(groups).map(([group]) => group)).toEqual(['appearance', 'general', 'security', 'media', 'zeta']);
+  });
+
+  it('UI-29 puts first in a group what a person looks for first, and leaves the rest as the API gives them', () => {
+    const given = ['settings.site.appearance', 'x.b', 'settings.site.color', 'x.a', 'settings.site.name'].map(ofLooks);
+    expect(groupsOf(given)[0]?.[1].map((item) => item.key)).toEqual([
+      'settings.site.name',
+      'settings.site.color',
+      'settings.site.appearance',
+      'x.b',
+      'x.a',
+    ]);
+  });
+
+  it('UI-29 finds settings by their name or help in the language of the person, or by their key, in any case', () => {
+    const all = [
+      setting({ key: 'media.upload.max-size-mb', label: { en: 'Largest file', vi: 'Dung lượng tối đa' } }),
+      setting({ key: 'users.invite.ttl-days', label: { en: 'Days of an invitation' }, description: { en: 'Mail' } }),
+    ];
+    const keys = (search: string, locale = 'en') => findSettings(all, search, locale).map((item) => item.key);
+    expect(keys('  LARGEST ')).toEqual(['media.upload.max-size-mb']);
+    expect(keys('dung lượng', 'vi')).toEqual(['media.upload.max-size-mb']);
+    expect(keys('mail')).toEqual(['users.invite.ttl-days']);
+    expect(keys('ttl-days')).toEqual(['users.invite.ttl-days']);
+    expect(keys('')).toHaveLength(2);
   });
 });

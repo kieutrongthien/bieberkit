@@ -39,7 +39,7 @@ export interface SettingView {
   readonly default: unknown;
   readonly value: unknown;
   readonly hasValue: boolean;
-  /** The variable of the server that the setting names, and whether the server was given a value for it. */
+  /** The variable of the server that the setting names, and whether it gives another value than the declaration does. */
   readonly env?: string;
   readonly fromServer: boolean;
   readonly min?: number;

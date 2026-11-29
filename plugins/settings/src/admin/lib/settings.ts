@@ -42,12 +42,17 @@ export interface Setting {
   readonly value: unknown;
   /** Whether a stored value is in use, and not the default. */
   readonly hasValue: boolean;
+  /** The variable of the server that gives the value while none is stored, and whether the server was given it (SET-05). */
+  readonly env?: string;
+  readonly fromServer: boolean;
+  readonly min?: number;
+  readonly max?: number;
 }
 
-export type Control = 'boolean' | 'enum' | 'number' | 'string' | 'secret' | 'lines' | 'json';
+export type Control = 'boolean' | 'enum' | 'number' | 'string' | 'secret' | 'color' | 'choices' | 'lines' | 'json';
 
 /** What a control holds while it is edited. `null` is an emptied number. */
-export type Draft = string | number | boolean | null;
+export type Draft = string | number | boolean | null | readonly string[];
 
 export interface ImportEntry {
   readonly key: string;
@@ -82,26 +87,79 @@ export function readSetting(row: Record<string, unknown>): Setting | undefined {
     default: row['default'],
     value: row['value'],
     hasValue: row['hasValue'] === true,
+    ...(typeof row['env'] === 'string' ? { env: row['env'] } : {}),
+    fromServer: row['fromServer'] === true,
+    ...(typeof row['min'] === 'number' ? { min: row['min'] } : {}),
+    ...(typeof row['max'] === 'number' ? { max: row['max'] } : {}),
   };
 }
 
 export const textOf = (texts: Localized, locale: string, key: string): string => texts[locale] ?? texts['en'] ?? key;
 
-/** The settings by group: `general` first, the others in the order in which the API first names them. */
+/** The groups that this screen knows, in the order that it shows them. */
+const ORDER = ['appearance', 'general', 'security', 'users', 'media', 'notifications', 'transfer', 'audit-log'];
+
+const rankOf = (group: string): number => {
+  const at = ORDER.indexOf(group);
+  return at === -1 ? ORDER.length : at;
+};
+
+/** What a person looks for first in a group, in this order. The others keep the order of the API, which is that of the keys. */
+const FIRST = [
+  'settings.site.name',
+  'settings.site.logo',
+  'settings.site.color',
+  'settings.site.appearance',
+  'settings.site.locale',
+  'media.upload.max-size-mb',
+  'media.upload.allowed-types',
+  'media.quota.tenant-mb',
+];
+
+const placeOf = (setting: Setting): number => {
+  const at = FIRST.indexOf(setting.key);
+  return at === -1 ? FIRST.length : at;
+};
+
+/** The settings by group: those that the screen knows in its order, the others after them as the API first names them. */
 export function groupsOf(settings: readonly Setting[]): readonly (readonly [string, readonly Setting[]])[] {
   const found = new Map<string, Setting[]>();
-  for (const setting of settings) found.set(setting.group, [...(found.get(setting.group) ?? []), setting]);
-  return [...found].toSorted(([a], [b]) => Number(b === 'general') - Number(a === 'general'));
+  for (const setting of settings.toSorted((a, b) => placeOf(a) - placeOf(b)))
+    found.set(setting.group, [...(found.get(setting.group) ?? []), setting]);
+  return [...found].toSorted(([a], [b]) => rankOf(a) - rankOf(b));
 }
 
-const isTexts = (value: unknown): boolean => Array.isArray(value) && value.every((item) => typeof item === 'string');
+/** The settings whose name, help or key holds the text that is looked for, in any case. */
+export function findSettings(settings: readonly Setting[], search: string, locale: string): readonly Setting[] {
+  const wanted = search.trim().toLowerCase();
+  if (wanted === '') return settings;
+  return settings.filter((setting) =>
+    [textOf(setting.label, locale, ''), textOf(setting.description, locale, ''), setting.key].some((said) =>
+      said.toLowerCase().includes(wanted),
+    ),
+  );
+}
+
+/** Where the value that is in use comes from: stored here, given by the server, or the default of the declaration (SET-05). */
+export const sourceOf = (setting: Setting): 'stored' | 'server' | 'default' =>
+  setting.hasValue ? 'stored' : setting.fromServer ? 'server' : 'default';
+
+/** A list that is written one entry to a line: of texts, or of numbers. */
+const isLines = (value: unknown): boolean =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string' || typeof item === 'number');
+
+const holdsNumbers = (value: unknown): boolean =>
+  Array.isArray(value) && value.some((item) => typeof item === 'number');
 
 export function controlOf(setting: Setting): Control {
   if (setting.secret) return 'secret';
   if (setting.type === 'boolean' || setting.type === 'enum' || setting.type === 'number') return setting.type;
   if (setting.type === 'string') return 'string';
+  if (setting.key === 'settings.site.color') return 'color';
+  // A list that says what it may hold is chosen from.
+  if (setting.type === 'json' && setting.values.length > 0) return 'choices';
   if (typeof setting.default === 'number') return 'number';
-  return isTexts(setting.default) && isTexts(setting.value) ? 'lines' : 'json';
+  return isLines(setting.default) && isLines(setting.value) ? 'lines' : 'json';
 }
 
 export function draftOf(setting: Setting): Draft {
@@ -117,6 +175,8 @@ export function draftOf(setting: Setting): Draft {
       return Array.isArray(value) ? value.join('\n') : '';
     case 'json':
       return JSON.stringify(value, null, 2) ?? '';
+    case 'choices':
+      return Array.isArray(value) ? value.map(String) : [];
     default:
       return text(value);
   }
@@ -125,11 +185,15 @@ export function draftOf(setting: Setting): Draft {
 /** The value that a draft stands for. A text that is not JSON throws, where JSON is wanted. */
 export function valueOf(setting: Setting, draft: Draft): unknown {
   const control = controlOf(setting);
-  if (control === 'lines')
-    return String(draft)
+  if (control === 'lines') {
+    const lines = String(draft)
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '');
+    // A list of numbers goes back as numbers; a line that is none goes as it was typed, and the server says why it is refused.
+    const numbers = holdsNumbers(setting.default) || holdsNumbers(setting.value);
+    return numbers ? lines.map((line) => (Number.isFinite(Number(line)) ? Number(line) : line)) : lines;
+  }
   if (control === 'json') return JSON.parse(String(draft)) as unknown;
   return draft;
 }
@@ -140,6 +204,9 @@ export interface Pending {
   readonly bad: readonly string[];
 }
 
+/** Whether two drafts hold the same: a list of choices holds the same ones in the same order. */
+const same = (a: Draft, b: Draft): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * What one save of the page sends: each draft that differs from what is stored, in the order of the settings. A secret that was
  * not typed and a number that was emptied are no change.
@@ -149,7 +216,7 @@ export function pendingOf(settings: readonly Setting[], drafts: ReadonlyMap<stri
   const bad: string[] = [];
   for (const setting of settings) {
     const draft = drafts.get(setting.key);
-    if (draft === undefined || draft === null || draft === draftOf(setting)) continue;
+    if (draft === undefined || draft === null || same(draft, draftOf(setting))) continue;
     try {
       changes.push({ key: setting.key, value: valueOf(setting, draft) });
     } catch {

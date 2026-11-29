@@ -24,12 +24,12 @@
 
 import {
   EmptyState,
-  FormSection,
   PageHeader,
   Refusal,
   SaveBar,
   Technical,
   useAction,
+  useAdminNavigate,
   useAdminSearch,
   useCan,
   useConfirm,
@@ -38,12 +38,15 @@ import {
   useText,
 } from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Skeleton } from 'antd';
-import { useEffect, useState } from 'react';
+import { Alert, Button, Input, Skeleton } from 'antd';
+import { useState } from 'react';
 import type { JSX } from 'react';
+import { GroupNav } from '../components/GroupNav.tsx';
+import type { GroupEntry } from '../components/GroupNav.tsx';
 import { ImportSettings } from '../components/ImportSettings.tsx';
 import { SettingRow } from '../components/SettingRow.tsx';
-import { draftOf, groupsOf, pendingOf, textOf } from '../lib/settings.ts';
+import styles from '../components/settings.module.css';
+import { draftOf, findSettings, groupsOf, pendingOf, textOf } from '../lib/settings.ts';
 import type { Draft, Setting } from '../lib/settings.ts';
 import { useSettingsApi } from '../lib/useSettings.ts';
 
@@ -75,13 +78,10 @@ export default function Settings(): JSX.Element {
   const [refused, setRefused] = useState<ReadonlyMap<string, unknown>>(new Map());
   const [unreadable, setUnreadable] = useState<ReadonlySet<string>>(new Set());
   const [saving, setSaving] = useState(false);
+  const [search, setSearch] = useState('');
+  const navigate = useAdminNavigate();
   const { run, busy, failure } = useAction();
   const settings = useQuery({ queryKey: ['settings', 'declared'], queryFn: () => api.list() });
-  const ready = settings.data !== undefined;
-  // A link to a group, such as `?tab=security`, brings it into view.
-  useEffect(() => {
-    if (ready && tab !== undefined) document.querySelector(`[data-group="${CSS.escape(tab)}"]`)?.scrollIntoView();
-  }, [ready, tab]);
   const refresh = async (): Promise<void> => {
     await settings.refetch();
   };
@@ -171,6 +171,19 @@ export default function Settings(): JSX.Element {
     if (done) setDrafts((held) => without(held, setting.key));
   };
   const groups = groupsOf(all);
+  // A link such as `?tab=security` opens its group. Without one, or with one that nobody declares, the first is open.
+  const chosen = groups.some(([group]) => group === tab) ? tab : groups[0]?.[0];
+  const searching = search.trim() !== '';
+  const shown = searching ? groupsOf(findSettings(all, search, locale)) : groups.filter(([group]) => group === chosen);
+  const waitingIn = (list: readonly Setting[]): Pick<GroupEntry, 'waiting'> => {
+    if (list.some((setting) => refused.has(setting.key) || unreadable.has(setting.key))) return { waiting: 'refused' };
+    const changed = pending.changes.some(({ key }) => list.some((setting) => setting.key === key));
+    return changed ? { waiting: 'unsaved' } : {};
+  };
+  const choose = (group: string): void => {
+    setSearch('');
+    navigate('/settings', { search: { tab: group }, replace: true });
+  };
   return (
     <>
       {header}
@@ -179,34 +192,55 @@ export default function Settings(): JSX.Element {
         <Alert type="error" showIcon title={t('settings.notSaved', { count: refused.size })} />
       )}
       {groups.length === 0 ? <EmptyState title={t('settings.none')} /> : null}
-      {groups.map(([group, list]) => {
-        const help = helpOf(group);
-        return (
-          <FormSection key={group} title={nameOf(group)} {...(help === undefined ? {} : { description: help })}>
-            <div data-group={group}>
-              {list.map((setting) => (
-                <SettingRow
-                  key={setting.key}
-                  setting={setting}
-                  draft={drafts.get(setting.key) ?? draftOf(setting)}
-                  manages={manages}
-                  bad={unreadable.has(setting.key)}
-                  failure={refused.get(setting.key)}
-                  onChange={(draft) => edit(setting.key, draft)}
-                  onReset={(name) => void reset(setting, name)}
+      <div className={styles.layout}>
+        <div className={styles.side}>
+          <Input.Search
+            allowClear
+            aria-label={t('settings.search')}
+            placeholder={t('settings.search')}
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <GroupNav
+            groups={groups.map(([group, list]) => ({ id: group, name: nameOf(group), ...waitingIn(list) }))}
+            chosen={searching ? undefined : chosen}
+            onChoose={choose}
+          />
+        </div>
+        <div className={styles.content}>
+          {searching && shown.length === 0 ? <EmptyState title={t('settings.noMatch')} /> : null}
+          {shown.map(([group, list]) => {
+            const help = helpOf(group);
+            return (
+              <section key={group} aria-label={nameOf(group)} data-group={group}>
+                <h2 className={styles.title}>{nameOf(group)}</h2>
+                {help === undefined || searching ? null : <p className={styles.intro}>{help}</p>}
+                {list.map((setting) => (
+                  <SettingRow
+                    key={setting.key}
+                    setting={setting}
+                    draft={drafts.get(setting.key) ?? draftOf(setting)}
+                    manages={manages}
+                    bad={unreadable.has(setting.key)}
+                    failure={refused.get(setting.key)}
+                    onChange={(draft) => edit(setting.key, draft)}
+                    onReset={(name) => void reset(setting, name)}
+                  />
+                ))}
+                <Technical
+                  items={list.map((setting) => ({
+                    label: textOf(setting.label, locale, setting.key),
+                    value: setting.key,
+                  }))}
                 />
-              ))}
-              <Technical
-                items={list.map((setting) => ({
-                  label: textOf(setting.label, locale, setting.key),
-                  value: setting.key,
-                }))}
-              />
-            </div>
-          </FormSection>
-        );
-      })}
+              </section>
+            );
+          })}
+        </div>
+      </div>
       <SaveBar
+        // Each group is a query of this address, and what is typed in one stays while another is open.
+        keepsQuery
         dirty={pending.changes.length > 0 || pending.bad.length > 0}
         busy={saving}
         onSave={() => void save()}
@@ -218,6 +252,7 @@ export default function Settings(): JSX.Element {
           onClose={() => setImporting(false)}
           applied={async () => {
             await refresh();
+            await refreshLook();
             discard();
           }}
         />

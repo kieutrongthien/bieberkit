@@ -26,6 +26,7 @@ import type { RouteDef } from '@bieberkit/http';
 import { settingRoutes } from './settings.ts';
 import { transferRoutes } from './transfer.ts';
 import { publicRoutes } from './public.ts';
+import { systemRoutes } from './system.ts';
 
 /** Every route of the plugin, in the order that they are added to the server. */
-export const routes: readonly RouteDef[] = [...settingRoutes, ...transferRoutes, ...publicRoutes];
+export const routes: readonly RouteDef[] = [...settingRoutes, ...transferRoutes, ...publicRoutes, ...systemRoutes];

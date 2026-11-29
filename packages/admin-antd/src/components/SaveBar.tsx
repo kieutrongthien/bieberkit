@@ -35,11 +35,13 @@ export function SaveBar(props: {
   readonly onDiscard: () => void;
   /** The screen asks before it is left and listens to the keys of save itself, so the bar only shows. */
   readonly bare?: boolean;
+  /** The screen keeps what is typed while only the query of its address changes, so that is not asked about. */
+  readonly keepsQuery?: boolean;
 }): JSX.Element | null {
   const { dirty, onSave } = props;
   const bare = props.bare === true;
   const t = useT();
-  useLeaveGuard(dirty && !bare);
+  useLeaveGuard(dirty && !bare, undefined, props.keepsQuery === true);
   // The keys of save, as on every form of the admin (UI-17).
   useShortcuts((shortcut) => {
     if (shortcut !== 'save' || !dirty || bare) return false;

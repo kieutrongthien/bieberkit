@@ -43,3 +43,135 @@
 .help {
   display: block;
 }
+
+.notice {
+  margin-bottom: 16px;
+}
+
+.search {
+  max-width: 360px;
+  margin-bottom: 12px;
+}
+
+.variable {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 16px;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.content > section {
+  min-width: 0;
+  padding: 20px 24px;
+  border: 1px solid var(--bk-color-border);
+  border-radius: var(--bk-radius);
+  background: var(--bk-color-background);
+}
+
+.title {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.intro {
+  margin: 0 0 8px;
+  color: color-mix(in srgb, var(--bk-color-text) 75%, transparent);
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--bk-radius);
+  background: none;
+  color: var(--bk-color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.group:hover {
+  background: color-mix(in srgb, var(--bk-color-text) 6%, transparent);
+}
+
+.group[aria-current='page'] {
+  background: color-mix(in srgb, var(--bk-color-primary) 12%, transparent);
+  font-weight: 600;
+}
+
+.group:focus-visible {
+  outline: 2px solid var(--bk-color-primary);
+  outline-offset: -2px;
+}
+
+.groupSelect {
+  width: 100%;
+}
+
+.swatch {
+  flex: none;
+  width: 40px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--bk-color-border);
+  border-radius: var(--bk-radius);
+  background: none;
+  cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .side {
+    position: static;
+  }
+
+  .content > section {
+    padding: 16px;
+  }
+}
+
+.panel {
+  overflow-wrap: anywhere;
+}
+
+/* The table sizes a column by its widest content, so a long text is given a width to wrap in. */
+.cell {
+  max-width: 420px;
+  white-space: normal;
+}

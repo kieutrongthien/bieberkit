@@ -23,6 +23,26 @@
  */
 
 declare module '*.module.css' {
-  const classes: Readonly<Record<'setting' | 'help', string>>;
+  const classes: Readonly<
+    Record<
+      | 'setting'
+      | 'help'
+      | 'notice'
+      | 'search'
+      | 'variable'
+      | 'layout'
+      | 'side'
+      | 'content'
+      | 'panel'
+      | 'title'
+      | 'intro'
+      | 'groups'
+      | 'group'
+      | 'groupSelect'
+      | 'cell'
+      | 'swatch',
+      string
+    >
+  >;
   export default classes;
 }

@@ -25,11 +25,17 @@
 import { useBlocker } from '@tanstack/react-router';
 import { useT } from './language.tsx';
 
-export function useLeaveGuard(dirty: boolean, leaving?: { readonly current: boolean }): void {
+export function useLeaveGuard(
+  dirty: boolean,
+  leaving?: { readonly current: boolean },
+  /** The screen keeps what is typed while only the query of its address changes, such as the part of it that is open. */
+  keepsQuery: boolean = false,
+): void {
   const t = useT();
   const holds = (): boolean => dirty && leaving?.current !== true;
   useBlocker({
-    shouldBlockFn: () => (holds() ? !window.confirm(t('form.leave')) : false),
+    shouldBlockFn: ({ current, next }) =>
+      holds() && !(keepsQuery && current.pathname === next.pathname) ? !window.confirm(t('form.leave')) : false,
     enableBeforeUnload: holds,
   });
 }

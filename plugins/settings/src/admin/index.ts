@@ -27,13 +27,22 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-settings',
-  menu: [{ page: '/settings', group: 'system', permission: 'settings.read' }],
+  menu: [
+    { page: '/settings', group: 'system', permission: 'settings.read' },
+    { page: '/system', group: 'system', permission: 'settings.system' },
+  ],
   pages: [
     {
       path: '/settings',
       title: 'settings.nav',
       permission: 'settings.read',
       load: () => import('./pages/Settings.tsx'),
+    },
+    {
+      path: '/system',
+      title: 'settings.system.nav',
+      permission: 'settings.system',
+      load: () => import('./pages/System.tsx'),
     },
   ],
   look: () => import('./lib/look.ts'),

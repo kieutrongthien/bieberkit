@@ -139,6 +139,8 @@ const CASES: Readonly<Record<string, Case>> = {
   'PUT /api/v1/settings/settings/:key': blind((b) => b.put(`${SETTINGS}/probe.note`, { value: 'of-b' })),
   'DELETE /api/v1/settings/settings/:key': blind((b) => b.delete(`${SETTINGS}/probe.note`, 1)),
   'GET /api/v1/settings/export': blind((b) => b.get('/api/v1/settings/export')),
+  'GET /api/v1/settings/system': refused((b) => b.get('/api/v1/settings/system')),
+  'POST /api/v1/settings/system/test-mail': refused((b) => b.post('/api/v1/settings/system/test-mail', {})),
   'POST /api/v1/settings/import': blind((b) =>
     b.post('/api/v1/settings/import', { settings: [{ key: 'probe.note', value: 'of-b' }] }),
   ),

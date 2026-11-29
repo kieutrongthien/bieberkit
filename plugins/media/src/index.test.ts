@@ -31,6 +31,9 @@ import { createTestApp, describeDialects, TENANT_HEADER, USER_HEADER } from '@bi
 import type { Client, TestApp, TestAppOptions } from '@bieberkit/testing';
 import plugin, { deleteObjectJob, Media, pathOf, prunePendingJob } from './index.ts';
 import { mediaSettings } from './settings/library.ts';
+import { en } from './admin/messages/en.ts';
+import { vi as vi_ } from './admin/messages/vi.ts';
+import { zh } from './admin/messages/zh.ts';
 
 const MEDIA = '/api/v1/media/media';
 const FOLDERS = '/api/v1/media/folders';
@@ -686,6 +689,10 @@ describeDialects('MED the media plugin', ({ open }) => {
     });
     // A tenant never raises what the whole server takes.
     expect([...declared.values()].map((setting) => setting.scope)).toEqual(Array.from({ length: 7 }, () => 'global'));
+    // Each type that may be chosen has a name in each language, so no screen shows the code of a type (UI-39).
+    for (const texts of [en, vi_, zh])
+      for (const type of declared.get('media.upload.allowed-types')?.values ?? [])
+        expect(texts, `the name of ${type}`).toHaveProperty([`media.codes.value.${type}`]);
     const check = (key: string, value: unknown) => () => declared.get(key)?.check(value);
     for (const types of [[], ['text/html'], ['image/png', 'image/svg+xml'], 'image/png']) {
       expect(check('media.upload.allowed-types', types)).toThrow(/media.upload.allowed-types/);
@@ -694,6 +701,9 @@ describeDialects('MED the media plugin', ({ open }) => {
       expect(check('media.images.widths', widths)).toThrow(/media.images.widths/);
     }
     expect(check('media.upload.max-size-mb', 5121)).toThrow(/at most 5120/);
+    // A screen that takes one width to a line sends texts: they are kept as numbers.
+    expect(check('media.images.widths', ['320', '640'])()).toEqual([320, 640]);
+    expect(check('media.images.widths', ['wide'])).toThrow(/media.images.widths/);
   });
 
   it('MED-07 UI-31 without a quota, the limits say that there is none', async () => {

@@ -409,7 +409,8 @@ export function createSettingsService(input: {
         value: def.secret ? (found === null ? null : MASK) : value,
         hasValue: found !== null,
         ...(def.env === undefined ? {} : { env: def.env }),
-        fromServer: def.env !== undefined && variables[def.env] !== undefined,
+        // The variables are read with their own defaults filled in: the server gave something when it is another value.
+        fromServer: JSON.stringify(fallback) !== JSON.stringify(def.default),
         ...(def.min === undefined ? {} : { min: def.min }),
         ...(def.max === undefined ? {} : { max: def.max }),
       };
