@@ -75,7 +75,8 @@ export function findProjectRoot(from: string): string | undefined {
   }
 }
 
-function coreVersion(): string {
+/** The version of the framework: its packages are released together, so core says it. */
+export function coreVersion(): string {
   const found: unknown = JSON.parse(
     readFileSync(createRequire(import.meta.url).resolve('@bieberkit/core/package.json'), 'utf8'),
   );

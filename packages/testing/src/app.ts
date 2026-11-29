@@ -32,7 +32,7 @@ import {
 } from '@bieberkit/auth';
 import type { AccessAuthorizer, ScopedPermission } from '@bieberkit/auth';
 import { createContainer, createSettingReader, loadEnv, registerModule } from '@bieberkit/core';
-import type { ModuleDef, ServiceRegistry, SettingDef, SettingReader } from '@bieberkit/core';
+import type { ModuleDef, ServiceRegistry, SettingDef, SettingReader, SystemService } from '@bieberkit/core';
 import { isUuid, resolveExtensions, uuid7 } from '@bieberkit/data';
 import type { EntityDef, ExtensionDef, ExtensionRef } from '@bieberkit/data';
 import {
@@ -93,6 +93,8 @@ export interface TestAppOptions {
   readonly tenant?: string;
   /** The values of the env keys that plugins declare, for the services of the app. */
   readonly pluginEnv?: Readonly<Record<string, unknown>>;
+  /** What stands for the `system` service of a server, for a module that shows it. Without it there is none. */
+  readonly system?: SystemService;
   /**
    * What an administrator stored, by the key of the setting, for what the services read through `settingReader`: a module is
    * tested with it without the settings plugin. It is read at each ask, so a test may change it while the app runs.
@@ -265,6 +267,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       create: () => [...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
     });
     container.register('settingReader', { scope: 'singleton', create: () => settings });
+    const { system } = options;
+    if (system !== undefined) container.register('system', { scope: 'singleton', create: () => system });
     container.register('database', { scope: 'singleton', create: () => db });
     container.register('auth', {
       scope: 'singleton',

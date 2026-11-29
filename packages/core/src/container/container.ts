@@ -26,6 +26,7 @@ import type { CoreEnv } from '../config/core-env.ts';
 import { BkError, ContainerError } from '../errors/errors.ts';
 import type { SettingDef } from '../settings/define-setting.ts';
 import type { SettingReader } from '../settings/setting-fallback.ts';
+import type { SystemService } from '../system/system.ts';
 
 /**
  * Names and types of the services. Packages and modules add theirs by declaration merging:
@@ -40,6 +41,8 @@ export interface ServiceRegistry {
   settingDeclarations: readonly SettingDef[];
   /** Reads a setting, with or without the settings plugin (SET-05). A service of a plugin that has options declares it. */
   settingReader: SettingReader;
+  /** What the server says about itself, and the check of its mail. */
+  system: SystemService;
 }
 
 export type ServiceName = Extract<keyof ServiceRegistry, string>;

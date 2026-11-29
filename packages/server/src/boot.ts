@@ -95,6 +95,7 @@ import { envOwnersOf, loadProject } from './project.ts';
 import { fragmentCacheOf } from './site.ts';
 import { listenHostsOf } from './listen.ts';
 import { defaultTenantOf } from './tenancy.ts';
+import { registerSystemService } from './system-runtime.ts';
 
 /** `dev` is web, worker and scheduler in one process, with the tables made first (section 5.2). */
 export type BootRole = Role | 'dev';
@@ -250,6 +251,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       // The policies of the authenticator are declared by `@bieberkit/auth`, which is not a module (ADR 0031).
       settings: [...securitySettings, ...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
     });
+    registerSystemService(container, { project, env, extra, db, roles, secrets: seen.secrets });
     for (const module of modules) registerModule(container, module);
     await container.boot();
 

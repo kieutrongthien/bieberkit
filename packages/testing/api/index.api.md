@@ -30,7 +30,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 ```ts
 import { AccessAuthorizer } from "@bieberkit/auth";
 import { ApiField } from "@bieberkit/data/schema";
-import { BkError, Dialect, LogFields, Logger, ModuleDef, ServiceRegistry } from "@bieberkit/core";
+import { BkError, Dialect, LogFields, Logger, ModuleDef, ServiceRegistry, SystemService } from "@bieberkit/core";
 import { Database, DatabaseOptions, OrmSchema } from "@bieberkit/data/orm";
 import { EntityDef } from "@bieberkit/data";
 import { HttpServer } from "@bieberkit/http";
@@ -106,6 +106,7 @@ interface TestAppOptions {
   readonly open?: OpenDatabase;
   readonly tenant?: string;
   readonly pluginEnv?: Readonly<Record<string, unknown>>;
+  readonly system?: SystemService;
   readonly settingValues?: Readonly<Record<string, unknown>>;
   readonly disk?: MemoryDiskOptions;
 }
