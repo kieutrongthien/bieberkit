@@ -25,6 +25,140 @@
 
 # @bieberkit/plugin-media
 
+## 0.5.0
+
+### Minor Changes
+
+- 35c535e: The screens of the base plugins (UI-27 to UI-32): each plugin ships its own, through its export `./admin`. A project gets them by upgrading and building its admin again.
+
+  - `@bieberkit/admin-antd` and `@bieberkit/admin-core` give what the screens share: `<DataList>`, `useCursorList()` with `<Pager>`, `useAction()`, `<Refusal>`, `useAdminSearch()`, `listOf()` and `queryOf()`.
+  - `roles`, `settings` and `notifications` gain the export `./admin`, with React, Ant Design and the admin packages as optional peers.
+  - `media` has one new route, `GET /api/v1/media/limits` (`media.upload`), and `MediaService` has `limits()`.
+  - Fixed: the file and image fields called `/api/v1/media` instead of `/api/v1/media/media`, so an upload from the admin was always `404`.
+
+- 916ea9f: Codes have names that a person reads. `useCodeLabel` gives the name of a permission, a group, an audit action, an entity or a value of a choice: the one that a plugin writes in its messages as `<plugin>.codes.<kind>.<code>`, or one made from the label of the entity and the verb, or the code as words. The six base plugins write a name for each of their permissions in en, vi and zh.
+- 6c78e87: Image variants (SEO-08, ADR 0043).
+
+  - Set `MEDIA_IMAGE_WIDTHS` and add `sharp` to the server: the worker copies each uploaded PNG, JPEG, WebP or AVIF in the widths that are narrower than it. `GET /api/v1/media/media/:id/url?width=` serves a copy that was made.
+  - A media file has `width`, `height` and `variants`.
+  - `@bieberkit/storage` has the `ImageTransformer` contract and the adapter `@bieberkit/storage/images-sharp`; `sharp` is an optional peer.
+  - `@bieberkit/site-kit` has `responsiveImage()` for `srcset`, `width`, `height` and lazy loading.
+
+  **Upgrading:** `bk_media` has three new nullable columns. Run `bieberkit migrate:make` and `bieberkit migrate`.
+
+- 44d32ad: - `PATCH /api/v1/media/folders/:id` moves a folder with `parentId` (`null` for the top), with a new `name` or not. It refuses a move into itself (`MEDIA_FOLDER_CYCLE`) or one that would be more than eight deep. `MediaService` has `moveFolder`.
+  - `GET /api/v1/media/media` takes `sort` (`newest`, `oldest`, `name`, `largest`) and `unfiled=true`.
+
+  For a project that exists: run `bieberkit generate`. No table changes. An implementation of `MediaService` of your own needs `moveFolder`.
+
+- b050e70: The media library is laid out again. The folders are a tree at the side (a drawer on a phone); above the files are the way to the folder, one line of tools and the folders of the place. Folders and files are moved from their menus or by dragging them onto a folder. Upload is a button whose window asks who may read the new files; the uploads are listed at a corner. A file has a large preview and a button that copies its link. The files can be ordered, and those in no folder can be listed on their own.
+
+  For a project that exists: tests of your own that drive the media page need new steps. The upload input is in the window that "Upload files" opens, and a folder is renamed or deleted from its menu.
+
+- 2eec295: The options of the media library are settings of the group `media`: the largest file, the allowed types, the quota of a tenant, the hours that a file may wait for its upload, the widths and format of the copies of pictures, and the record of private downloads. The variables `MEDIA_*` hold until an administrator stores a value, so a project that exists changes nothing.
+
+  A service of a plugin reads its options through the new framework service `settingReader`, which the server and `createTestApp` register; `createTestApp` takes `settingValues` for a test. `readSetting` now throws what the container refuses for any reason other than a service that is not registered. A `json` setting that is a list can give `values`.
+
+- 5a299cc: The media library is rebuilt: a grid of thumbnails or a list, folders as a side column, files dropped anywhere with the progress of each, and a choice of files to move or delete. A file shows its alternative text first, with its checksum in "Technical details". A link in a chosen row of a table reads in the dark.
+
+  For a project that exists: tests of your own that find things on this screen by a text may need the new texts.
+
+- c148572: `GET /api/v1/media/media/thumbnails?ids=…` (at most 100, `media.read`) gives the address of the thumbnail of each ready picture among the ids: its smallest copy, or itself. A grid of pictures is one call. A private one is audited as a download when downloads are.
+
+  For a project that exists: the generated client changes; run `bieberkit generate`.
+
+### Patch Changes
+
+- 3058dcc: The audit log reads as sentences, under the day that each entry happened. It is asked about by person, kind of action, kind of record and period; ids are under "More filters". The detail shows what changed, with codes and raw data in "Technical details". There is one export with a choice of format, holds are said in words, and the history tab of a record reads the same way. Each plugin names the actions that it records, in English, Vietnamese and Chinese.
+
+  For a project that exists: an action of your own reads as a sentence made from its code. Write `<your-plugin>.codes.audit.<action>` in your messages to say it in your own words. Tests of your own that find things on these screens by a text may need the new texts.
+
+- ff0f5c2: The generic list and form use the page frame of the admin: fields, choices and moves are said by name, a value is written as a person reads it, a delete names the record, and a change of a form is saved from a bar. The home page greets the person, offers to add what they may add, and shows blocks of the `users`, `audit-log` and `media` plugins in place of tiles of the menu. A new password says whether each rule is met as it is typed, a wrong current password is said at its field, and "My account" is in sections. The list of `notifications.Notification` is "Sent notifications". `SaveBar` takes `bare`.
+
+  For a project that exists:
+
+  - Columns and labels of your entities read as the words of their keys ("Created at", "Account" for `accountId`). Write `<your-plugin>.codes.field.<module.Entity>.<key>` and `<your-plugin>.codes.value.<choice>` to say them in your own words and languages.
+  - Tests of your own that find fields, choices or moves by their keys with an exact match need the new names. A search that is not exact still finds most of them.
+  - An edit form has no Save button until something changes; the bar has it. The way back is the link above the title.
+
+- 022b0ea: Fixes found while reviewing a new project.
+
+  - `bieberkit test` runs the tests of the plugins of the project too, and passes in a project with no test yet. Before, a made plugin's tests never ran, and a new project failed with "No test files found".
+  - `create` (after it installs) and `make:plugin` run `bieberkit generate`. Before, `bieberkit check` failed on a new project, because the committed client had not been generated.
+  - `bieberkit dev` tells Vite the installed admin parts before the first page. Before, the first load answered `504` for many files and loaded itself again.
+  - The generic list and form of the admin name themselves in the `h1` of the page, and no longer use the deprecated `direction` of Ant Design's `Space`.
+  - The media screen lists the types that may be sent by their short names.
+  - `bieberkit check` no longer reads `data/` and `storage/` at the root of a project. The web role keeps copies of the built admin in `data/admin-assets`, so after `build` and `dev` the check failed with a header error for each file. A new project ignores that folder in git; add `data/admin-assets` to the `.gitignore` of an existing one.
+
+- b4708fc: The settings are shown one group at a time, with a list of the groups, a search over every setting, and for each value where it comes from: stored by an administrator, a variable of the server, or the default. A number says its bounds, the allowed types of files are chosen by name, and the main color has a swatch. `SaveBar` takes `keepsQuery`, for a screen that keeps what is typed while only the query of its address changes. The description of `MEDIA_AUDIT_DOWNLOADS` is in plain words.
+
+  For a project that exists: browser tests of your own that drive the settings page need to open the group first.
+
+- 976a2e8: A pass over every screen in the three languages:
+
+  - Chinese buttons of two characters have no space inside, so a screen reader says the text that is seen.
+  - Vietnamese texts put the tone mark in one place ("Xóa", "Khóa", "Hủy", "Tùy"). The delete button of a list was written one way and named the other way.
+  - The columns, fields and levels of "Sent notifications" are said in each language.
+  - The audit log is "Nhật ký kiểm toán" everywhere in Vietnamese, and the second factor is "两步验证" everywhere in Chinese.
+  - The size of a file is written as the language writes a number ("25,0 MB" in Vietnamese).
+  - The second factor tab of "My account" has the layout of the other tabs.
+
+  For a project that exists: tests of your own that find these Vietnamese or Chinese texts need the new ones.
+
+- e73b6ee: - `MEDIA_MAX_SIZE_MB` above 25 now works. The storage held every upload to its own 25 MB, so a larger value had no effect: the upload was refused with `STORAGE_TOO_LARGE`. `signedUploadUrl` and `confirmUpload` take `maxBytes` for a caller with a limit of its own, and `@bieberkit/storage` exports `MAX_UPLOAD_BYTES` (5 GB).
+  - `MEDIA_ALLOWED_TYPES` with a type that the storage cannot check, such as `image/svg+xml` or `audio/wav`, now stops the boot and names the types that work. Before, the upload failed later with `STORAGE_TYPE_NOT_ALLOWED`.
+- Updated dependencies [340461b]
+- Updated dependencies [c5a70a5]
+- Updated dependencies [422b1d1]
+- Updated dependencies [f7c6a73]
+- Updated dependencies [0a932e6]
+- Updated dependencies [32db6fb]
+- Updated dependencies [35c535e]
+- Updated dependencies [916ea9f]
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [e391d7e]
+- Updated dependencies [692b8de]
+- Updated dependencies [ff0f5c2]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [6c78e87]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [0dd5262]
+- Updated dependencies [71e990a]
+- Updated dependencies [b050e70]
+- Updated dependencies [2eec295]
+- Updated dependencies [5a299cc]
+- Updated dependencies [ec293f7]
+- Updated dependencies [cf14a97]
+- Updated dependencies [3019c24]
+- Updated dependencies [5de2dd2]
+- Updated dependencies [91403f2]
+- Updated dependencies [4659de4]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [022b0ea]
+- Updated dependencies [d6a4437]
+- Updated dependencies [b221f35]
+- Updated dependencies [b4708fc]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [2b54cc2]
+- Updated dependencies [e7372de]
+- Updated dependencies [976a2e8]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+- Updated dependencies [e73b6ee]
+- Updated dependencies [1c99ae7]
+  - @bieberkit/admin-antd@0.5.0
+  - @bieberkit/admin-core@0.5.0
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+  - @bieberkit/http@0.5.0
+  - @bieberkit/storage@0.5.0
+  - @bieberkit/queue@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

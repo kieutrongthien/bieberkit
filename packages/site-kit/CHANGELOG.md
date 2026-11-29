@@ -25,6 +25,25 @@
 
 # @bieberkit/site-kit
 
+## 0.5.0
+
+### Minor Changes
+
+- 6c78e87: Image variants (SEO-08, ADR 0043).
+
+  - Set `MEDIA_IMAGE_WIDTHS` and add `sharp` to the server: the worker copies each uploaded PNG, JPEG, WebP or AVIF in the widths that are narrower than it. `GET /api/v1/media/media/:id/url?width=` serves a copy that was made.
+  - A media file has `width`, `height` and `variants`.
+  - `@bieberkit/storage` has the `ImageTransformer` contract and the adapter `@bieberkit/storage/images-sharp`; `sharp` is an optional peer.
+  - `@bieberkit/site-kit` has `responsiveImage()` for `srcset`, `width`, `height` and lazy loading.
+
+  **Upgrading:** `bk_media` has three new nullable columns. Run `bieberkit migrate:make` and `bieberkit migrate`.
+
+- d80a152: What a public site needs beside its components: `seoHead()`, `alternates()` (hreflang), the JSON-LD helpers with `jsonLdText()`, `slugify()` and `uniqueSlug()`, `sitemap()`, `sitemapIndex()`, `robotsTxt()`, `pageCacheHeaders()` (SITE-18) and the preview tokens `previewToken()` and `readPreviewToken()` (SEO-01 to SEO-05, SITE-05).
+
+### Patch Changes
+
+- @bieberkit/content@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

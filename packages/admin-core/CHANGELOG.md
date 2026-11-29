@@ -25,6 +25,88 @@
 
 # @bieberkit/admin-core
 
+## 0.5.0
+
+### Minor Changes
+
+- c5a70a5: A person chooses Light, Dark or System in the menu of the account, and the browser keeps the choice. The language moved from the header into that menu. On a phone the header is one row, with the box that goes to a page and the account in it. The entries of the inbox and of sending have icons of their own, and the list of the entity of notifications is named "Sent notification", so that it is not read as a second inbox.
+- 422b1d1: The name, logo and language of the settings now change the admin: before, nothing read them. Two settings are added, the main color and light or dark, and the five are in the group `appearance`. Only a stored value changes anything, so a project keeps the look of its config until an administrator sets one; a language is used for a person who has chosen none. A part of the admin may say how it looks with the new slot `look`, `useRefreshLook()` asks again, and `themeWith` of `@bieberkit/tokens` puts a color and a mode into a theme. `initialLocale` takes the language that the admin is set to.
+
+  For a project that exists: if you stored a value in `settings.site.name`, `.logo` or `.locale`, the admin shows it from now on.
+
+- f7c6a73: New shared parts for the pages of a plugin: `PageHeader` (it takes the place of the title of the shell, so a page has one heading), `EmptyState`, `StatusBadge`, `PersonCell`, `FilterBar`, `FormSection`, `SaveBar` (with the warning before leaving and the keys of save), `Technical`, `When` and `useConfirm`. `DataList` takes `rowActions`, `rowLabel`, `error` and `onRetry`; while it loads it has the shape of a list, a text as `empty` is drawn as an empty state, and a card of a phone leaves out a field that holds nothing. All are additions: a part that exists keeps building.
+- 0a932e6: An advanced table for the pages of a plugin, all additions. `DataList` takes `layout`, `sort` with `onSort` (a column says what the API sorts it by in `sortKey`; on a phone the sort is a select), and `selection`; its header stays in view, and a column can be `hidden` until a person shows it. Beside it: `TableSettings` and `useTableLayout` (show, hide and move columns, two densities, kept for each person), `SavedViews`, `useSelection` (a choice of rows across pages), `SelectionBar`, `runForEach` with `BulkResult`, and `useExport` with `ExportButton` (CSV of the matching or the chosen rows, escaped against formulas and readable by a spreadsheet in every language). `Pager` takes `pageSize` and `onPageSize`.
+- 35c535e: The screens of the base plugins (UI-27 to UI-32): each plugin ships its own, through its export `./admin`. A project gets them by upgrading and building its admin again.
+
+  - `@bieberkit/admin-antd` and `@bieberkit/admin-core` give what the screens share: `<DataList>`, `useCursorList()` with `<Pager>`, `useAction()`, `<Refusal>`, `useAdminSearch()`, `listOf()` and `queryOf()`.
+  - `roles`, `settings` and `notifications` gain the export `./admin`, with React, Ant Design and the admin packages as optional peers.
+  - `media` has one new route, `GET /api/v1/media/limits` (`media.upload`), and `MediaService` has `limits()`.
+  - Fixed: the file and image fields called `/api/v1/media` instead of `/api/v1/media/media`, so an upload from the admin was always `404`.
+
+- 916ea9f: Codes have names that a person reads. `useCodeLabel` gives the name of a permission, a group, an audit action, an entity or a value of a choice: the one that a plugin writes in its messages as `<plugin>.codes.<kind>.<code>`, or one made from the label of the entity and the verb, or the code as words. The six base plugins write a name for each of their permissions in en, vi and zh.
+- 692b8de: The export of the admin is made by the server (IO-01, IO-05, UI-40). **Export** on the people and on every generic list opens a box: the chosen rows or all that match the filters, Excel or CSV. The worker makes the file and the browser saves it; the box says why when there is none, and closing it cancels an export that waits. The file holds every column that the person may read, with headers in the language of the admin, so `POST /api/v1/transfers/exports` takes `language`. The CSV that the browser made from the pages of a list, at most 10,000 rows and with no entry in the audit log, is gone. `@bieberkit/admin-core` adds `askExport`, `readExport`, `cancelExport`, `exportProblem`, `pollDelay` and `MOST_CHOSEN`; a plugin screen shows `<ExportButton definition="…" query={…} chosen={…} />` of `@bieberkit/admin-antd`. The messages `list.export`, `list.exportTruncated` and `list.exportError` are gone.
+
+  **A project that exists** needs a running worker for an export, as it does for its other jobs.
+
+- 0dd5262: **Import** on the people and on every generic list whose rows a person may create (IO-02, IO-03, UI-40). A window in four steps: the file (CSV or Excel, with an empty one to fill), the columns with a suggested mapping and what happens to a record that exists, the dry run with the rows that would fail and why, and the run with its progress. Closing it keeps the import on the server, and opening it again goes on. `@bieberkit/admin-core` adds `readImportRights`, `sendImport`, `checkImport`, `runImport`, `readImport`, `openImport`, `removeImport`, `importStep`, `missingColumns`, `importFileProblem`, `importProblem` and `templateAddress`; a plugin screen shows `<ImportButton definition="…" name="…" onImported={…} />` of `@bieberkit/admin-antd`.
+
+  Nothing in a project has to change.
+
+- 5de2dd2: Lists and the page of a record say who a person is, and not their id.
+
+  - A contribution of the `fields` slot of an admin part may give `names`, a `NameResolver` that is asked once for the values of a page. It may give names with no control. One with neither stops the build (`field-without-use`). Code of your own that reads `load` of a field contribution must allow for it to be missing.
+  - The `users` plugin names the widget `person`: write `.admin({ widget: 'person' })` on a field that holds the id of a user. `GET /api/v1/users/users` takes `ids`, at most 100, within what the caller may see (`users.read`, the tenant and the groups of a manager).
+  - `_meta` keeps the widget that an entity declares as `declaredWidget`, also for a person who may only read the field.
+  - "Sent notifications" shows the name of the recipient.
+
+  For a project that exists: run `bieberkit generate`, as the API has a new parameter.
+
+- 91403f2: Security: a relation shows and changes no more than a direct call does (ADR 0047). Before this release `?include=` answered any related record, whatever the caller was allowed to read, inline lines were answered without their permissions, and a masked field of a line could be written by anyone who could save the record.
+
+  For a project that exists, **check your roles**:
+
+  - A role that uses `?include=<relation>` needs the read permission of the target entity. Without it the request is now 403 `AUTHZ_DENIED`. A row outside its scoped permission is `null`, and masked fields are left out.
+  - A role that reads or edits inline lines needs the read permission of the line entity. Without it an answer has no key for the collection, and a write can only add lines.
+  - A write of a masked line field without its `update` permission is 403 `AUTHZ_FIELD_FORBIDDEN`. A client that sends back a whole line it has read must leave such a field out. `linesBody` of `@bieberkit/admin-core` does.
+  - `_meta` marks a relation that the caller may not read with `target.readable: false`. The admin does not ask to include it, and shows a dash.
+
+  The `admin` role has every permission and sees no change. A route of your own that answers a related entity must check the same things itself.
+
+- 4659de4: The page of a record that has no route that changes it, such as a sent notification, was a form to edit it for a person who held the permission: nothing in it could be saved. It now shows the values as text under the name of the record. `viewedOnly` of `@bieberkit/admin-core` is the entity as such a page shows it.
+- d6a4437: Sending a notification is a window that a button of "Sent notifications" opens. The page `/send-notification` and its entry in the menu are gone. A person who may send and may not read that list has the button in the inbox.
+
+  The admin has an eleventh slot, `listActions`: buttons at the top of the generic list of an entity, or of every list with `*`. A button is given `entity` and `changed()`, which reads the list again (`ListActionProps`).
+
+  For a project that exists: take `/send-notification` out of `admin.menu` if you named it, and out of links of your own.
+
+### Patch Changes
+
+- ff0f5c2: The generic list and form use the page frame of the admin: fields, choices and moves are said by name, a value is written as a person reads it, a delete names the record, and a change of a form is saved from a bar. The home page greets the person, offers to add what they may add, and shows blocks of the `users`, `audit-log` and `media` plugins in place of tiles of the menu. A new password says whether each rule is met as it is typed, a wrong current password is said at its field, and "My account" is in sections. The list of `notifications.Notification` is "Sent notifications". `SaveBar` takes `bare`.
+
+  For a project that exists:
+
+  - Columns and labels of your entities read as the words of their keys ("Created at", "Account" for `accountId`). Write `<your-plugin>.codes.field.<module.Entity>.<key>` and `<your-plugin>.codes.value.<choice>` to say them in your own words and languages.
+  - Tests of your own that find fields, choices or moves by their keys with an exact match need the new names. A search that is not exact still finds most of them.
+  - An edit form has no Save button until something changes; the bar has it. The way back is the link above the title.
+
+- 562c0e7: Why a row of an import failed is said in the language of the admin: English, Vietnamese or Chinese, in the list of problems and in the file of the failed rows, which also names the columns in that language. The admin sends its language with the check of a file (`POST /api/v1/transfers/imports/:id/check` takes `language`). The answers of the API are otherwise unchanged, and stay in English.
+
+  - A transfer of your own says its refusals with `import.messages`, by language and by the code of the error. Without a sentence, a refusal keeps its own words.
+  - `ValidationIssue` has `params`, the values of the rule that failed, and `ValidationFailed` keeps its `issues` on the server.
+
+  Nothing to change in a project that exists. If a test of yours compares the issues of a validator exactly, they now have `params`.
+
+- 976a2e8: A pass over every screen in the three languages:
+
+  - Chinese buttons of two characters have no space inside, so a screen reader says the text that is seen.
+  - Vietnamese texts put the tone mark in one place ("Xóa", "Khóa", "Hủy", "Tùy"). The delete button of a list was written one way and named the other way.
+  - The columns, fields and levels of "Sent notifications" are said in each language.
+  - The audit log is "Nhật ký kiểm toán" everywhere in Vietnamese, and the second factor is "两步验证" everywhere in Chinese.
+  - The size of a file is written as the language writes a number ("25,0 MB" in Vietnamese).
+  - The second factor tab of "My account" has the layout of the other tabs.
+
+  For a project that exists: tests of your own that find these Vietnamese or Chinese texts need the new ones.
+
 ## 0.4.1
 
 No changes in this release.

@@ -25,6 +25,136 @@
 
 # @bieberkit/plugin-users
 
+## 0.5.0
+
+### Minor Changes
+
+- 35c535e: The screens of the base plugins (UI-27 to UI-32): each plugin ships its own, through its export `./admin`. A project gets them by upgrading and building its admin again.
+
+  - `@bieberkit/admin-antd` and `@bieberkit/admin-core` give what the screens share: `<DataList>`, `useCursorList()` with `<Pager>`, `useAction()`, `<Refusal>`, `useAdminSearch()`, `listOf()` and `queryOf()`.
+  - `roles`, `settings` and `notifications` gain the export `./admin`, with React, Ant Design and the admin packages as optional peers.
+  - `media` has one new route, `GET /api/v1/media/limits` (`media.upload`), and `MediaService` has `limits()`.
+  - Fixed: the file and image fields called `/api/v1/media` instead of `/api/v1/media/media`, so an upload from the admin was always `404`.
+
+- 916ea9f: Codes have names that a person reads. `useCodeLabel` gives the name of a permission, a group, an audit action, an entity or a value of a choice: the one that a plugin writes in its messages as `<plugin>.codes.<kind>.<code>`, or one made from the label of the entity and the verb, or the code as words. The six base plugins write a name for each of their permissions in en, vi and zh.
+- 692b8de: The export of the admin is made by the server (IO-01, IO-05, UI-40). **Export** on the people and on every generic list opens a box: the chosen rows or all that match the filters, Excel or CSV. The worker makes the file and the browser saves it; the box says why when there is none, and closing it cancels an export that waits. The file holds every column that the person may read, with headers in the language of the admin, so `POST /api/v1/transfers/exports` takes `language`. The CSV that the browser made from the pages of a list, at most 10,000 rows and with no entry in the audit log, is gone. `@bieberkit/admin-core` adds `askExport`, `readExport`, `cancelExport`, `exportProblem`, `pollDelay` and `MOST_CHOSEN`; a plugin screen shows `<ExportButton definition="…" query={…} chosen={…} />` of `@bieberkit/admin-antd`. The messages `list.export`, `list.exportTruncated` and `list.exportError` are gone.
+
+  **A project that exists** needs a running worker for an export, as it does for its other jobs.
+
+- ff0f5c2: The generic list and form use the page frame of the admin: fields, choices and moves are said by name, a value is written as a person reads it, a delete names the record, and a change of a form is saved from a bar. The home page greets the person, offers to add what they may add, and shows blocks of the `users`, `audit-log` and `media` plugins in place of tiles of the menu. A new password says whether each rule is met as it is typed, a wrong current password is said at its field, and "My account" is in sections. The list of `notifications.Notification` is "Sent notifications". `SaveBar` takes `bare`.
+
+  For a project that exists:
+
+  - Columns and labels of your entities read as the words of their keys ("Created at", "Account" for `accountId`). Write `<your-plugin>.codes.field.<module.Entity>.<key>` and `<your-plugin>.codes.value.<choice>` to say them in your own words and languages.
+  - Tests of your own that find fields, choices or moves by their keys with an exact match need the new names. A search that is not exact still finds most of them.
+  - An edit form has no Save button until something changes; the bar has it. The way back is the link above the title.
+
+- 0dd5262: **Import** on the people and on every generic list whose rows a person may create (IO-02, IO-03, UI-40). A window in four steps: the file (CSV or Excel, with an empty one to fill), the columns with a suggested mapping and what happens to a record that exists, the dry run with the rows that would fail and why, and the run with its progress. Closing it keeps the import on the server, and opening it again goes on. `@bieberkit/admin-core` adds `readImportRights`, `sendImport`, `checkImport`, `runImport`, `readImport`, `openImport`, `removeImport`, `importStep`, `missingColumns`, `importFileProblem`, `importProblem` and `templateAddress`; a plugin screen shows `<ImportButton definition="…" name="…" onImported={…} />` of `@bieberkit/admin-antd`.
+
+  Nothing in a project has to change.
+
+- 5de2dd2: Lists and the page of a record say who a person is, and not their id.
+
+  - A contribution of the `fields` slot of an admin part may give `names`, a `NameResolver` that is asked once for the values of a page. It may give names with no control. One with neither stops the build (`field-without-use`). Code of your own that reads `load` of a field contribution must allow for it to be missing.
+  - The `users` plugin names the widget `person`: write `.admin({ widget: 'person' })` on a field that holds the id of a user. `GET /api/v1/users/users` takes `ids`, at most 100, within what the caller may see (`users.read`, the tenant and the groups of a manager).
+  - `_meta` keeps the widget that an entity declares as `declaredWidget`, also for a person who may only read the field.
+  - "Sent notifications" shows the name of the recipient.
+
+  For a project that exists: run `bieberkit generate`, as the API has a new parameter.
+
+- 4b9d54e: More options are settings that an administrator can set: how long an invitation lasts and how many invitations of an import are sent each minute (group `users`), the most entries of one export of the audit log (group `audit-log`), and how long read notifications are kept and whether notifications may go by email at all (group `notifications`). The variables that set them before hold until a value is stored, so a project that exists changes nothing. The window that sends a notification says when mail is turned off.
+- b92dab3: Exports of data with the rules of the API (IO-01, IO-04, IO-05, ADR 0045). Every entity with `api.list`, and the people of the `users` plugin, can be exported to CSV or XLSX: `POST /api/v1/transfers/exports` takes the query of a list, a job of the worker makes the file as the person who asked, with the rights that they have then, and the state and a signed link of 5 minutes are read at `/api/v1/transfers/:id`. A transfer is its owner's alone, the audit log records it without any value, and the file is removed after `TRANSFER_RETENTION_HOURS` (24). `TRANSFER_MAX_ROWS` (50,000) limits one export. A module declares another kind of data with `defineTransfer` and `transfers`. XLSX is written and read by `createXlsx` of `@bieberkit/transfer/xlsx`, on a thread with its own memory; reading needs the package `read-excel-file`, an optional peer. `@bieberkit/http` exports `permissionOf`.
+
+  **A project that exists** gets the table `bk_transfers` from the migrate role at its next deploy.
+
+- 02b9621: The people can be imported (IO-06): name, email, roles by their names and groups, with the rules of the user screens and no password. A new person waits for their invitation, which the job `users.send-invitations` sends at most `USERS_IMPORT_INVITES_PER_MINUTE` (30) a minute. `UserService` gains `findByEmail`, `merge` (a change that only adds), `sendPendingInvitations` and `NewUser.inviteLater` with `within`.
+
+  **A project that exists** gets the table `bk_auth_pending_invitations` from the migrate role at its next deploy, and needs a running scheduler for the invitations of an import to leave.
+
+- 8dc516e: The screens of the people are new. The list shows each person with initials, name and email, a colored state, and a menu of the actions on the account; it is searched as one types. The page of a person has one head with their state and the usual action; the profile is saved or discarded with a bar, the actions that cannot be taken back are apart and ask first with the name, and identifiers are in the technical details. Permissions are read by area, in words. A test of a project that finds things by a text of these screens can need new texts: for example the name of a person is now the first heading of their page.
+- 37c3650: The list of people has the advanced table: sorted by its headers (name, email, added), columns that a person shows, hides and moves, saved views, filters by verified email and by when added, a choice of people across pages who are disabled, enabled, invited again, given a role or deleted together with the answer for each, and an export to CSV of the matching or the chosen people. The select of the order is gone: the headers sort, and on a phone a select above the cards.
+
+### Patch Changes
+
+- 562c0e7: Why a row of an import failed is said in the language of the admin: English, Vietnamese or Chinese, in the list of problems and in the file of the failed rows, which also names the columns in that language. The admin sends its language with the check of a file (`POST /api/v1/transfers/imports/:id/check` takes `language`). The answers of the API are otherwise unchanged, and stay in English.
+
+  - A transfer of your own says its refusals with `import.messages`, by language and by the code of the error. Without a sentence, a refusal keeps its own words.
+  - `ValidationIssue` has `params`, the values of the rule that failed, and `ValidationFailed` keeps its `issues` on the server.
+
+  Nothing to change in a project that exists. If a test of yours compares the issues of a validator exactly, they now have `params`.
+
+- 76fa4e7: Security, for `shared-schema` projects: a request that names a tenant now reaches only what is of that tenant (DATA-19, ADR 0042). A project with one tenant that sends no `X-Tenant` is not affected.
+
+  - `roles`: `PATCH /api/v1/roles/roles/:id` looks for the role in the tenant. Before, a role of another tenant, or of none, could be renamed and its rules changed.
+  - `users`: an account is changed only when all of its roles are of the tenant (`403 USERS_SHARED_ACCOUNT`); the groups route checks the tenant; a new person needs a role of the tenant (`422 USERS_ROLE_REQUIRED`, before it answered 404 after making the account).
+  - `notifications`: recipients named by id must be of the tenant (`422 NOTIFICATIONS_RECIPIENT_UNKNOWN`); the support list, get, delete and bulk delete reach no row from a tenant.
+
+- 976a2e8: A pass over every screen in the three languages:
+
+  - Chinese buttons of two characters have no space inside, so a screen reader says the text that is seen.
+  - Vietnamese texts put the tone mark in one place ("Xóa", "Khóa", "Hủy", "Tùy"). The delete button of a list was written one way and named the other way.
+  - The columns, fields and levels of "Sent notifications" are said in each language.
+  - The audit log is "Nhật ký kiểm toán" everywhere in Vietnamese, and the second factor is "两步验证" everywhere in Chinese.
+  - The size of a file is written as the language writes a number ("25,0 MB" in Vietnamese).
+  - The second factor tab of "My account" has the layout of the other tabs.
+
+  For a project that exists: tests of your own that find these Vietnamese or Chinese texts need the new ones.
+
+- Updated dependencies [340461b]
+- Updated dependencies [c5a70a5]
+- Updated dependencies [422b1d1]
+- Updated dependencies [f7c6a73]
+- Updated dependencies [0a932e6]
+- Updated dependencies [32db6fb]
+- Updated dependencies [35c535e]
+- Updated dependencies [916ea9f]
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [e391d7e]
+- Updated dependencies [692b8de]
+- Updated dependencies [ff0f5c2]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [0dd5262]
+- Updated dependencies [a8208cf]
+- Updated dependencies [cc8a46d]
+- Updated dependencies [71e990a]
+- Updated dependencies [b050e70]
+- Updated dependencies [2eec295]
+- Updated dependencies [5a299cc]
+- Updated dependencies [ec293f7]
+- Updated dependencies [cf14a97]
+- Updated dependencies [3019c24]
+- Updated dependencies [5de2dd2]
+- Updated dependencies [91403f2]
+- Updated dependencies [4659de4]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [022b0ea]
+- Updated dependencies [d6a4437]
+- Updated dependencies [7d59930]
+- Updated dependencies [b221f35]
+- Updated dependencies [b4708fc]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [e7372de]
+- Updated dependencies [976a2e8]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+- Updated dependencies [9920490]
+- Updated dependencies [1c99ae7]
+- Updated dependencies [02b9621]
+  - @bieberkit/admin-antd@0.5.0
+  - @bieberkit/admin-core@0.5.0
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+  - @bieberkit/http@0.5.0
+  - @bieberkit/transfer@0.5.0
+  - @bieberkit/auth@0.5.0
+  - @bieberkit/queue@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

@@ -25,6 +25,89 @@
 
 # @bieberkit/http
 
+## 0.5.0
+
+### Minor Changes
+
+- e391d7e: `entityWriter(schema, { db, schemas })` gives the create and update of an entity's routes as steps of a transaction of the caller, with the checks that the server makes before a handler runs, for what writes records without a request, such as an import (IO-01). A route and the writer refuse the same. `describeError` is exported: the problem that a client gets of any thrown value. Nothing in a project has to change.
+- 71e990a: Uploads work on the local disk, the default one (S-01, S-04, ADR 0044). Before, every upload from the admin failed with `STORAGE_SIGNING_UNSUPPORTED`, and a public file had no address.
+
+  - The local disk signs its URLs, and the web role answers them at `/api/v1/_storage`. No setting is needed; the signature uses a key derived from `APP_KEY`.
+  - `@bieberkit/storage/flydrive` has `createLocalFiles()`.
+  - `@bieberkit/http`: `mount` takes `bytes: { limit }`, for a handler that takes and gives files as streams.
+  - A proxy in front of the server must pass `PUT /api/v1/_storage/…` with a body of up to 25 MB.
+
+  **Upgrading a project:** the `Dockerfile` of an existing project did not make the folders of the volumes, so in production the process could not write to a new `storage` or `data` volume. Add before `USER node`:
+
+  ```dockerfile
+  RUN mkdir -p storage data && chown node:node storage data
+  ```
+
+  A volume that exists keeps its owner: `chown -R 1000:1000` it once.
+
+- 5de2dd2: Lists and the page of a record say who a person is, and not their id.
+
+  - A contribution of the `fields` slot of an admin part may give `names`, a `NameResolver` that is asked once for the values of a page. It may give names with no control. One with neither stops the build (`field-without-use`). Code of your own that reads `load` of a field contribution must allow for it to be missing.
+  - The `users` plugin names the widget `person`: write `.admin({ widget: 'person' })` on a field that holds the id of a user. `GET /api/v1/users/users` takes `ids`, at most 100, within what the caller may see (`users.read`, the tenant and the groups of a manager).
+  - `_meta` keeps the widget that an entity declares as `declaredWidget`, also for a person who may only read the field.
+  - "Sent notifications" shows the name of the recipient.
+
+  For a project that exists: run `bieberkit generate`, as the API has a new parameter.
+
+- 91403f2: Security: a relation shows and changes no more than a direct call does (ADR 0047). Before this release `?include=` answered any related record, whatever the caller was allowed to read, inline lines were answered without their permissions, and a masked field of a line could be written by anyone who could save the record.
+
+  For a project that exists, **check your roles**:
+
+  - A role that uses `?include=<relation>` needs the read permission of the target entity. Without it the request is now 403 `AUTHZ_DENIED`. A row outside its scoped permission is `null`, and masked fields are left out.
+  - A role that reads or edits inline lines needs the read permission of the line entity. Without it an answer has no key for the collection, and a write can only add lines.
+  - A write of a masked line field without its `update` permission is 403 `AUTHZ_FIELD_FORBIDDEN`. A client that sends back a whole line it has read must leave such a field out. `linesBody` of `@bieberkit/admin-core` does.
+  - `_meta` marks a relation that the caller may not read with `target.readable: false`. The admin does not ask to include it, and shows a dash.
+
+  The `admin` role has every permission and sees no change. A route of your own that answers a related entity must check the same things itself.
+
+- 5f16191: Site composition (API-10, COMP-01 to COMP-03, SEO-07).
+
+  - A module contributes `fragments` made with `defineFragment`; the server then answers `GET /api/v1/site/pages/:slug` and `GET /api/v1/site/layout`, each fragment cached under its tags.
+  - `purgeSite(em, tags)` writes an outbox event; after commit the cached fragments are dropped and the CDN is told.
+  - `@bieberkit/cache` has the `PurgeDriver` contract and the drivers `@bieberkit/cache/purge-webhook` and `@bieberkit/cache/purge-cloudflare`, chosen with `CDN_PURGE`.
+  - `@bieberkit/server` now depends on `zod` (the version the other packages already use), for the input of the purge job.
+
+- b92dab3: Exports of data with the rules of the API (IO-01, IO-04, IO-05, ADR 0045). Every entity with `api.list`, and the people of the `users` plugin, can be exported to CSV or XLSX: `POST /api/v1/transfers/exports` takes the query of a list, a job of the worker makes the file as the person who asked, with the rights that they have then, and the state and a signed link of 5 minutes are read at `/api/v1/transfers/:id`. A transfer is its owner's alone, the audit log records it without any value, and the file is removed after `TRANSFER_RETENTION_HOURS` (24). `TRANSFER_MAX_ROWS` (50,000) limits one export. A module declares another kind of data with `defineTransfer` and `transfers`. XLSX is written and read by `createXlsx` of `@bieberkit/transfer/xlsx`, on a thread with its own memory; reading needs the package `read-excel-file`, an optional peer. `@bieberkit/http` exports `permissionOf`.
+
+  **A project that exists** gets the table `bk_transfers` from the migrate role at its next deploy.
+
+- 1c99ae7: A slow upload is no longer cut after 30 seconds. The limit of Node.js is one for the whole server, so the server now keeps the time of each request: a call of the API still has `requestTimeoutMs` (30 s) to arrive, a mount that takes bytes has `bytes.timeoutMs` (10 minutes by default), and what was not read of a refused file has the time of a call. A request that is too slow is `408 HTTP_REQUEST_TIMEOUT`.
+
+### Patch Changes
+
+- 562c0e7: Why a row of an import failed is said in the language of the admin: English, Vietnamese or Chinese, in the list of problems and in the file of the failed rows, which also names the columns in that language. The admin sends its language with the check of a file (`POST /api/v1/transfers/imports/:id/check` takes `language`). The answers of the API are otherwise unchanged, and stay in English.
+
+  - A transfer of your own says its refusals with `import.messages`, by language and by the code of the error. Without a sentence, a refusal keeps its own words.
+  - `ValidationIssue` has `params`, the values of the rule that failed, and `ValidationFailed` keeps its `issues` on the server.
+
+  Nothing to change in a project that exists. If a test of yours compares the issues of a validator exactly, they now have `params`.
+
+- 3019c24: The Permissions-Policy header no longer names `interest-cohort`. No browser knows the feature, so it kept nothing out and wrote a warning in the console of every page.
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [2eec295]
+- Updated dependencies [cf14a97]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [b221f35]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [e7372de]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+  - @bieberkit/queue@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

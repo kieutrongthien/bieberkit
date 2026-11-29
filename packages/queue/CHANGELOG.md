@@ -25,6 +25,29 @@
 
 # @bieberkit/queue
 
+## 0.5.0
+
+### Patch Changes
+
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [2eec295]
+- Updated dependencies [cf14a97]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [b221f35]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [e7372de]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

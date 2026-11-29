@@ -25,6 +25,38 @@
 
 # @bieberkit/core
 
+## 0.5.0
+
+### Minor Changes
+
+- a7b0273: `bieberkit dev` now answers this machine alone: the API on `localhost` and the metrics on `127.0.0.1`. Before, both listened on every address, so anyone on the same network reached the development server. The `web`, `worker` and `scheduler` roles of production are unchanged.
+
+  **If you reach dev from outside the machine**, such as from a phone, a container or a remote host, set `APP_HOST=0.0.0.0`.
+
+- 2eec295: The options of the media library are settings of the group `media`: the largest file, the allowed types, the quota of a tenant, the hours that a file may wait for its upload, the widths and format of the copies of pictures, and the record of private downloads. The variables `MEDIA_*` hold until an administrator stores a value, so a project that exists changes nothing.
+
+  A service of a plugin reads its options through the new framework service `settingReader`, which the server and `createTestApp` register; `createTestApp` takes `settingValues` for a test. `readSetting` now throws what the container refuses for any reason other than a service that is not registered. A `json` setting that is a list can give `values`.
+
+- b221f35: A setting can name a variable of the server (`env`). The variable holds while nobody has stored a value, so a project that sets it keeps what it has, and a reset in the admin goes back to it. A number can declare `min` and `max`. `readSetting(services, def)` reads a setting with or without the settings plugin. The views of the settings say `env`, `fromServer`, `min` and `max`.
+- 5f16191: Site composition (API-10, COMP-01 to COMP-03, SEO-07).
+
+  - A module contributes `fragments` made with `defineFragment`; the server then answers `GET /api/v1/site/pages/:slug` and `GET /api/v1/site/layout`, each fragment cached under its tags.
+  - `purgeSite(em, tags)` writes an outbox event; after commit the cached fragments are dropped and the CDN is told.
+  - `@bieberkit/cache` has the `PurgeDriver` contract and the drivers `@bieberkit/cache/purge-webhook` and `@bieberkit/cache/purge-cloudflare`, chosen with `CDN_PURGE`.
+  - `@bieberkit/server` now depends on `zod` (the version the other packages already use), for the input of the purge job.
+
+- e7372de: A person with the new permission `settings.system` sees what the server runs on: its version and address, whether the database, cache, storage and mail answer, the installed plugins with their permissions, and every variable with its description. A secret is never sent: the report says only whether it is set. A button sends a test mail to the person who asks, five times in ten minutes at most. The report is not given inside a tenant. The server registers the framework service `system`; `createTestApp` takes `system` to stand for it.
+
+  For a project that exists: the built-in role `admin` has the permission already. Give it to another role if that role should see the page.
+
+- b92dab3: Exports of data with the rules of the API (IO-01, IO-04, IO-05, ADR 0045). Every entity with `api.list`, and the people of the `users` plugin, can be exported to CSV or XLSX: `POST /api/v1/transfers/exports` takes the query of a list, a job of the worker makes the file as the person who asked, with the rights that they have then, and the state and a signed link of 5 minutes are read at `/api/v1/transfers/:id`. A transfer is its owner's alone, the audit log records it without any value, and the file is removed after `TRANSFER_RETENTION_HOURS` (24). `TRANSFER_MAX_ROWS` (50,000) limits one export. A module declares another kind of data with `defineTransfer` and `transfers`. XLSX is written and read by `createXlsx` of `@bieberkit/transfer/xlsx`, on a thread with its own memory; reading needs the package `read-excel-file`, an optional peer. `@bieberkit/http` exports `permissionOf`.
+
+  **A project that exists** gets the table `bk_transfers` from the migrate role at its next deploy.
+
+- bfcc1db: Imports of CSV and XLSX with the rules of the API (IO-02, IO-03, IO-05). Every entity with `api.create` can be imported: a signed upload, a suggested mapping, a dry run of every row that leaves nothing behind, then the run of the rows that passed, with a file of the failed ones. With `importKey` a record that exists is skipped, overwritten or refused. The jobs run as the person who asked and ask their rights again as they go; a transfer is its owner's alone. `TRANSFER_MAX_FILE_MB` (10) limits a file. A module declares the import of another kind of data with `defineTransfer({ ..., import })`. `createTestApp` takes `transfers` for the limits of a test.
+
+  **A project that exists** gets the tables `bk_transfer_imports` and `bk_transfer_problems` from the migrate role at its next deploy, and adds `read-excel-file` to `apps/server` to import XLSX.
+
 ## 0.4.1
 
 No changes in this release.

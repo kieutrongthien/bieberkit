@@ -25,6 +25,45 @@
 
 # @bieberkit/cache
 
+## 0.5.0
+
+### Minor Changes
+
+- 5f16191: Site composition (API-10, COMP-01 to COMP-03, SEO-07).
+
+  - A module contributes `fragments` made with `defineFragment`; the server then answers `GET /api/v1/site/pages/:slug` and `GET /api/v1/site/layout`, each fragment cached under its tags.
+  - `purgeSite(em, tags)` writes an outbox event; after commit the cached fragments are dropped and the CDN is told.
+  - `@bieberkit/cache` has the `PurgeDriver` contract and the drivers `@bieberkit/cache/purge-webhook` and `@bieberkit/cache/purge-cloudflare`, chosen with `CDN_PURGE`.
+  - `@bieberkit/server` now depends on `zod` (the version the other packages already use), for the input of the purge job.
+
+### Patch Changes
+
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [e391d7e]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [71e990a]
+- Updated dependencies [2eec295]
+- Updated dependencies [cf14a97]
+- Updated dependencies [3019c24]
+- Updated dependencies [5de2dd2]
+- Updated dependencies [91403f2]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [b221f35]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [e7372de]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+- Updated dependencies [1c99ae7]
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+  - @bieberkit/http@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

@@ -25,6 +25,111 @@
 
 # @bieberkit/plugin-settings
 
+## 0.5.0
+
+### Minor Changes
+
+- 422b1d1: The name, logo and language of the settings now change the admin: before, nothing read them. Two settings are added, the main color and light or dark, and the five are in the group `appearance`. Only a stored value changes anything, so a project keeps the look of its config until an administrator sets one; a language is used for a person who has chosen none. A part of the admin may say how it looks with the new slot `look`, `useRefreshLook()` asks again, and `themeWith` of `@bieberkit/tokens` puts a color and a mode into a theme. `initialLocale` takes the language that the admin is set to.
+
+  For a project that exists: if you stored a value in `settings.site.name`, `.logo` or `.locale`, the admin shows it from now on.
+
+- 35c535e: The screens of the base plugins (UI-27 to UI-32): each plugin ships its own, through its export `./admin`. A project gets them by upgrading and building its admin again.
+
+  - `@bieberkit/admin-antd` and `@bieberkit/admin-core` give what the screens share: `<DataList>`, `useCursorList()` with `<Pager>`, `useAction()`, `<Refusal>`, `useAdminSearch()`, `listOf()` and `queryOf()`.
+  - `roles`, `settings` and `notifications` gain the export `./admin`, with React, Ant Design and the admin packages as optional peers.
+  - `media` has one new route, `GET /api/v1/media/limits` (`media.upload`), and `MediaService` has `limits()`.
+  - Fixed: the file and image fields called `/api/v1/media` instead of `/api/v1/media/media`, so an upload from the admin was always `404`.
+
+- 916ea9f: Codes have names that a person reads. `useCodeLabel` gives the name of a permission, a group, an audit action, an entity or a value of a choice: the one that a plugin writes in its messages as `<plugin>.codes.<kind>.<code>`, or one made from the label of the entity and the verb, or the code as words. The six base plugins write a name for each of their permissions in en, vi and zh.
+- 851a72a: The screens of Roles and Settings are rebuilt on the page frame of the admin.
+
+  - Roles: the list shows the areas that each role opens and how many hold it. Permissions are shown by name, with a search and "all of this module". A built-in role reads as text. A change is saved from a bar that shows while there is one.
+  - Settings: every group is on one page, with one save for all changes. A setting that is refused keeps its reason and what was typed, and the others are saved. Reset shows only for a changed value. Keys are in "Technical details". The import takes a dropped file and names each setting.
+
+  For a project that exists: tests of its own that find things on these two screens by a text may need the new texts. `?tab=<group>` of the settings page now scrolls to the group.
+
+- b221f35: A setting can name a variable of the server (`env`). The variable holds while nobody has stored a value, so a project that sets it keeps what it has, and a reset in the admin goes back to it. A number can declare `min` and `max`. `readSetting(services, def)` reads a setting with or without the settings plugin. The views of the settings say `env`, `fromServer`, `min` and `max`.
+- b4708fc: The settings are shown one group at a time, with a list of the groups, a search over every setting, and for each value where it comes from: stored by an administrator, a variable of the server, or the default. A number says its bounds, the allowed types of files are chosen by name, and the main color has a swatch. `SaveBar` takes `keepsQuery`, for a screen that keeps what is typed while only the query of its address changes. The description of `MEDIA_AUDIT_DOWNLOADS` is in plain words.
+
+  For a project that exists: browser tests of your own that drive the settings page need to open the group first.
+
+- e7372de: A person with the new permission `settings.system` sees what the server runs on: its version and address, whether the database, cache, storage and mail answer, the installed plugins with their permissions, and every variable with its description. A secret is never sent: the report says only whether it is set. A button sends a test mail to the person who asks, five times in ten minutes at most. The report is not given inside a tenant. The server registers the framework service `system`; `createTestApp` takes `system` to stand for it.
+
+  For a project that exists: the built-in role `admin` has the permission already. Give it to another role if that role should see the page.
+
+### Patch Changes
+
+- 3058dcc: The audit log reads as sentences, under the day that each entry happened. It is asked about by person, kind of action, kind of record and period; ids are under "More filters". The detail shows what changed, with codes and raw data in "Technical details". There is one export with a choice of format, holds are said in words, and the history tab of a record reads the same way. Each plugin names the actions that it records, in English, Vietnamese and Chinese.
+
+  For a project that exists: an action of your own reads as a sentence made from its code. Write `<your-plugin>.codes.audit.<action>` in your messages to say it in your own words. Tests of your own that find things on these screens by a text may need the new texts.
+
+- 7d59930: The settings of security and of the site have their names and help in English, Vietnamese and Chinese. The help of the allowed networks no longer names a field of the code.
+- 971c871: A setting that is read while the caller holds a transaction is read in that transaction. Before, the read asked for another connection and, on SQLite, never answered. Nothing of a project changes.
+- 976a2e8: A pass over every screen in the three languages:
+
+  - Chinese buttons of two characters have no space inside, so a screen reader says the text that is seen.
+  - Vietnamese texts put the tone mark in one place ("Xóa", "Khóa", "Hủy", "Tùy"). The delete button of a list was written one way and named the other way.
+  - The columns, fields and levels of "Sent notifications" are said in each language.
+  - The audit log is "Nhật ký kiểm toán" everywhere in Vietnamese, and the second factor is "两步验证" everywhere in Chinese.
+  - The size of a file is written as the language writes a number ("25,0 MB" in Vietnamese).
+  - The second factor tab of "My account" has the layout of the other tabs.
+
+  For a project that exists: tests of your own that find these Vietnamese or Chinese texts need the new ones.
+
+- Updated dependencies [340461b]
+- Updated dependencies [c5a70a5]
+- Updated dependencies [422b1d1]
+- Updated dependencies [f7c6a73]
+- Updated dependencies [0a932e6]
+- Updated dependencies [32db6fb]
+- Updated dependencies [35c535e]
+- Updated dependencies [916ea9f]
+- Updated dependencies [d20625f]
+- Updated dependencies [d350873]
+- Updated dependencies [5f3bda3]
+- Updated dependencies [a7b0273]
+- Updated dependencies [e391d7e]
+- Updated dependencies [692b8de]
+- Updated dependencies [ff0f5c2]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [e7a90a8]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [0dd5262]
+- Updated dependencies [a6338b7]
+- Updated dependencies [71e990a]
+- Updated dependencies [b050e70]
+- Updated dependencies [2eec295]
+- Updated dependencies [5a299cc]
+- Updated dependencies [ec293f7]
+- Updated dependencies [cf14a97]
+- Updated dependencies [3019c24]
+- Updated dependencies [5de2dd2]
+- Updated dependencies [91403f2]
+- Updated dependencies [4659de4]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [022b0ea]
+- Updated dependencies [d6a4437]
+- Updated dependencies [b221f35]
+- Updated dependencies [b4708fc]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [49616c9]
+- Updated dependencies [e7372de]
+- Updated dependencies [976a2e8]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+- Updated dependencies [1c99ae7]
+  - @bieberkit/admin-antd@0.5.0
+  - @bieberkit/admin-core@0.5.0
+  - @bieberkit/tokens@0.5.0
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+  - @bieberkit/http@0.5.0
+  - @bieberkit/cache@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

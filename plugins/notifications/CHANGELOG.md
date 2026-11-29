@@ -25,6 +25,123 @@
 
 # @bieberkit/plugin-notifications
 
+## 0.5.0
+
+### Minor Changes
+
+- 35c535e: The screens of the base plugins (UI-27 to UI-32): each plugin ships its own, through its export `./admin`. A project gets them by upgrading and building its admin again.
+
+  - `@bieberkit/admin-antd` and `@bieberkit/admin-core` give what the screens share: `<DataList>`, `useCursorList()` with `<Pager>`, `useAction()`, `<Refusal>`, `useAdminSearch()`, `listOf()` and `queryOf()`.
+  - `roles`, `settings` and `notifications` gain the export `./admin`, with React, Ant Design and the admin packages as optional peers.
+  - `media` has one new route, `GET /api/v1/media/limits` (`media.upload`), and `MediaService` has `limits()`.
+  - Fixed: the file and image fields called `/api/v1/media` instead of `/api/v1/media/media`, so an upload from the admin was always `404`.
+
+- 916ea9f: Codes have names that a person reads. `useCodeLabel` gives the name of a permission, a group, an audit action, an entity or a value of a choice: the one that a plugin writes in its messages as `<plugin>.codes.<kind>.<code>`, or one made from the label of the entity and the verb, or the code as words. The six base plugins write a name for each of their permissions in en, vi and zh.
+- ec293f7: The screens of notifications are rebuilt: the inbox shows the level, what is new and when it came, with a real empty state, and a delete asks first. The bell of the header shows the last five and leads to the inbox. Sending is in parts, with a preview of what the people get, and the category and the link under "More". Preferences are a table of switches, with each category said as a name.
+
+  For a project that exists: the bell opens a menu instead of going to the inbox at once. A category of your own is said as the words of its code; write `<your-plugin>.codes.value.<category>` to name it.
+
+- 4b9d54e: More options are settings that an administrator can set: how long an invitation lasts and how many invitations of an import are sent each minute (group `users`), the most entries of one export of the audit log (group `audit-log`), and how long read notifications are kept and whether notifications may go by email at all (group `notifications`). The variables that set them before hold until a value is stored, so a project that exists changes nothing. The window that sends a notification says when mail is turned off.
+- d6a4437: Sending a notification is a window that a button of "Sent notifications" opens. The page `/send-notification` and its entry in the menu are gone. A person who may send and may not read that list has the button in the inbox.
+
+  The admin has an eleventh slot, `listActions`: buttons at the top of the generic list of an entity, or of every list with `*`. A button is given `entity` and `changed()`, which reads the list again (`ListActionProps`).
+
+  For a project that exists: take `/send-notification` out of `admin.menu` if you named it, and out of links of your own.
+
+### Patch Changes
+
+- c5a70a5: A person chooses Light, Dark or System in the menu of the account, and the browser keeps the choice. The language moved from the header into that menu. On a phone the header is one row, with the box that goes to a page and the account in it. The entries of the inbox and of sending have icons of their own, and the list of the entity of notifications is named "Sent notification", so that it is not read as a second inbox.
+- 3058dcc: The audit log reads as sentences, under the day that each entry happened. It is asked about by person, kind of action, kind of record and period; ids are under "More filters". The detail shows what changed, with codes and raw data in "Technical details". There is one export with a choice of format, holds are said in words, and the history tab of a record reads the same way. Each plugin names the actions that it records, in English, Vietnamese and Chinese.
+
+  For a project that exists: an action of your own reads as a sentence made from its code. Write `<your-plugin>.codes.audit.<action>` in your messages to say it in your own words. Tests of your own that find things on these screens by a text may need the new texts.
+
+- ff0f5c2: The generic list and form use the page frame of the admin: fields, choices and moves are said by name, a value is written as a person reads it, a delete names the record, and a change of a form is saved from a bar. The home page greets the person, offers to add what they may add, and shows blocks of the `users`, `audit-log` and `media` plugins in place of tiles of the menu. A new password says whether each rule is met as it is typed, a wrong current password is said at its field, and "My account" is in sections. The list of `notifications.Notification` is "Sent notifications". `SaveBar` takes `bare`.
+
+  For a project that exists:
+
+  - Columns and labels of your entities read as the words of their keys ("Created at", "Account" for `accountId`). Write `<your-plugin>.codes.field.<module.Entity>.<key>` and `<your-plugin>.codes.value.<choice>` to say them in your own words and languages.
+  - Tests of your own that find fields, choices or moves by their keys with an exact match need the new names. A search that is not exact still finds most of them.
+  - An edit form has no Save button until something changes; the bar has it. The way back is the link above the title.
+
+- 5de2dd2: Lists and the page of a record say who a person is, and not their id.
+
+  - A contribution of the `fields` slot of an admin part may give `names`, a `NameResolver` that is asked once for the values of a page. It may give names with no control. One with neither stops the build (`field-without-use`). Code of your own that reads `load` of a field contribution must allow for it to be missing.
+  - The `users` plugin names the widget `person`: write `.admin({ widget: 'person' })` on a field that holds the id of a user. `GET /api/v1/users/users` takes `ids`, at most 100, within what the caller may see (`users.read`, the tenant and the groups of a manager).
+  - `_meta` keeps the widget that an entity declares as `declaredWidget`, also for a person who may only read the field.
+  - "Sent notifications" shows the name of the recipient.
+
+  For a project that exists: run `bieberkit generate`, as the API has a new parameter.
+
+- 76fa4e7: Security, for `shared-schema` projects: a request that names a tenant now reaches only what is of that tenant (DATA-19, ADR 0042). A project with one tenant that sends no `X-Tenant` is not affected.
+
+  - `roles`: `PATCH /api/v1/roles/roles/:id` looks for the role in the tenant. Before, a role of another tenant, or of none, could be renamed and its rules changed.
+  - `users`: an account is changed only when all of its roles are of the tenant (`403 USERS_SHARED_ACCOUNT`); the groups route checks the tenant; a new person needs a role of the tenant (`422 USERS_ROLE_REQUIRED`, before it answered 404 after making the account).
+  - `notifications`: recipients named by id must be of the tenant (`422 NOTIFICATIONS_RECIPIENT_UNKNOWN`); the support list, get, delete and bulk delete reach no row from a tenant.
+
+- 976a2e8: A pass over every screen in the three languages:
+
+  - Chinese buttons of two characters have no space inside, so a screen reader says the text that is seen.
+  - Vietnamese texts put the tone mark in one place ("Xóa", "Khóa", "Hủy", "Tùy"). The delete button of a list was written one way and named the other way.
+  - The columns, fields and levels of "Sent notifications" are said in each language.
+  - The audit log is "Nhật ký kiểm toán" everywhere in Vietnamese, and the second factor is "两步验证" everywhere in Chinese.
+  - The size of a file is written as the language writes a number ("25,0 MB" in Vietnamese).
+  - The second factor tab of "My account" has the layout of the other tabs.
+
+  For a project that exists: tests of your own that find these Vietnamese or Chinese texts need the new ones.
+
+- Updated dependencies [340461b]
+- Updated dependencies [c5a70a5]
+- Updated dependencies [422b1d1]
+- Updated dependencies [f7c6a73]
+- Updated dependencies [0a932e6]
+- Updated dependencies [32db6fb]
+- Updated dependencies [35c535e]
+- Updated dependencies [916ea9f]
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [e391d7e]
+- Updated dependencies [692b8de]
+- Updated dependencies [ff0f5c2]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [0dd5262]
+- Updated dependencies [cc8a46d]
+- Updated dependencies [71e990a]
+- Updated dependencies [b050e70]
+- Updated dependencies [2eec295]
+- Updated dependencies [5a299cc]
+- Updated dependencies [ec293f7]
+- Updated dependencies [cf14a97]
+- Updated dependencies [3019c24]
+- Updated dependencies [5de2dd2]
+- Updated dependencies [91403f2]
+- Updated dependencies [4659de4]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [022b0ea]
+- Updated dependencies [d6a4437]
+- Updated dependencies [7d59930]
+- Updated dependencies [b221f35]
+- Updated dependencies [b4708fc]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [e7372de]
+- Updated dependencies [976a2e8]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+- Updated dependencies [1c99ae7]
+- Updated dependencies [02b9621]
+  - @bieberkit/admin-antd@0.5.0
+  - @bieberkit/admin-core@0.5.0
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+  - @bieberkit/http@0.5.0
+  - @bieberkit/auth@0.5.0
+  - @bieberkit/queue@0.5.0
+  - @bieberkit/mail@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

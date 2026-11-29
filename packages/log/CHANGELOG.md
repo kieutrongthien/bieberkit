@@ -25,6 +25,19 @@
 
 # @bieberkit/log
 
+## 0.5.0
+
+### Patch Changes
+
+- Updated dependencies [a7b0273]
+- Updated dependencies [2eec295]
+- Updated dependencies [b221f35]
+- Updated dependencies [5f16191]
+- Updated dependencies [e7372de]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+  - @bieberkit/core@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

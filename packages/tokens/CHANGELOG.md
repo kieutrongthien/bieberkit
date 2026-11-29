@@ -25,6 +25,23 @@
 
 # @bieberkit/tokens
 
+## 0.5.0
+
+### Minor Changes
+
+- 422b1d1: The name, logo and language of the settings now change the admin: before, nothing read them. Two settings are added, the main color and light or dark, and the five are in the group `appearance`. Only a stored value changes anything, so a project keeps the look of its config until an administrator sets one; a language is used for a person who has chosen none. A part of the admin may say how it looks with the new slot `look`, `useRefreshLook()` asks again, and `themeWith` of `@bieberkit/tokens` puts a color and a mode into a theme. `initialLocale` takes the language that the admin is set to.
+
+  For a project that exists: if you stored a value in `settings.site.name`, `.logo` or `.locale`, the admin shows it from now on.
+
+- a6338b7: The default theme is light: `darkMode` is `light` when the config does not set it, where it was `auto`. **A project that sets no `darkMode` now opens light also where the system is dark; set `darkMode: 'auto'` to keep what it had.** `resolveMode` takes the choice of a person (`light`, `dark` or `system`), which wins over the default of the project, and `cssVariables` carries both palettes under `data-theme` in every mode.
+
+### Patch Changes
+
+- d350873: The light lines of the dark palette are those of the border of the theme. Ant Design derived them from the background, which drew the borders of tabs and the dividers in a bright blue.
+- 5f3bda3: Links and the brand color read at level AA on a floating box of the dark palette, such as a popover: they read at 4.3:1 there. What floats is now only a little lighter than a card; its border and shadow set it apart.
+- e7a90a8: The colors under the pointer and while pressed meet WCAG 2.2 AA. Ant Design derived them lighter than the color at rest in the light palette and darker in the dark one: the text of a hovered button read at 3.8:1, a hovered link at 2.2:1, and a pressed primary button in the dark at 3.3:1. `compileAntdTheme` now sets them, moved toward the text of the palette.
+- 49616c9: In the light palette the boxes of a success, a warning, an error and a note have a pale tint of their color. Ant Design derived the one of a success from its deep green, which gave a muddy block on which the green text did not reach level AA (2.7 to 1), and the text of a warning stayed under it too (UI-07). A theme with colors of its own gets tints of them. Nothing in a project has to change.
+
 ## 0.4.1
 
 No changes in this release.

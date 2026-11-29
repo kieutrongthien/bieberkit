@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/mail",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Mail contract and drivers.",
   "keywords": [
     "bieberkit"

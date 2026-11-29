@@ -25,6 +25,78 @@
 
 # @bieberkit/testing
 
+## 0.5.0
+
+### Minor Changes
+
+- 2eec295: The options of the media library are settings of the group `media`: the largest file, the allowed types, the quota of a tenant, the hours that a file may wait for its upload, the widths and format of the copies of pictures, and the record of private downloads. The variables `MEDIA_*` hold until an administrator stores a value, so a project that exists changes nothing.
+
+  A service of a plugin reads its options through the new framework service `settingReader`, which the server and `createTestApp` register; `createTestApp` takes `settingValues` for a test. `readSetting` now throws what the container refuses for any reason other than a service that is not registered. A `json` setting that is a list can give `values`.
+
+- 5f16191: Site composition (API-10, COMP-01 to COMP-03, SEO-07).
+
+  - A module contributes `fragments` made with `defineFragment`; the server then answers `GET /api/v1/site/pages/:slug` and `GET /api/v1/site/layout`, each fragment cached under its tags.
+  - `purgeSite(em, tags)` writes an outbox event; after commit the cached fragments are dropped and the CDN is told.
+  - `@bieberkit/cache` has the `PurgeDriver` contract and the drivers `@bieberkit/cache/purge-webhook` and `@bieberkit/cache/purge-cloudflare`, chosen with `CDN_PURGE`.
+  - `@bieberkit/server` now depends on `zod` (the version the other packages already use), for the input of the purge job.
+
+- e7372de: A person with the new permission `settings.system` sees what the server runs on: its version and address, whether the database, cache, storage and mail answer, the installed plugins with their permissions, and every variable with its description. A secret is never sent: the report says only whether it is set. A button sends a test mail to the person who asks, five times in ten minutes at most. The report is not given inside a tenant. The server registers the framework service `system`; `createTestApp` takes `system` to stand for it.
+
+  For a project that exists: the built-in role `admin` has the permission already. Give it to another role if that role should see the page.
+
+- b92dab3: Exports of data with the rules of the API (IO-01, IO-04, IO-05, ADR 0045). Every entity with `api.list`, and the people of the `users` plugin, can be exported to CSV or XLSX: `POST /api/v1/transfers/exports` takes the query of a list, a job of the worker makes the file as the person who asked, with the rights that they have then, and the state and a signed link of 5 minutes are read at `/api/v1/transfers/:id`. A transfer is its owner's alone, the audit log records it without any value, and the file is removed after `TRANSFER_RETENTION_HOURS` (24). `TRANSFER_MAX_ROWS` (50,000) limits one export. A module declares another kind of data with `defineTransfer` and `transfers`. XLSX is written and read by `createXlsx` of `@bieberkit/transfer/xlsx`, on a thread with its own memory; reading needs the package `read-excel-file`, an optional peer. `@bieberkit/http` exports `permissionOf`.
+
+  **A project that exists** gets the table `bk_transfers` from the migrate role at its next deploy.
+
+- bfcc1db: Imports of CSV and XLSX with the rules of the API (IO-02, IO-03, IO-05). Every entity with `api.create` can be imported: a signed upload, a suggested mapping, a dry run of every row that leaves nothing behind, then the run of the rows that passed, with a file of the failed ones. With `importKey` a record that exists is skipped, overwritten or refused. The jobs run as the person who asked and ask their rights again as they go; a transfer is its owner's alone. `TRANSFER_MAX_FILE_MB` (10) limits a file. A module declares the import of another kind of data with `defineTransfer({ ..., import })`. `createTestApp` takes `transfers` for the limits of a test.
+
+  **A project that exists** gets the tables `bk_transfer_imports` and `bk_transfer_problems` from the migrate role at its next deploy, and adds `read-excel-file` to `apps/server` to import XLSX.
+
+- 9920490: The limits of imports and exports are settings of the group `transfer`: the most rows, the largest file of an import and how long the files are kept. `TRANSFER_MAX_ROWS`, `TRANSFER_MAX_FILE_MB` and `TRANSFER_RETENTION_HOURS` hold until an administrator stores a value, so a project that exists changes nothing. `createTransfers` takes each limit as a number or as a function that is asked at each use, and `transferLimits(reader)` gives the three from the settings.
+
+### Patch Changes
+
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [e391d7e]
+- Updated dependencies [692b8de]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [6c78e87]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [a8208cf]
+- Updated dependencies [cc8a46d]
+- Updated dependencies [71e990a]
+- Updated dependencies [2eec295]
+- Updated dependencies [cf14a97]
+- Updated dependencies [3019c24]
+- Updated dependencies [5de2dd2]
+- Updated dependencies [91403f2]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [7d59930]
+- Updated dependencies [b221f35]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [2b54cc2]
+- Updated dependencies [e7372de]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+- Updated dependencies [9920490]
+- Updated dependencies [e73b6ee]
+- Updated dependencies [1c99ae7]
+- Updated dependencies [02b9621]
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+  - @bieberkit/http@0.5.0
+  - @bieberkit/transfer@0.5.0
+  - @bieberkit/storage@0.5.0
+  - @bieberkit/auth@0.5.0
+  - @bieberkit/cache@0.5.0
+  - @bieberkit/queue@0.5.0
+  - @bieberkit/mail@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

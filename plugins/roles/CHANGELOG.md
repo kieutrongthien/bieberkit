@@ -25,6 +25,99 @@
 
 # @bieberkit/plugin-roles
 
+## 0.5.0
+
+### Minor Changes
+
+- 35c535e: The screens of the base plugins (UI-27 to UI-32): each plugin ships its own, through its export `./admin`. A project gets them by upgrading and building its admin again.
+
+  - `@bieberkit/admin-antd` and `@bieberkit/admin-core` give what the screens share: `<DataList>`, `useCursorList()` with `<Pager>`, `useAction()`, `<Refusal>`, `useAdminSearch()`, `listOf()` and `queryOf()`.
+  - `roles`, `settings` and `notifications` gain the export `./admin`, with React, Ant Design and the admin packages as optional peers.
+  - `media` has one new route, `GET /api/v1/media/limits` (`media.upload`), and `MediaService` has `limits()`.
+  - Fixed: the file and image fields called `/api/v1/media` instead of `/api/v1/media/media`, so an upload from the admin was always `404`.
+
+- 916ea9f: Codes have names that a person reads. `useCodeLabel` gives the name of a permission, a group, an audit action, an entity or a value of a choice: the one that a plugin writes in its messages as `<plugin>.codes.<kind>.<code>`, or one made from the label of the entity and the verb, or the code as words. The six base plugins write a name for each of their permissions in en, vi and zh.
+- 851a72a: The screens of Roles and Settings are rebuilt on the page frame of the admin.
+
+  - Roles: the list shows the areas that each role opens and how many hold it. Permissions are shown by name, with a search and "all of this module". A built-in role reads as text. A change is saved from a bar that shows while there is one.
+  - Settings: every group is on one page, with one save for all changes. A setting that is refused keeps its reason and what was typed, and the others are saved. Reset shows only for a changed value. Keys are in "Technical details". The import takes a dropped file and names each setting.
+
+  For a project that exists: tests of its own that find things on these two screens by a text may need the new texts. `?tab=<group>` of the settings page now scrolls to the group.
+
+### Patch Changes
+
+- 7da8786: The list of roles (`GET /api/v1/roles/roles`) gives `memberCount` for each role, as the detail did.
+
+  For a project that exists: the generated client changes. Run `bieberkit generate` and commit it (a development server does this as it starts), or `bieberkit check` fails with `BK_GENERATED_STALE`.
+
+- 76fa4e7: Security, for `shared-schema` projects: a request that names a tenant now reaches only what is of that tenant (DATA-19, ADR 0042). A project with one tenant that sends no `X-Tenant` is not affected.
+
+  - `roles`: `PATCH /api/v1/roles/roles/:id` looks for the role in the tenant. Before, a role of another tenant, or of none, could be renamed and its rules changed.
+  - `users`: an account is changed only when all of its roles are of the tenant (`403 USERS_SHARED_ACCOUNT`); the groups route checks the tenant; a new person needs a role of the tenant (`422 USERS_ROLE_REQUIRED`, before it answered 404 after making the account).
+  - `notifications`: recipients named by id must be of the tenant (`422 NOTIFICATIONS_RECIPIENT_UNKNOWN`); the support list, get, delete and bulk delete reach no row from a tenant.
+
+- 976a2e8: A pass over every screen in the three languages:
+
+  - Chinese buttons of two characters have no space inside, so a screen reader says the text that is seen.
+  - Vietnamese texts put the tone mark in one place ("Xóa", "Khóa", "Hủy", "Tùy"). The delete button of a list was written one way and named the other way.
+  - The columns, fields and levels of "Sent notifications" are said in each language.
+  - The audit log is "Nhật ký kiểm toán" everywhere in Vietnamese, and the second factor is "两步验证" everywhere in Chinese.
+  - The size of a file is written as the language writes a number ("25,0 MB" in Vietnamese).
+  - The second factor tab of "My account" has the layout of the other tabs.
+
+  For a project that exists: tests of your own that find these Vietnamese or Chinese texts need the new ones.
+
+- Updated dependencies [340461b]
+- Updated dependencies [c5a70a5]
+- Updated dependencies [422b1d1]
+- Updated dependencies [f7c6a73]
+- Updated dependencies [0a932e6]
+- Updated dependencies [32db6fb]
+- Updated dependencies [35c535e]
+- Updated dependencies [916ea9f]
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [e391d7e]
+- Updated dependencies [692b8de]
+- Updated dependencies [ff0f5c2]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [0dd5262]
+- Updated dependencies [cc8a46d]
+- Updated dependencies [71e990a]
+- Updated dependencies [b050e70]
+- Updated dependencies [2eec295]
+- Updated dependencies [5a299cc]
+- Updated dependencies [ec293f7]
+- Updated dependencies [cf14a97]
+- Updated dependencies [3019c24]
+- Updated dependencies [5de2dd2]
+- Updated dependencies [91403f2]
+- Updated dependencies [4659de4]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [022b0ea]
+- Updated dependencies [d6a4437]
+- Updated dependencies [7d59930]
+- Updated dependencies [b221f35]
+- Updated dependencies [b4708fc]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [e7372de]
+- Updated dependencies [976a2e8]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+- Updated dependencies [1c99ae7]
+- Updated dependencies [02b9621]
+  - @bieberkit/admin-antd@0.5.0
+  - @bieberkit/admin-core@0.5.0
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+  - @bieberkit/http@0.5.0
+  - @bieberkit/auth@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

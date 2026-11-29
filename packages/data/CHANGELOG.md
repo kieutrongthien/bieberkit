@@ -25,6 +25,62 @@
 
 # @bieberkit/data
 
+## 0.5.0
+
+### Minor Changes
+
+- ce133b2: `defineEntity` takes `importKey`: the name of one field with `.unique()` of the kind `string`, `email` or `int`, by which an import matches a row with a record (IO-03). Another field is refused with `DATA_ENTITY_IMPORT_KEY`. Nothing in a project has to change.
+- 3e2d50f: A project with `tenancy.mode: 'single'` has one default tenant (CFG-11, ADR 0041). An entity with `tenant: true`, such as the files of `media`, works there without `X-Tenant`; before, every such request was `400 DATA_TENANT_REQUIRED`.
+
+  - No migration: the tables of every project already have the tenant columns.
+  - `@bieberkit/data/orm` exports `DEFAULT_TENANT` and `setDefaultTenant()`.
+  - Roles, settings and the audit log are unchanged: the default tenant is not the tenant of the request.
+
+### Patch Changes
+
+- d20625f: **Data loss and wrong results, between tenant entities** (ADR 0048). A relation between two entities with `tenant: true` was run wrongly by the ORM in every condition but one, and no schema changes with this fix.
+
+  **Check your data if your project has such relations.** A native update, a native delete or a query builder with a condition on the id of a relation, such as `em.nativeDelete(Note, { desk: { id: { $ne: x } } })`, was run on `tenant_id`: it named **every row of the tenant**. Search your code and your jobs for `nativeDelete`, `nativeUpdate`, `bulkUpdate` and `createQueryBuilder` with a condition on a relation, and compare what they were to change with what is in the database and in a backup. The framework and its plugins run no such statement of their own.
+
+  Also fixed:
+
+  - `populate` and `collection.init()` of a `hasMany` gave an empty collection with no error. Code that took "no children" from it saw wrong data.
+  - `{ desk: { $nin: [id] } }` in a find answered every row. `{ desk: { $in } }`, `{ desk: entity }` answered no row. `{ desk: id }`, `$eq` and `$ne` threw.
+  - `filter[deskId][eq|ne|in|null]` of the API, the aggregate route with such a filter, and the scope of a role that names a relation answered 500.
+
+  Not covered: a condition given to `join` or `having` of a query builder, other than in the form `{ relation: { id } }`.
+
+- ecc1d57: An application with `f.hasOne()` did not start (`1:1 which is incompatible with its owning side ... m:1`). The `belongsTo` that points back is now compiled as the owning side of the one to one. It must be `.unique()`; without it the start is refused with `DATA_ENTITY_INVALID`, which says so. The tables, keys and indexes are the same with and without the `hasOne`.
+- 562c0e7: Why a row of an import failed is said in the language of the admin: English, Vietnamese or Chinese, in the list of problems and in the file of the failed rows, which also names the columns in that language. The admin sends its language with the check of a file (`POST /api/v1/transfers/imports/:id/check` takes `language`). The answers of the API are otherwise unchanged, and stay in English.
+
+  - A transfer of your own says its refusals with `import.messages`, by language and by the code of the error. Without a sentence, a refusal keeps its own words.
+  - `ValidationIssue` has `params`, the values of the rule that failed, and `ValidationFailed` keeps its `issues` on the server.
+
+  Nothing to change in a project that exists. If a test of yours compares the issues of a validator exactly, they now have `params`.
+
+- cf14a97: An optional relation between two tenant entities (`f.belongsTo(...).optional()`) works. Its foreign key holds the tenant, and the ORM had the database empty both columns when the record that was pointed at was deleted: MySQL did not make the table, and PostgreSQL and SQLite answered 500. The key now has the rule `no action`: while a record is pointed at, deleting it answers 409 `HTTP_CONFLICT`. Empty the links first. `orm.properties` with `deleteRule: 'set null'` on such a relation is refused; `cascade` is allowed. A record that is only marked as deleted is not affected, and a relation with a key of one column keeps `set null` (ADR 0046).
+
+  What a project that exists does (PostgreSQL and SQLite; MySQL never made such a table):
+
+  - Run `bieberkit migrate:make` and keep the migration. A development server also changes the tables as it starts.
+  - PostgreSQL: each such key is dropped and added again. No row changes.
+  - SQLite: each table with such a relation is made again and its rows copied. The migration reports `drop-table` and `rename`, so run `bieberkit migrate --allow-destructive`, after a backup. No row is lost: the migrator runs it with foreign keys off and checks them before it commits.
+
+- 6e4bb6f: The check of references (DATA-20) reads in the transaction of the write. Inside `runInTransaction` it read on a connection of its own: a write of a relation never ended on SQLite, and on PostgreSQL and MySQL a record that the same transaction had written could not be pointed at. A reference to another tenant is refused as before. Nothing in a project has to change.
+- ca146f4: A record that points at a soft-deleted one stays usable. With a required relation it was gone from lists, and reading, changing or deleting it answered 404. With an optional relation its id read `null`, although the database kept it. It is now listed, read, changed and deleted, with the id that it holds. The deleted record itself stays hidden, `include` answers `null` for it, and no write may newly point at it. The tenant filter is not changed.
+
+  For a project that exists: no schema change. Records that were hidden show again. Code that relied on that, or on a `null` id, must now ask whether the target is there. With `em.find` and `populate` of your own, a relation to a soft-deleted record is loaded, with its `deletedAt` set.
+
+- f3bc2e0: SQLite: a foreign key of two columns is read back as one key. In development the server rebuilt every table with such a key (each tenant relation) at each start, outside a transaction; now a schema that has not changed has nothing to update. The first start after this change brings the tables up to date once, and no row is lost.
+- Updated dependencies [a7b0273]
+- Updated dependencies [2eec295]
+- Updated dependencies [b221f35]
+- Updated dependencies [5f16191]
+- Updated dependencies [e7372de]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+  - @bieberkit/core@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

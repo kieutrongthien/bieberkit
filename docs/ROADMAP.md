@@ -113,6 +113,8 @@ Release preparation on 2026-11-28: the plugin-owned admin, the account screens, 
 
 Release preparation on 2026-11-28, after it: the file layout of modules, plugins and the admin shell (MOD-19) produces the fixed **0.4.1** patch, with npm tag **beta** and intended git tag **v0.4.1-beta**, to be published after 0.4.0. [Release notes](releases/0.4.1-beta.md). This preparation does not tick the GitHub dry-run or publication gates.
 
+Release preparation on 2026-11-29: the overhaul of the admin screens, the imports and exports of `@bieberkit/transfer`, the settings that an administrator controls and the fixes of relations between tenant entities produce the fixed **0.5.0** train across all 27 packages and plugins, with npm tag **beta** and intended git tag **v0.5.0-beta**. [Release notes](releases/0.5.0-beta.md) record the security fixes, the upgrade, what was run and the publication handoff. This preparation does not tick the GitHub dry-run or publication gates.
+
 Done when: the header checker and trusted publishing work end to end (spec §25 gate text).
 
 ### Phase 0 gate **[M]**

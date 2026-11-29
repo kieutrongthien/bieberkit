@@ -25,6 +25,59 @@
 
 # @bieberkit/storage
 
+## 0.5.0
+
+### Minor Changes
+
+- 6c78e87: Image variants (SEO-08, ADR 0043).
+
+  - Set `MEDIA_IMAGE_WIDTHS` and add `sharp` to the server: the worker copies each uploaded PNG, JPEG, WebP or AVIF in the widths that are narrower than it. `GET /api/v1/media/media/:id/url?width=` serves a copy that was made.
+  - A media file has `width`, `height` and `variants`.
+  - `@bieberkit/storage` has the `ImageTransformer` contract and the adapter `@bieberkit/storage/images-sharp`; `sharp` is an optional peer.
+  - `@bieberkit/site-kit` has `responsiveImage()` for `srcset`, `width`, `height` and lazy loading.
+
+  **Upgrading:** `bk_media` has three new nullable columns. Run `bieberkit migrate:make` and `bieberkit migrate`.
+
+- 71e990a: Uploads work on the local disk, the default one (S-01, S-04, ADR 0044). Before, every upload from the admin failed with `STORAGE_SIGNING_UNSUPPORTED`, and a public file had no address.
+
+  - The local disk signs its URLs, and the web role answers them at `/api/v1/_storage`. No setting is needed; the signature uses a key derived from `APP_KEY`.
+  - `@bieberkit/storage/flydrive` has `createLocalFiles()`.
+  - `@bieberkit/http`: `mount` takes `bytes: { limit }`, for a handler that takes and gives files as streams.
+  - A proxy in front of the server must pass `PUT /api/v1/_storage/…` with a body of up to 25 MB.
+
+  **Upgrading a project:** the `Dockerfile` of an existing project did not make the folders of the volumes, so in production the process could not write to a new `storage` or `data` volume. Add before `USER node`:
+
+  ```dockerfile
+  RUN mkdir -p storage data && chown node:node storage data
+  ```
+
+  A volume that exists keeps its owner: `chown -R 1000:1000` it once.
+
+- 2b54cc2: `put` takes `maxBytes`, the limit of one write in the place of `policy.maxBytes`, as `signedUploadUrl` does for an upload.
+- e73b6ee: - `MEDIA_MAX_SIZE_MB` above 25 now works. The storage held every upload to its own 25 MB, so a larger value had no effect: the upload was refused with `STORAGE_TOO_LARGE`. `signedUploadUrl` and `confirmUpload` take `maxBytes` for a caller with a limit of its own, and `@bieberkit/storage` exports `MAX_UPLOAD_BYTES` (5 GB).
+  - `MEDIA_ALLOWED_TYPES` with a type that the storage cannot check, such as `image/svg+xml` or `audio/wav`, now stops the boot and names the types that work. Before, the upload failed later with `STORAGE_TYPE_NOT_ALLOWED`.
+
+### Patch Changes
+
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [2eec295]
+- Updated dependencies [cf14a97]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [b221f35]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [e7372de]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

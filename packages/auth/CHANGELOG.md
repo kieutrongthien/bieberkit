@@ -25,6 +25,63 @@
 
 # @bieberkit/auth
 
+## 0.5.0
+
+### Minor Changes
+
+- 5de2dd2: Lists and the page of a record say who a person is, and not their id.
+
+  - A contribution of the `fields` slot of an admin part may give `names`, a `NameResolver` that is asked once for the values of a page. It may give names with no control. One with neither stops the build (`field-without-use`). Code of your own that reads `load` of a field contribution must allow for it to be missing.
+  - The `users` plugin names the widget `person`: write `.admin({ widget: 'person' })` on a field that holds the id of a user. `GET /api/v1/users/users` takes `ids`, at most 100, within what the caller may see (`users.read`, the tenant and the groups of a manager).
+  - `_meta` keeps the widget that an entity declares as `declaredWidget`, also for a person who may only read the field.
+  - "Sent notifications" shows the name of the recipient.
+
+  For a project that exists: run `bieberkit generate`, as the API has a new parameter.
+
+- 02b9621: The people can be imported (IO-06): name, email, roles by their names and groups, with the rules of the user screens and no password. A new person waits for their invitation, which the job `users.send-invitations` sends at most `USERS_IMPORT_INVITES_PER_MINUTE` (30) a minute. `UserService` gains `findByEmail`, `merge` (a change that only adds), `sendPendingInvitations` and `NewUser.inviteLater` with `within`.
+
+  **A project that exists** gets the table `bk_auth_pending_invitations` from the migrate role at its next deploy, and needs a running scheduler for the invitations of an import to leave.
+
+### Patch Changes
+
+- 562c0e7: Why a row of an import failed is said in the language of the admin: English, Vietnamese or Chinese, in the list of problems and in the file of the failed rows, which also names the columns in that language. The admin sends its language with the check of a file (`POST /api/v1/transfers/imports/:id/check` takes `language`). The answers of the API are otherwise unchanged, and stay in English.
+
+  - A transfer of your own says its refusals with `import.messages`, by language and by the code of the error. Without a sentence, a refusal keeps its own words.
+  - `ValidationIssue` has `params`, the values of the rule that failed, and `ValidationFailed` keeps its `issues` on the server.
+
+  Nothing to change in a project that exists. If a test of yours compares the issues of a validator exactly, they now have `params`.
+
+- cc8a46d: The audit of a link names the account of the link. `auth.password.reset` and `auth.email.verified`, and `auth.session.created` of a magic link, took the account from the cookie of the browser: with another person signed in, the entry and the `userId` of the outbox event named that person, and with nobody signed in they named no one. A verification or magic link with a bad token, or a verification link that was used already, also wrote an entry although it did nothing. Now the actor, the record and `userId` are the account that Better Auth acted on, and a link that does nothing writes nothing.
+
+  Entries that were written before can name the wrong account. They are not changed. A project that boots with `@bieberkit/server` was affected by the password reset and the email verification; the magic link only where code turns it on with `createAuth`.
+
+- 7d59930: The settings of security and of the site have their names and help in English, Vietnamese and Chinese. The help of the allowed networks no longer names a field of the code.
+- Updated dependencies [d20625f]
+- Updated dependencies [a7b0273]
+- Updated dependencies [e391d7e]
+- Updated dependencies [ecc1d57]
+- Updated dependencies [ce133b2]
+- Updated dependencies [562c0e7]
+- Updated dependencies [71e990a]
+- Updated dependencies [2eec295]
+- Updated dependencies [cf14a97]
+- Updated dependencies [3019c24]
+- Updated dependencies [5de2dd2]
+- Updated dependencies [91403f2]
+- Updated dependencies [6e4bb6f]
+- Updated dependencies [b221f35]
+- Updated dependencies [3e2d50f]
+- Updated dependencies [5f16191]
+- Updated dependencies [ca146f4]
+- Updated dependencies [f3bc2e0]
+- Updated dependencies [e7372de]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+- Updated dependencies [1c99ae7]
+  - @bieberkit/data@0.5.0
+  - @bieberkit/core@0.5.0
+  - @bieberkit/http@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes

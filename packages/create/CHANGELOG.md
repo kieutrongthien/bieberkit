@@ -25,6 +25,56 @@
 
 # create-bieberkit
 
+## 0.5.0
+
+### Minor Changes
+
+- 35c535e: The screens of the base plugins (UI-27 to UI-32): each plugin ships its own, through its export `./admin`. A project gets them by upgrading and building its admin again.
+
+  - `@bieberkit/admin-antd` and `@bieberkit/admin-core` give what the screens share: `<DataList>`, `useCursorList()` with `<Pager>`, `useAction()`, `<Refusal>`, `useAdminSearch()`, `listOf()` and `queryOf()`.
+  - `roles`, `settings` and `notifications` gain the export `./admin`, with React, Ant Design and the admin packages as optional peers.
+  - `media` has one new route, `GET /api/v1/media/limits` (`media.upload`), and `MediaService` has `limits()`.
+  - Fixed: the file and image fields called `/api/v1/media` instead of `/api/v1/media/media`, so an upload from the admin was always `404`.
+
+### Patch Changes
+
+- 3049a85: The `AGENTS.md` of a new project tells agents to fix small problems without being asked, and says what is not small: authentication, authorization, tenants, deployment and CI files, new dependencies, breaking changes and choices of design. A project that exists can copy the section "Fix small problems without being asked" into its own file.
+- 73d6902: A new project has `read-excel-file` among the dependencies of its server, with which XLSX files are read (ADR 0045). A project that exists adds it with `pnpm add read-excel-file@9.3.20` in `apps/server` when it wants to import XLSX.
+- 71e990a: Uploads work on the local disk, the default one (S-01, S-04, ADR 0044). Before, every upload from the admin failed with `STORAGE_SIGNING_UNSUPPORTED`, and a public file had no address.
+
+  - The local disk signs its URLs, and the web role answers them at `/api/v1/_storage`. No setting is needed; the signature uses a key derived from `APP_KEY`.
+  - `@bieberkit/storage/flydrive` has `createLocalFiles()`.
+  - `@bieberkit/http`: `mount` takes `bytes: { limit }`, for a handler that takes and gives files as streams.
+  - A proxy in front of the server must pass `PUT /api/v1/_storage/…` with a body of up to 25 MB.
+
+  **Upgrading a project:** the `Dockerfile` of an existing project did not make the folders of the volumes, so in production the process could not write to a new `storage` or `data` volume. Add before `USER node`:
+
+  ```dockerfile
+  RUN mkdir -p storage data && chown node:node storage data
+  ```
+
+  A volume that exists keeps its owner: `chown -R 1000:1000` it once.
+
+- 022b0ea: Fixes found while reviewing a new project.
+
+  - `bieberkit test` runs the tests of the plugins of the project too, and passes in a project with no test yet. Before, a made plugin's tests never ran, and a new project failed with "No test files found".
+  - `create` (after it installs) and `make:plugin` run `bieberkit generate`. Before, `bieberkit check` failed on a new project, because the committed client had not been generated.
+  - `bieberkit dev` tells Vite the installed admin parts before the first page. Before, the first load answered `504` for many files and loaded itself again.
+  - The generic list and form of the admin name themselves in the `h1` of the page, and no longer use the deprecated `direction` of Ant Design's `Space`.
+  - The media screen lists the types that may be sent by their short names.
+  - `bieberkit check` no longer reads `data/` and `storage/` at the root of a project. The web role keeps copies of the built admin in `data/admin-assets`, so after `build` and `dev` the check failed with a header error for each file. A new project ignores that folder in git; add `data/admin-assets` to the `.gitignore` of an existing one.
+
+- e73b6ee: - `MEDIA_MAX_SIZE_MB` above 25 now works. The storage held every upload to its own 25 MB, so a larger value had no effect: the upload was refused with `STORAGE_TOO_LARGE`. `signedUploadUrl` and `confirmUpload` take `maxBytes` for a caller with a limit of its own, and `@bieberkit/storage` exports `MAX_UPLOAD_BYTES` (5 GB).
+  - `MEDIA_ALLOWED_TYPES` with a type that the storage cannot check, such as `image/svg+xml` or `audio/wav`, now stops the boot and names the types that work. Before, the upload failed later with `STORAGE_TYPE_NOT_ALLOWED`.
+- Updated dependencies [a7b0273]
+- Updated dependencies [2eec295]
+- Updated dependencies [b221f35]
+- Updated dependencies [5f16191]
+- Updated dependencies [e7372de]
+- Updated dependencies [b92dab3]
+- Updated dependencies [bfcc1db]
+  - @bieberkit/core@0.5.0
+
 ## 0.4.1
 
 ### Patch Changes
