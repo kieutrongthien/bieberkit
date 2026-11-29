@@ -32,7 +32,7 @@ const ROOT = join(import.meta.dirname, '..');
 
 /** The files whose code runs while a row is written: of an entity, and of a person. A new one is added here. */
 const SOURCES = [
-  ...['entity-routes', 'conditions', 'files', 'problem'].map((name) => `packages/http/src/${name}.ts`),
+  ...['entity-routes', 'entity-access', 'conditions', 'files', 'problem'].map((name) => `packages/http/src/${name}.ts`),
   ...['references', 'mapper', 'subscriber', 'state-guard', 'version', 'localize', 'tenant', 'sequence'].map(
     (name) => `packages/data/src/orm/${name}.ts`,
   ),

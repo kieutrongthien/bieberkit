@@ -35,6 +35,7 @@ import { fold } from '../text/fold.ts';
 import type { Compare } from '../text/fold.ts';
 import { encryptedType } from './encrypted-type.ts';
 import { isSystemScope, requireTenant } from './tenant.ts';
+import { TENANT_KEY } from './relation-conditions.ts';
 import { Uuid7Type } from './uuid7-type.ts';
 
 /** The schema of one row. Its properties are read by name, because the entity classes are generated. */
@@ -385,6 +386,8 @@ export function compileEntities(defs: readonly EntityDef<string>[], options: Com
           // The ORM would have the database empty an optional relation when its target goes, and that empties the whole key, with
           // the tenant of the row, which is never empty. So the target stays while a row points at it, as for a required one.
           if (field.optional === true) relation['deleteRule'] = 'no action';
+          // The ORM runs a condition on such a relation correctly only on the id of its target, which the EntityManager sees to.
+          relation[TENANT_KEY] = true;
           holdsTenant.push(name);
         } else relation['fieldName'] = `${column}_id`;
         // The row that points stays what it is when its target is only marked as deleted: it is read, changed and deleted with the

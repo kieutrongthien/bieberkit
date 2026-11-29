@@ -24,23 +24,31 @@
 
 import { EntitySchema, OptimisticLockError } from '@mikro-orm/core';
 import type {
+  ConnectionType,
   EntityData,
+  EntityMetadata,
   EntityName,
   FilterOptions,
   FilterQuery,
   FindOneOptions,
   FindOptions,
+  LoggingOptions,
   NativeInsertUpdateOptions,
   Primary,
   RequiredEntityData,
   UpdateOptions,
 } from '@mikro-orm/core';
 import { SqlEntityManager } from '@mikro-orm/sql';
+import type { QueryBuilder } from '@mikro-orm/sql';
 import { dataError } from '../errors.ts';
+import { byTargetId } from './relation-conditions.ts';
+import { correctTenantKeyColumns } from './tenant-key-columns.ts';
 import { assertShadowsWritten } from './shadow.ts';
 import { assertStateNotWritten } from './state-guard.ts';
 import { isSystemScope } from './tenant.ts';
 import { staleVersion } from './version.ts';
+
+correctTenantKeyColumns();
 
 type FilterType = 'read' | 'update' | 'delete';
 
@@ -55,10 +63,26 @@ function disablesTenant(options: FilterOptions | undefined): boolean {
   return typeof options === 'object' && !Array.isArray(options) && options['tenant'] === false;
 }
 
+/** What of a query builder is written again: its conditions, and those of its clones. */
+function readingById<Builder extends object>(builder: Builder, meta: EntityMetadata): Builder {
+  const where: unknown = Reflect.get(builder, 'where');
+  const clone: unknown = Reflect.get(builder, 'clone');
+  if (typeof where !== 'function' || typeof clone !== 'function') return builder;
+  // `andWhere` and `orWhere` go through `where`. A condition that is written as SQL is text, and stays.
+  Reflect.set(builder, 'where', (condition: unknown, ...rest: unknown[]): unknown =>
+    Reflect.apply(where, builder, [byTargetId(meta, condition), ...rest]),
+  );
+  Reflect.set(builder, 'clone', (...given: unknown[]): unknown =>
+    readingById(Object(Reflect.apply(clone, builder, given)), meta),
+  );
+  return builder;
+}
+
 /**
- * The EntityManager that every `Database` uses. It adds three rules to MikroORM, and keeps the rest:
- * the tenant filter cannot be disabled outside `asSystem` (DATA-09), a stale flush is `DATA_VERSION_STALE` (API-13), and a native
- * write of a compared field must also write its shadow column (DATA-21).
+ * The EntityManager that every `Database` uses. It adds four rules to MikroORM, and keeps the rest:
+ * the tenant filter cannot be disabled outside `asSystem` (DATA-09), a stale flush is `DATA_VERSION_STALE` (API-13), a native
+ * write of a compared field must also write its shadow column (DATA-21), and a condition on a relation that shares the tenant
+ * column of the row is run on the id of its target (DATA-20).
  */
 export class BieberEntityManager extends SqlEntityManager {
   override async applyFilters<Entity extends object>(
@@ -78,6 +102,36 @@ export class BieberEntityManager extends SqlEntityManager {
       );
     }
     return super.applyFilters(entityName, where, options, type, findOptions);
+  }
+
+  /** Every condition of a find, a count, a native update or delete, and of the load of a relation passes here. */
+  protected override processWhere<
+    Entity extends object,
+    Hint extends string = never,
+    Fields extends string = never,
+    Excludes extends string = never,
+  >(
+    entityName: EntityName<Entity>,
+    where: FilterQuery<Entity>,
+    options: FindOptions<Entity, Hint, Fields, Excludes> | FindOneOptions<Entity, Hint, Fields, Excludes>,
+    type: FilterType,
+  ): Promise<FilterQuery<Entity>> {
+    const meta = this.getMetadata().find(entityName);
+    // The same condition, with some of its keys written another way, which the type of the ORM cannot say.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const written = meta === undefined ? where : (byTargetId(meta, where) as FilterQuery<Entity>);
+    return super.processWhere(entityName, written, options, type);
+  }
+
+  override createQueryBuilder<Entity extends object, RootAlias extends string = never>(
+    entityName: EntityName<Entity> | QueryBuilder<Entity>,
+    alias?: RootAlias,
+    type?: ConnectionType,
+    loggerContext?: LoggingOptions,
+  ): QueryBuilder<Entity, RootAlias> {
+    const builder = super.createQueryBuilder<Entity, RootAlias>(entityName, alias, type, loggerContext);
+    const meta = this.getMetadata().find(builder.mainAlias.entityName);
+    return meta === undefined ? builder : readingById(builder, meta);
   }
 
   override async flush(): Promise<void> {

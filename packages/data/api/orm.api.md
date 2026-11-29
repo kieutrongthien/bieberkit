@@ -28,11 +28,11 @@
 Generated from the built declaration files by `pnpm api:update`. Do not edit by hand. A change here is a change to the public API and needs a changeset (spec section 22.3).
 
 ```ts
+import { ConnectionType, EntityData, EntityManager, EntityName, EntityProperty, EntitySchema, FilterOptions, FilterQuery, FindOneOptions, FindOptions, LoggingOptions, NativeInsertUpdateOptions, Platform, Primary, RequiredEntityData, Type, UpdateOptions } from "@mikro-orm/core";
 import { D as TransitionDef, a as EntityDef, w as ResetEvery } from "./define-entity-DMosWQnH.js";
 import { Dialect, Logger } from "@bieberkit/core";
-import { EntityData, EntityManager, EntityName, EntityProperty, EntitySchema, FilterOptions, FilterQuery, FindOneOptions, FindOptions, NativeInsertUpdateOptions, Platform, Primary, RequiredEntityData, Type, UpdateOptions } from "@mikro-orm/core";
 import { Kysely, RawBuilder, SqliteDialect, Transaction } from "kysely";
-import { SqlEntityManager } from "@mikro-orm/sql";
+import { QueryBuilder, SqlEntityManager } from "@mikro-orm/sql";
 import { _ as setDefaultTenant, a as ResolvedConnection, b as PluginMigrationStep, c as currentEntityManager, d as runInUnitOfWork, f as AuditSink, g as runAsTenant, h as currentTenantId, i as Orm, k as DestructiveFinding, l as resolveConnection, m as SystemScopeEntry, n as DatabaseEnv, o as afterCommit, p as DEFAULT_TENANT, r as DatabaseOptions, s as createDatabase, t as Database, u as runInTransaction, v as ReferenceVisibility, x as StepDatabase, y as EncryptionKeys } from "./connect-CuWjAVO1.js";
 import { o as ResolvedExtension } from "./extend-BgH0o8Xh.js";
 export declare function useEncryptionKeys(keys: EncryptionKeys | undefined): void;
@@ -458,6 +458,8 @@ export declare class Uuid7Type extends Type<string | null, string | Uint8Array |
 type FilterType = "read" | "update" | "delete";
 export declare class BieberEntityManager extends SqlEntityManager {
   override applyFilters<Entity extends object>(entityName: EntityName<Entity>, where: FilterQuery<Entity> | undefined, options: FilterOptions | undefined, type: FilterType, findOptions?: FindOptions<Entity> | FindOneOptions<Entity>): Promise<FilterQuery<Entity> | undefined>;
+  protected override processWhere<Entity extends object, Hint extends string = never, Fields extends string = never, Excludes extends string = never>(entityName: EntityName<Entity>, where: FilterQuery<Entity>, options: FindOptions<Entity, Hint, Fields, Excludes> | FindOneOptions<Entity, Hint, Fields, Excludes>, type: FilterType): Promise<FilterQuery<Entity>>;
+  override createQueryBuilder<Entity extends object, RootAlias extends string = never>(entityName: EntityName<Entity> | QueryBuilder<Entity>, alias?: RootAlias, type?: ConnectionType, loggerContext?: LoggingOptions): QueryBuilder<Entity, RootAlias>;
   override flush(): Promise<void>;
   override nativeUpdate<Entity extends object>(entityName: EntityName<Entity>, where: FilterQuery<NoInfer<Entity>>, data: EntityData<Entity>, options?: UpdateOptions<Entity>): Promise<number>;
   override insert<Entity extends object>(entityNameOrEntity: EntityName<Entity> | Entity, data?: NoInfer<RequiredEntityData<Entity> | Entity>, options?: NativeInsertUpdateOptions<Entity>): Promise<Primary<Entity>>;

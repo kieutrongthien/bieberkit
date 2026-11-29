@@ -108,7 +108,7 @@ async function make(client: Client, url: string, body: object): Promise<string> 
   return String(dataOf(reply)['id']);
 }
 
-describeDialects('DATA-16 what points at a record that is marked as deleted', ({ open, dialect }) => {
+describeDialects('DATA-16 what points at a record that is marked as deleted', ({ open }) => {
   /** A book on a shelf that is deleted afterwards, with a second shelf as its spare, deleted too. */
   async function start(): Promise<{ app: TestApp; admin: Client; book: string; shelf: string; spare: string }> {
     const app = await createTestApp({ modules: [lib], open, tenant: TENANT });
@@ -179,40 +179,35 @@ describeDialects('DATA-16 what points at a record that is marked as deleted', ({
     await app.close();
   });
 
-  // Not on PostgreSQL: there the ORM fails to load the `hasMany` of a tenant record (`column "undefined" does not exist`), with or
-  // without a deleted record. The API reads the lines of a record another way.
-  it.skipIf(dialect === 'postgres')(
-    'DATA-16 still hides what is deleted on the other side, for a record that also points at a deleted one',
-    async () => {
-      const app = await createTestApp({ modules: [lib], open, tenant: TENANT });
-      const admin = await app.actingAs(app.newUser(), ['admin']);
-      const shelf = await make(admin, SHELVES, { name: 'Open' });
-      const schema = (name: string): OrmSchema => {
-        const found = app.schemas.find((candidate) => entityOfSchema(candidate).name === name);
-        if (found === undefined) throw new Error(name);
-        return found;
-      };
-      const desk = await runAsTenant(TENANT, () =>
-        runInUnitOfWork(app.db, async (em) => {
-          const made = em.create(schema('lib.Desk'), { shelf });
-          await em.flush();
-          const gone = new Date();
-          em.create(schema('lib.Note'), { desk: made, deletedAt: gone, deletedToken: uuid7() });
-          await em.flush();
-          return String(made['id']);
-        }),
-      );
-      expect((await admin.delete(`${SHELVES}/${shelf}`, 1)).status).toBe(204);
-      const found = await runAsTenant(TENANT, () =>
-        runInUnitOfWork(app.db, async (em) => {
-          const row = await em.findOneOrFail(schema('lib.Desk'), { id: desk }, { populate: ['*'] });
-          return Number(Reflect.get(Object(Reflect.get(row, 'notes')), 'length'));
-        }),
-      );
-      expect(found).toBe(0);
-      await app.close();
-    },
-  );
+  it('DATA-16 still hides what is deleted on the other side, for a record that also points at a deleted one', async () => {
+    const app = await createTestApp({ modules: [lib], open, tenant: TENANT });
+    const admin = await app.actingAs(app.newUser(), ['admin']);
+    const shelf = await make(admin, SHELVES, { name: 'Open' });
+    const schema = (name: string): OrmSchema => {
+      const found = app.schemas.find((candidate) => entityOfSchema(candidate).name === name);
+      if (found === undefined) throw new Error(name);
+      return found;
+    };
+    const desk = await runAsTenant(TENANT, () =>
+      runInUnitOfWork(app.db, async (em) => {
+        const made = em.create(schema('lib.Desk'), { shelf });
+        await em.flush();
+        const gone = new Date();
+        em.create(schema('lib.Note'), { desk: made, deletedAt: gone, deletedToken: uuid7() });
+        await em.flush();
+        return String(made['id']);
+      }),
+    );
+    expect((await admin.delete(`${SHELVES}/${shelf}`, 1)).status).toBe(204);
+    const found = await runAsTenant(TENANT, () =>
+      runInUnitOfWork(app.db, async (em) => {
+        const row = await em.findOneOrFail(schema('lib.Desk'), { id: desk }, { populate: ['*'] });
+        return Number(Reflect.get(Object(Reflect.get(row, 'notes')), 'length'));
+      }),
+    );
+    expect(found).toBe(0);
+    await app.close();
+  });
 
   it('DATA-16 holds with no tenant too', async () => {
     const { app, admin } = await start();
