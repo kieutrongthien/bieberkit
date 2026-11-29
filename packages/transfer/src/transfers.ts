@@ -26,7 +26,7 @@ import { BkError } from '@bieberkit/core';
 import type { JobDef, Queue, Schedule } from '@bieberkit/queue';
 import type { RouteDef } from '@bieberkit/http';
 import type { TransferDef } from './contract.ts';
-import { EXPORT_REQUESTED, exportJob, PRUNE_JOB, pruneJob } from './engine.ts';
+import { EXPORT_REQUESTED, exportJob, PRUNE_JOB, pruneJob, type Limit } from './engine.ts';
 import type { EngineOptions } from './engine.ts';
 import { IMPORT_JOBS, importJob } from './import-engine.ts';
 import type { ImportStep } from './import-engine.ts';
@@ -35,7 +35,7 @@ import { transferRoutes } from './routes.ts';
 export interface TransfersOptions extends Omit<EngineOptions, 'definitions'> {
   /** Those of the entities, and those that the modules contribute. */
   readonly definitions: readonly TransferDef[];
-  readonly retentionHours?: number;
+  readonly retentionHours?: Limit;
 }
 
 export interface Transfers {

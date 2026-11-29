@@ -694,6 +694,26 @@ describeDialects('IO-05 what an import reaches and changes', ({ open }) => {
     await app.close();
   });
 
+  it('SET-05 IO-05 what an administrator stored is the limit of a file and of its rows, from the next one on', async () => {
+    const stored: Record<string, unknown> = {};
+    const { app, items } = await start({ settingValues: stored });
+    const editor = await app.actingAs(app.newUser(), ['editor']);
+    const asked = async (size: number): Promise<unknown[]> => {
+      const reply = await editor.post(IMPORTS, { definition: 'shop.Item', filename: 'big.csv', size });
+      return [reply.status, reply.body['code']];
+    };
+    const twoMb = 2 * 1024 * 1024;
+    expect(await asked(twoMb)).toEqual([201, undefined]);
+    stored['transfer.max-file-mb'] = 1;
+    expect(await asked(twoMb)).toEqual([413, 'TRANSFER_FILE_TOO_LARGE']);
+    stored['transfer.max-rows'] = 2;
+    const { id, upload } = await begin(editor, 'shop.Item', csv(THREE_ROWS).length);
+    expect(await fateOf(app, editor, id, upload, csv(THREE_ROWS))).toBe('failed');
+    expect(await stateOf(editor, id)).toMatchObject({ error: { code: 'TRANSFER_TOO_MANY_ROWS' } });
+    expect(await items()).toEqual([]);
+    await app.close();
+  });
+
   it('IO-04 the file of failed rows runs no formula, is private under the tenant, and its link lives 5 minutes', async () => {
     const { app } = await start();
     const editor = await app.actingAs(app.newUser(), ['editor']);

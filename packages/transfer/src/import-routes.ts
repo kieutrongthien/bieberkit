@@ -29,7 +29,16 @@ import { defineRoute } from '@bieberkit/http';
 import type { RouteContext, RouteDef } from '@bieberkit/http';
 import type { ImportColumn, ImportPolicy, TransferDef, TransferImport } from './contract.ts';
 import { csvFile } from './csv.ts';
-import { DEFAULT_RETENTION_HOURS, fileNameOf, inTenant, removeFiles, removeTransfer, storageOf } from './engine.ts';
+import {
+  DEFAULT_RETENTION_HOURS,
+  fileNameOf,
+  inTenant,
+  removeFiles,
+  removeTransfer,
+  storageOf,
+  limitOf,
+  type Limit,
+} from './engine.ts';
 import type { EngineOptions } from './engine.ts';
 import {
   fileTooLarge,
@@ -70,7 +79,7 @@ const SHOWN_PROBLEMS = 50;
 export const LANGUAGE = '^[a-z]{2}(-[A-Z]{2})?$';
 
 export interface ImportRouteOptions extends EngineOptions {
-  readonly retentionHours?: number;
+  readonly retentionHours?: Limit;
 }
 
 const formatFrom = (name: string): FileFormat | undefined => {
@@ -218,8 +227,7 @@ export async function deleteImport(
 
 export function importRoutes(options: ImportRouteOptions): RouteDef[] {
   const { db, definitions } = options;
-  const retention = (options.retentionHours ?? DEFAULT_RETENTION_HOURS) * HOUR_MS;
-  const maxBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
+  const sizeLimit = (): Promise<number> => limitOf(options.maxFileBytes, DEFAULT_MAX_FILE_BYTES);
 
   const template = defineRoute({
     method: 'GET',
@@ -316,6 +324,7 @@ export function importRoutes(options: ImportRouteOptions): RouteDef[] {
       const format = formatFrom(body.filename);
       if (format === undefined)
         throw fileUnreadable('An import is a file that ends in .csv or .xlsx.', 'Save the file as CSV UTF-8 or XLSX.');
+      const maxBytes = await sizeLimit();
       if (body.size > maxBytes) throw fileTooLarge(`The file is larger than ${String(maxBytes)} bytes.`);
       const open = await runInUnitOfWork(db, (em) =>
         em.count(Transfer, {
@@ -331,6 +340,7 @@ export function importRoutes(options: ImportRouteOptions): RouteDef[] {
         size: body.size,
         maxBytes,
       });
+      const retention = (await limitOf(options.retentionHours, DEFAULT_RETENTION_HOURS)) * HOUR_MS;
       const now = new Date();
       const id = await runInTransaction(db, async (em) => {
         const row = em.create(Transfer, {
@@ -386,7 +396,7 @@ export function importRoutes(options: ImportRouteOptions): RouteDef[] {
       if (row.state !== 'uploading') throw transferState();
       await permitted(definitionOf(definitions, row.definition), context);
       const storage = storageOf(context.services.storage, row.tenant);
-      await storage.confirmUpload(state.uploadPath, { visibility: 'private', maxBytes });
+      await storage.confirmUpload(state.uploadPath, { visibility: 'private', maxBytes: await sizeLimit() });
       // Away from the name that the upload link writes to, so that what is checked is what runs (S-01).
       const path = newPath(`source.${row.format}`);
       await storage.move(state.uploadPath, path);

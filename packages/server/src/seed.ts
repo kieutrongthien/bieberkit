@@ -22,6 +22,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { securitySettings } from '@bieberkit/auth';
+import { transferSettings } from '@bieberkit/transfer';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContainer, createLogger, loadEnv, registerModule } from '@bieberkit/core';
@@ -88,7 +90,8 @@ export async function seed(options: SeedOptions = {}): Promise<Seeded> {
       db,
       ...platform,
       permissions: permissionCatalog(project, modules),
-      settings: contributed<SettingDef>(modules, 'settings'),
+      // As the server declares them, so that a seed that asks for one of the framework is answered.
+      settings: [...securitySettings, ...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
     });
     for (const module of modules) registerModule(container, module);
     await container.boot();

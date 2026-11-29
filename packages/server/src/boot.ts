@@ -35,7 +35,15 @@ import {
   registerAuthRoutes,
 } from '@bieberkit/auth';
 import type { ScopedPermission } from '@bieberkit/auth';
-import { createContainer, createLifecycle, exitCode, loadEnv, parseRole, registerModule } from '@bieberkit/core';
+import {
+  createContainer,
+  createLifecycle,
+  exitCode,
+  loadEnv,
+  parseRole,
+  registerModule,
+  createSettingReader,
+} from '@bieberkit/core';
 import type { EnvSource, Role, SettingDef } from '@bieberkit/core';
 import {
   compileEntities,
@@ -59,7 +67,13 @@ import { createScheduler, createWorkerPool, schedulesOf } from '@bieberkit/queue
 import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { registerClientReports } from './client-reports.ts';
-import { createTransfers, entityTransfers, transferEntities } from '@bieberkit/transfer';
+import {
+  createTransfers,
+  entityTransfers,
+  transferEntities,
+  transferLimits,
+  transferSettings,
+} from '@bieberkit/transfer';
 import type { TransferDef } from '@bieberkit/transfer';
 import { createXlsx } from '@bieberkit/transfer/xlsx';
 import { ServerError } from './errors.ts';
@@ -212,9 +226,7 @@ export async function boot(options: BootOptions): Promise<Running> {
         const user = await runInUnitOfWork(db, (em) => em.findOne(AuthUser, { id: principal.id }));
         return user !== null && user.deletedAt == null && user.disabledAt == null;
       },
-      maxFileBytes: env.TRANSFER_MAX_FILE_MB * 1024 * 1024,
-      maxRows: env.TRANSFER_MAX_ROWS,
-      retentionHours: env.TRANSFER_RETENTION_HOURS,
+      ...transferLimits(createSettingReader(() => container.services)),
     });
     const platform = await createRuntimePlatform(env, {
       jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job, ...transfers.jobs],
@@ -236,7 +248,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       ...platform,
       permissions: permissionCatalog(project, modules),
       // The policies of the authenticator are declared by `@bieberkit/auth`, which is not a module (ADR 0031).
-      settings: [...securitySettings, ...contributed<SettingDef>(modules, 'settings')],
+      settings: [...securitySettings, ...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
     });
     for (const module of modules) registerModule(container, module);
     await container.boot();

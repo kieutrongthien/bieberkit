@@ -45,7 +45,14 @@ export type {
 export { entityTransfers } from './entity-transfer.ts';
 export type { MessageCatalog } from './translate.ts';
 export { DEFAULT_MAX_ROWS, DEFAULT_RETENTION_HOURS, pruneTransfers } from './engine.ts';
-export type { PruneInput } from './engine.ts';
+export type { Limit, PruneInput } from './engine.ts';
+export {
+  transferLimits,
+  transferMaxFileMb,
+  transferMaxRows,
+  transferRetentionHours,
+  transferSettings,
+} from './settings.ts';
 export { TRANSFERS_PATH } from './route-parts.ts';
 export { DEFAULT_MAX_FILE_BYTES } from './import-file.ts';
 export { IMPORT_TABLE, PROBLEM_TABLE } from './tables.ts';

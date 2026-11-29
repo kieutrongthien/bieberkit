@@ -49,6 +49,12 @@ const MAX_FILE_BYTES = 512 * 1024 * 1024;
 const PAGE = 100;
 export const ATTEMPTS = 3;
 
+/** A limit as a number, or as one that is asked at each use, such as a setting that an administrator may change (SET-05). */
+export type Limit = number | (() => Promise<number>);
+
+export const limitOf = (limit: Limit | undefined, fallback: number): Promise<number> =>
+  typeof limit === 'function' ? limit() : Promise.resolve(limit ?? fallback);
+
 export interface EngineOptions {
   readonly db: Database;
   readonly authorizer?: Authorizer;
@@ -59,9 +65,9 @@ export interface EngineOptions {
   readonly services: () => ServiceRegistry;
   /** Whether the account of a principal is still open. A role stays on an account that is disabled. */
   readonly active?: (principal: Principal) => Promise<boolean>;
-  readonly maxRows?: number;
+  readonly maxRows?: Limit;
   /** The largest file of an import. Defaults to 10 MB. */
-  readonly maxFileBytes?: number;
+  readonly maxFileBytes?: Limit;
   /** The rows of one turn of an import at most. Without it a turn ends by its time. For tests. */
   readonly rowsPerTurn?: number;
 }
@@ -253,7 +259,7 @@ async function produce(options: EngineOptions, row: TransferRow, job: JobContext
   if (options.active !== undefined && !(await options.active(principal))) throw new Stop('TRANSFER_FORBIDDEN');
   if (!(await mayExport(def, context))) throw new Stop('TRANSFER_FORBIDDEN');
   const columns = await columnsFor(found, context);
-  const rows = await rowsOf(def, context, row, options.maxRows ?? DEFAULT_MAX_ROWS);
+  const rows = await rowsOf(def, context, row, await limitOf(options.maxRows, DEFAULT_MAX_ROWS));
   const reach = await def.reach?.(context);
   const headers = columns.map((column) => wordIn(column.label, row.language) ?? column.key);
   const values = rows.map((item) => columns.map((column) => item[column.key]));

@@ -32,7 +32,7 @@ import {
 } from '@bieberkit/auth';
 import type { AccessAuthorizer, ScopedPermission } from '@bieberkit/auth';
 import { createContainer, createSettingReader, loadEnv, registerModule } from '@bieberkit/core';
-import type { ModuleDef, ServiceRegistry, SettingDef } from '@bieberkit/core';
+import type { ModuleDef, ServiceRegistry, SettingDef, SettingReader } from '@bieberkit/core';
 import { isUuid, resolveExtensions, uuid7 } from '@bieberkit/data';
 import type { EntityDef, ExtensionDef, ExtensionRef } from '@bieberkit/data';
 import {
@@ -51,7 +51,7 @@ import { compositionRoutes, createHttpServer, registerEntityRoutes } from '@bieb
 import type { Fragment, HttpServer, Principal, RouteDef } from '@bieberkit/http';
 import { applySubscriptions, createQueue, createWorkerPool } from '@bieberkit/queue';
 import { createMemoryDisk, createStorage } from '@bieberkit/storage';
-import { createTransfers, entityTransfers } from '@bieberkit/transfer';
+import { createTransfers, entityTransfers, transferLimits, transferSettings } from '@bieberkit/transfer';
 import type { TransferDef } from '@bieberkit/transfer';
 import { createXlsx } from '@bieberkit/transfer/xlsx';
 import type { MemoryDisk, MemoryDiskOptions } from '@bieberkit/storage';
@@ -214,6 +214,12 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     // The exports, as a server wires them. Their jobs read the services when they run, after the modules booted.
     const sheets = createWorkerPool({ size: 1 });
     acquired.push(() => sheets.close());
+    const reading = createSettingReader(() => container.services);
+    const given = options.settingValues ?? {};
+    const settings: SettingReader = {
+      read: async (def, where) =>
+        Object.hasOwn(given, def.key) ? def.check(given[def.key]) : reading.read(def, where),
+    };
     const transfers = createTransfers({
       db,
       xlsx: createXlsx({ pool: sheets }),
@@ -221,6 +227,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       definitions: [...entityTransfers(schemas, db), ...contributed<TransferDef>(modules, 'transfers')],
       services: () => container.services,
       active: async (principal) => accountOpen(db, principal.id),
+      ...transferLimits(settings),
       ...options.transfers,
     });
     const queue = await createQueue({
@@ -254,17 +261,10 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     container.register('permissions', { scope: 'singleton', create: () => everything });
     container.register('settingDeclarations', {
       scope: 'singleton',
-      create: () => contributed<SettingDef>(modules, 'settings'),
+      // Those of the transfers are declared as the server declares them: the app reads them.
+      create: () => [...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
     });
-    const reading = createSettingReader(() => container.services);
-    const given = options.settingValues ?? {};
-    container.register('settingReader', {
-      scope: 'singleton',
-      create: () => ({
-        read: async (def, where) =>
-          Object.hasOwn(given, def.key) ? def.check(given[def.key]) : reading.read(def, where),
-      }),
-    });
+    container.register('settingReader', { scope: 'singleton', create: () => settings });
     container.register('database', { scope: 'singleton', create: () => db });
     container.register('auth', {
       scope: 'singleton',

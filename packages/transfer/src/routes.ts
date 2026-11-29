@@ -36,6 +36,8 @@ import {
   removeTransfer,
   requestExport,
   storageOf,
+  limitOf,
+  type Limit,
 } from './engine.ts';
 import type { EngineOptions } from './engine.ts';
 import { transferForbidden, unknownTransfer } from './errors.ts';
@@ -59,7 +61,7 @@ const HOUR_MS = 3_600_000;
 const MAX_IDS = 1000;
 
 export interface RouteOptions extends EngineOptions {
-  readonly retentionHours?: number;
+  readonly retentionHours?: Limit;
 }
 
 const view = {
@@ -150,7 +152,6 @@ async function mayHave(options: RouteOptions, row: TransferRow, context: RouteCo
 
 export function transferRoutes(options: RouteOptions): RouteDef[] {
   const { db, definitions } = options;
-  const retention = (options.retentionHours ?? DEFAULT_RETENTION_HOURS) * HOUR_MS;
 
   const definitionsRoute = defineRoute({
     method: 'GET',
@@ -266,6 +267,7 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
       // One row is read now, so that a query that the caller may not make is refused to their face, with the reason.
       await def.read({ query, ...(body.ids === undefined ? {} : { ids: body.ids.slice(0, 1) }), limit: 1 }, context);
       const userId = principal.id;
+      const retention = (await limitOf(options.retentionHours, DEFAULT_RETENTION_HOURS)) * HOUR_MS;
       const now = new Date();
       const id = await requestExport(db, {
         tenant: context.tenantId ?? null,

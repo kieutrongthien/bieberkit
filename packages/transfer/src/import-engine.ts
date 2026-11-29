@@ -36,7 +36,7 @@ import type {
   TransferDef,
   TransferImport,
 } from './contract.ts';
-import { asAsker, ATTEMPTS, breathe, contextFor, endOf, Stop, storageOf } from './engine.ts';
+import { asAsker, ATTEMPTS, breathe, contextFor, endOf, Stop, storageOf, limitOf } from './engine.ts';
 import type { EngineOptions } from './engine.ts';
 import { DEFAULT_MAX_FILE_BYTES, display, failedRows, newPath, putPrivate, sha256Of, tableOf } from './import-file.ts';
 import type { FileRow, FileTable } from './import-file.ts';
@@ -159,11 +159,11 @@ async function readSource(options: EngineOptions, loaded: Loaded): Promise<FileT
   if (path === '' || !(await storage.exists(path))) throw new Stop('TRANSFER_FILE_CHANGED');
   const bytes = await storage.get(path);
   if (sha256Of(bytes) !== state.sha256) throw new Stop('TRANSFER_FILE_CHANGED');
-  return tableOf(bytes, formatOf(row), {
-    xlsx: options.xlsx,
-    maxFileBytes: options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES,
-    maxRows: options.maxRows ?? DEFAULT_MAX_ROWS,
-  });
+  const [maxFileBytes, maxRows] = await Promise.all([
+    limitOf(options.maxFileBytes, DEFAULT_MAX_FILE_BYTES),
+    limitOf(options.maxRows, DEFAULT_MAX_ROWS),
+  ]);
+  return tableOf(bytes, formatOf(row), { xlsx: options.xlsx, maxFileBytes, maxRows });
 }
 
 interface Allowed {
