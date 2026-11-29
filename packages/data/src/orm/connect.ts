@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { indexAsManyToOne } from './compile.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { EntityManager, EntitySchema, IDatabaseDriver, MikroORM } from '@mikro-orm/core';
 import { createLogger } from '@bieberkit/core';
@@ -262,7 +263,7 @@ export async function createDatabase(env: DatabaseEnv, options: DatabaseOptions)
     forceUtcTimezone: true,
     allowGlobalContext: false,
     ensureDatabase: false,
-    discovery: { warnWhenNoEntities: false },
+    discovery: { warnWhenNoEntities: false, onMetadata: indexAsManyToOne },
     // The class extends the EntityManager of every SQL driver, and MikroORM types it per driver.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     entityManager: BieberEntityManager as never,

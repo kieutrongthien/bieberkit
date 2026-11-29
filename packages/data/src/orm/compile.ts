@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { EntityMetadata, Platform } from '@mikro-orm/core';
 import { BigIntType, DateTimeType, EntitySchema } from '@mikro-orm/core';
 import { requestContext } from '@bieberkit/core';
 import { dataError } from '../errors.ts';
@@ -314,6 +315,41 @@ function backRelation(owner: EntityDef<string>, field: string, target: EntityDef
   );
 }
 
+/** The mark of the owning side of a one to one that stands where a `belongsTo` would be a many to one. */
+const OWNS_ONE = 'bkOwnsOne';
+
+/**
+ * Gives the owning side of a one to one the index of its foreign key that a many to one has: MikroORM gives it to a many to one only,
+ * on the databases that make none themselves. So declaring a `hasOne` changes nothing in the database. It is the `onMetadata` of
+ * the discovery, which knows the database.
+ */
+export function indexAsManyToOne(meta: EntityMetadata, platform: Platform): void {
+  for (const property of Object.values(meta.properties)) {
+    if (Reflect.get(property, OWNS_ONE) !== true || !platform.indexForeignKeys()) continue;
+    const named = meta.indexes.some((index) => String(index.properties) === property.name);
+    if (!named) property.index ??= true;
+  }
+}
+
+/**
+ * What a `belongsTo` is when its target declares a `hasOne` that it points back for: the owning side of a one to one, which MikroORM
+ * asks for. It must be unique, as the other side is one record. The unique key is the one of `tableConstraints`, which holds the
+ * tenant and the mark of a deleted row, so the ORM is told to add none of its own.
+ */
+function oneToOne(def: EntityDef<string>, name: string, field: FieldDef, target: EntityDef<string>): Property {
+  const other = Object.entries(target.fields).find(
+    ([, candidate]) => candidate.kind === 'hasOne' && candidate.target?.().name === def.name,
+  )?.[0];
+  if (other === undefined) return {};
+  if (field.unique !== true)
+    invalid(
+      def.name,
+      `${name} is the other side of ${target.name}.${other}, which is one record, and ${name} may repeat.`,
+      `Add .unique() to ${name}, or make ${target.name}.${other} an f.hasMany().`,
+    );
+  return { kind: '1:1', owner: true, unique: false, [OWNS_ONE]: true };
+}
+
 /**
  * Turns entity definitions into MikroORM schemas, one per definition and in the same order, then the hand written ones.
  * Relations are resolved through the list, so definitions may refer to each other in any order and in cycles. The
@@ -379,6 +415,7 @@ export function compileEntities(defs: readonly EntityDef<string>[], options: Com
           kind: 'm:1',
           entity: () => schemaOf(target.name),
           nullable: field.optional === true,
+          ...oneToOne(def, name, field, target),
         };
         if (tenant && tenantOf(target)) {
           relation['joinColumns'] = ['tenant_id', `${column}_id`];

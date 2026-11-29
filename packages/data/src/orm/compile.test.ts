@@ -293,6 +293,24 @@ describe('DATA-20 relations', () => {
     expect(compiled(Account, Profile)[0]?.properties['profile']).toMatchObject({ kind: '1:1', mappedBy: 'account' });
   });
 
+  it('a hasOne whose relation back may repeat is refused, as many records could then point at one', () => {
+    const Account: EntityDef<'acc.Account'> = defineEntity({
+      name: 'acc.Account',
+      table: 'acc_accounts',
+      fields: { id: f.id(), profile: f.hasOne((): EntityDef<string> => Profile) },
+    });
+    const Profile: EntityDef<'acc.Profile'> = defineEntity({
+      name: 'acc.Profile',
+      table: 'acc_profiles',
+      fields: { id: f.id(), account: f.belongsTo(() => Account) },
+    });
+    const error = failure(() => compileEntities([Account, Profile]));
+    expect(error.code).toBe('DATA_ENTITY_INVALID');
+    expect(error.message).toContain('acc.Profile');
+    expect(error.message).toContain('acc.Account.profile');
+    expect(error.fix).toContain('.unique()');
+  });
+
   it('a relation back that is missing, or that is ambiguous, is refused with the names of the entities', () => {
     const Parent = defineEntity({
       name: 'p.Parent',

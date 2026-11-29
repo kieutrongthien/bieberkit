@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { indexAsManyToOne } from './compile.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { EntitySchema } from '@mikro-orm/core';
@@ -138,7 +139,7 @@ export async function openMigrator(env: MigrationEnv, options: MigratorOptions):
       forceUtcTimezone: true,
       allowGlobalContext: false,
       ensureDatabase: false,
-      discovery: { warnWhenNoEntities: false },
+      discovery: { warnWhenNoEntities: false, onMetadata: indexAsManyToOne },
       extensions: [MikroMigrator],
       migrations: {
         path: directory,
