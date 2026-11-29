@@ -601,22 +601,26 @@ test.describe('UI-30 the notification screens', () => {
   test('UI-30 NTF-06 a message is sent to a person, who sees the count in the header', async () => {
     const page = admin;
     await page.goto('/admin/');
-    await menu(page).getByRole('menuitem', { name: 'Send a notification' }).click();
-    await pick(page, 'To', 'admin@example.com', true);
-    await page.keyboard.press('Escape');
-    await page.getByLabel('Title').fill(title);
-    await page.getByLabel('Message').fill('Sent by the browser test.');
-    // The link and the category are under "More".
-    await page.getByText('More', { exact: true }).click();
-    await page.getByLabel('Link').fill('https://example.com/news');
-    await expect(page.getByRole('figure', { name: 'What they get' })).toContainText(title);
-    await checkScreen(page, 'notifications-send');
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Sent.' })).toBeVisible();
-    await expect(page.getByLabel('Title')).toHaveValue('');
-    // The list for support is the generic list of the entity, for a person who may read all notifications.
+    // Sending has no page and no entry of its own: it is a button of the list of what was sent.
+    await expect(menu(page).getByRole('menuitem', { name: 'Send a notification' })).toHaveCount(0);
     await menu(page).getByRole('menuitem', { name: 'Sent notifications', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/notifications\/notifications$/);
+    await page.getByRole('button', { name: 'Send a notification' }).click();
+    const sending = page.getByRole('dialog', { name: 'Send a notification' });
+    await pick(page, 'To', 'admin@example.com', true);
+    // The next field closes the list of the people. Escape would close the window.
+    await sending.getByLabel('Title').click();
+    await sending.getByLabel('Title').fill(title);
+    await sending.getByLabel('Message').fill('Sent by the browser test.');
+    // The link and the category are under "More".
+    await sending.getByText('More', { exact: true }).click();
+    await sending.getByLabel('Link').fill('https://example.com/news');
+    await expect(sending.getByRole('figure', { name: 'What they get' })).toContainText(title);
+    await checkScreen(page, 'notifications-send');
+    await sending.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByText(/^Sent\./)).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    // The list is read again, so what was just sent is in it.
     await expect(page.getByRole('cell', { name: title, exact: true })).toBeVisible();
     // The recipient is said by name, which the users plugin gives for the ids of the page, and no id is on the screen (UI-39).
     const mine = page.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) });
@@ -997,7 +1001,6 @@ const EVERY_SCREEN: readonly string[] = [
   '/admin/audit-log?tab=holds',
   '/admin/inbox',
   '/admin/inbox?tab=preferences',
-  '/admin/send-notification',
   '/admin/media',
   '/admin/notifications/notifications',
   '/admin/account',

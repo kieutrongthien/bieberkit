@@ -583,6 +583,9 @@ interface AdminPartInput<C> {
   readonly gates?: readonly (Contribution<C> & {
     readonly needed: (state: GateState) => boolean;
   })[];
+  readonly listActions?: readonly (Contribution<C> & {
+    readonly entity: string;
+  })[];
   readonly screens?: readonly (Contribution<C> & {
     readonly replace: `list:${string}` | `form:${string}`;
   })[];
@@ -609,6 +612,7 @@ interface AdminRegistry<C> {
   readonly headerActions: readonly Owned<Slot<C, "headerActions">>[];
   readonly notices: readonly Owned<Slot<C, "notices">>[];
   readonly recordTabs: readonly Owned<Slot<C, "recordTabs">>[];
+  readonly listActions: readonly Owned<Slot<C, "listActions">>[];
   readonly fields: readonly Owned<Slot<C, "fields">>[];
   readonly homeBlocks: readonly Owned<Slot<C, "homeBlocks">>[];
   readonly accountTabs: readonly Owned<Slot<C, "accountTabs">>[];

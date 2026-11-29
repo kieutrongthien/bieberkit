@@ -22,9 +22,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { PageHeader, useAdminNavigate, useAdminSearch, useText } from '@bieberkit/admin-antd';
+import { PageHeader, useAdminNavigate, useAdminSearch, useCan, useText } from '@bieberkit/admin-antd';
 import { Tabs } from 'antd';
 import type { JSX } from 'react';
+import SendButton from '../components/SendButton.tsx';
 import { NoteList } from '../tabs/NoteList.tsx';
 import { Preferences } from '../tabs/Preferences.tsx';
 
@@ -32,9 +33,16 @@ export default function Inbox(): JSX.Element {
   const t = useText();
   const navigate = useAdminNavigate();
   const { tab } = useAdminSearch();
+  const sends = useCan('notifications.send');
+  const readsSent = useCan('notifications.read');
   return (
     <>
-      <PageHeader title={t('notifications.nav')} description={t('notifications.description')} />
+      <PageHeader
+        title={t('notifications.nav')}
+        description={t('notifications.description')}
+        // Sending is a button of the list of what was sent. Who may not read that list is given it here, so as not to lose it.
+        {...(sends && !readsSent ? { actions: <SendButton /> } : {})}
+      />
       <Tabs
         type="card"
         className="bk-tabs bk-tabs-wrap"

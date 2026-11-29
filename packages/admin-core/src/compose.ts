@@ -46,6 +46,7 @@ export interface AdminRegistry<C> {
   readonly headerActions: readonly Owned<Slot<C, 'headerActions'>>[];
   readonly notices: readonly Owned<Slot<C, 'notices'>>[];
   readonly recordTabs: readonly Owned<Slot<C, 'recordTabs'>>[];
+  readonly listActions: readonly Owned<Slot<C, 'listActions'>>[];
   readonly fields: readonly Owned<Slot<C, 'fields'>>[];
   readonly homeBlocks: readonly Owned<Slot<C, 'homeBlocks'>>[];
   readonly accountTabs: readonly Owned<Slot<C, 'accountTabs'>>[];
@@ -63,6 +64,7 @@ const SLOTS: ReadonlySet<string> = new Set([
   'headerActions',
   'notices',
   'recordTabs',
+  'listActions',
   'fields',
   'homeBlocks',
   'accountTabs',
@@ -128,6 +130,7 @@ export function composeAdmin<C>(parts: readonly AdminPart<C>[]): {
       part.headerActions,
       part.notices,
       part.recordTabs,
+      part.listActions,
       part.fields,
       part.homeBlocks,
       part.accountTabs,
@@ -168,6 +171,7 @@ export function composeAdmin<C>(parts: readonly AdminPart<C>[]): {
       headerActions: owned((part) => part.headerActions),
       notices: owned((part) => part.notices),
       recordTabs: owned((part) => part.recordTabs),
+      listActions: owned((part) => part.listActions),
       fields: owned((part) => part.fields),
       homeBlocks: owned((part) => part.homeBlocks),
       // The plugin that gives the sign in owns the account: its tabs come first, so "My account" opens on one of them.

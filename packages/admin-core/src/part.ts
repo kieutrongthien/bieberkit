@@ -104,6 +104,8 @@ export interface AdminPartInput<C> {
   readonly signIn?: { readonly load: Load<C> };
   /** Slot 10: screens that stand in place of the admin while `needed` says so. */
   readonly gates?: readonly (Contribution<C> & { readonly needed: (state: GateState) => boolean })[];
+  /** Slot 11: buttons at the top of the generic list of an entity, or of every list with `*`. */
+  readonly listActions?: readonly (Contribution<C> & { readonly entity: string })[];
   /** The replacement of a generic list or form (UI-04). */
   readonly screens?: readonly (Contribution<C> & { readonly replace: `list:${string}` | `form:${string}` })[];
   /** The texts by language. Each key begins with the short name of the plugin and a dot. English is the reference. */

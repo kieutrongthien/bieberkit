@@ -94,6 +94,7 @@ export type {
   GateProps,
   NoticeProps,
   RecordTabProps,
+  ListActionProps,
   ScreenProps,
   SignInProps,
 } from './slots/slot-props.ts';

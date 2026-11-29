@@ -71,6 +71,7 @@ The list is closed. A new slot is a change of this spec and of the API.
 | 8   | Entry in the menu of the account, and tab of "My account" | The page of the account                                                           | users                                                        |
 | 9   | Page without a session                                    | The two-sided layout of the sign in, and the sign in itself                       | users                                                        |
 | 10  | Screen that stands in place of the admin                  | When it applies, and a way to sign out                                            | users (second factor required)                               |
+| 11  | Button at the top of a list                               | The entity of the list, and a way to say that the rows changed                    | notifications (send)                                         |
 
 The replacement of a generic list or form (UI-04) stays, as a declaration of the same kind.
 
@@ -102,9 +103,9 @@ const part: AdminPart<AdminView> = defineAdminPlugin({
 export default part;
 ```
 
-The other slots are keys of the same object: `headerActions`, `notices`, `recordTabs`, `fields`, `homeBlocks`, `accountTabs`, `publicPages`, `signIn`, `gates`, and `screens` for a replaced list or form. The type of a component is not inferred from the first slot (`defineAdminPlugin<C = AdminView>`), so one part holds components with the props of each slot, and a key that no slot has is a type error. The tabs of the part that gives the sign in come first in "My account".
+The other slots are keys of the same object: `headerActions`, `notices`, `recordTabs`, `listActions`, `fields`, `homeBlocks`, `accountTabs`, `publicPages`, `signIn`, `gates`, and `screens` for a replaced list or form. The type of a component is not inferred from the first slot (`defineAdminPlugin<C = AdminView>`), so one part holds components with the props of each slot, and a key that no slot has is a type error. The tabs of the part that gives the sign in come first in "My account".
 
-What a screen is given comes from `@bieberkit/admin-antd`: `useAdminClient`, `useSession`, `useMeta`, `useCan`, `useText`, `useLanguage`, `useAdminNavigate`, `useAdminAddress`, `useNotice`; the components `AdminLink`, `AuthShell`, `AuthLinks`, `CodeInput`, `GateShell`, `FolderArt`, `Icon`; and the prop types `RecordTabProps`, `FieldProps`, `ScreenProps`, `NoticeProps`, `SignInProps`, `GateProps`. For a screen of its own, a plugin styles with a CSS module and the variables of the theme.
+What a screen is given comes from `@bieberkit/admin-antd`: `useAdminClient`, `useSession`, `useMeta`, `useCan`, `useText`, `useLanguage`, `useAdminNavigate`, `useAdminAddress`, `useNotice`; the components `AdminLink`, `AuthShell`, `AuthLinks`, `CodeInput`, `GateShell`, `FolderArt`, `Icon`; and the prop types `RecordTabProps`, `ListActionProps`, `FieldProps`, `ScreenProps`, `NoticeProps`, `SignInProps`, `GateProps`. For a screen of its own, a plugin styles with a CSS module and the variables of the theme.
 
 ## How a project builds its admin (UI-37)
 

@@ -32,6 +32,13 @@ export interface RecordTabProps {
   readonly row: Row | undefined;
 }
 
+/** Slot 11: a button at the top of the generic list of an entity. */
+export interface ListActionProps {
+  readonly entity: MetaEntity;
+  /** Call it when what the button did changes the rows: the list is read again. */
+  readonly changed: () => void;
+}
+
 /** Slot 6: the control of a field in a form. */
 export interface FieldProps {
   readonly field: MetaField;

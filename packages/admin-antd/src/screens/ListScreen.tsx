@@ -55,6 +55,7 @@ import { RelationSelect } from './RelationSelect.tsx';
 import { useLanguage, useT } from '../lib/language.tsx';
 import { BulkBar, RowMoves, useRowChanges } from './moves.tsx';
 import type { ScreenProps } from '../slots/slot-props.ts';
+import type { ListActionProps } from '../slots/slot-props.ts';
 import { Slot, useAllowed, useRegistry } from '../slots/slots.tsx';
 import { useFieldNames } from '../slots/useFieldNames.ts';
 import { CardRows } from './CardRows.tsx';
@@ -360,6 +361,11 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
     if (await changes.change(selected, { operation: 'delete' })) setSelected([]);
   };
 
+  // The buttons that plugins add to this list, or to every list (UI-35).
+  const added = useAllowed(useRegistry().listActions).filter(
+    (action) => action.entity === '*' || action.entity === entity.name,
+  );
+
   // The names that plugins give for the values of the columns, asked for once for the page (UI-35).
   const nameFor = useFieldNames(columnsOf(entity), list.data?.rows ?? []);
 
@@ -430,6 +436,19 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
         title={labelOf(entity, locale)}
         actions={
           <>
+            {added.map((action) => (
+              <Slot
+                key={`${action.plugin}/${action.id}`}
+                name={`${action.plugin}/${action.id}`}
+                load={action.load}
+                given={
+                  {
+                    entity,
+                    changed: () => void queries.invalidateQueries({ queryKey: ['list', entity.name] }),
+                  } satisfies ListActionProps
+                }
+              />
+            ))}
             {allows(entity, 'create') ? (
               <ImportButton
                 definition={entity.name}

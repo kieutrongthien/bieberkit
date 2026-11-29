@@ -2,7 +2,7 @@
   BieberKit
 
   @file        README.md
-  @description Overview of the BieberKit framework repository: what it is, where it stands before its first beta, how it is built and how to contribute.
+  @description Overview of the BieberKit framework repository: what it is, its beta status, how it is built and how to contribute.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -35,7 +35,7 @@ One command. API, admin, auth, permissions, queue, cache and storage already wir
 _Yes, the name is Bieber. No, not that one. [The story is below.](#the-name)_
 
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-5B6CFF?style=flat-square)](LICENSE)
-[![Status: pre-beta](https://img.shields.io/badge/status-pre--beta-22D3EE?style=flat-square)](docs/ROADMAP.md)
+[![Status: beta](https://img.shields.io/badge/status-beta-22D3EE?style=flat-square)](#status-and-versions)
 [![Node.js 24.12+](https://img.shields.io/badge/node-24.12%2B%20%7C%2026%20LTS-3B46C4?style=flat-square)](#development)
 [![TypeScript, erasable syntax](https://img.shields.io/badge/typescript-erasable%20syntax-3B46C4?style=flat-square)](AGENTS.md)
 
@@ -70,14 +70,14 @@ Every new back-office, CMS or CRM project rebuilds the same parts: login, roles,
 
 ## Status and versions
 
-> **BieberKit is in beta.** `0.2.0` and `0.3.0` are on npm under the tag `beta`, with provenance for `0.3.0`; `latest` still points at the empty placeholder `0.0.1`, which you should not use. Versions `0.4.0` and `0.4.1` are prepared in this repository and are not published yet. Release notes: [0.4.1 beta](docs/releases/0.4.1-beta.md) and [0.4.0 beta](docs/releases/0.4.0-beta.md), which says how to upgrade a project. How a release is made is in [docs/releasing.md](docs/releasing.md).
+> **BieberKit is in beta.** The packages are on npm under the tag `beta`. The tag `latest` still points at an empty placeholder, which you should not use. Release notes are in [docs/releases/](docs/releases/), and [docs/releasing.md](docs/releasing.md) says how a release is made.
 
 How versions work:
 
-- **One number for everything.** All 27 packages and plugins share one version, today `0.4.1` in this repository, so an upgrade moves one number.
-- **Every `0.x` is a beta.** A minor version (`0.5.0`) may break things, and a patch (`0.4.2`) only fixes them. `1.0.0` comes after the security review and a pilot in production (roadmap M3.5). Until then no release is published as `latest`.
-- **How a beta is published.** A tag on `main` named `v0.4.1-beta` publishes version `0.4.1` under the npm tag `beta`, with GitHub Actions and npm trusted publishing (ADR 0014). The suffix names the npm tag. It is not part of the version.
-- **How to install one.** `pnpm add @bieberkit/core@beta`, or `pnpm create bieberkit@beta my-app`. Always ask for `@beta`: a plain name does not get a beta, and today `latest` still points at the empty placeholder `0.0.1`.
+- **One number for everything.** All 27 packages and plugins share one version, so an upgrade moves one number.
+- **A beta may change.** Before 1.0, a minor release may break things, and a patch release only fixes them. 1.0 comes after the security review and a pilot in production (roadmap M3.5). Until then no release is published as `latest`.
+- **How a beta is published.** A version tag on `main` publishes the packages under the npm tag `beta`, with GitHub Actions and npm trusted publishing (ADR 0014).
+- **How to install one.** `pnpm add @bieberkit/core@beta`, or `pnpm create bieberkit@beta my-app`. Always ask for `@beta`: a plain name does not get a beta.
 - **A fresh release waits 7 days** in a new project (`minimumReleaseAge`, SEC-11).
 
 | Phase                    | What it holds                                               | State                                            |
@@ -163,7 +163,7 @@ Starter templates are presets of plugins: `blank` (the base plugins and an admin
 
 ## Getting started
 
-**With the first beta** (not released yet, see [versions](#status-and-versions)):
+**With the beta** (see [status and versions](#status-and-versions)):
 
 ```sh
 pnpm create bieberkit@beta my-app

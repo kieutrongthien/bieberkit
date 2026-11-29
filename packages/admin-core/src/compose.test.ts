@@ -81,6 +81,29 @@ describe('UI-35 what the parts make together', () => {
   });
 });
 
+describe('UI-35 the buttons that a part adds to a list', () => {
+  it('UI-35 keeps them in the order of the parts, with the entity of each and whose it is', () => {
+    const { admin, problems } = composeAdmin([
+      base,
+      part('bieberkit-plugin-a', { listActions: [{ id: 'send', entity: 'a.Thing', permission: 'a.send', load }] }),
+      part('bieberkit-plugin-b', { listActions: [{ id: 'send', entity: '*', load }] }),
+    ]);
+    expect(problems).toEqual([]);
+    expect(admin.listActions.map((item) => [item.plugin, item.id, item.entity, item.permission])).toEqual([
+      ['bieberkit-plugin-a', 'send', 'a.Thing', 'a.send'],
+      ['bieberkit-plugin-b', 'send', '*', undefined],
+    ]);
+  });
+
+  it('UI-36 refuses an id that a part uses twice', () => {
+    const twice = part('bieberkit-plugin-a', {
+      headerActions: [{ id: 'x', load }],
+      listActions: [{ id: 'x', entity: '*', load }],
+    });
+    expect(codes([base, twice])).toEqual(['duplicate-id']);
+  });
+});
+
 const names = async (): Promise<{ default: () => Promise<Record<string, string>> }> => ({
   default: async () => ({}),
 });

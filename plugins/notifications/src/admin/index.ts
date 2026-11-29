@@ -27,10 +27,7 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-notifications',
-  menu: [
-    { page: '/inbox', icon: 'inbox', group: 'content', permission: 'notifications.read-own' },
-    { page: '/send-notification', icon: 'send', group: 'content', permission: 'notifications.send' },
-  ],
+  menu: [{ page: '/inbox', icon: 'inbox', group: 'content', permission: 'notifications.read-own' }],
   pages: [
     {
       path: '/inbox',
@@ -38,11 +35,14 @@ const part: AdminPart<AdminView> = defineAdminPlugin({
       permission: 'notifications.read-own',
       load: () => import('./pages/Inbox.tsx'),
     },
+  ],
+  // Sending is where what was sent is listed: no page and no entry of its own.
+  listActions: [
     {
-      path: '/send-notification',
-      title: 'notifications.send.nav',
+      id: 'send',
+      entity: 'notifications.Notification',
       permission: 'notifications.send',
-      load: () => import('./pages/Send.tsx'),
+      load: () => import('./components/SendButton.tsx'),
     },
   ],
   headerActions: [{ id: 'bell', permission: 'notifications.read-own', load: () => import('./components/Bell.tsx') }],
