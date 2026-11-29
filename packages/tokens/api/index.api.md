@@ -83,6 +83,10 @@ export declare function readTheme(text: string | null | undefined): Theme;
 type AppearanceChoice = "light" | "dark" | "system";
 export declare function resolveMode(theme: Theme, choice: AppearanceChoice | undefined, systemPrefersDark: boolean): "light" | "dark";
 export declare function modeOf(theme: Theme, systemPrefersDark: boolean): "light" | "dark";
+export declare function themeWith(theme: Theme, set: {
+  readonly primary?: string | undefined;
+  readonly darkMode?: DarkMode | undefined;
+}): Theme;
 interface AntdTheme {
   readonly algorithm: "default" | "dark";
   readonly token: Readonly<Record<string, string | number>>;

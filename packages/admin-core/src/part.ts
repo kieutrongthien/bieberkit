@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { LookReader } from './look.ts';
 import type { AdminClient } from './client.ts';
 import type { Locale } from './i18n.ts';
 
@@ -108,6 +109,11 @@ export interface AdminPartInput<C> {
   readonly listActions?: readonly (Contribution<C> & { readonly entity: string })[];
   /** The replacement of a generic list or form (UI-04). */
   readonly screens?: readonly (Contribution<C> & { readonly replace: `list:${string}` | `form:${string}` })[];
+  /**
+   * Slot 12: what an administrator set about how the admin looks, over the config of the project: its name, logo, main colour,
+   * language and light or dark. Asked before the first screen, also without a session, so its route is public.
+   */
+  readonly look?: () => Promise<{ default: LookReader }>;
   /** The texts by language. Each key begins with the short name of the plugin and a dot. English is the reference. */
   readonly messages?: Partial<Record<Locale, () => Promise<{ default: Texts }>>>;
 }

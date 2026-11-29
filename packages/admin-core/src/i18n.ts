@@ -65,7 +65,7 @@ export function translator(
   return (key, values) => fillText(dictionary[key], values);
 }
 
-const isLocale = (value: unknown, among: readonly Locale[]): value is Locale =>
+export const isLocale = (value: unknown, among: readonly Locale[]): value is Locale =>
   among.some((locale) => locale === value);
 
 /**

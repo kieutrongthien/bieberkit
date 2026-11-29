@@ -240,6 +240,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       routes: [
         'DELETE /api/v1/settings/settings/:key',
         'GET /api/v1/settings/export',
+        'GET /api/v1/settings/look',
         'GET /api/v1/settings/public',
         'GET /api/v1/settings/settings',
         'GET /api/v1/settings/settings/:key',

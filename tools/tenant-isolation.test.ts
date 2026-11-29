@@ -143,6 +143,7 @@ const CASES: Readonly<Record<string, Case>> = {
     b.post('/api/v1/settings/import', { settings: [{ key: 'probe.note', value: 'of-b' }] }),
   ),
   'GET /api/v1/settings/public': open('the settings that every visitor reads'),
+  'GET /api/v1/settings/look': open('how the admin looks, which the screen of the sign in is drawn with'),
 
   'GET /api/v1/notifications/me': blind((b) => b.get(`${NOTES}/me`)),
   'GET /api/v1/notifications/me/unread-count': open('a count of the own notifications of the caller'),

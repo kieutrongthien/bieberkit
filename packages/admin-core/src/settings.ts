@@ -50,11 +50,14 @@ export interface AdminSettings {
 /** The ids of the groups that the framework names in every language. */
 export const BUILTIN_MENU_GROUPS: readonly string[] = ['app', 'people', 'content', 'system'];
 
-const NAME_MAX = 60;
+export const NAME_MAX = 60;
 const TAGLINE_MAX = 120;
 const LABEL_MAX = 60;
 const LOGO_MAX = 100_000;
 const LOGO = /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/** Whether a text is a logo as the config gives it: a picture in the address itself, of a size that a page may carry. */
+export const isConfigLogo = (value: string): boolean => value.length <= LOGO_MAX && LOGO.test(value);
 const GROUP_ID = /^[a-z][a-z0-9-]*$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -91,7 +94,7 @@ function checkBrand(input: unknown, problems: string[]): void {
   if (input['name'] !== undefined && !isText(input['name'], NAME_MAX))
     problems.push(`admin.brand.name: is a text of 1 to ${NAME_MAX} characters.`);
   const logo = input['logo'];
-  if (logo !== undefined && !(typeof logo === 'string' && logo.length <= LOGO_MAX && LOGO.test(logo)))
+  if (logo !== undefined && !(typeof logo === 'string' && isConfigLogo(logo)))
     problems.push(
       `admin.brand.logo: is a data: URI of a PNG, JPEG, WebP or SVG image in base64, of at most ${LOGO_MAX} characters.`,
     );

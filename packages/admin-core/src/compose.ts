@@ -64,6 +64,7 @@ const SLOTS: ReadonlySet<string> = new Set([
   'headerActions',
   'notices',
   'recordTabs',
+  'look',
   'listActions',
   'fields',
   'homeBlocks',

@@ -23,19 +23,20 @@
  */
 
 import { backoffMs, createAdminClient, shouldRetry } from '@bieberkit/admin-core';
-import type { Locale } from '@bieberkit/admin-core';
+import type { Locale, Look } from '@bieberkit/admin-core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, RouterProvider } from '@tanstack/react-router';
-import { compileAntdTheme, cssVariables, readTheme, resolveMode } from '@bieberkit/tokens';
+import { compileAntdTheme, cssVariables, readTheme, resolveMode, themeWith } from '@bieberkit/tokens';
 import { App as AntApp, ConfigProvider, Empty, theme as antTheme } from 'antd';
 import { FolderArt } from '../components/icons.tsx';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ENGLISH_RESOURCES, initialLocale, LanguageContext, loadResources, saveLocale } from '../lib/language.tsx';
 import type { Resources } from '../lib/language.tsx';
 import type { JSX } from 'react';
 import { ErrorBoundary, ErrorScreen } from '../shell/ErrorScreens.tsx';
 import { Gate } from '../shell/Gate.tsx';
 import { AppearanceContext, saveAppearance, savedAppearance } from '../lib/appearance.ts';
+import { loadLook, LookContext } from '../lib/look.ts';
 import type { Appearance } from '../lib/appearance.ts';
 import { adminBase } from '../lib/base.ts';
 import { ClientContext } from '../lib/context.ts';
@@ -123,17 +124,32 @@ export function createApp(admin: Registry): () => JSX.Element {
     document.head.prepend(style);
   }
   const dark = window.matchMedia('(prefers-color-scheme: dark)');
+  const title = document.title;
+  // A part may say how the admin looks, which is asked before the first screen (UI-35).
+  const looked = admin.parts.some((part) => part.look !== undefined);
 
   return function App(): JSX.Element {
     const [choice, setChoice] = useState(savedAppearance);
-    const mode = resolveMode(brand, choice, useSystemDark(dark));
+    const [look, setLook] = useState<Look | undefined>(looked ? undefined : {});
+    const refresh = useCallback(async (): Promise<void> => setLook(await loadLook(admin.parts, client)), []);
+    useEffect(() => {
+      if (looked) void refresh();
+    }, [refresh]);
+    const themed = themeWith(brand, { primary: look?.primary, darkMode: look?.mode });
+    useLayoutEffect(() => {
+      if (look === undefined) return;
+      const style = document.getElementById('bk-theme');
+      if (style !== null) style.textContent = cssVariables(themed);
+      document.title = look.name ?? title;
+    }, [look]);
+    const mode = resolveMode(themed, choice, useSystemDark(dark));
     // The CSS variables follow `data-theme`, and the parts that the browser draws itself, such as the picker of a date, follow too.
     useLayoutEffect(() => {
       document.documentElement.dataset['theme'] = mode;
       document.documentElement.style.colorScheme = mode;
     }, [mode]);
     const appearance: Appearance = {
-      current: choice ?? (brand.darkMode === 'auto' ? 'system' : brand.darkMode),
+      current: choice ?? (themed.darkMode === 'auto' ? 'system' : themed.darkMode),
       choose: (next) => {
         saveAppearance(next);
         setChoice(next);
@@ -141,25 +157,30 @@ export function createApp(admin: Registry): () => JSX.Element {
     };
     // English is in the bundle and shows at once. Another language is read first, and the screen waits for it, so that it does not flash in English (UI-12).
     const [resources, setResources] = useState<Resources | undefined>(() => {
-      const first = initialLocale();
-      return first === 'en' && !translated ? ENGLISH_RESOURCES : undefined;
+      return !looked && initialLocale() === 'en' && !translated ? ENGLISH_RESOURCES : undefined;
     });
-    const change = (next: Locale): void => {
-      saveLocale(next);
+    const show = (next: Locale): void => {
       // A chunk that is gone (a deploy) or a network that failed: the language that is on the screen stays, or English when none is.
       loadResources(next, admin.parts).then(setResources, async () => {
         const english = await loadResources('en', admin.parts).catch(() => ENGLISH_RESOURCES);
         setResources((now) => now ?? english);
       });
     };
+    const change = (next: Locale): void => {
+      saveLocale(next);
+      show(next);
+    };
+    // Only a choice of the person is kept, so that the language that the admin is set to holds for who has chosen none.
     useEffect(() => {
-      if (resources === undefined) change(initialLocale());
-    }, []);
+      if (look === undefined) return;
+      const next = initialLocale(look.locale);
+      if (resources?.locale !== next) show(next);
+    }, [look]);
     useEffect(() => {
       if (resources !== undefined) document.documentElement.lang = resources.locale;
     }, [resources]);
-    const compiled = compileAntdTheme(brand, mode);
-    if (resources === undefined) return <div aria-busy="true" />;
+    const compiled = compileAntdTheme(themed, mode);
+    if (look === undefined || resources === undefined) return <div aria-busy="true" />;
     const { locale, dictionary, texts, antd } = resources;
     return (
       <ConfigProvider
@@ -175,19 +196,21 @@ export function createApp(admin: Registry): () => JSX.Element {
         }}
       >
         <AntApp>
-          <AppearanceContext.Provider value={appearance}>
-            <LanguageContext.Provider value={{ locale, dictionary, texts, setLocale: change }}>
-              <ClientContext.Provider value={client}>
-                <QueryClientProvider client={queries}>
-                  <RegistryContext.Provider value={admin}>
-                    <ErrorBoundary>
-                      <RouterProvider router={router} />
-                    </ErrorBoundary>
-                  </RegistryContext.Provider>
-                </QueryClientProvider>
-              </ClientContext.Provider>
-            </LanguageContext.Provider>
-          </AppearanceContext.Provider>
+          <LookContext.Provider value={{ look, refresh }}>
+            <AppearanceContext.Provider value={appearance}>
+              <LanguageContext.Provider value={{ locale, dictionary, texts, setLocale: change }}>
+                <ClientContext.Provider value={client}>
+                  <QueryClientProvider client={queries}>
+                    <RegistryContext.Provider value={admin}>
+                      <ErrorBoundary>
+                        <RouterProvider router={router} />
+                      </ErrorBoundary>
+                    </RegistryContext.Provider>
+                  </QueryClientProvider>
+                </ClientContext.Provider>
+              </LanguageContext.Provider>
+            </AppearanceContext.Provider>
+          </LookContext.Provider>
         </AntApp>
       </ConfigProvider>
     );

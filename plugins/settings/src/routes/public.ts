@@ -24,7 +24,30 @@
 
 import { defineRoute } from '@bieberkit/http';
 import type { RouteDef } from '@bieberkit/http';
+import type { SettingsService, Where } from '../services/types.ts';
+import { siteAppearance, siteColor, siteLocale, siteLogo, siteName } from '../settings/site.ts';
 import { where } from './shared.ts';
+
+/** The settings that say how the admin looks, by what the admin calls each (UI-33). */
+const LOOK = {
+  name: siteName,
+  logo: siteLogo,
+  locale: siteLocale,
+  primary: siteColor,
+  mode: siteAppearance,
+} as const;
+
+/** Only what somebody stored: a default of a declaration would take the place of the config of the project. */
+async function lookOf(settings: SettingsService, at: Where): Promise<Record<string, string>> {
+  const found = await Promise.all(
+    Object.entries(LOOK).map(async ([name, def]) => {
+      const { value, hasValue } = await settings.view(def.key, at);
+      const text = hasValue && typeof value === 'string' && value !== 'project' ? value : '';
+      return [name, name === 'mode' && text === 'system' ? 'auto' : text] as const;
+    }),
+  );
+  return Object.fromEntries(found.filter(([, text]) => text !== ''));
+}
 
 export const publicRoutes: readonly RouteDef[] = [
   defineRoute({
@@ -47,5 +70,21 @@ export const publicRoutes: readonly RouteDef[] = [
       },
     },
     handler: async (ctx) => ({ data: await ctx.services.settings.publicValues(where(ctx)) }),
+  }),
+  defineRoute({
+    method: 'GET',
+    url: '/api/v1/settings/look',
+    // Not cached: the admin asks again as soon as one of these settings is saved, and a stale answer would undo what is seen.
+    public: true,
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: { data: { type: 'object', additionalProperties: { type: 'string' } } },
+          required: ['data'],
+        },
+      },
+    },
+    handler: async (ctx) => ({ data: await lookOf(ctx.services.settings, where(ctx)) }),
   }),
 ];

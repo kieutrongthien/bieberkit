@@ -36,6 +36,7 @@ import {
   resolveMode,
   tailwindTheme,
   themeSection,
+  themeWith,
 } from './index.ts';
 
 const message = (run: () => unknown): string => {
@@ -314,6 +315,25 @@ describe('UI-07 the default theme meets level AA', () => {
     }
     for (const key of ['primary', 'success', 'warning', 'danger', 'info'] as const) {
       expect(contrastRatio('#141414', dark[key]), `dark text on ${key}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('UI-06 UI-07 a theme with what an administrator set', () => {
+  it('UI-06 is the theme of the project where nothing is set', () => {
+    expect(themeWith(DEFAULT_THEME, {})).toEqual(DEFAULT_THEME);
+  });
+
+  it('UI-07 gives the colour to both palettes, with a tone for the dark one that reads on its background', () => {
+    for (const primary of ['#0a7d55', '#000000', '#7a1f5c']) {
+      const theme = themeWith(DEFAULT_THEME, { primary, darkMode: 'dark' });
+      expect([theme.colors.primary, theme.colors.info, theme.darkMode]).toEqual([primary, primary, 'dark']);
+      expect(contrastRatio(theme.dark.primary, theme.dark.background), `the tone of ${primary}`).toBeGreaterThanOrEqual(
+        4.5,
+      );
+      expect(contrastRatio(theme.dark.info, theme.dark.background), `the info of ${primary}`).toBeGreaterThanOrEqual(
+        4.5,
+      );
     }
   });
 });

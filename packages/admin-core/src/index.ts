@@ -30,6 +30,8 @@ export const packageName = '@bieberkit/admin-core';
 export { AdminApiError, createAdminClient } from './client.ts';
 export type { AdminClient, AdminClientOptions, FieldProblem, RequestInput } from './client.ts';
 export { defineAdminPlugin, shortNameOf } from './part.ts';
+export { mergeLooks, readLook } from './look.ts';
+export type { Look, LookReader } from './look.ts';
 export type {
   AdminPart,
   AdminPartInput,

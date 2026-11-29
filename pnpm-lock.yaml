@@ -885,6 +885,9 @@ importers:
       '@bieberkit/http':
         specifier: workspace:*
         version: link:../../packages/http
+      '@bieberkit/tokens':
+        specifier: workspace:*
+        version: link:../../packages/tokens
     devDependencies:
       '@bieberkit/admin-antd':
         specifier: workspace:*

@@ -36,6 +36,7 @@ const part: AdminPart<AdminView> = defineAdminPlugin({
       load: () => import('./pages/Settings.tsx'),
     },
   ],
+  look: () => import('./lib/look.ts'),
   messages: {
     en: async () => ({ default: (await import('./messages/en.ts')).en }),
     vi: async () => ({ default: (await import('./messages/vi.ts')).vi }),

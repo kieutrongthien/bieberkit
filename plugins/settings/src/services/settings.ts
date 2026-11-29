@@ -136,6 +136,12 @@ async function rowOf(em: EntityManager, scope: string, key: string): Promise<obj
   return typeof row === 'object' && row !== null ? row : null;
 }
 
+/** The unit of work of a caller that holds a transaction, such as one that sends a notification inside its own write. */
+const held = (): EntityManager | undefined => {
+  const em = currentEntityManager();
+  return em?.isInTransaction() === true ? em : undefined;
+};
+
 export function createSettingsService(input: {
   readonly db: Database;
   readonly cache: Cache;
@@ -165,12 +171,6 @@ export function createSettingsService(input: {
   const defOf = (setting: SettingDef | string): SettingDef => {
     const key = typeof setting === 'string' ? setting : setting.key;
     return byKey.get(key) ?? unknownKey(key);
-  };
-
-  /** The unit of work of a caller that holds a transaction, such as one that sends a notification inside its own write. */
-  const held = (): EntityManager | undefined => {
-    const em = currentEntityManager();
-    return em?.isInTransaction() === true ? em : undefined;
   };
 
   /**

@@ -89,8 +89,9 @@ export function saveLocale(locale: Locale): void {
   }
 }
 
-export function initialLocale(): Locale {
-  return localeOf(navigator.languages, savedLocale());
+/** The language of the screen: what the person chose, else what the admin is set to, else what the browser asks for. */
+export function initialLocale(set?: Locale): Locale {
+  return localeOf(navigator.languages, savedLocale() ?? set);
 }
 
 export interface Language {

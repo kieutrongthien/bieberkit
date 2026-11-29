@@ -26,6 +26,7 @@
 
 Settings stored in the database: a key and a value, read and changed through the API and the admin.
 
+- The settings of the group `appearance` name the admin and give it a logo, a main color, a language and light or dark while the server runs, over `admin.brand` and `theme` of the config (UI-33).
 - In the admin it gives the settings at `/settings`: a tab for each group, a control for each type, reset, export, and import with a dry run, through its export `./admin` (UI-34). React and Ant Design are optional peers, so a server installs it without them.
 - A first-party plugin of the `blank` template (spec section 12). It is a dependency of the project and is never copied into it (PLG-01).
 - Status: in progress (M1.8). The design is in [the specification](../../docs/spec/SPEC.md) and in [docs/modules/plugins.md](../../docs/modules/plugins.md).

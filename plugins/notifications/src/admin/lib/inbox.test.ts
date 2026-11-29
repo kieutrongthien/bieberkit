@@ -189,18 +189,19 @@ describe('UI-30 the calls of the notification screens', () => {
   });
 });
 
-describe('SET-07 UI-30 whether a notification may go by mail', () => {
-  const client = (answer: () => Promise<unknown>) => ({ request: answer });
+const answering = (request: () => Promise<unknown>) => ({ request });
 
+const asked = (data: unknown): Promise<boolean> => mailAllowed(answering(async () => ({ data })));
+
+describe('SET-07 UI-30 whether a notification may go by mail', () => {
   it('SET-07 is off only where an administrator turned it off', async () => {
-    const asked = (data: unknown): Promise<boolean> => mailAllowed(client(async () => ({ data })));
     expect(await asked({ 'notifications.channels.mail': false })).toBe(false);
     expect(await asked({ 'notifications.channels.mail': true })).toBe(true);
     expect(await asked({})).toBe(true);
   });
 
   it('SET-07 is on where the project has no settings to ask', async () => {
-    const refused = client(async () => {
+    const refused = answering(async () => {
       throw new Error('404');
     });
     expect(await mailAllowed(refused)).toBe(true);

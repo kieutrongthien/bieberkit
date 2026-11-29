@@ -27,6 +27,7 @@ import type { AdminSettings } from '@bieberkit/admin-core';
 import type { JSX } from 'react';
 import logo from '../app/assets/logo.svg';
 import { useLanguage, useT } from '../lib/language.tsx';
+import { useLook } from '../lib/look.ts';
 
 let read: AdminSettings | undefined;
 
@@ -45,11 +46,17 @@ export const firstLetter = (text: string): string => {
 /** Shows on the frame, so it is drawn for a dark color. */
 export function Brand(): JSX.Element {
   const t = useT();
-  const brand = pageSettings().brand;
-  if (brand?.logo !== undefined) {
+  const look = useLook();
+  // What an administrator set while the server runs wins over the config, one part at a time.
+  const config = pageSettings().brand;
+  const brand = {
+    logo: look.logo ?? config?.logo,
+    name: look.name ?? config?.name,
+  };
+  if (brand.logo !== undefined) {
     return <img className="bk-logo" src={brand.logo} alt={brand.name ?? t('app.name')} />;
   }
-  if (brand?.name !== undefined) {
+  if (brand.name !== undefined) {
     return (
       <span className="bk-brand-name">
         <span className="bk-monogram" aria-hidden="true">

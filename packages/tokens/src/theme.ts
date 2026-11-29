@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { mixColors } from './contrast.ts';
+import { contrastRatio, mixColors } from './contrast.ts';
 
 /** The default font stacks. Latin, Vietnamese (letters with several marks) and Chinese each have a family that draws them (TOK-03). */
 export const FONT_STACK: { readonly sans: string; readonly mono: string } = {
@@ -316,4 +316,32 @@ export function resolveMode(
 export function modeOf(theme: Theme, systemPrefersDark: boolean): 'light' | 'dark' {
   if (theme.darkMode === 'auto') return systemPrefersDark ? 'dark' : 'light';
   return theme.darkMode;
+}
+
+/** The tone of `color` that reads on `background` at level AA, the nearest to the color that does. */
+function toneOn(color: string, background: string): string {
+  for (let weight = 100; weight > 0; weight -= 5) {
+    const tone = mixColors(color, '#ffffff', weight / 100);
+    if (contrastRatio(tone, background) >= 4.5) return tone;
+  }
+  return '#ffffff';
+}
+
+/**
+ * A theme with what an administrator set while the server runs (UI-06): a main color, `#rrggbb`, which the light palette takes
+ * as it is and the dark one as a lighter tone that reads on its background (UI-07), and light, dark or `auto`.
+ */
+export function themeWith(
+  theme: Theme,
+  set: { readonly primary?: string | undefined; readonly darkMode?: DarkMode | undefined },
+): Theme {
+  const { primary, darkMode = theme.darkMode } = set;
+  if (primary === undefined) return { ...theme, darkMode };
+  const tone = toneOn(primary, theme.dark.background);
+  return {
+    ...theme,
+    darkMode,
+    colors: { ...theme.colors, primary, info: primary },
+    dark: { ...theme.dark, primary: tone, info: tone },
+  };
 }

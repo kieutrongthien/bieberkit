@@ -59,7 +59,8 @@
     "@bieberkit/cache": "workspace:*",
     "@bieberkit/core": "workspace:*",
     "@bieberkit/data": "workspace:*",
-    "@bieberkit/http": "workspace:*"
+    "@bieberkit/http": "workspace:*",
+    "@bieberkit/tokens": "workspace:*"
   },
   "devDependencies": {
     "@bieberkit/admin-antd": "workspace:*",
@@ -114,6 +115,7 @@
     "routes": [
       "DELETE /api/v1/settings/settings/:key",
       "GET /api/v1/settings/export",
+      "GET /api/v1/settings/look",
       "GET /api/v1/settings/public",
       "GET /api/v1/settings/settings",
       "GET /api/v1/settings/settings/:key",

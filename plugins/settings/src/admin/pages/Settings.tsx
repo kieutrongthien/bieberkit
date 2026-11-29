@@ -34,6 +34,7 @@ import {
   useCan,
   useConfirm,
   useLanguage,
+  useRefreshLook,
   useText,
 } from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
@@ -58,12 +59,16 @@ function download(name: string, content: unknown): void {
 const without = <V,>(map: ReadonlyMap<string, V>, key: string): ReadonlyMap<string, V> =>
   new Map([...map].filter(([other]) => other !== key));
 
+/** The settings that the admin looks by, which show as soon as they are saved. */
+const isLook = (key: string): boolean => key.startsWith('settings.site.');
+
 export default function Settings(): JSX.Element {
   const t = useText();
   const { locale } = useLanguage();
   const api = useSettingsApi();
   const manages = useCan('settings.manage');
   const confirm = useConfirm();
+  const refreshLook = useRefreshLook();
   const { tab } = useAdminSearch();
   const [importing, setImporting] = useState(false);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(new Map());
@@ -148,6 +153,7 @@ export default function Settings(): JSX.Element {
       }
     }
     await refresh();
+    if (saved.some(isLook)) await refreshLook();
     setDrafts((held) => new Map([...held].filter(([key]) => !saved.includes(key))));
     setRefused(failed);
     setUnreadable(new Set(pending.bad));
@@ -160,6 +166,7 @@ export default function Settings(): JSX.Element {
     const done = await run(async () => {
       await api.reset(setting.key);
       await refresh();
+      if (isLook(setting.key)) await refreshLook();
     }, t('settings.reset.done'));
     if (done) setDrafts((held) => without(held, setting.key));
   };

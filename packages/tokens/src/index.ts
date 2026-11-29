@@ -36,6 +36,7 @@ export {
   parseTheme,
   readTheme,
   themeSection,
+  themeWith,
 } from './theme.ts';
 export type { DarkMode, AppearanceChoice, Theme, ThemeColors, ThemeInput } from './theme.ts';
 

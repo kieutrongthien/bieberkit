@@ -39,6 +39,17 @@ const size = defineSetting({
 });
 const quota = defineSetting({ key: 'media.quota-mb', type: 'number', default: 0, min: 0, env: 'QUOTA_MB', label });
 
+/** A container whose `settings` refuses with `code`. */
+const throwing = (code: string) =>
+  Object.defineProperty({ pluginEnv: {} }, 'settings', {
+    get: () => {
+      throw new ContainerError(code, { code, fix: 'Nothing.' });
+    },
+  });
+
+const bad = (bounds: { readonly min?: number; readonly max?: number }) => () =>
+  defineSetting({ key: 'a.b', type: 'number', default: 5, label, ...bounds });
+
 describe('SET-01 the bounds of a number', () => {
   it('SET-01 refuses a number outside of them, and one that is not whole where they are whole', () => {
     expect(size.check(1)).toBe(1);
@@ -48,8 +59,6 @@ describe('SET-01 the bounds of a number', () => {
   });
 
   it('SET-01 refuses a declaration whose bounds are the wrong way round, or whose default is outside of them', () => {
-    const bad = (bounds: { readonly min?: number; readonly max?: number }) => () =>
-      defineSetting({ key: 'a.b', type: 'number', default: 5, label, ...bounds });
     expect(bad({ min: 10, max: 1 })).toThrow(/min/);
     expect(bad({ min: 6 })).toThrow(/default/);
   });
@@ -82,12 +91,6 @@ describe('SET-05 what a setting is when nobody has set it', () => {
     // The variables of the framework are in the configuration.
     expect(await readSetting({ config: { QUOTA_MB: 7 }, pluginEnv: {} }, quota)).toBe(7);
     // A container throws for a service that nobody registered.
-    const throwing = (code: string) =>
-      Object.defineProperty({ pluginEnv: {} }, 'settings', {
-        get: () => {
-          throw new ContainerError(code, { code, fix: 'Nothing.' });
-        },
-      });
     expect(await readSetting(throwing('CORE_SERVICE_MISSING'), size)).toBe(25);
     // Any other refusal is a mistake of the caller, such as a service that did not declare what it reads. Taken for "not
     // installed", what an administrator stored would be left aside without a word.

@@ -362,6 +362,34 @@ describeDialects('SET the settings plugin', ({ open }) => {
     await app.close();
   });
 
+  it('UI-33 SET-07 the look of the admin is only what was stored, and needs no session', async () => {
+    const { app, manager } = await world();
+    const look = async (): Promise<unknown> => (await app.anonymous().get('/api/v1/settings/look')).body['data'];
+    // The defaults of the declarations are not an answer: the config of the project holds until somebody stores a value.
+    expect(await look()).toEqual({});
+    const set = async (key: string, value: unknown) => manager.put(`${SETTINGS}/settings.site.${key}`, { value });
+    expect((await set('name', 'Acme Works')).status).toBe(200);
+    expect((await set('locale', 'vi')).status).toBe(200);
+    expect((await set('color', '#0a7d55')).status).toBe(200);
+    expect((await set('appearance', 'system')).status).toBe(200);
+    expect(await look()).toEqual({ name: 'Acme Works', locale: 'vi', primary: '#0a7d55', mode: 'auto' });
+    // An empty text, and the appearance of the project, are as if nothing was stored.
+    await set('name', '');
+    await set('appearance', 'project');
+    await set('color', '');
+    expect(await look()).toEqual({ locale: 'vi' });
+    await app.close();
+  });
+
+  it('UI-07 SET-01 a main colour is #rrggbb, dark enough for the white text of a button', async () => {
+    const { app, manager } = await world();
+    for (const value of ['#ffee00', '#ffffff', 'red', '#123', 'url(x)']) {
+      const refused = await manager.put(`${SETTINGS}/settings.site.color`, { value });
+      expect([value, refused.status, refused.body['code']]).toEqual([value, 422, 'SETTINGS_INVALID_VALUE']);
+    }
+    await app.close();
+  });
+
   it('BPL-06 the list pages by key with a cursor and a page of at most 100', async () => {
     const { app, manager } = await world();
     const first = await manager.get(`${SETTINGS}?pageSize=2`);
