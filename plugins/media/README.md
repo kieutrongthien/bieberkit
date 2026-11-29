@@ -27,6 +27,7 @@
 Media records for files in the storage: a name, a type, a size and a state, confirmed after the upload.
 
 - In the admin it gives the library at `/media` (folders, upload, preview, filters, description, move, download, delete) and the control of every file and image field, through its export `./admin` (UI-34). React and Ant Design are optional peers, so a server installs it without them.
+- Options: the largest file, the allowed types, the quota of each tenant, how long a file may wait for its upload, the copies of pictures and the record of private downloads are settings of the group `media`. Until an administrator stores one in the admin, its variable (`MEDIA_*`) holds, and a reset goes back to it.
 - Image variants (SEO-08): set `MEDIA_IMAGE_WIDTHS` (such as `320,640,1280`) and `MEDIA_IMAGE_FORMAT` (`webp` or `avif`), and add `sharp` to the server (run `pnpm add sharp` in `apps/server`). The worker makes the copies after an upload; `?width=` serves one that was made. Files uploaded before have none.
 - `GET /api/v1/media/limits` (`media.upload`) says the largest file, the types, the quota and what the tenant holds.
 - The files are those of a tenant. A project with `tenancy.mode: 'single'` has one default tenant, so they need no header there (CFG-11).

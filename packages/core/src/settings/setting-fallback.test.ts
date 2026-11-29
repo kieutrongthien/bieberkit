@@ -23,8 +23,9 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { ContainerError } from '../errors/errors.ts';
 import { defineSetting } from './define-setting.ts';
-import { readSetting, settingFallback } from './setting-fallback.ts';
+import { createSettingReader, readSetting, settingFallback } from './setting-fallback.ts';
 
 const label = { en: 'A setting' } as const;
 const size = defineSetting({
@@ -81,11 +82,22 @@ describe('SET-05 what a setting is when nobody has set it', () => {
     // The variables of the framework are in the configuration.
     expect(await readSetting({ config: { QUOTA_MB: 7 }, pluginEnv: {} }, quota)).toBe(7);
     // A container throws for a service that nobody registered.
-    const container = Object.defineProperty({ pluginEnv: {} }, 'settings', {
-      get: () => {
-        throw new Error('not registered');
-      },
-    });
-    expect(await readSetting(container, size)).toBe(25);
+    const throwing = (code: string) =>
+      Object.defineProperty({ pluginEnv: {} }, 'settings', {
+        get: () => {
+          throw new ContainerError(code, { code, fix: 'Nothing.' });
+        },
+      });
+    expect(await readSetting(throwing('CORE_SERVICE_MISSING'), size)).toBe(25);
+    // Any other refusal is a mistake of the caller, such as a service that did not declare what it reads. Taken for "not
+    // installed", what an administrator stored would be left aside without a word.
+    await expect(readSetting(throwing('CORE_SERVICE_UNDECLARED'), size)).rejects.toThrow('CORE_SERVICE_UNDECLARED');
+  });
+
+  it('SET-05 is read by a service through a reader that looks the services up when it is asked', async () => {
+    let services: object = {};
+    const reader = createSettingReader(() => services);
+    services = { pluginEnv: { MAX_MB: 41 } };
+    expect(await reader.read(size)).toBe(41);
   });
 });

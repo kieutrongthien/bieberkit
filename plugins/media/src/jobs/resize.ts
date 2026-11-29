@@ -34,6 +34,7 @@ export const resizeJob: JobDef<{ readonly id: string }> = defineJob<{ readonly i
   attempts: 3,
   timeoutMs: 120_000,
   async handler(job) {
-    await makeVariants(boundOf(), job.id);
+    const { db, storage, options } = boundOf();
+    await makeVariants({ db, storage, images: (await options()).images }, job.id);
   },
 });

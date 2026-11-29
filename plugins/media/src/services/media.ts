@@ -41,7 +41,7 @@ import { cursorOf, folderViewOf, idAt, likePrefix, page, viewOf } from './views.
 import { listingOf } from './listing.ts';
 import { moveRows } from './folder-move.ts';
 import { CONFIRMED_EVENT } from '../events/names.ts';
-import type { ImageVariants } from './images.ts';
+import type { MediaOptions } from './options.ts';
 
 const SIGNED_TTL_MS = 5 * 60_000;
 
@@ -138,8 +138,7 @@ const isCode = (error: unknown, code: string): boolean => error instanceof BkErr
 interface Bound {
   readonly db: Database;
   readonly storage: Storage;
-  readonly pendingTtlHours: number;
-  readonly images: ImageVariants;
+  readonly options: () => Promise<MediaOptions>;
 }
 
 /** The services of the jobs: a job is declared before the container boots, so the service binds them when it is made. */
@@ -160,14 +159,10 @@ export function boundOf(): Bound {
 export function createMediaService(input: {
   readonly db: Database;
   readonly storage: Storage;
-  readonly limits: MediaLimits;
-  readonly pendingTtlHours: number;
-  /** The variants of pictures; none when the project declares no widths. */
-  readonly images?: ImageVariants;
-  /** Writes `media.file.downloaded` when a private file is read (OPS-04). */
-  readonly auditDownloads?: boolean;
+  /** The options as they are now: each use asks, so what an administrator stores holds from the next one (SET-05). */
+  readonly options: () => Promise<MediaOptions>;
 }): MediaService {
-  const { db, storage, limits } = input;
+  const { db, storage, options } = input;
 
   /** An address that gives a file, or its copy of a width, for a while; the content route where the disk cannot sign. */
   async function addressOf(row: Row, contentUrl: string, width: number | undefined) {
@@ -185,7 +180,7 @@ export function createMediaService(input: {
 
   /** Records who read a private file, when the project asks for it. A public file has a URL that nobody sees used (OPS-04). */
   async function auditDownload(row: Row, via: 'url' | 'content'): Promise<void> {
-    if (input.auditDownloads !== true || read(row, 'visibility') !== 'private') return;
+    if (read(row, 'visibility') !== 'private' || !(await options()).auditDownloads) return;
     await runInTransaction(db, async (em) => {
       audit(em, 'media.file.downloaded', Media.name, String(read(row, 'id')), { filename: read(row, 'filename'), via });
       await em.flush();
@@ -219,16 +214,19 @@ export function createMediaService(input: {
   }
 
   const service: MediaService = {
-    limits: () =>
-      runInUnitOfWork(db, async (em) => ({
+    async limits() {
+      const { limits } = await options();
+      return runInUnitOfWork(db, async (em) => ({
         maxBytes: limits.maxBytes,
         allowedTypes: limits.allowedTypes,
         quotaBytes: limits.quotaBytes ?? null,
         usedBytes: await usedBytes(em),
-      })),
+      }));
+    },
 
-    create: (file) =>
-      runInTransaction(db, async (em) => {
+    async create(file) {
+      const { limits } = await options();
+      return runInTransaction(db, async (em) => {
         checkLimits(limits, file.contentType, file.size);
         await folderExists(em, file.folderId);
         await checkQuota(em, limits, file.size);
@@ -251,7 +249,8 @@ export function createMediaService(input: {
         audit(em, 'media.file.created', Media.name, id, { filename: file.filename, size: file.size });
         await em.flush();
         return viewOf(row);
-      }),
+      });
+    },
 
     get: async (id) => viewOf(await runInUnitOfWork(db, (em) => findMedia(em, id))),
 
@@ -306,6 +305,7 @@ export function createMediaService(input: {
       }),
 
     async uploadUrl(id) {
+      const { limits } = await options();
       const row = await runInUnitOfWork(db, async (em) => {
         const found = await findMedia(em, id);
         if (read(found, 'status') === 'ready') {
@@ -334,6 +334,7 @@ export function createMediaService(input: {
     },
 
     async confirm(id) {
+      const { limits } = await options();
       const row = await pending(id);
       const path = pathOfRow(row);
       const visibility = read(row, 'visibility') === 'public' ? 'public' : 'private';
@@ -400,7 +401,9 @@ export function createMediaService(input: {
         });
         return found.map((row): Row => Object(row));
       });
-      const audited = input.auditDownloads === true ? rows.filter((row) => read(row, 'visibility') === 'private') : [];
+      const audited = (await options()).auditDownloads
+        ? rows.filter((row) => read(row, 'visibility') === 'private')
+        : [];
       // One transaction for all that are read, as a list of pictures is one thing that a person does (OPS-04).
       if (audited.length > 0)
         await runInTransaction(db, async (em) => {
@@ -509,7 +512,6 @@ export function createMediaService(input: {
         await em.flush();
       }),
   };
-  const images = input.images ?? { widths: [], format: 'webp' };
-  bound.current = { db, storage, pendingTtlHours: input.pendingTtlHours, images };
+  bound.current = { db, storage, options };
   return service;
 }

@@ -30,6 +30,7 @@ import { addTag, AuditLog, entityOfSchema, listTags, runAsTenant, runInUnitOfWor
 import { createTestApp, describeDialects, TENANT_HEADER, USER_HEADER } from '@bieberkit/testing';
 import type { Client, TestApp, TestAppOptions } from '@bieberkit/testing';
 import plugin, { deleteObjectJob, Media, pathOf, prunePendingJob } from './index.ts';
+import { mediaSettings } from './settings/library.ts';
 
 const MEDIA = '/api/v1/media/media';
 const FOLDERS = '/api/v1/media/folders';
@@ -595,7 +596,7 @@ describeDialects('MED the media plugin', ({ open }) => {
 
   it('MED-07 size, type and the quota of the tenant are checked before a signed URL is given', async () => {
     const { app, uploader } = await world({
-      pluginEnv: { MEDIA_MAX_SIZE_MB: 1, MEDIA_ALLOWED_TYPES: 'image/png,text/plain', MEDIA_TENANT_QUOTA_MB: 2 },
+      pluginEnv: { MEDIA_MAX_SIZE_MB: 1, MEDIA_ALLOWED_TYPES: ['image/png', 'text/plain'], MEDIA_TENANT_QUOTA_MB: 2 },
     });
     const MB = 1024 * 1024;
     const big = await uploader.post(MEDIA, { filename: 'big.png', contentType: 'image/png', size: MB + 1 });
@@ -622,7 +623,7 @@ describeDialects('MED the media plugin', ({ open }) => {
 
   it('MED-07 UI-31 the limits say the largest file, the types, the quota of the tenant and what it holds', async () => {
     const { app, uploader } = await world({
-      pluginEnv: { MEDIA_MAX_SIZE_MB: 1, MEDIA_ALLOWED_TYPES: 'image/png,text/plain', MEDIA_TENANT_QUOTA_MB: 2 },
+      pluginEnv: { MEDIA_MAX_SIZE_MB: 1, MEDIA_ALLOWED_TYPES: ['image/png', 'text/plain'], MEDIA_TENANT_QUOTA_MB: 2 },
     });
     const LIMITS = '/api/v1/media/limits';
     const MB = 1024 * 1024;
@@ -643,6 +644,56 @@ describeDialects('MED the media plugin', ({ open }) => {
     const reader = await app.actingAs(app.newUser(), ['reader']);
     expect((await reader.get(LIMITS)).status).toBe(403);
     await app.close();
+  });
+
+  it('SET-05 MED-07 what an administrator stored holds from the next request, over the variables of the server', async () => {
+    const stored: Record<string, unknown> = {};
+    const { app, uploader } = await world({
+      pluginEnv: { MEDIA_MAX_SIZE_MB: 1, MEDIA_TENANT_QUOTA_MB: 2 },
+      settingValues: stored,
+    });
+    const limits = async (): Promise<unknown> => dataOf((await uploader.get('/api/v1/media/limits')).body);
+    const MB = 1024 * 1024;
+    const large = { filename: 'large.png', contentType: 'image/png', size: MB + 1 };
+    expect(await limits()).toMatchObject({ maxBytes: MB, quotaBytes: 2 * MB });
+    expect((await uploader.post(MEDIA, large)).body['code']).toBe('MEDIA_TOO_LARGE');
+    stored['media.upload.max-size-mb'] = 3;
+    // A quota of 0 is none, whatever the server was started with.
+    stored['media.quota.tenant-mb'] = 0;
+    stored['media.upload.allowed-types'] = ['image/png'];
+    expect(await limits()).toMatchObject({ maxBytes: 3 * MB, quotaBytes: null, allowedTypes: ['image/png'] });
+    expect((await uploader.post(MEDIA, large)).status).toBe(201);
+    const text = await uploader.post(MEDIA, { filename: 'a.txt', contentType: 'text/plain', size: 5 });
+    expect(text.body['code']).toBe('MEDIA_TYPE_REFUSED');
+    await app.close();
+  });
+
+  it('SET-01 the options of the library are settings that start from the variables of the server', () => {
+    const contributions: unknown = plugin.module.contributions['settings'];
+    const declared = new Map(
+      mediaSettings
+        .filter((setting) => Array.isArray(contributions) && contributions.includes(setting))
+        .map((setting) => [setting.key, setting]),
+    );
+    expect(Object.fromEntries([...declared].map(([key, setting]) => [key, setting.env]))).toEqual({
+      'media.upload.max-size-mb': 'MEDIA_MAX_SIZE_MB',
+      'media.upload.allowed-types': 'MEDIA_ALLOWED_TYPES',
+      'media.quota.tenant-mb': 'MEDIA_TENANT_QUOTA_MB',
+      'media.upload.pending-hours': 'MEDIA_PENDING_TTL_HOURS',
+      'media.images.widths': 'MEDIA_IMAGE_WIDTHS',
+      'media.images.format': 'MEDIA_IMAGE_FORMAT',
+      'media.audit.downloads': 'MEDIA_AUDIT_DOWNLOADS',
+    });
+    // A tenant never raises what the whole server takes.
+    expect([...declared.values()].map((setting) => setting.scope)).toEqual(Array.from({ length: 7 }, () => 'global'));
+    const check = (key: string, value: unknown) => () => declared.get(key)?.check(value);
+    for (const types of [[], ['text/html'], ['image/png', 'image/svg+xml'], 'image/png']) {
+      expect(check('media.upload.allowed-types', types)).toThrow(/media.upload.allowed-types/);
+    }
+    for (const widths of [[15], [8193], [320.5], [16, 17, 18, 19, 20, 21, 22, 23, 24]]) {
+      expect(check('media.images.widths', widths)).toThrow(/media.images.widths/);
+    }
+    expect(check('media.upload.max-size-mb', 5121)).toThrow(/at most 5120/);
   });
 
   it('MED-07 UI-31 without a quota, the limits say that there is none', async () => {

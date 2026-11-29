@@ -76,7 +76,13 @@ export type SettingInput<T> =
     })
   | (Common & { readonly type: 'boolean'; readonly default: T & boolean })
   | (Common & { readonly type: 'enum'; readonly values: readonly (T & string)[]; readonly default: T & string })
-  | (Common & { readonly type: 'json'; readonly parser: Parser<T>; readonly default: T });
+  | (Common & {
+      readonly type: 'json';
+      readonly parser: Parser<T>;
+      readonly default: T;
+      /** For a list: what an item of it may be, so that the admin offers them. The parser still decides what is accepted. */
+      readonly values?: readonly string[];
+    });
 
 /** A declared setting. `T` is the type of its value, so `settings.get(def)` is typed without declaring it twice (SET-05). */
 export interface SettingDef<T = unknown> {
@@ -94,7 +100,7 @@ export interface SettingDef<T = unknown> {
   /** The bounds of a `number` setting. */
   readonly min?: number;
   readonly max?: number;
-  /** The allowed values of an `enum` setting. */
+  /** The allowed values of an `enum` setting, or what an item of a `json` list may be. */
   readonly values?: readonly string[];
   /** The value of `input` when it is valid for this setting, or `CORE_SETTING_VALUE` with the reason. */
   check(input: unknown): T;
@@ -194,7 +200,12 @@ export function defineSetting<const T extends string>(
   input: Common & { readonly type: 'enum'; readonly values: readonly T[]; readonly default: NoInfer<T> },
 ): SettingDef<T>;
 export function defineSetting<T>(
-  input: Common & { readonly type: 'json'; readonly parser: Parser<T>; readonly default: T },
+  input: Common & {
+    readonly type: 'json';
+    readonly parser: Parser<T>;
+    readonly default: T;
+    readonly values?: readonly string[];
+  },
 ): SettingDef<T>;
 export function defineSetting(
   input: Common & { readonly type: 'string'; readonly default: string },
@@ -228,7 +239,9 @@ export function defineSetting(input: SettingInput<unknown>): SettingDef {
     scope: input.scope ?? 'global',
     public: input.public === true,
     secret: input.secret === true,
-    ...(input.type === 'enum' ? { values: Object.freeze([...input.values]) } : {}),
+    ...((input.type === 'enum' || input.type === 'json') && input.values !== undefined
+      ? { values: Object.freeze([...input.values]) }
+      : {}),
     ...(input.env === undefined ? {} : { env: input.env }),
     ...(input.type === 'number' && input.min !== undefined ? { min: input.min } : {}),
     ...(input.type === 'number' && input.max !== undefined ? { max: input.max } : {}),

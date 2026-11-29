@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { DEFAULT_TYPES } from '@bieberkit/storage';
 import { fail } from './errors.ts';
 import type { MediaLimits } from './types.ts';
 
@@ -45,6 +46,11 @@ export const DEFAULT_ALLOWED_TYPES: readonly string[] = [
 ];
 
 export const mediaType = (value: string): string => (value.split(';')[0] ?? '').trim().toLowerCase();
+
+/** The types whose content the storage can tell from the bytes of a file (S-02). */
+export const CHECKED_TYPES: readonly string[] = [
+  ...new Set(Object.values(DEFAULT_TYPES).map((rule) => mediaType(rule.contentType))),
+];
 
 /** The path of the object in the root storage: `<tenant>/media/<id>/<filename>`, under the visibility prefix of S-05 (OPS-04). */
 export const pathOf = (row: { readonly id: string; readonly filename: string; readonly tenantId: string }): string =>

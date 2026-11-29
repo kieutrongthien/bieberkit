@@ -25,6 +25,7 @@
 import { SITE_PURGE_EVENT } from '@bieberkit/http';
 import { purgeDriverOf, purgeJob } from './site.ts';
 import { buildPermissionRegistry, createAuth } from '@bieberkit/auth';
+import { createSettingReader } from '@bieberkit/core';
 import type { Container, CoreEnv, Logger, ModuleDef, SettingDef } from '@bieberkit/core';
 import type { Cache } from '@bieberkit/cache';
 import { createCacheFromConfig } from '@bieberkit/cache/bentocache';
@@ -156,6 +157,10 @@ export function registerRuntimeServices(
   });
   container.register('permissions', { scope: 'singleton', create: () => permissions });
   container.register('settingDeclarations', { scope: 'singleton', create: () => settings });
+  container.register('settingReader', {
+    scope: 'singleton',
+    create: () => createSettingReader(() => container.services),
+  });
   container.register('database', { scope: 'singleton', create: () => db });
   container.register('auth', {
     scope: 'singleton',

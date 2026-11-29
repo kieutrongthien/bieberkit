@@ -106,6 +106,7 @@ interface TestAppOptions {
   readonly open?: OpenDatabase;
   readonly tenant?: string;
   readonly pluginEnv?: Readonly<Record<string, unknown>>;
+  readonly settingValues?: Readonly<Record<string, unknown>>;
   readonly disk?: MemoryDiskOptions;
 }
 interface TestApp {

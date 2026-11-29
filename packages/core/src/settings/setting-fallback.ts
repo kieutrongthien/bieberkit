@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { ContainerError } from '../errors/errors.ts';
 import type { SettingDef } from './define-setting.ts';
 
 type Values = Readonly<Record<string, unknown>>;
@@ -38,12 +39,16 @@ export function settingFallback<T>(def: SettingDef<T>, variables: Values): T {
   }
 }
 
-/** A service of a container, or `undefined` for one that nobody registered, which a container throws for. */
+/**
+ * A service of a container, or `undefined` for one that nobody registered, which a container throws for. Any other refusal is
+ * thrown: taken for "not installed", it would leave aside what an administrator stored without a word.
+ */
 function serviceOf(services: object, name: string): unknown {
   try {
     return Reflect.get(services, name);
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (error instanceof ContainerError && error.code === 'CORE_SERVICE_MISSING') return undefined;
+    throw error;
   }
 }
 
@@ -71,3 +76,16 @@ export async function readSetting<T>(
     ...valuesOf(serviceOf(services, 'pluginEnv')),
   });
 }
+
+/** `readSetting` for a service of a plugin: it is the `settingReader` of the container (SET-05). */
+export interface SettingReader {
+  read<T>(def: SettingDef<T>, where?: { readonly tenantId?: string | undefined }): Promise<T>;
+}
+
+/**
+ * A reader over all the services of a container. They are asked for when a setting is read, not when the reader is made: a
+ * service is made before the container is ready, and may declare only what the project is sure to have (CORE-07).
+ */
+export const createSettingReader = (services: () => object): SettingReader => ({
+  read: (def, where) => readSetting(services(), def, where),
+});

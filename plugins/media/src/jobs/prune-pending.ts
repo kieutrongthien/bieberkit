@@ -37,7 +37,8 @@ export const prunePendingJob: JobDef<Record<string, never>> = defineJob<Record<s
   name: 'media.prune-pending',
   input: z.object({}),
   async handler() {
-    const { db, pendingTtlHours } = boundOf();
+    const { db, options } = boundOf();
+    const { pendingTtlHours } = await options();
     const cutoff = new Date(Date.now() - pendingTtlHours * HOUR);
     await db.asSystem('media: delete files still pending after their TTL', () =>
       runInTransaction(db, async (em) => {

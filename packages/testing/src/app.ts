@@ -31,7 +31,7 @@ import {
   createRole,
 } from '@bieberkit/auth';
 import type { AccessAuthorizer, ScopedPermission } from '@bieberkit/auth';
-import { createContainer, loadEnv, registerModule } from '@bieberkit/core';
+import { createContainer, createSettingReader, loadEnv, registerModule } from '@bieberkit/core';
 import type { ModuleDef, ServiceRegistry, SettingDef } from '@bieberkit/core';
 import { isUuid, resolveExtensions, uuid7 } from '@bieberkit/data';
 import type { EntityDef, ExtensionDef, ExtensionRef } from '@bieberkit/data';
@@ -93,6 +93,11 @@ export interface TestAppOptions {
   readonly tenant?: string;
   /** The values of the env keys that plugins declare, for the services of the app. */
   readonly pluginEnv?: Readonly<Record<string, unknown>>;
+  /**
+   * What an administrator stored, by the key of the setting, for what the services read through `settingReader`: a module is
+   * tested with it without the settings plugin. It is read at each ask, so a test may change it while the app runs.
+   */
+  readonly settingValues?: Readonly<Record<string, unknown>>;
   /** The options of the memory disk behind `storage`. Defaults to a disk that signs URLs and has no public URL. */
   readonly disk?: MemoryDiskOptions;
 }
@@ -250,6 +255,15 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     container.register('settingDeclarations', {
       scope: 'singleton',
       create: () => contributed<SettingDef>(modules, 'settings'),
+    });
+    const reading = createSettingReader(() => container.services);
+    const given = options.settingValues ?? {};
+    container.register('settingReader', {
+      scope: 'singleton',
+      create: () => ({
+        read: async (def, where) =>
+          Object.hasOwn(given, def.key) ? def.check(given[def.key]) : reading.read(def, where),
+      }),
     });
     container.register('database', { scope: 'singleton', create: () => db });
     container.register('auth', {

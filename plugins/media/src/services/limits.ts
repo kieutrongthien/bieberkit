@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/media/src/services/limits.ts
- * @description Reads the limits of the media library from the environment keys of the plugin.
+ * @description Reads the list of types from the text of MEDIA_ALLOWED_TYPES.
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,18 +22,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { DEFAULT_ALLOWED_TYPES } from './content.ts';
-
-/** A whole number from the env, or the default. The test app hands values over as they were given. */
-export const numberOf = (value: unknown, fallback: number | undefined): number | undefined =>
-  typeof value === 'number' ? value : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : fallback;
-
-export const typesOf = (value: unknown): readonly string[] =>
-  Array.isArray(value)
-    ? value.map(String)
-    : typeof value === 'string' && value.trim() !== ''
-      ? value
-          .split(',')
-          .map((type) => type.trim().toLowerCase())
-          .filter((type) => type !== '')
-      : DEFAULT_ALLOWED_TYPES;
+/** The types of a comma-separated list, in lower case. */
+export const typesOf = (text: string): readonly string[] =>
+  text
+    .split(',')
+    .map((type) => type.trim().toLowerCase())
+    .filter((type) => type !== '');

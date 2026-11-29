@@ -480,6 +480,7 @@ type SettingInput<T> = (Common & {
   readonly type: "json";
   readonly parser: Parser<T>;
   readonly default: T;
+  readonly values?: readonly string[];
 });
 interface SettingDef<T = unknown> {
   readonly key: string;
@@ -507,6 +508,7 @@ export declare function defineSetting<T>(input: Common & {
   readonly type: "json";
   readonly parser: Parser<T>;
   readonly default: T;
+  readonly values?: readonly string[];
 }): SettingDef<T>;
 export declare function defineSetting(input: Common & {
   readonly type: "string";
@@ -522,10 +524,22 @@ export declare function defineSetting(input: Common & {
   readonly type: "boolean";
   readonly default: boolean;
 }): SettingDef<boolean>;
+type Values = Readonly<Record<string, unknown>>;
+export declare function settingFallback<T>(def: SettingDef<T>, variables: Values): T;
+export declare function readSetting<T>(services: object, def: SettingDef<T>, where?: {
+  readonly tenantId?: string | undefined;
+}): Promise<T>;
+interface SettingReader {
+  read<T>(def: SettingDef<T>, where?: {
+    readonly tenantId?: string | undefined;
+  }): Promise<T>;
+}
+export declare const createSettingReader: (services: () => object) => SettingReader;
 interface ServiceRegistry {
   config: CoreEnv;
   pluginEnv: Readonly<Record<string, unknown>>;
   settingDeclarations: readonly SettingDef[];
+  settingReader: SettingReader;
 }
 type ServiceName = Extract<keyof ServiceRegistry, string>;
 type ServiceScope = "singleton" | "request" | "transient";
@@ -601,11 +615,6 @@ export declare function createEventBus(options?: EventBusOptions): EventBus;
 export declare const ROLES: readonly ["web", "worker", "scheduler", "migrate"];
 type Role = (typeof ROLES)[number];
 export declare function parseRole(argv: readonly string[]): Role;
-type Values = Readonly<Record<string, unknown>>;
-export declare function settingFallback<T>(def: SettingDef<T>, variables: Values): T;
-export declare function readSetting<T>(services: object, def: SettingDef<T>, where?: {
-  readonly tenantId?: string | undefined;
-}): Promise<T>;
 interface ModuleContributions {
   readonly settings?: readonly SettingDef[];
 }
@@ -738,5 +747,5 @@ export declare function defineConfig(input: ProjectConfigInput): ProjectConfigIn
 export declare function defineConfigSection<K extends keyof ConfigSections>(key: K, parser: Parser<ConfigSections[K]>): ConfigSection<K>;
 export declare function validateConfig(input: unknown, options?: ValidateConfigOptions): ProjectConfigInput;
 export declare const packageName = "@bieberkit/core";
-export { type AppEnv, type AttributeValue, BkError, type BkErrorOptions, type CollectorOptions, ConfigError, type ConfigProblem, type ConfigSection, type ConfigSections, ConfigValidationError, type Container, ContainerError, type CoreEnv, type CoreEnvResult, type CoreEnvValues, type Counter, type Dialect, type EmitResult, type EnvCustomParse, type EnvDescription, type EnvKeyBuilder, type EnvKeyDef, type EnvKind, type EnvOwner, type EnvProblem, type EnvSchema, type EnvSource, EnvValidationError, type EnvValues, type ErrorBody, type ErrorReportContext, type ErrorReporter, type EventBus, type EventBusOptions, type EventHandler, type EventName, type EventRegistry, type FinishedSpan, type Gauge, type HandlerFailure, type Histogram, type HistogramOptions, type Hook, type HookFailure, type Installed, type IntOptions, type KeyCollector, type Lifecycle, type LifecycleOptions, type LoadEnvOptions, type LocalizedText, type LogFields, type LogLevel, type LogSanitizer, type Logger, type LoggerOptions, type Manifest, type ManifestCheck, type MemoryReporter, type MemorySpanExporter, type MetricLabels, type MetricOptions, type MetricSample, type Metrics, type MetricsServer, type MetricsServerOptions, type ModuleContributions, type ModuleDef, type ModuleEmitter, type ModuleInput, type OnOptions, type OpenSpan, type OtlpExporterOptions, type ParsedDsn, type Parser, type Phase, type PluginDef, type PluginEntry, type PluginInput, type PluginProblem, type ProcessHandlerOptions, type ProcessLike, type ProjectConfigInput, type ReadCoreEnvOptions, type Registration, type ReportLevel, type ReportSource, type ReporterConfig, type ReporterFromConfigOptions, type RequestContext, type RequestScope, type Resolution, type ResolveContext, type Role, type SeedFn, type SentryReporterOptions, type ServiceDefs, type ServiceName, type ServiceRegistry, type ServiceScope, type SettingActor, type SettingDef, type SettingInput, type SettingScope, type SettingType, type Span, type SpanAttributes, type SpanExporter, type SpanKind, type SpanOptions, type StopResult, type TraceParent, type Tracer, type TracerFromConfigOptions, type TracerOptions, type TracingConfig, type ValidateConfigOptions, toBkError };
+export { type AppEnv, type AttributeValue, BkError, type BkErrorOptions, type CollectorOptions, ConfigError, type ConfigProblem, type ConfigSection, type ConfigSections, ConfigValidationError, type Container, ContainerError, type CoreEnv, type CoreEnvResult, type CoreEnvValues, type Counter, type Dialect, type EmitResult, type EnvCustomParse, type EnvDescription, type EnvKeyBuilder, type EnvKeyDef, type EnvKind, type EnvOwner, type EnvProblem, type EnvSchema, type EnvSource, EnvValidationError, type EnvValues, type ErrorBody, type ErrorReportContext, type ErrorReporter, type EventBus, type EventBusOptions, type EventHandler, type EventName, type EventRegistry, type FinishedSpan, type Gauge, type HandlerFailure, type Histogram, type HistogramOptions, type Hook, type HookFailure, type Installed, type IntOptions, type KeyCollector, type Lifecycle, type LifecycleOptions, type LoadEnvOptions, type LocalizedText, type LogFields, type LogLevel, type LogSanitizer, type Logger, type LoggerOptions, type Manifest, type ManifestCheck, type MemoryReporter, type MemorySpanExporter, type MetricLabels, type MetricOptions, type MetricSample, type Metrics, type MetricsServer, type MetricsServerOptions, type ModuleContributions, type ModuleDef, type ModuleEmitter, type ModuleInput, type OnOptions, type OpenSpan, type OtlpExporterOptions, type ParsedDsn, type Parser, type Phase, type PluginDef, type PluginEntry, type PluginInput, type PluginProblem, type ProcessHandlerOptions, type ProcessLike, type ProjectConfigInput, type ReadCoreEnvOptions, type Registration, type ReportLevel, type ReportSource, type ReporterConfig, type ReporterFromConfigOptions, type RequestContext, type RequestScope, type Resolution, type ResolveContext, type Role, type SeedFn, type SentryReporterOptions, type ServiceDefs, type ServiceName, type ServiceRegistry, type ServiceScope, type SettingActor, type SettingDef, type SettingInput, type SettingReader, type SettingScope, type SettingType, type Span, type SpanAttributes, type SpanExporter, type SpanKind, type SpanOptions, type StopResult, type TraceParent, type Tracer, type TracerFromConfigOptions, type TracerOptions, type TracingConfig, type ValidateConfigOptions, toBkError };
 ```

@@ -26,9 +26,8 @@ import { definePlugin, env } from '@bieberkit/core';
 import type { PluginDef } from '@bieberkit/core';
 import type { MediaService } from './services/types.ts';
 import pkg from '../package.json' with { type: 'json' };
-import { DEFAULT_TYPES } from '@bieberkit/storage';
-import { numberOf, typesOf } from './services/limits.ts';
-import { DEFAULT_ALLOWED_TYPES, mediaType } from './services/content.ts';
+import { typesOf } from './services/limits.ts';
+import { CHECKED_TYPES, DEFAULT_ALLOWED_TYPES } from './services/content.ts';
 import { Media } from './entities/media.ts';
 import { Folder } from './entities/folder.ts';
 import { routes } from './routes/index.ts';
@@ -37,6 +36,8 @@ import { prunePendingJob } from './jobs/prune-pending.ts';
 import { resizeJob } from './jobs/resize.ts';
 import { subscriptions } from './events/subscriptions.ts';
 import { createMediaService } from './services/media.ts';
+import { mediaOptions } from './services/options.ts';
+import { mediaSettings } from './settings/library.ts';
 export { Folder } from './entities/folder.ts';
 export { Media } from './entities/media.ts';
 export { DEFAULT_ALLOWED_TYPES, kindOf, pathOf } from './services/content.ts';
@@ -51,17 +52,6 @@ declare module '@bieberkit/core' {
     media: MediaService;
   }
 }
-
-const MB = 1024 * 1024;
-
-/** The types whose content the storage can tell from the bytes of a file (S-02). */
-const CHECKED_TYPES: readonly string[] = [
-  ...new Set(Object.values(DEFAULT_TYPES).map((rule) => mediaType(rule.contentType))),
-];
-
-/** The test app hands values over as they were given, so a list that is not one counts as none. */
-const widthsOf = (value: unknown): readonly number[] =>
-  Array.isArray(value) ? value.filter((width): width is number => typeof width === 'number') : [];
 
 const plugin: PluginDef = definePlugin({
   name: '@bieberkit/plugin-media',
@@ -119,29 +109,17 @@ const plugin: PluginDef = definePlugin({
   jobs: [deleteObjectJob, prunePendingJob, resizeJob],
   subscriptions,
   schedules: [{ job: prunePendingJob, cron: '41 * * * *' }],
+  settings: mediaSettings,
   services: {
     media: {
       scope: 'singleton',
-      deps: ['database', 'storage', 'pluginEnv'],
-      create: (services) => {
-        const values = services.pluginEnv;
-        const quota = numberOf(values['MEDIA_TENANT_QUOTA_MB'], undefined);
-        return createMediaService({
+      deps: ['database', 'storage', 'settingReader'],
+      create: (services) =>
+        createMediaService({
           db: services.database,
           storage: services.storage,
-          limits: {
-            maxBytes: (numberOf(values['MEDIA_MAX_SIZE_MB'], 25) ?? 25) * MB,
-            allowedTypes: typesOf(values['MEDIA_ALLOWED_TYPES']),
-            ...(quota === undefined ? {} : { quotaBytes: quota * MB }),
-          },
-          pendingTtlHours: numberOf(values['MEDIA_PENDING_TTL_HOURS'], 24) ?? 24,
-          auditDownloads: values['MEDIA_AUDIT_DOWNLOADS'] === true,
-          images: {
-            widths: widthsOf(values['MEDIA_IMAGE_WIDTHS']),
-            format: values['MEDIA_IMAGE_FORMAT'] === 'avif' ? 'avif' : 'webp',
-          },
-        });
-      },
+          options: () => mediaOptions(services.settingReader),
+        }),
     },
   },
 });
