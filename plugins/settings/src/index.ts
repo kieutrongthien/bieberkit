@@ -63,12 +63,13 @@ const plugin: PluginDef = definePlugin({
   services: {
     settings: {
       scope: 'singleton',
-      deps: ['database', 'cache', 'settingDeclarations'],
+      deps: ['database', 'cache', 'settingDeclarations', 'config', 'pluginEnv'],
       create: (services) =>
         createSettingsService({
           db: services.database,
           cache: services.cache,
           declarations: services.settingDeclarations,
+          variables: { ...services.config, ...services.pluginEnv },
         }),
     },
   },

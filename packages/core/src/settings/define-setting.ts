@@ -55,13 +55,25 @@ interface Common {
   readonly public?: boolean;
   /** Encrypted at rest, never returned and never in audit data (SET-03). */
   readonly secret?: boolean;
+  /**
+   * The variable of the server that gives the value while nobody has set one, such as `MEDIA_MAX_SIZE_MB`. Its value is taken
+   * when the setting accepts it; else `default` holds. So an administrator sets what the server was started with, and a reset
+   * goes back to it.
+   */
+  readonly env?: string;
   /** Says whether writing `value` would lock `actor` out. The service then refuses it with `SETTINGS_SELF_LOCKOUT` (POL-05). */
   readonly guard?: (value: unknown, actor: SettingActor) => boolean;
 }
 
 export type SettingInput<T> =
   | (Common & { readonly type: 'string'; readonly default: T & string })
-  | (Common & { readonly type: 'number'; readonly default: T & number })
+  | (Common & {
+      readonly type: 'number';
+      readonly default: T & number;
+      /** The least and the most that a value may be. With either of them the value is a whole number. */
+      readonly min?: number;
+      readonly max?: number;
+    })
   | (Common & { readonly type: 'boolean'; readonly default: T & boolean })
   | (Common & { readonly type: 'enum'; readonly values: readonly (T & string)[]; readonly default: T & string })
   | (Common & { readonly type: 'json'; readonly parser: Parser<T>; readonly default: T });
@@ -77,6 +89,11 @@ export interface SettingDef<T = unknown> {
   readonly scope: SettingScope;
   readonly public: boolean;
   readonly secret: boolean;
+  /** See `Common.env`. */
+  readonly env?: string;
+  /** The bounds of a `number` setting. */
+  readonly min?: number;
+  readonly max?: number;
   /** The allowed values of an `enum` setting. */
   readonly values?: readonly string[];
   /** The value of `input` when it is valid for this setting, or `CORE_SETTING_VALUE` with the reason. */
@@ -114,9 +131,17 @@ function checker(input: SettingInput<unknown>): (value: unknown) => unknown {
   switch (input.type) {
     case 'string':
       return (value) => (typeof value === 'string' ? value : badValue(key, 'it must be text'));
-    case 'number':
-      return (value) =>
-        typeof value === 'number' && Number.isFinite(value) ? value : badValue(key, 'it must be a finite number');
+    case 'number': {
+      const { min, max } = input;
+      return (value) => {
+        if (typeof value !== 'number' || !Number.isFinite(value)) return badValue(key, 'it must be a finite number');
+        if (min === undefined && max === undefined) return value;
+        if (!Number.isInteger(value)) return badValue(key, 'it must be a whole number');
+        if (min !== undefined && value < min) return badValue(key, `it must be at least ${String(min)}`);
+        if (max !== undefined && value > max) return badValue(key, `it must be at most ${String(max)}`);
+        return value;
+      };
+    }
     case 'boolean':
       return (value) => (typeof value === 'boolean' ? value : badValue(key, 'it must be true or false'));
     case 'enum': {
@@ -153,6 +178,8 @@ function validate(input: SettingInput<unknown>): void {
     invalid(key, 'the label has no English text', 'Give the label as { en: "..." }.');
   if (input.public === true && input.secret === true)
     invalid(key, 'a secret cannot be public', 'Remove public or secret.');
+  if (input.type === 'number' && input.min !== undefined && input.max !== undefined && input.min > input.max)
+    invalid(key, 'its min is above its max', 'Give a min that is not above the max.');
   if (input.type === 'enum' && (!Array.isArray(input.values) || input.values.length === 0))
     invalid(key, 'an enum has no values', 'List the allowed values in values.');
   if (input.type === 'json' && typeof Reflect.get(Object(input.parser), 'parse') !== 'function')
@@ -173,7 +200,12 @@ export function defineSetting(
   input: Common & { readonly type: 'string'; readonly default: string },
 ): SettingDef<string>;
 export function defineSetting(
-  input: Common & { readonly type: 'number'; readonly default: number },
+  input: Common & {
+    readonly type: 'number';
+    readonly default: number;
+    readonly min?: number;
+    readonly max?: number;
+  },
 ): SettingDef<number>;
 export function defineSetting(
   input: Common & { readonly type: 'boolean'; readonly default: boolean },
@@ -197,6 +229,9 @@ export function defineSetting(input: SettingInput<unknown>): SettingDef {
     public: input.public === true,
     secret: input.secret === true,
     ...(input.type === 'enum' ? { values: Object.freeze([...input.values]) } : {}),
+    ...(input.env === undefined ? {} : { env: input.env }),
+    ...(input.type === 'number' && input.min !== undefined ? { min: input.min } : {}),
+    ...(input.type === 'number' && input.max !== undefined ? { max: input.max } : {}),
     check,
     ...(input.guard === undefined ? {} : { guard: input.guard }),
   });

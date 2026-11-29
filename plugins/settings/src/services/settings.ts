@@ -23,7 +23,7 @@
  */
 
 import { HttpError } from '@bieberkit/http';
-import { requestContext } from '@bieberkit/core';
+import { requestContext, settingFallback } from '@bieberkit/core';
 import type { SettingDef } from '@bieberkit/core';
 import { decodeCursor, encodeCursor, pageSize, uuid7 } from '@bieberkit/data';
 import { recordAudit, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
@@ -140,8 +140,13 @@ export function createSettingsService(input: {
   readonly db: Database;
   readonly cache: Cache;
   readonly declarations: readonly SettingDef[];
+  /** The variables of the framework and of the plugins, which a setting may name (SET-05). */
+  readonly variables?: Readonly<Record<string, unknown>>;
 }): SettingsService {
   const { db, cache } = input;
+  const variables = input.variables ?? {};
+  /** What a setting is while nobody has set it. */
+  const unset = <T>(def: SettingDef<T>): T => settingFallback(def, variables);
   const byKey = new Map<string, SettingDef>();
   for (const def of input.declarations) {
     if (byKey.has(def.key)) {
@@ -209,7 +214,7 @@ export function createSettingsService(input: {
         return await service.getStrict(setting, where);
       } catch (error) {
         if (error instanceof HttpError) throw error;
-        return setting.default;
+        return unset(setting);
       }
     },
 
@@ -218,7 +223,7 @@ export function createSettingsService(input: {
       const found = await effective(def, where);
       // The declaration checked the value when it was written; the cast restores the type of the declaration (SET-05).
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      return (found === null ? setting.default : found.value) as T;
+      return (found === null ? unset(setting) : found.value) as T;
     },
 
     async set(setting, value, change) {
@@ -375,7 +380,8 @@ export function createSettingsService(input: {
     async view(setting, where) {
       const def = defOf(setting);
       const found = await effective(def, where);
-      const value = found === null ? def.default : found.value;
+      const fallback = unset(def);
+      const value = found === null ? fallback : found.value;
       return {
         key: def.key,
         type: def.type,
@@ -386,9 +392,13 @@ export function createSettingsService(input: {
         public: def.public,
         secret: def.secret,
         ...(def.values === undefined ? {} : { values: def.values }),
-        default: def.secret ? MASK : def.default,
+        default: def.secret ? MASK : fallback,
         value: def.secret ? (found === null ? null : MASK) : value,
         hasValue: found !== null,
+        ...(def.env === undefined ? {} : { env: def.env }),
+        fromServer: def.env !== undefined && variables[def.env] !== undefined,
+        ...(def.min === undefined ? {} : { min: def.min }),
+        ...(def.max === undefined ? {} : { max: def.max }),
       };
     },
 

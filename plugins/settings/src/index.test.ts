@@ -57,7 +57,16 @@ const theme = defineSetting({
   public: true,
   group: 'look',
 });
-const shop = defineModule({ name: 'shop', settings: [smtpPassword, pageSize, theme] });
+const uploadSize = defineSetting({
+  key: 'shop.upload-mb',
+  type: 'number',
+  default: 25,
+  min: 1,
+  max: 500,
+  env: 'SHOP_UPLOAD_MB',
+  label,
+});
+const shop = defineModule({ name: 'shop', settings: [smtpPassword, pageSize, theme, uploadSize] });
 
 interface Row {
   key: string;
@@ -94,6 +103,37 @@ it('12 the plugin names its permissions and declares the settings of the site', 
   expect(plugin.permissions).toEqual(['settings.read', 'settings.manage']);
   expect(plugin.module.contributions['settings']).toEqual(expect.arrayContaining([siteName]));
   expect(siteName).toMatchObject({ key: 'settings.site.name', type: 'string', public: true });
+});
+
+describeDialects('SET-05 a setting that names a variable of the server', ({ open }) => {
+  it('SET-05 CFG-01 is that variable until somebody sets it, and says where its value comes from', async () => {
+    const app = await createTestApp({
+      modules: [plugin.module, shop],
+      open,
+      tenant: NIL,
+      pluginEnv: { SHOP_UPLOAD_MB: 80 },
+      roles: { manager: ['settings.read', 'settings.manage'] },
+    });
+    const manager = await app.actingAs(app.newUser(), ['manager']);
+    const url = `${SETTINGS}/shop.upload-mb`;
+    const shown = async (): Promise<Record<string, unknown>> => (await manager.get(url)).body;
+    const served = { env: 'SHOP_UPLOAD_MB', fromServer: true, min: 1, max: 500, default: 80 };
+    expect(await shown()).toMatchObject({ ...served, value: 80, hasValue: false });
+    expect(await app.services.settings.get(uploadSize)).toBe(80);
+    const refused = await manager.put(url, { value: 501 });
+    expect([refused.status, refused.body['code']]).toEqual([422, 'SETTINGS_INVALID_VALUE']);
+    expect((await manager.put(url, { value: 200 })).status).toBe(200);
+    expect(await shown()).toMatchObject({ ...served, value: 200, hasValue: true });
+    expect(await app.services.settings.get(uploadSize)).toBe(200);
+    // A reset goes back to what the server was started with.
+    expect((await manager.delete(url, 1)).status).toBe(204);
+    expect(await shown()).toMatchObject({ value: 80, hasValue: false });
+    // A setting that names no variable, or one that the server was not given, comes from its declaration.
+    const plain = (await manager.get(`${SETTINGS}/shop.theme`)).body;
+    expect(plain).toMatchObject({ fromServer: false });
+    expect(plain).not.toHaveProperty('env');
+    await app.close();
+  });
 });
 
 describeDialects('SET the settings plugin', ({ open }) => {

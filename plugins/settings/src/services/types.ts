@@ -35,9 +35,15 @@ export interface SettingView {
   readonly public: boolean;
   readonly secret: boolean;
   readonly values?: readonly string[];
+  /** What holds while nobody has set a value: the variable of the server when it was given one, else the declaration. */
   readonly default: unknown;
   readonly value: unknown;
   readonly hasValue: boolean;
+  /** The variable of the server that the setting names, and whether the server was given a value for it. */
+  readonly env?: string;
+  readonly fromServer: boolean;
+  readonly min?: number;
+  readonly max?: number;
 }
 
 export interface SettingsPage {

@@ -138,6 +138,7 @@ export type { Parser } from './config/parser.ts';
 export { ConfigValidationError } from './errors/errors.ts';
 export type { ConfigProblem } from './errors/errors.ts';
 export { defineSetting, SettingError } from './settings/define-setting.ts';
+export { readSetting, settingFallback } from './settings/setting-fallback.ts';
 export type {
   LocalizedText,
   SettingActor,

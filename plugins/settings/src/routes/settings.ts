@@ -51,6 +51,10 @@ const view = {
     default: {},
     value: {},
     hasValue: { type: 'boolean' },
+    env: { type: 'string' },
+    fromServer: { type: 'boolean' },
+    min: { type: 'number' },
+    max: { type: 'number' },
   },
   required: ['key', 'type', 'label', 'scope', 'public', 'secret', 'default', 'value', 'hasValue'],
 } as const;

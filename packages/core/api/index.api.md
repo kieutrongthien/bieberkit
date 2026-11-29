@@ -458,6 +458,7 @@ interface Common {
   readonly scope?: SettingScope;
   readonly public?: boolean;
   readonly secret?: boolean;
+  readonly env?: string;
   readonly guard?: (value: unknown, actor: SettingActor) => boolean;
 }
 type SettingInput<T> = (Common & {
@@ -466,6 +467,8 @@ type SettingInput<T> = (Common & {
 }) | (Common & {
   readonly type: "number";
   readonly default: T & number;
+  readonly min?: number;
+  readonly max?: number;
 }) | (Common & {
   readonly type: "boolean";
   readonly default: T & boolean;
@@ -488,6 +491,9 @@ interface SettingDef<T = unknown> {
   readonly scope: SettingScope;
   readonly public: boolean;
   readonly secret: boolean;
+  readonly env?: string;
+  readonly min?: number;
+  readonly max?: number;
   readonly values?: readonly string[];
   check(input: unknown): T;
   readonly guard?: (value: unknown, actor: SettingActor) => boolean;
@@ -509,6 +515,8 @@ export declare function defineSetting(input: Common & {
 export declare function defineSetting(input: Common & {
   readonly type: "number";
   readonly default: number;
+  readonly min?: number;
+  readonly max?: number;
 }): SettingDef<number>;
 export declare function defineSetting(input: Common & {
   readonly type: "boolean";
@@ -593,6 +601,11 @@ export declare function createEventBus(options?: EventBusOptions): EventBus;
 export declare const ROLES: readonly ["web", "worker", "scheduler", "migrate"];
 type Role = (typeof ROLES)[number];
 export declare function parseRole(argv: readonly string[]): Role;
+type Values = Readonly<Record<string, unknown>>;
+export declare function settingFallback<T>(def: SettingDef<T>, variables: Values): T;
+export declare function readSetting<T>(services: object, def: SettingDef<T>, where?: {
+  readonly tenantId?: string | undefined;
+}): Promise<T>;
 interface ModuleContributions {
   readonly settings?: readonly SettingDef[];
 }
