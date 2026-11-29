@@ -83,7 +83,7 @@ export const pendingHours: SettingDef<number> = defineSetting({
   },
   description: {
     en: 'A file whose upload was never finished is removed after this time.',
-    vi: 'Quá thời gian này, tệp chưa tải lên xong sẽ bị xoá.',
+    vi: 'Quá thời gian này, tệp chưa tải lên xong sẽ bị xóa.',
     zh: '超过此时间仍未上传完成的文件会被删除。',
   },
 });
@@ -139,7 +139,7 @@ export const auditDownloads: SettingDef<boolean> = defineSetting({
     vi: 'Ghi lại ai đã đọc tệp riêng tư',
     zh: '记录谁读取了私有文件',
   },
-  description: { en: 'Written to the audit log.', vi: 'Ghi vào nhật ký hoạt động.', zh: '写入审计日志。' },
+  description: { en: 'Written to the audit log.', vi: 'Ghi vào nhật ký kiểm toán.', zh: '写入审计日志。' },
 });
 
 export const mediaSettings: readonly SettingDef[] = [
