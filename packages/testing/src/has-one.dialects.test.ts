@@ -33,6 +33,7 @@ import type { OrmSchema } from '@bieberkit/data/orm';
 import { createTestApp } from './app.ts';
 import type { Client, Reply } from './client.ts';
 import { describeDialects } from './database.ts';
+import type { OpenDatabase } from './database.ts';
 
 const TENANT = '01900000-0000-7000-8000-0000000000bd';
 
@@ -59,6 +60,14 @@ function entities(tenant: boolean, declared = true): readonly EntityDef<string>[
     api: { list: true, get: true, create: true, delete: true },
   });
   return [Account, Profile];
+}
+
+/** The statements that make the tables of the entities, with or without the `hasOne`. */
+async function createSql(open: OpenDatabase, tenant: boolean, declared: boolean): Promise<string> {
+  const db = await open(compileEntities(entities(tenant, declared)));
+  const made = await db.orm.schema.getCreateSchemaSQL({ wrap: false });
+  await db.close();
+  return made;
 }
 
 const seen = (reply: Reply): string => `answered ${String(reply.status)} ${JSON.stringify(reply.body)}`;
@@ -135,15 +144,9 @@ for (const tenant of [true, false]) {
     });
 
     it('DATA-26 makes the same tables, keys and indexes as without the hasOne', async () => {
-      const text = async (declared: boolean): Promise<string> => {
-        const db = await open(compileEntities(entities(tenant, declared)));
-        const made = await db.orm.schema.getCreateSchemaSQL({ wrap: false });
-        await db.close();
-        return made;
-      };
-      const without = await text(false);
+      const without = await createSql(open, tenant, false);
       expect(without, `on ${dialect}`).toContain('acc_profiles');
-      expect(await text(true), `on ${dialect}`).toBe(without);
+      expect(await createSql(open, tenant, true), `on ${dialect}`).toBe(without);
     });
   });
 }

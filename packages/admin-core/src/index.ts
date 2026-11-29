@@ -38,6 +38,7 @@ export type {
   GateState,
   Load,
   MenuContribution,
+  NameResolver,
   PageContribution,
   Texts,
 } from './part.ts';

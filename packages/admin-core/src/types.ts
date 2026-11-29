@@ -46,6 +46,8 @@ export interface MetaField {
   readonly pii?: boolean;
   readonly encrypted?: boolean;
   readonly default?: unknown;
+  /** The widget that the entity declares (`admin.widget`), also when `widget` is `readonly` for this person. */
+  readonly declaredWidget?: string;
   /** The choices of a `oneOf` field. */
   readonly values?: readonly string[];
   /** For a file or an image: the media types that it takes. */

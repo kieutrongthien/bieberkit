@@ -36,7 +36,8 @@ export const Notification: EntityDef<'notifications.Notification'> = defineEntit
   table: 'bk_notifications',
   fields: {
     id: f.id(),
-    userId: f.string({ min: 36, max: 36 }).index(),
+    // The widget says that the value is a person, so the admin shows who it is and not the id.
+    userId: f.string({ min: 36, max: 36 }).index().admin({ widget: 'person' }),
     title: f.string({ min: 1, max: 200 }),
     body: f.text({ max: 5000 }).optional(),
     level: f.oneOf(LEVELS).default('info'),

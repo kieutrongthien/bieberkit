@@ -22,10 +22,20 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { AdminClient } from './client.ts';
 import type { Locale } from './i18n.ts';
 
 /** A component is read when it is first drawn, so each contribution is a chunk of its own (UI-12). */
 export type Load<C> = () => Promise<{ default: C }>;
+
+/**
+ * The names of what some values of a field stand for, by value, such as the people of their ids: those that the signed-in person
+ * may see. A value that has no name here is left out. One call answers for all the values of a page.
+ */
+export type NameResolver = (
+  client: AdminClient,
+  values: readonly string[],
+) => Promise<Readonly<Record<string, string>>>;
 
 export interface Contribution<C> {
   /** Unique among the contributions of its plugin. */
@@ -75,8 +85,16 @@ export interface AdminPartInput<C> {
   readonly notices?: readonly Contribution<C>[];
   /** Slot 5: tabs of the detail of a record of an entity, or of every entity with `*`. */
   readonly recordTabs?: readonly (Contribution<C> & { readonly entity: string; readonly title: string })[];
-  /** Slot 6: the control of every field whose `admin.widget`, or whose widget of the metadata, is `widget`. */
-  readonly fields?: readonly (Contribution<C> & { readonly widget: string })[];
+  /**
+   * Slot 6: for every field whose `admin.widget`, or whose widget of the metadata, is `widget`: the control that draws it in a form,
+   * or the names that lists and the page of a record show in place of its values, or both. `names` goes by the widget that the
+   * entity declares, so it holds also for a person who may only read the field.
+   */
+  readonly fields?: readonly (Omit<Contribution<C>, 'load'> & {
+    readonly widget: string;
+    readonly load?: Load<C>;
+    readonly names?: Load<NameResolver>;
+  })[];
   /** Slot 7: blocks of the home page. */
   readonly homeBlocks?: readonly (Contribution<C> & { readonly title: string })[];
   /** Slot 8: tabs of "My account". The page and its entry in the menu of the account exist when a part gives one. */

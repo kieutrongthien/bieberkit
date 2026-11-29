@@ -618,6 +618,18 @@ test.describe('UI-30 the notification screens', () => {
     await menu(page).getByRole('menuitem', { name: 'Sent notifications', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/notifications\/notifications$/);
     await expect(page.getByRole('cell', { name: title, exact: true })).toBeVisible();
+    // The recipient is said by name, which the users plugin gives for the ids of the page, and no id is on the screen (UI-39).
+    const mine = page.getByRole('row').filter({ has: page.getByRole('cell', { name: title, exact: true }) });
+    await expect(mine.getByRole('cell', { name: 'Administrator', exact: true })).toBeVisible();
+    const anId = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
+    await expect(page.getByRole('main')).not.toContainText(anId);
+    await mine.getByRole('link', { name: title }).click();
+    // The record cannot be changed, so it is read: under its own name, with no field to fill in (UI-03).
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
+    await expect(page.getByRole('main').getByText('Administrator', { exact: true })).toBeVisible();
+    await expect(page.getByRole('main')).not.toContainText(anId);
+    await checkScreen(page, 'notifications-record');
   });
 
   test('UI-30 NTF-01 to NTF-03 the inbox shows it, it is marked as read and deleted', async () => {

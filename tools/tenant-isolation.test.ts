@@ -349,6 +349,13 @@ describe('DATA-19 no route of a plugin reaches another tenant', () => {
     expect(app.mailbox.length).toBe(mails);
   });
 
+  it('DATA-09 asking for people by their ids gives nothing of another tenant', async () => {
+    const asked = `${USERS}?ids=${ids.victim}`;
+    expect(rows(await intruder.get(asked))).toEqual([]);
+    // The same call finds the person in their own tenant, so the empty answer means something.
+    expect(rows(await owner.get(asked)).map((row) => row['id'])).toEqual([ids.victim]);
+  });
+
   it('DATA-19 a person of both tenants is not changed from inside one of them', async () => {
     const before = await ofA();
     const mails = app.mailbox.length;

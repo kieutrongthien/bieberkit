@@ -59,18 +59,18 @@ Where each file goes inside these is in [file-layout.md](file-layout.md).
 
 The list is closed. A new slot is a change of this spec and of the API.
 
-| No. | Slot                                                      | The shell gives                                                                   | First user                     |
-| --- | --------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------ |
-| 1   | Menu entry                                                | Group, order (`admin.menu`, UI-24), icon, permission, the box that goes to a page | every plugin with a page       |
-| 2   | Page after sign in                                        | Address, breadcrumb, lazy chunk, permission                                       | users, roles                   |
-| 3   | Button in the header                                      | Its place beside the language                                                     | notifications (the bell)       |
-| 4   | Notice over the frame                                     | Its place and one way to close it                                                 | users (days of grace)          |
-| 5   | Tab of the detail of a record                             | The record and the entity                                                         | audit-log (history)            |
-| 6   | Control of a field in a form                              | Value, change, label, the checks of the form                                      | media (file and image)         |
-| 7   | Block of the home page                                    | Its place in the grid                                                             | any                            |
-| 8   | Entry in the menu of the account, and tab of "My account" | The page of the account                                                           | users                          |
-| 9   | Page without a session                                    | The two-sided layout of the sign in, and the sign in itself                       | users                          |
-| 10  | Screen that stands in place of the admin                  | When it applies, and a way to sign out                                            | users (second factor required) |
+| No. | Slot                                                      | The shell gives                                                                   | First user                                                   |
+| --- | --------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 1   | Menu entry                                                | Group, order (`admin.menu`, UI-24), icon, permission, the box that goes to a page | every plugin with a page                                     |
+| 2   | Page after sign in                                        | Address, breadcrumb, lazy chunk, permission                                       | users, roles                                                 |
+| 3   | Button in the header                                      | Its place beside the language                                                     | notifications (the bell)                                     |
+| 4   | Notice over the frame                                     | Its place and one way to close it                                                 | users (days of grace)                                        |
+| 5   | Tab of the detail of a record                             | The record and the entity                                                         | audit-log (history)                                          |
+| 6   | Control of a field in a form, and names of its values     | Value, change, label, the checks of the form; for names, the values of a page     | media (file and image), users (names of the widget `person`) |
+| 7   | Block of the home page                                    | Its place in the grid                                                             | any                                                          |
+| 8   | Entry in the menu of the account, and tab of "My account" | The page of the account                                                           | users                                                        |
+| 9   | Page without a session                                    | The two-sided layout of the sign in, and the sign in itself                       | users                                                        |
+| 10  | Screen that stands in place of the admin                  | When it applies, and a way to sign out                                            | users (second factor required)                               |
 
 The replacement of a generic list or form (UI-04) stays, as a declaration of the same kind.
 
@@ -135,7 +135,7 @@ Done on 2026-11-28, in the order of the plan `docs/superpowers/plans/2026-11-28-
 
 ## Errors
 
-A wrong admin part stops the build with `BK_ADMIN_PART_INVALID`, which lists every problem with its plugin: `unknown-key`, `bad-path`, `reserved-path`, `duplicate-path`, `duplicate-id`, `duplicate-field`, `duplicate-screen`, `menu-without-page`, `no-sign-in`, `two-sign-ins`, `duplicate-name` (two plugins with texts and one short name), `message-missing`, `message-extra`, `message-prefix`, `wrong-name` and `not-in-admin`. Two copies of a shared package are `BK_ADMIN_TWO_COPIES`, and a web role with an admin that is not built is `BK_ADMIN_NOT_BUILT`. They take the place of `BK_ADMIN_CONTRIBUTION_INVALID`.
+A wrong admin part stops the build with `BK_ADMIN_PART_INVALID`, which lists every problem with its plugin: `unknown-key`, `bad-path`, `reserved-path`, `duplicate-path`, `duplicate-id`, `duplicate-field`, `field-without-use` (a field with neither a control nor names), `duplicate-screen`, `menu-without-page`, `no-sign-in`, `two-sign-ins`, `duplicate-name` (two plugins with texts and one short name), `message-missing`, `message-extra`, `message-prefix`, `wrong-name` and `not-in-admin`. Two copies of a shared package are `BK_ADMIN_TWO_COPIES`, and a web role with an admin that is not built is `BK_ADMIN_NOT_BUILT`. They take the place of `BK_ADMIN_CONTRIBUTION_INVALID`.
 
 ## Configuration
 

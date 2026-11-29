@@ -82,6 +82,15 @@ const part: AdminPart<AdminView> = defineAdminPlugin({
       load: async () => ({ default: (await import('./tabs/Sessions.tsx')).SessionsTab }),
     },
   ],
+  fields: [
+    // A field that holds the id of a person says who it is, in lists and on the page of a record (UI-39).
+    {
+      id: 'person',
+      widget: 'person',
+      permission: 'users.read',
+      names: async () => ({ default: (await import('./lib/personNames.ts')).personNames }),
+    },
+  ],
   messages: {
     en: async () => ({ default: (await import('./messages/en.ts')).en }),
     vi: async () => ({ default: (await import('./messages/vi.ts')).vi }),

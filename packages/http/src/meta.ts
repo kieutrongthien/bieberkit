@@ -108,6 +108,7 @@ export const META_SCHEMA: JsonSchema = {
                 key: text,
                 kind: text,
                 widget: text,
+                declaredWidget: text,
                 required: { type: 'boolean' },
                 readOnly: { type: 'boolean' },
                 filterable: { type: 'boolean' },
@@ -246,6 +247,8 @@ function fieldOf(
       key: field.key,
       kind: declared.kind,
       widget: field.writable ? (declared.admin?.widget ?? WIDGETS[declared.kind] ?? 'text') : 'readonly',
+      // What the entity declares stays, so that a screen knows what a value is also for a person who may only read it.
+      ...(declared.admin?.widget === undefined ? {} : { declaredWidget: declared.admin.widget }),
       required: field.writable && requiredKeys.includes(field.key),
       readOnly: !field.writable,
       filterable: indexed,

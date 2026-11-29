@@ -139,7 +139,11 @@ export function composeAdmin<C>(parts: readonly AdminPart<C>[]): {
         ids.add(item.id);
       }
 
-    for (const item of part.fields ?? []) take(widgets, item.widget, 'duplicate-field', 'The control of the widget');
+    for (const item of part.fields ?? []) {
+      take(widgets, item.widget, 'duplicate-field', 'The control of the widget');
+      if (item.load === undefined && item.names === undefined)
+        add('field-without-use', `The field "${item.id}" gives neither a control (load) nor names.`);
+    }
     for (const item of part.screens ?? []) take(replaced, item.replace, 'duplicate-screen', 'The screen');
     if (part.signIn !== undefined) signIns.push({ ...part.signIn, plugin });
   }

@@ -68,6 +68,7 @@ import { usePluginText } from '../lib/hooks.ts';
 import { useLanguage, useT } from '../lib/language.tsx';
 import type { RecordTabProps, ScreenProps } from '../slots/slot-props.ts';
 import { Slot, useAllowed, useRegistry } from '../slots/slots.tsx';
+import { useFieldNames } from '../slots/useFieldNames.ts';
 
 /** Whether the focus is in a place where a key is typed. */
 const isTyping = (target: EventTarget | null): boolean =>
@@ -90,9 +91,6 @@ function Editor(props: {
     const found = entity.fields.find((field) => field.key === key);
     return words.field(entity.name, found ?? { key, kind: 'string' });
   };
-  /** A value as the page writes it, by the kind of the field of that key. */
-  const shown = (key: string, value: unknown): string =>
-    words.value(entity.fields.find((field) => field.key === key) ?? { kind: 'string' }, value);
   const queries = useQueryClient();
   const navigate = useNavigate();
   const { message } = App.useApp();
@@ -102,6 +100,16 @@ function Editor(props: {
   // The row that the person opened. After a conflict it is the row of the others, which is the one that the next save is checked against.
   const [base, setBase] = useState<Row | undefined>(props.row);
   const [conflict, setConflict] = useState<Row | undefined>();
+  // The names that plugins give for values of the record, and of the record of the others after a conflict (UI-35).
+  const nameFor = useFieldNames(
+    entity.fields,
+    [base, conflict].filter((one) => one !== undefined),
+  );
+  /** A value as the page writes it: by a name that a plugin gives, else by the kind of the field of that key. */
+  const shown = (key: string, value: unknown): string => {
+    const field = entity.fields.find((one) => one.key === key);
+    return nameFor(field ?? {}, value) ?? words.value(field ?? { kind: 'string' }, value);
+  };
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   // The lines that the form edits with the record, by collection, and whether a first try to save has shown what is wrong with them.

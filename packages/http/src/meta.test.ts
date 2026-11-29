@@ -41,6 +41,7 @@ interface Field {
   sortable: boolean;
   validation?: Record<string, unknown>;
   accept?: string[];
+  declaredWidget?: string;
   visibleWhen?: Record<string, unknown>;
   requiredWhen?: Record<string, unknown>;
   target?: { entity: string; path: string; title?: string };

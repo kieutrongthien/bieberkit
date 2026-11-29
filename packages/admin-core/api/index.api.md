@@ -130,6 +130,7 @@ interface MetaField {
   readonly pii?: boolean;
   readonly encrypted?: boolean;
   readonly default?: unknown;
+  readonly declaredWidget?: string;
   readonly values?: readonly string[];
   readonly accept?: readonly string[];
   readonly currency?: string;
@@ -529,6 +530,7 @@ export declare function formatMoney(locale: Locale, amount: string, currency: st
 type Load<C> = () => Promise<{
   default: C;
 }>;
+type NameResolver = (client: AdminClient, values: readonly string[]) => Promise<Readonly<Record<string, string>>>;
 interface Contribution<C> {
   readonly id: string;
   readonly load: Load<C>;
@@ -560,8 +562,10 @@ interface AdminPartInput<C> {
     readonly entity: string;
     readonly title: string;
   })[];
-  readonly fields?: readonly (Contribution<C> & {
+  readonly fields?: readonly (Omit<Contribution<C>, "load"> & {
     readonly widget: string;
+    readonly load?: Load<C>;
+    readonly names?: Load<NameResolver>;
   })[];
   readonly homeBlocks?: readonly (Contribution<C> & {
     readonly title: string;
@@ -892,5 +896,5 @@ export declare function currentEntry(groups: readonly MenuGroup[], path: string)
   readonly entry: MenuEntry;
 } | undefined;
 export declare const packageName = "@bieberkit/admin-core";
-export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
+export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
 ```

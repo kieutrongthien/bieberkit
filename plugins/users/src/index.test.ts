@@ -124,6 +124,27 @@ describeDialects('USR the users plugin', ({ open }) => {
     await app.close();
   });
 
+  it('UI-39 the list gives the people of the ids that are asked for, within what the caller may see, and at most 100', async () => {
+    const { app, manager, managerId } = await world();
+    const anna = await make(app, 'anna@example.test', 'anna');
+    await make(app, 'bert@example.test', 'bert');
+    const gone = await make(app, 'gone@example.test', 'gone');
+    expect((await manager.delete(`${USERS}/${gone}`, 1)).status).toBe(204);
+    const emails = async (ids: readonly string[]): Promise<unknown> => {
+      const reply = await manager.get(`${USERS}?ids=${ids.join(',')}&sort=email`);
+      return reply.status === 200 ? rowsOf(reply.body).map((row) => row.email) : reply.status;
+    };
+    // A person who is deleted, and an id that no person has, are left out.
+    expect(await emails([anna, managerId, gone, NIL])).toEqual(['anna@example.test', 'manager@example.test']);
+    expect(await emails([NIL])).toEqual([]);
+    expect(await emails(Array.from({ length: 101 }, () => NIL))).toBe(400);
+    expect(await emails(['not-an-id'])).toBe(400);
+    expect((await manager.get(`${USERS}?ids=`)).status).toBe(400);
+    const stranger = await app.actingAs(app.newUser());
+    expect((await stranger.get(`${USERS}?ids=${anna}`)).status).toBe(403);
+    await app.close();
+  });
+
   it('BPL-06 a page size above 100 is cut to 100, and the total is given only with withTotal', async () => {
     const { app, manager } = await world();
     const big = await manager.get(`${USERS}?pageSize=500`);

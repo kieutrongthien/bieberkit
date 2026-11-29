@@ -48,6 +48,10 @@ const user = { type: 'object', properties: record, required } as const;
 
 const STATUSES: readonly UserStatus[] = ['active', 'disabled', 'invited'];
 
+const ID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+/** One to 100 ids, separated by commas. */
+const IDS = `^${ID}(,${ID}){0,99}$`;
+
 const SORTS: readonly UserSort[] = ['createdAt', '-createdAt', 'name', '-name', 'email', '-email'];
 
 const text = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
@@ -61,6 +65,8 @@ function listQuery(ctx: RouteContext): UserListQuery {
     const value = text(query[name]);
     if (value !== undefined) out[name] = value;
   }
+  const ids = text(query['ids']);
+  if (ids !== undefined) out['ids'] = ids.split(',');
   if (status !== undefined) out['status'] = status;
   if (sort !== undefined) out['sort'] = sort;
   if (typeof query['emailVerified'] === 'boolean') out['emailVerified'] = query['emailVerified'];
@@ -79,6 +85,7 @@ export const userRoutes: readonly RouteDef[] = [
         type: 'object',
         properties: {
           q: { type: 'string', maxLength: 254 },
+          ids: { type: 'string', pattern: IDS },
           role: uuid,
           status: { type: 'string', enum: [...STATUSES] },
           emailVerified: { type: 'boolean' },

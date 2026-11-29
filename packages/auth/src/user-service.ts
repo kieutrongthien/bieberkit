@@ -98,6 +98,8 @@ export interface UserDetail extends UserRecord {
 export interface UserListQuery {
   /** The tenant of the request. None, or the nil tenant, is a project without tenants or a system administrator: everybody. */
   readonly tenantId?: string;
+  /** Only these people, at most 100: what a list needs to say who the ids of its rows are. The other rules of the list hold. */
+  readonly ids?: readonly string[];
   /** A prefix of the name, in any case, or of the email. */
   readonly q?: string;
   /** The id of a role that the user holds. */
@@ -632,6 +634,8 @@ export function createUserService(options: UserServiceOptions): UserService {
       const { field, dir } = sortOf(query.sort);
       return runInUnitOfWork(db, async (em) => {
         const where: FilterQuery<AuthUserRow>[] = await scoped(em, query.tenantId, query.groupIds);
+        if (query.ids !== undefined)
+          where.push({ id: { $in: query.ids.filter((id) => isUuid(id)).map((id) => id.toLowerCase()) } });
         if (query.q !== undefined && query.q.trim() !== '') {
           const pattern = likePrefix(query.q.trim().toLowerCase());
           where.push({

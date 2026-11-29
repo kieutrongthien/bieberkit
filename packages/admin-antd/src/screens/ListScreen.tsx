@@ -56,6 +56,7 @@ import { useLanguage, useT } from '../lib/language.tsx';
 import { BulkBar, RowMoves, useRowChanges } from './moves.tsx';
 import type { ScreenProps } from '../slots/slot-props.ts';
 import { Slot, useAllowed, useRegistry } from '../slots/slots.tsx';
+import { useFieldNames } from '../slots/useFieldNames.ts';
 import { CardRows } from './CardRows.tsx';
 import { ExportButton } from '../components/ExportButton.tsx';
 import { ImportButton } from '../components/ImportButton.tsx';
@@ -359,9 +360,12 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
     if (await changes.change(selected, { operation: 'delete' })) setSelected([]);
   };
 
+  // The names that plugins give for the values of the columns, asked for once for the page (UI-35).
+  const nameFor = useFieldNames(columnsOf(entity), list.data?.rows ?? []);
+
   // A relation shows the name of the row that it points at (asked for with `include=`), and the id when there is none.
   const cell = (row: Row, field: MetaField, value: unknown): string =>
-    relationLabel(meta.data?.entities ?? [], field, row) ?? words.value(field, value);
+    nameFor(field, value) ?? relationLabel(meta.data?.entities ?? [], field, row) ?? words.value(field, value);
   /** What names a row to a person: its first column, or its id when that is empty. */
   const rowName = (row: Row): string => {
     const [first] = columnsOf(entity);

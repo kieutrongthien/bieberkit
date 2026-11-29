@@ -81,6 +81,33 @@ describe('UI-35 what the parts make together', () => {
   });
 });
 
+const names = async (): Promise<{ default: () => Promise<Record<string, string>> }> => ({
+  default: async () => ({}),
+});
+
+describe('UI-35 the names that a part gives for the values of a field', () => {
+  it('UI-35 takes a field that gives names and no control, a control and no names, or both', () => {
+    const { admin, problems } = composeAdmin([
+      base,
+      part('bieberkit-plugin-a', {
+        fields: [
+          { id: 'person', widget: 'person', names },
+          { id: 'file', widget: 'file', load },
+          { id: 'tag', widget: 'tag', load, names },
+        ],
+      }),
+    ]);
+    expect(problems).toEqual([]);
+    expect(admin.fields.map((item) => item.widget)).toEqual(['person', 'file', 'tag']);
+  });
+
+  it('UI-36 refuses a field that gives neither, which would do nothing and say nothing', () => {
+    expect(codes([base, part('bieberkit-plugin-a', { fields: [{ id: 'x', widget: 'x' }] })])).toEqual([
+      'field-without-use',
+    ]);
+  });
+});
+
 /** A part that gives a control and replaces a screen. */
 const one = (name: string) =>
   part(name, {

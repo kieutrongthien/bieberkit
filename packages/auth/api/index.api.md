@@ -476,6 +476,7 @@ interface UserDetail extends UserRecord {
 }
 interface UserListQuery {
   readonly tenantId?: string;
+  readonly ids?: readonly string[];
   readonly q?: string;
   readonly role?: string;
   readonly status?: UserStatus;

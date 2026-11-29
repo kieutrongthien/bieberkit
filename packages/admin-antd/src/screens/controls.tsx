@@ -79,7 +79,10 @@ export function Control(props: ControlProps): JSX.Element {
     ...(props.label === undefined ? {} : { 'aria-label': props.label }),
   };
   const text = typeof props.value === 'string' ? props.value : undefined;
-  const custom = useAllowed(useRegistry().fields).find((candidate) => candidate.widget === field.widget);
+  // A contribution may give names only, and then the generic control draws the field.
+  const custom = useAllowed(useRegistry().fields)
+    .flatMap(({ load, ...rest }) => (load === undefined ? [] : [{ ...rest, load }]))
+    .find((candidate) => candidate.widget === field.widget);
   const typed = (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => onChange?.(event.target.value);
   // The control that a plugin gives draws every field whose widget has its name, in place of the generic one (UI-35).
   if (custom !== undefined)
