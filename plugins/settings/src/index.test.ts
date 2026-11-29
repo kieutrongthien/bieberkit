@@ -25,7 +25,7 @@
 import { expect, it, vi } from 'vitest';
 import { defineModule, defineSetting } from '@bieberkit/core';
 import type { Parser } from '@bieberkit/core';
-import { AuditLog, runInUnitOfWork } from '@bieberkit/data/orm';
+import { AuditLog, runInUnitOfWork, runInTransaction } from '@bieberkit/data/orm';
 import { createTestApp, describeDialects } from '@bieberkit/testing';
 import type { TestApp } from '@bieberkit/testing';
 import plugin, { siteName } from './index.ts';
@@ -134,6 +134,31 @@ describeDialects('SET-05 a setting that names a variable of the server', ({ open
     expect(plain).not.toHaveProperty('env');
     await app.close();
   });
+});
+
+describeDialects('SET-05 a setting that is read while a caller holds a transaction', ({ open }) => {
+  it('SET-05 NTF-01 is read in that transaction, so one connection is enough and nothing waits for itself', async () => {
+    const app = await createTestApp({
+      modules: [plugin.module, shop],
+      open,
+      tenant: NIL,
+      roles: { manager: ['settings.manage'] },
+    });
+    const manager = await app.actingAs(app.newUser(), ['manager']);
+    expect((await manager.put(`${SETTINGS}/shop.upload-mb`, { value: 70 })).status).toBe(200);
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<string>((resolve) => {
+      timer = setTimeout(() => resolve('it waited for itself'), 4000);
+    });
+    const read = runInTransaction(app.db, async (em) => {
+      // The transaction holds its connection from its first statement on.
+      await em.getConnection().execute('select 1', [], 'all', em.getTransactionContext());
+      return [await app.services.settings.get(uploadSize), await app.services.settings.get(theme)];
+    });
+    expect(await Promise.race([read, late])).toEqual([70, theme.default]);
+    clearTimeout(timer);
+    await app.close();
+  }, 20_000);
 });
 
 describeDialects('SET the settings plugin', ({ open }) => {

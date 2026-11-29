@@ -26,7 +26,7 @@ import { HttpError } from '@bieberkit/http';
 import { requestContext, settingFallback } from '@bieberkit/core';
 import type { SettingDef } from '@bieberkit/core';
 import { decodeCursor, encodeCursor, pageSize, uuid7 } from '@bieberkit/data';
-import { recordAudit, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
+import { recordAudit, runInTransaction, runInUnitOfWork, currentEntityManager } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import type { Cache } from '@bieberkit/cache';
 import type { ExportedSetting, ImportReport, SettingsService, Where } from './types.ts';
@@ -167,14 +167,26 @@ export function createSettingsService(input: {
     return byKey.get(key) ?? unknownKey(key);
   };
 
-  /** The stored value of one scope, from the database. */
+  /** The unit of work of a caller that holds a transaction, such as one that sends a notification inside its own write. */
+  const held = (): EntityManager | undefined => {
+    const em = currentEntityManager();
+    return em?.isInTransaction() === true ? em : undefined;
+  };
+
+  /**
+   * The stored value of one scope, from the database. Inside a transaction of the caller it is read there: another connection
+   * would wait for it, on SQLite for ever.
+   */
   async function load(def: SettingDef, scope: string): Promise<Stored | null> {
-    return runInUnitOfWork(db, async (em) => {
+    const read = async (em: EntityManager): Promise<Stored | null> => {
       const row = await rowOf(em, scope, def.key);
       if (row === null) return null;
       const value = decode(def, row);
       return value === undefined ? null : { id: String(field(row, 'id')), value };
-    });
+    };
+    const outer = held();
+    // A copy that shares the transaction and keeps its own rows, so the caller's unit of work is left as it was.
+    return outer === undefined ? runInUnitOfWork(db, read) : read(outer.fork({ keepTransactionContext: true }));
   }
 
   /**
@@ -182,7 +194,8 @@ export function createSettingsService(input: {
    * cache fails, the database answers (SET-05).
    */
   async function stored(def: SettingDef, scope: string): Promise<Stored | null> {
-    if (def.secret) return load(def, scope);
+    // Nor is the cache written inside a transaction: what it would keep may not be committed (DATA-13).
+    if (def.secret || held() !== undefined) return load(def, scope);
     let text: string;
     try {
       // The entry is JSON text, the empty text when there is no stored value: the cache keeps JSON values only.
