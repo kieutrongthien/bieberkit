@@ -48,7 +48,7 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'settings.codes.value.system': 'Theo thiết bị',
   'settings.codes.value.webp': 'WebP',
   'settings.codes.value.avif': 'AVIF',
-  'settings.system.nav': 'Hệ thống',
+  'settings.system.nav': 'Tình trạng hệ thống',
   'settings.system.description':
     'Những gì máy chủ đang dùng. Các giá trị này được đặt ở nơi khởi động máy chủ, không đặt tại đây: đặt sai thì ứng dụng không khởi động được.',
   'settings.system.loadError': 'Không đọc được thông tin hệ thống',

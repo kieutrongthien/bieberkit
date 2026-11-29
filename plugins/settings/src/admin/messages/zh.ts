@@ -48,7 +48,7 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'settings.codes.value.system': '跟随设备',
   'settings.codes.value.webp': 'WebP',
   'settings.codes.value.avif': 'AVIF',
-  'settings.system.nav': '系统',
+  'settings.system.nav': '系统状态',
   'settings.system.description': '服务器的运行环境。这些值在启动服务器处设置,而不是在此处:设置错误会导致应用无法启动。',
   'settings.system.loadError': '无法读取系统信息',
   'settings.system.again': '重新检查',

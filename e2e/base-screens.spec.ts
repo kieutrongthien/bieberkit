@@ -640,7 +640,7 @@ test.describe('UI-29 the settings screen', () => {
   test('UI-29 CFG-05 the system page says what the server runs on without a secret, and tries the mail', async () => {
     const page = admin;
     await page.goto('/admin/');
-    await menu(page).getByRole('menuitem', { name: 'System', exact: true }).click();
+    await menu(page).getByRole('menuitem', { name: 'System status' }).click();
     await expect(page).toHaveURL(/\/admin\/system$/);
     const services = page.getByRole('table', { name: 'Services' });
     await expect(services.getByRole('row', { name: /Database sqlite Working/ })).toBeVisible();

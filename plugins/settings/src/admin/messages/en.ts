@@ -46,7 +46,7 @@ export const en = {
   'settings.codes.value.system': 'As the device',
   'settings.codes.value.webp': 'WebP',
   'settings.codes.value.avif': 'AVIF',
-  'settings.system.nav': 'System',
+  'settings.system.nav': 'System status',
   'settings.system.description':
     'What the server runs on. These are set where the server is started, not here: a wrong one stops the application from starting.',
   'settings.system.loadError': 'The system could not be read',

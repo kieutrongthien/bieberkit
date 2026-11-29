@@ -44,7 +44,7 @@ test.afterAll(async () => {
 
 async function choose(name: string): Promise<void> {
   await page.getByRole('button', { name: /Account menu/ }).click();
-  await page.getByRole('menuitem', { name }).click();
+  await page.getByRole('menuitem', { name, exact: name === 'System' }).click();
 }
 
 test('UI-06 the admin opens light, also where the system is dark', async () => {
@@ -72,7 +72,7 @@ test('UI-24 the header has no select of the language: it is in the menu of the a
   await expect(page.getByRole('banner').getByRole('combobox')).toHaveCount(0);
   await page.getByRole('button', { name: /Account menu/ }).click();
   for (const name of ['English', 'Tiếng Việt', 'Light', 'Dark', 'System', 'Sign out'])
-    await expect(page.getByRole('menuitem', { name })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name, exact: name === 'System' })).toBeVisible();
   await page.keyboard.press('Escape');
 });
 
