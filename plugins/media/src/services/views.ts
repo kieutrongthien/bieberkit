@@ -80,14 +80,20 @@ export function idAt(ms: number, last: boolean): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${last ? '7fff-bfff-ffffffffffff' : '7000-8000-000000000000'}`;
 }
 
-export function page<T>(rows: unknown[], size: number, view: (row: unknown) => T, total: number | undefined): Page<T> {
+export function page<T>(
+  rows: unknown[],
+  size: number,
+  view: (row: unknown) => T,
+  total: number | undefined,
+  cursorAfter: (row: unknown) => string = (row) => encodeCursor([String(read(row, 'id'))]),
+): Page<T> {
   const shown = rows.slice(0, size);
   const last = shown.at(-1);
   return {
     data: shown.map(view),
     meta: {
       pageSize: size,
-      nextCursor: rows.length > size && last !== undefined ? encodeCursor([String(read(last, 'id'))]) : null,
+      nextCursor: rows.length > size && last !== undefined ? cursorAfter(last) : null,
       ...(total === undefined ? {} : { total }),
     },
   };

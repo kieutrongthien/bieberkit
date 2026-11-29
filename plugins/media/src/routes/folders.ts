@@ -87,12 +87,27 @@ export const folderRoutes: readonly RouteDef[] = [
     permission: 'media.manage',
     schema: {
       params: byId,
-      body: { type: 'object', properties: { name: folderName }, required: ['name'], additionalProperties: false },
+      // A new name, a new place, or both. `null` is the top.
+      body: {
+        type: 'object',
+        properties: { name: folderName, parentId: { type: ['string', 'null'], format: 'uuid' } },
+        minProperties: 1,
+        additionalProperties: false,
+      },
       response: { 200: one(folder) },
     },
-    handler: async (ctx) => ({
-      data: await ctx.services.media.renameFolder(idOf(ctx), String(Reflect.get(Object(ctx.body), 'name'))),
-    }),
+    async handler(ctx) {
+      // The schema checked the body.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      const { name, parentId } = ctx.body as { name?: string; parentId?: string | null };
+      const { media } = ctx.services;
+      return {
+        data:
+          parentId === undefined
+            ? await media.renameFolder(idOf(ctx), String(name))
+            : await media.moveFolder(idOf(ctx), parentId, name),
+      };
+    },
   }),
   defineRoute({
     method: 'DELETE',

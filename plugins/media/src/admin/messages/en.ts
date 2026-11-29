@@ -130,6 +130,7 @@ export const en = {
   'media.codes.audit.media.file.resized': 'made smaller sizes of a picture',
   'media.codes.audit.media.folder.created': 'added a folder',
   'media.codes.audit.media.folder.renamed': 'renamed a folder',
+  'media.codes.audit.media.folder.moved': 'moved a folder',
   'media.codes.audit.media.folder.deleted': 'deleted a folder',
   'media.codes.entity.media.Media': 'File',
   'media.codes.entity.media.Folder': 'Folder',

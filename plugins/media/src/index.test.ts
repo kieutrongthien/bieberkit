@@ -395,6 +395,139 @@ describeDialects('MED the media plugin', ({ open }) => {
     await app.close();
   });
 
+  it('MED-05 UI-31 a folder is moved with what it holds, and never into itself, too deep or onto a name', async () => {
+    const { app, manager, uploader } = await world();
+    const make = async (name: string, parentId?: string): Promise<string> => {
+      const reply = await manager.post(FOLDERS, { name, ...(parentId === undefined ? {} : { parentId }) });
+      expect(reply.status).toBe(201);
+      return String(dataOf(reply.body)['id']);
+    };
+    const move = async (id: string, change: object): Promise<[number, unknown]> => {
+      const reply = await manager.patch(`${FOLDERS}/${id}`, change, 1);
+      return [reply.status, reply.status === 200 ? dataOf(reply.body) : reply.body['code']];
+    };
+    const at = async (parentId?: string): Promise<[string, number][]> =>
+      listOf((await manager.get(`${FOLDERS}${parentId === undefined ? '' : `?parentId=${parentId}`}`)).body)
+        .map((row): [string, number] => [String(row['name']), Number(row['depth'])])
+        .toSorted(([a], [b]) => a.localeCompare(b));
+    const photos = await make('photos');
+    const trips = await make('trips', photos);
+    const rome = await make('rome', trips);
+    const archive = await make('archive');
+    const old = await make('old', archive);
+
+    expect(await move(trips, { parentId: old })).toMatchObject([200, { parentId: old, depth: 3 }]);
+    expect(await at(photos)).toEqual([]);
+    expect(await at(old)).toEqual([['trips', 3]]);
+    // What it holds goes with it, as deep as it now is.
+    expect(await at(trips)).toEqual([['rome', 4]]);
+    expect(await move(trips, { parentId: null })).toMatchObject([200, { parentId: null, depth: 1 }]);
+    expect(await at(trips)).toEqual([['rome', 2]]);
+
+    for (const target of [archive, old]) {
+      expect(await move(archive, { parentId: target }), 'into itself').toEqual([422, 'MEDIA_FOLDER_CYCLE']);
+    }
+    await make('photos', trips);
+    expect(await move(photos, { parentId: trips })).toEqual([409, 'MEDIA_FOLDER_NAME_TAKEN']);
+    // A move and a new name at once: the name is checked where the folder goes.
+    expect(await move(photos, { parentId: trips, name: 'photos two' })).toMatchObject([
+      200,
+      { name: 'photos two', parentId: trips },
+    ]);
+    expect(await move(trips, { parentId: '0190a0a0-0000-7000-8000-00000000dead' })).toEqual([
+      404,
+      'MEDIA_FOLDER_NOT_FOUND',
+    ]);
+
+    // Eight deep is the most, for the deepest folder that goes along too.
+    let chain = await make('d1');
+    for (let depth = 2; depth <= 7; depth += 1) chain = await make(`d${String(depth)}`, chain);
+    expect(await move(trips, { parentId: chain })).toEqual([422, 'MEDIA_FOLDER_TOO_DEEP']);
+    expect(await at(trips)).toEqual([
+      ['photos', 2],
+      ['photos two', 2],
+      ['rome', 2],
+    ]);
+    expect(await move(rome, { parentId: chain })).toMatchObject([200, { depth: 8 }]);
+
+    expect((await uploader.patch(`${FOLDERS}/${photos}`, { parentId: null }, 1)).status).toBe(403);
+    expect((await manager.patch(`${FOLDERS}/${trips}`, {}, 1)).status).toBe(400);
+    expect(await audits(app)).toContain('media.folder.moved');
+    await app.close();
+  });
+
+  it('MED-05 two moves at once never make a ring of folders', async () => {
+    const { app, manager } = await world();
+    const make = async (name: string): Promise<string> =>
+      String(dataOf((await manager.post(FOLDERS, { name })).body)['id']);
+    const [a, b] = [await make('a'), await make('b')];
+    const replies = await Promise.all([
+      manager.patch(`${FOLDERS}/${a}`, { parentId: b }, 1),
+      manager.patch(`${FOLDERS}/${b}`, { parentId: a }, 1),
+    ]);
+    const roots = listOf((await manager.get(FOLDERS)).body);
+    // One of the two stays at the top, whatever the order and whatever the second was told.
+    expect(roots).toHaveLength(1);
+    expect(replies.filter((reply) => reply.status === 200)).toHaveLength(1);
+    await app.close();
+  });
+
+  it('MED-06 UI-31 sorts by age, name and size, pages through all of it, and gives the files that are in no folder', async () => {
+    const { app, manager, uploader } = await world();
+    const folder = String(dataOf((await manager.post(FOLDERS, { name: 'kept' })).body)['id']);
+    // Two names and two sizes are the same, so that a page ends between equals.
+    const files: readonly [string, number, string?][] = [
+      ['b.txt', 30],
+      ['a.txt', 10],
+      ['C.txt', 20, folder],
+      ['a.txt', 20],
+      ['d.txt', 40],
+    ];
+    const ids: string[] = [];
+    for (const [filename, size, folderId] of files) {
+      const reply = await uploader.post(MEDIA, {
+        filename,
+        contentType: 'text/plain',
+        size,
+        ...(folderId === undefined ? {} : { folderId }),
+      });
+      expect(reply.status).toBe(201);
+      ids.push(String(dataOf(reply.body)['id']));
+    }
+    /** Every row of the list, two at a time. */
+    const all = async (query: string): Promise<string[]> => {
+      const found: string[] = [];
+      let cursor: unknown;
+      for (let turn = 0; turn < 10; turn += 1) {
+        const reply = await uploader.get(
+          `${MEDIA}?pageSize=2&${query}${typeof cursor === 'string' ? `&cursor=${cursor}` : ''}`,
+        );
+        expect(reply.status, `it answered ${JSON.stringify(reply.body)}`).toBe(200);
+        found.push(...listOf(reply.body).map((row) => `${String(row['filename'])}:${String(row['size'])}`));
+        cursor = Reflect.get(Object(reply.body['meta']), 'nextCursor');
+        if (cursor === null) break;
+      }
+      return found;
+    };
+    const added = files.map(([name, size]) => `${name}:${String(size)}`);
+    expect(await all('')).toEqual(added.toReversed());
+    expect(await all('sort=newest')).toEqual(added.toReversed());
+    expect(await all('sort=oldest')).toEqual(added);
+    // A name is compared without case, and equals keep the order in which they were added.
+    expect(await all('sort=name')).toEqual(['a.txt:10', 'a.txt:20', 'b.txt:30', 'C.txt:20', 'd.txt:40']);
+    expect(await all('sort=largest')).toEqual(['d.txt:40', 'b.txt:30', 'a.txt:20', 'C.txt:20', 'a.txt:10']);
+    expect(await all('sort=name&unfiled=true')).toEqual(['a.txt:10', 'a.txt:20', 'b.txt:30', 'd.txt:40']);
+    expect(await all(`folderId=${folder}`)).toEqual(['C.txt:20']);
+    // The cursor of one order is not taken by another, which would skip rows with no word.
+    const first = await uploader.get(`${MEDIA}?pageSize=2&sort=name`);
+    const cursor = String(Reflect.get(Object(first.body['meta']), 'nextCursor'));
+    expect((await uploader.get(`${MEDIA}?sort=largest&cursor=${cursor}`)).body['code']).toBe('DATA_CURSOR_INVALID');
+    expect((await uploader.get(`${MEDIA}?cursor=${cursor}`)).body['code']).toBe('DATA_CURSOR_INVALID');
+    expect((await uploader.get(`${MEDIA}?sort=colour`)).status).toBe(400);
+    expect((await uploader.get(`${MEDIA}?unfiled=true&folderId=${folder}`)).status).toBe(400);
+    await app.close();
+  });
+
   it('MED-05 tags use the tags feature of the entity', async () => {
     const { app, uploader } = await world();
     const id = await uploaded(app, uploader, { filename: 'logo.png', contentType: 'image/png' }, PNG);
@@ -722,6 +855,12 @@ describeDialects('MED the media plugin', ({ open }) => {
     expect((await stranger.get(`${MEDIA}/${id}/url`)).status).toBe(404);
     expect((await stranger.delete(`${MEDIA}/${id}`, 1)).status).toBe(404);
     expect((await stranger.delete(`${FOLDERS}/${folder}`, 1)).status).toBe(404);
+    // Neither is moved from another tenant, nor taken into one of its folders.
+    const theirs = String(dataOf((await stranger.post(FOLDERS, { name: 'Theirs' })).body)['id']);
+    expect((await stranger.patch(`${FOLDERS}/${folder}`, { parentId: theirs }, 1)).status).toBe(404);
+    expect((await stranger.patch(`${FOLDERS}/${theirs}`, { parentId: folder }, 1)).body['code']).toBe(
+      'MEDIA_FOLDER_NOT_FOUND',
+    );
     expect(listOf((await stranger.get(MEDIA)).body)).toEqual([]);
     expect(keys(app)).toHaveLength(1);
     await app.close();

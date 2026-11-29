@@ -132,6 +132,7 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'media.codes.audit.media.file.resized': 'đã tạo các cỡ nhỏ của một ảnh',
   'media.codes.audit.media.folder.created': 'đã thêm một thư mục',
   'media.codes.audit.media.folder.renamed': 'đã đổi tên một thư mục',
+  'media.codes.audit.media.folder.moved': 'đã chuyển một thư mục',
   'media.codes.audit.media.folder.deleted': 'đã xóa một thư mục',
   'media.codes.entity.media.Media': 'Tệp',
   'media.codes.entity.media.Folder': 'Thư mục',

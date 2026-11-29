@@ -204,6 +204,7 @@ const KNOWN = [
   'auth.signin.failed',
   'media.file.expired',
   'media.folder.renamed',
+  'media.folder.moved',
   'notifications.notification.sent',
   'settings.setting.updated',
   'audit-log.hold.placed',

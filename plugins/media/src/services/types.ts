@@ -23,6 +23,7 @@
  */
 
 import type { Readable } from 'node:stream';
+import type { MediaSort } from './listing.ts';
 
 export interface MediaLimits {
   readonly maxBytes: number;
@@ -92,6 +93,10 @@ export interface MediaChanges {
 }
 
 export interface MediaQuery {
+  /** `newest` first by default. */
+  readonly sort?: MediaSort;
+  /** Only the files that are in no folder. */
+  readonly unfiled?: boolean;
   readonly q?: string;
   readonly kind?: string;
   readonly folderId?: string;
@@ -147,5 +152,7 @@ export interface MediaService {
   }): Promise<Page<FolderView>>;
   createFolder(input: { readonly name: string; readonly parentId?: string }): Promise<FolderView>;
   renameFolder(id: string, name: string): Promise<FolderView>;
+  /** Puts the folder under another, or at the top with `null`, with a new name or the one that it has (MED-05). */
+  moveFolder(id: string, parentId: string | null, name?: string): Promise<FolderView>;
   removeFolder(id: string): Promise<void>;
 }

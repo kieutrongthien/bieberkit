@@ -132,6 +132,7 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'media.codes.audit.media.file.resized': '生成了图片的缩略尺寸',
   'media.codes.audit.media.folder.created': '添加了文件夹',
   'media.codes.audit.media.folder.renamed': '重命名了文件夹',
+  'media.codes.audit.media.folder.moved': '移动了文件夹',
   'media.codes.audit.media.folder.deleted': '删除了文件夹',
   'media.codes.entity.media.Media': '文件',
   'media.codes.entity.media.Folder': '文件夹',

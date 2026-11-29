@@ -22,7 +22,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { defineRoute } from '@bieberkit/http';
+import { defineRoute, ValidationFailed } from '@bieberkit/http';
+import { SORTS } from '../services/listing.ts';
 import type { RouteDef } from '@bieberkit/http';
 import { KINDS, STATUSES, VISIBILITIES } from '../entities/media.ts';
 import { byId, idOf, many, noContent, one } from './shared.ts';
@@ -91,6 +92,8 @@ export const fileRoutes: readonly RouteDef[] = [
           q: { type: 'string', minLength: 1, maxLength: 200 },
           kind: { type: 'string', enum: [...KINDS] },
           folderId: { type: 'string', format: 'uuid' },
+          sort: { type: 'string', enum: [...SORTS] },
+          unfiled: { type: 'boolean' },
           status: { type: 'string', enum: [...STATUSES] },
           visibility: { type: 'string', enum: [...VISIBILITIES] },
           sizeMin: { type: 'integer', minimum: 0 },
@@ -106,7 +109,14 @@ export const fileRoutes: readonly RouteDef[] = [
       response: { 200: many(file) },
     },
     // The schema checked every field of the query.
-    handler: (ctx) => ctx.services.media.list(ctx.query),
+    handler: (ctx) => {
+      // In a folder and in no folder at once is nothing, which would answer an empty list with no word.
+      if (ctx.query['unfiled'] === true && ctx.query['folderId'] !== undefined)
+        throw new ValidationFailed([
+          { path: 'query.unfiled', keyword: 'conflict', message: 'cannot be used together with folderId' },
+        ]);
+      return ctx.services.media.list(ctx.query);
+    },
   }),
   defineRoute({
     method: 'POST',

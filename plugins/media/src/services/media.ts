@@ -38,6 +38,8 @@ import { Folder, MAX_DEPTH } from '../entities/folder.ts';
 import type { MediaLimits, MediaService } from './types.ts';
 import { MB, checkLimits, kindOf, mediaType } from './content.ts';
 import { cursorOf, folderViewOf, idAt, likePrefix, page, viewOf } from './views.ts';
+import { listingOf } from './listing.ts';
+import { moveRows } from './folder-move.ts';
 import { CONFIRMED_EVENT } from '../events/names.ts';
 import type { ImageVariants } from './images.ts';
 
@@ -256,7 +258,7 @@ export function createMediaService(input: {
     list: (query) =>
       runInUnitOfWork(db, async (em) => {
         const size = pageSize(query.pageSize);
-        const before = cursorOf(query.cursor);
+        const listing = listingOf(query.sort ?? 'newest', query.cursor);
         const ids: Row = {};
         if (query.createdFrom !== undefined) ids['$gte'] = idAt(Date.parse(query.createdFrom), false);
         if (query.createdTo !== undefined) ids['$lte'] = idAt(Date.parse(query.createdTo), true);
@@ -269,22 +271,21 @@ export function createMediaService(input: {
             : { [raw("name_key like ? escape '!'", [likePrefix(query.q.toLowerCase())])]: [] }),
           ...(query.kind === undefined ? {} : { kind: query.kind }),
           ...(query.folderId === undefined ? {} : { folderId: query.folderId }),
+          ...(query.unfiled === true ? { folderId: null } : {}),
           ...(query.status === undefined ? {} : { status: query.status }),
           ...(query.visibility === undefined ? {} : { visibility: query.visibility }),
           ...(Object.keys(sizes).length === 0 ? {} : { size: sizes }),
+          ...(Object.keys(ids).length === 0 ? {} : { id: ids }),
         };
         const entity = classOf(em, Media.name);
-        const total =
-          query.withTotal === true
-            ? await em.count(entity, { ...where, ...(Object.keys(ids).length === 0 ? {} : { id: ids }) })
-            : undefined;
-        if (before !== undefined) ids['$lt'] = before;
+        // The total is of what the filters name, on whatever page it is asked for. A condition of SQL is used once.
+        const total = query.withTotal === true ? await em.count(entity, { ...where }) : undefined;
         const rows: unknown[] = await em.find(
           entity,
-          { ...where, ...(Object.keys(ids).length === 0 ? {} : { id: ids }) },
-          { orderBy: { id: 'desc' }, limit: size + 1 },
+          { ...where, ...(listing.after === undefined ? {} : { $and: [listing.after] }) },
+          { orderBy: listing.orderBy, limit: size + 1 },
         );
-        return page(rows, size, viewOf, total);
+        return page(rows, size, viewOf, total, listing.cursorAfter);
       }),
 
     update: (id, changes) =>
@@ -476,6 +477,16 @@ export function createMediaService(input: {
         await nameFree(em, String(read(row, 'parentKey')), name, id);
         audit(em, 'media.folder.renamed', Folder.name, id, { from: read(row, 'name'), to: name });
         row['name'] = name;
+        await em.flush();
+        return folderViewOf(row);
+      }),
+
+    moveFolder: (id, parentId, name) =>
+      runInTransaction(db, async (em) => {
+        const { row, from } = await moveRows(em, db.dialect, id, parentId, name, (parentKey, called) =>
+          nameFree(em, parentKey, called, id),
+        );
+        audit(em, 'media.folder.moved', Folder.name, id, { name: read(row, 'name'), from, to: parentId });
         await em.flush();
         return folderViewOf(row);
       }),
