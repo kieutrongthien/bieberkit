@@ -61,6 +61,7 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'notifications.send.body': '内容',
   'notifications.send.categoryHelp': '小写字母、数字和连字符。留空表示 general。',
   'notifications.send.link': '链接',
+  'notifications.send.mailOff': '设置中已关闭通过邮件发送通知。',
   'notifications.send.mail': '同时发送邮件',
   'notifications.send.cancel': '取消',
   'notifications.send.go': '发送',

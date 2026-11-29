@@ -88,7 +88,7 @@ export const peopleImport: TransferImport = {
     const email = String(row['email']);
     const name = textOf(row['name']);
     const lookup = await lookupOf(context);
-    const users = usersOf(context);
+    const users = await usersOf(context);
     const found = context.policy === 'fail' ? undefined : await users.findByEmail(email, lookup);
     if (found !== undefined && context.policy === 'skip') return 'skipped';
     const roles = await rolesNamed(context, namesOf(row['roles']));

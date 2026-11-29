@@ -30,6 +30,20 @@ export const INBOX: string = `${BASE}/me`;
 export const CHANNELS: readonly string[] = ['in-app', 'mail'];
 export const LEVELS: readonly string[] = ['info', 'success', 'warning', 'error'];
 
+/**
+ * Whether a notification may go by mail, which the public settings say (SET-07). A project without the settings plugin has no
+ * such route, and there it may.
+ */
+export async function mailAllowed(client: Pick<AdminClient, 'request'>): Promise<boolean> {
+  try {
+    const body: unknown = await client.request('GET', '/api/v1/settings/public');
+    const data: unknown = Reflect.get(Object(body), 'data');
+    return Reflect.get(Object(data), 'notifications.channels.mail') !== false;
+  } catch {
+    return true;
+  }
+}
+
 export interface Note {
   readonly id: string;
   readonly title: string;

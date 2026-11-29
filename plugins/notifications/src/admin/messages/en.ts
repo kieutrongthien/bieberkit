@@ -60,6 +60,7 @@ export const en = {
   'notifications.send.body': 'Message',
   'notifications.send.categoryHelp': 'Lower case letters, digits and dashes. Empty means general.',
   'notifications.send.link': 'Link',
+  'notifications.send.mailOff': 'Sending notifications by email is turned off in the settings.',
   'notifications.send.mail': 'Also send by email',
   'notifications.send.cancel': 'Cancel',
   'notifications.send.go': 'Send',

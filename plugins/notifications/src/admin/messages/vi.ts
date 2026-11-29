@@ -61,6 +61,7 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'notifications.send.body': 'Nội dung',
   'notifications.send.categoryHelp': 'Chữ thường, số và dấu gạch ngang. Để trống là general.',
   'notifications.send.link': 'Liên kết',
+  'notifications.send.mailOff': 'Gửi thông báo qua email đang được tắt trong phần cài đặt.',
   'notifications.send.mail': 'Gửi kèm email',
   'notifications.send.cancel': 'Hủy',
   'notifications.send.go': 'Gửi',

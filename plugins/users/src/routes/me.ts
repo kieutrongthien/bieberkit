@@ -57,7 +57,7 @@ export const meRoutes: readonly RouteDef[] = [
     schema: { response: { 200: me } },
     handler: async (ctx) => {
       const id = selfOf(ctx);
-      const found = await usersOf(ctx).get(id, tenantOf(ctx));
+      const found = await (await usersOf(ctx)).get(id, tenantOf(ctx));
       const { requireMfa } = await loadGrants(ctx.services.database, ctx.tenantId, id);
       return {
         ...found,
@@ -81,7 +81,7 @@ export const meRoutes: readonly RouteDef[] = [
     },
     handler: async (ctx) => {
       const id = selfOf(ctx);
-      return usersOf(ctx).update({
+      return (await usersOf(ctx)).update({
         userId: id,
         name: String(field(ctx.body, 'name')),
         actorId: id,

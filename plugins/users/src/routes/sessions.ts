@@ -65,7 +65,7 @@ export const sessionRoutes: readonly RouteDef[] = [
       },
     },
     async handler(ctx) {
-      const users = usersOf(ctx);
+      const users = await usersOf(ctx);
       await users.get(idOf(ctx), await lookupOf(ctx));
       return { data: await users.sessions(idOf(ctx)) };
     },
@@ -77,7 +77,7 @@ export const sessionRoutes: readonly RouteDef[] = [
     idempotent: true,
     schema: { params: params({ id: uuid, sessionId: uuid }), response: { 204: none } },
     async handler(ctx) {
-      const users = usersOf(ctx);
+      const users = await usersOf(ctx);
       await ownAccountOf(ctx);
       await users.revokeSession({
         userId: idOf(ctx),
@@ -95,7 +95,7 @@ export const sessionRoutes: readonly RouteDef[] = [
     idempotent: true,
     schema: { params: byId, response: { 204: none } },
     async handler(ctx) {
-      const users = usersOf(ctx);
+      const users = await usersOf(ctx);
       await ownAccountOf(ctx);
       await users.revokeSessions({ userId: idOf(ctx), actorId: actorOf(ctx) });
       ctx.status(204);

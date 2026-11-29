@@ -74,13 +74,25 @@ const audits = async (app: TestApp): Promise<string[]> =>
 const mailedTo = (app: TestApp, address: string): number =>
   app.mailbox.filter((message) => message.to.some((to) => to.address === address)).length;
 
+const declared = (): Record<string, readonly unknown[]> => {
+  const contributions: unknown = plugin.module.contributions['settings'];
+  const settings: readonly unknown[] = Array.isArray(contributions) ? contributions : [];
+  return Object.fromEntries(
+    settings.map((setting) => {
+      const of = (field: string): unknown => Reflect.get(Object(setting), field);
+      return [String(of('key')), [of('env'), of('scope'), of('public')]];
+    }),
+  );
+};
+
 describeDialects('NTF the notifications plugin', ({ open }) => {
-  async function world(pluginEnv: Record<string, unknown> = {}) {
+  async function world(pluginEnv: Record<string, unknown> = {}, settingValues: Record<string, unknown> = {}) {
     const app = await createTestApp({
       modules: [plugin.module],
       open,
       tenant: NIL,
       pluginEnv,
+      settingValues,
       roles: {
         member: ['notifications.read-own', 'notifications.update-own', 'notifications.delete-own'],
         support: ['notifications.read', 'notifications.manage', 'notifications.send'],
@@ -281,6 +293,41 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
     ]);
     expect(plugin.module.contributions['schedules']).toEqual([{ job: pruneJob, cron: '17 3 * * *' }]);
     await app.close();
+  });
+
+  it('SET-05 NTF-05 read notifications are kept as long as the administrator says', async () => {
+    const { app, notifier } = await world({ NOTIFICATIONS_RETENTION_DAYS: 30 }, { 'notifications.retention-days': 5 });
+    const me = app.newUser().id;
+    for (const title of ['six days', 'four days']) await notifier.send({ to: me, title });
+    await runInUnitOfWork(app.db, async (em) => {
+      const entity = em.getMetadata().getByClassName(Notification.name).class;
+      await em.nativeUpdate(entity, { userId: me, title: 'six days' }, { readAt: new Date(Date.now() - 6 * DAY) });
+      await em.nativeUpdate(entity, { userId: me, title: 'four days' }, { readAt: new Date(Date.now() - 4 * DAY) });
+    });
+    await app.queue.dispatch(pruneJob, {});
+    expect((await stored(app, me)).map((row) => row['title'])).toEqual(['four days']);
+    await app.close();
+  });
+
+  it('SET-05 NTF-04 an administrator turns the mail of notifications off for everybody, and the bell still gets them', async () => {
+    const values: Record<string, unknown> = { 'notifications.channels.mail': false };
+    const { app, notifier } = await world({}, values);
+    const me = await account(app, 'me@example.test');
+    await notifier.send({ to: me, title: 'Quiet', channels: ['in-app', 'mail'] });
+    await app.runOutbox();
+    expect([(await stored(app, me)).length, mailedTo(app, 'me@example.test')]).toEqual([1, 0]);
+    values['notifications.channels.mail'] = true;
+    await notifier.send({ to: me, title: 'Loud', channels: ['in-app', 'mail'] });
+    await app.runOutbox();
+    expect(mailedTo(app, 'me@example.test')).toBe(1);
+    await app.close();
+  });
+
+  it('SET-01 the options of the notifications are settings, and a screen may ask whether mail is on', () => {
+    expect(declared()).toEqual({
+      'notifications.retention-days': ['NOTIFICATIONS_RETENTION_DAYS', 'global', false],
+      'notifications.channels.mail': [undefined, 'global', true],
+    });
   });
 
   it('NTF-06 each created notification emits notifications.created with its id and user', async () => {

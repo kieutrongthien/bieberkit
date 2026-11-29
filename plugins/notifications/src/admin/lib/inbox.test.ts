@@ -24,7 +24,7 @@
 
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
-import { categoriesOf, countText, inboxApi, isOn, readNote, safeLink, toneOf, toSend } from './inbox.ts';
+import { categoriesOf, countText, inboxApi, isOn, readNote, safeLink, toneOf, toSend, mailAllowed } from './inbox.ts';
 
 const json = (body: unknown, status = 200): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), {
@@ -186,5 +186,23 @@ describe('UI-30 the calls of the notification screens', () => {
     expect(await inbox.findPeople('ad')).toEqual([{ id: 'u1', name: 'Ada', email: 'a@x.co' }]);
     expect(calls[0]).toMatchObject({ method: 'POST', path: '/api/v1/notifications/send', body: message });
     expect(calls[1]?.path).toBe('/api/v1/users/users?q=ad&pageSize=10');
+  });
+});
+
+describe('SET-07 UI-30 whether a notification may go by mail', () => {
+  const client = (answer: () => Promise<unknown>) => ({ request: answer });
+
+  it('SET-07 is off only where an administrator turned it off', async () => {
+    const asked = (data: unknown): Promise<boolean> => mailAllowed(client(async () => ({ data })));
+    expect(await asked({ 'notifications.channels.mail': false })).toBe(false);
+    expect(await asked({ 'notifications.channels.mail': true })).toBe(true);
+    expect(await asked({})).toBe(true);
+  });
+
+  it('SET-07 is on where the project has no settings to ask', async () => {
+    const refused = client(async () => {
+      throw new Error('404');
+    });
+    expect(await mailAllowed(refused)).toBe(true);
   });
 });

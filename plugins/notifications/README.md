@@ -30,6 +30,7 @@ Notifications for a user: a title, a text and a read time, with the read-own per
 - In a request that names a tenant, recipients are people of the tenant (`NOTIFICATIONS_RECIPIENT_UNKNOWN`), and the support list reaches no row, ADR 0042.
 - A first-party plugin of the `blank` template (spec section 12). It is a dependency of the project and is never copied into it (PLG-01).
 - Status: in progress (M1.8). The design is in [the specification](../../docs/spec/SPEC.md) and in [docs/modules/plugins.md](../../docs/modules/plugins.md).
+- Options: the days that a read notification is kept (`notifications.retention-days`, from `NOTIFICATIONS_RETENTION_DAYS` until it is stored), and whether notifications may go by email at all (`notifications.channels.mail`, on).
 
 ## License
 

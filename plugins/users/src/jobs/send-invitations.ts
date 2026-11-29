@@ -31,7 +31,7 @@ export const sendInvitationsJob: JobDef<Record<string, never>> = defineJob<Recor
   name: 'users.send-invitations',
   input: z.object({}),
   async handler() {
-    const { users, perRun } = boundInvitations();
+    const { users, perRun } = await boundInvitations().current();
     await users.sendPendingInvitations(perRun);
   },
 });

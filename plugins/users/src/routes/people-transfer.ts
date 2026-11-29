@@ -92,7 +92,7 @@ export const peopleTransfer: TransferDef = defineTransfer({
     },
     async read(input, context) {
       const lookup = await lookupOf(context);
-      const users = usersOf(context);
+      const users = await usersOf(context);
       const query = listQueryOf(input.query);
       if (input.ids !== undefined) {
         const rows: Readonly<Record<string, unknown>>[] = [];

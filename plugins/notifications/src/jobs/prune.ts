@@ -28,17 +28,19 @@ import * as z from 'zod/mini';
 import { recordAudit, runInTransaction } from '@bieberkit/data/orm';
 import { boundOf, classOf } from '../services/notifier.ts';
 import { Notification } from '../entities/notification.ts';
+import { retentionDays } from '../settings/delivery.ts';
 
 /** Deletes read notifications older than the retention, and every expired one (NTF-05). */
 export const pruneJob: JobDef<Record<string, never>> = defineJob<Record<string, never>>({
   name: 'notifications.prune',
   input: z.object({}),
   async handler() {
-    const { db, retentionDays } = boundOf();
+    const { db, settings } = boundOf();
+    const days = await settings.read(retentionDays);
     const now = Date.now();
     await runInTransaction(db, async (em) => {
       const removed = await em.nativeDelete(classOf(em, Notification.name), {
-        $or: [{ readAt: { $lt: new Date(now - retentionDays * 86_400_000) } }, { expiresAt: { $lt: new Date(now) } }],
+        $or: [{ readAt: { $lt: new Date(now - days * 86_400_000) } }, { expiresAt: { $lt: new Date(now) } }],
       });
       recordAudit(em, {
         action: 'notifications.notification.pruned',

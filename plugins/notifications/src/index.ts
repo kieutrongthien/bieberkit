@@ -35,6 +35,7 @@ import { expandJob } from './jobs/expand.ts';
 import { pruneJob } from './jobs/prune.ts';
 import { subscriptions } from './events/subscriptions.ts';
 import { createNotifier } from './services/notifier.ts';
+import { notificationSettings } from './settings/delivery.ts';
 export { Notification } from './entities/notification.ts';
 export { Preference } from './entities/preference.ts';
 export { expandJob } from './jobs/expand.ts';
@@ -91,6 +92,7 @@ const plugin: PluginDef = definePlugin({
   permissions: ['notifications.read', 'notifications.manage', 'notifications.send'],
   entities: [Notification, Preference],
   routes,
+  settings: notificationSettings,
   jobs: [expandJob, pruneJob],
   subscriptions,
   schedules: [{ job: pruneJob, cron: '17 3 * * *' }],
@@ -98,15 +100,9 @@ const plugin: PluginDef = definePlugin({
   services: {
     notifier: {
       scope: 'singleton',
-      deps: ['database', 'mail', 'pluginEnv'],
-      create: (services) => {
-        const days = services.pluginEnv['NOTIFICATIONS_RETENTION_DAYS'];
-        return createNotifier({
-          db: services.database,
-          mail: services.mail,
-          retentionDays: typeof days === 'number' ? days : 90,
-        });
-      },
+      deps: ['database', 'mail', 'settingReader'],
+      create: (services) =>
+        createNotifier({ db: services.database, mail: services.mail, settings: services.settingReader }),
     },
   },
 });

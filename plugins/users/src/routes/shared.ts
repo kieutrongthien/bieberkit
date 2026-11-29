@@ -24,6 +24,7 @@
 
 import type { JsonSchema } from '@bieberkit/data/schema';
 import { AuthUserRole, createUserService, manageScope, NIL_TENANT } from '@bieberkit/auth';
+import { inviteTtlDays } from '../settings/invitations.ts';
 import type { UserService } from '@bieberkit/auth';
 import { runInUnitOfWork } from '@bieberkit/data/orm';
 import { HttpError } from '@bieberkit/http';
@@ -92,22 +93,21 @@ export const none = { type: 'null' } as const;
 
 export const field = (value: unknown, name: string): unknown => Reflect.get(Object(value), name);
 
-const services = new WeakMap<object, UserService>();
+const services = new WeakMap<object, { readonly days: number; readonly users: UserService }>();
 
-/** One service for each auth instance, so that its rate counters are shared by the requests. */
-export function usersOf(ctx: Pick<RouteContext, 'services'>): UserService {
-  const { auth, database, pluginEnv } = ctx.services;
-  let found = services.get(auth);
-  if (found === undefined) {
-    const days = pluginEnv['USERS_INVITE_TTL_DAYS'];
-    found = createUserService({
-      db: database,
-      auth,
-      ...(typeof days === 'number' ? { inviteTtlSeconds: days * DAY } : {}),
-    });
-    services.set(auth, found);
-  }
-  return found;
+/**
+ * One service for each auth instance, so that its requests share it. The life of an invitation, which an administrator may
+ * change while the server runs (SET-05), is part of the service: a new one makes a new service. The rate counters are in the
+ * database, so they hold across them.
+ */
+export async function usersOf(ctx: Pick<RouteContext, 'services'>): Promise<UserService> {
+  const { auth, database, settingReader } = ctx.services;
+  const days = await settingReader.read(inviteTtlDays);
+  const found = services.get(auth);
+  if (found?.days === days) return found.users;
+  const users = createUserService({ db: database, auth, inviteTtlSeconds: days * DAY });
+  services.set(auth, { days, users });
+  return users;
 }
 
 export const actorOf = (ctx: RouteContext): string | null => ctx.principal?.id ?? null;
@@ -145,7 +145,7 @@ export const namedTenantOf = (ctx: RouteContext): string | undefined => {
  */
 export async function ownAccountOf(ctx: RouteContext): Promise<{ tenantId?: string; groupIds?: readonly string[] }> {
   const lookup = await lookupOf(ctx);
-  await usersOf(ctx).get(idOf(ctx), lookup);
+  await (await usersOf(ctx)).get(idOf(ctx), lookup);
   const tenant = namedTenantOf(ctx);
   if (tenant === undefined) return lookup;
   const elsewhere = await runInUnitOfWork(ctx.services.database, (em) =>

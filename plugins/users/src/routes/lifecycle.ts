@@ -54,7 +54,7 @@ export const lifecycleRoutes: readonly RouteDef[] = [
       response: { 200: detail },
     },
     async handler(ctx) {
-      const users = usersOf(ctx);
+      const users = await usersOf(ctx);
       await ownAccountOf(ctx);
       await users.disable({
         userId: idOf(ctx),
@@ -71,7 +71,7 @@ export const lifecycleRoutes: readonly RouteDef[] = [
     permission: 'users.manage',
     schema: { params: byId, response: { 200: detail } },
     async handler(ctx) {
-      const users = usersOf(ctx);
+      const users = await usersOf(ctx);
       await ownAccountOf(ctx);
       await users.enable({ userId: idOf(ctx), actorId: actorOf(ctx), overrideExternal: await overridesExternal(ctx) });
       return users.get(idOf(ctx), await lookupOf(ctx));
@@ -84,7 +84,7 @@ export const lifecycleRoutes: readonly RouteDef[] = [
     idempotent: true,
     schema: { params: byId, response: { 204: none } },
     async handler(ctx) {
-      const users = usersOf(ctx);
+      const users = await usersOf(ctx);
       await ownAccountOf(ctx);
       await users.remove({ userId: idOf(ctx), actorId: actorOf(ctx) });
       ctx.status(204);

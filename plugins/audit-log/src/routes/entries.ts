@@ -40,7 +40,8 @@ import {
   whereOf,
 } from '../services/entries.ts';
 import type { Filters } from '../services/entries.ts';
-import { BASE, DEFAULT_EXPORT_MAX } from './shared.ts';
+import { BASE } from './shared.ts';
+import { exportMaxRows } from '../settings/export.ts';
 import { CSV_COLUMNS, csvLine, ndjsonLine } from '../services/csv.ts';
 
 const ACTIONS_TTL_MS = 60_000;
@@ -94,15 +95,6 @@ function filtersOf(ctx: RouteContext): Filters {
 }
 
 const whereFor = (ctx: RouteContext) => whereOf(filtersOf(ctx), scopeOf(ctx.tenantId));
-
-const exportMaxOf = (ctx: RouteContext): number => {
-  const value = ctx.services.pluginEnv['AUDIT_LOG_EXPORT_MAX_ROWS'];
-  return typeof value === 'number'
-    ? value
-    : typeof value === 'string' && /^\d+$/.test(value)
-      ? Number(value)
-      : DEFAULT_EXPORT_MAX;
-};
 
 export const entries: RouteDef = defineRoute({
   method: 'GET',
@@ -220,7 +212,7 @@ export const exported: RouteDef = defineRoute({
     const format = ctx.query['format'] === 'csv' ? 'csv' : 'ndjson';
     const filters = filtersOf(ctx);
     const where = whereOf(filters, scopeOf(ctx.tenantId));
-    const max = exportMaxOf(ctx);
+    const max = await ctx.services.settingReader.read(exportMaxRows);
     // A heavy read of the whole log, so one person may not run it over and over (OPS-02).
     await limitActor(db, { action: 'audit-log:export', actorId: ctx.principal?.id, rule: EXPORT_LIMIT });
     // The export is itself an entry, written before the first byte, so even an export that breaks off is in the log (AUD-03).

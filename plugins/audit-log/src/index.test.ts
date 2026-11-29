@@ -94,12 +94,24 @@ const actions = (body: Readonly<Record<string, unknown>>): string[] =>
     .map((entry) => entry.action)
     .filter((action) => SEEDED.test(action));
 
+const declared = (): Record<string, readonly unknown[]> => {
+  const contributions: unknown = plugin.module.contributions['settings'];
+  const settings: readonly unknown[] = Array.isArray(contributions) ? contributions : [];
+  return Object.fromEntries(
+    settings.map((setting) => {
+      const of = (field: string): unknown => Reflect.get(Object(setting), field);
+      return [String(of('key')), [of('env'), of('scope'), of('public')]];
+    }),
+  );
+};
+
 describeDialects('AUD the audit-log plugin', ({ open }) => {
-  async function world(pluginEnv: Record<string, unknown> = {}) {
+  async function world(pluginEnv: Record<string, unknown> = {}, settingValues: Record<string, unknown> = {}) {
     const app = await createTestApp({
       modules: [plugin.module],
       open,
       pluginEnv,
+      settingValues,
       roles: {
         auditor: ['audit-log.read'],
         exporter: ['audit-log.read', 'audit-log.export'],
@@ -223,6 +235,31 @@ describeDialects('AUD the audit-log plugin', ({ open }) => {
     expect(reply.headers['x-export-truncated']).toBe('true');
     expect(reply.body.trim().split('\n')).toHaveLength(2);
     await app.close();
+  });
+
+  it('SET-05 AUD-03 the export stops at what the administrator stored, over the variable of the server', async () => {
+    const stored: Record<string, unknown> = {};
+    const { app } = await world({ AUDIT_LOG_EXPORT_MAX_ROWS: 2 }, stored);
+    const exporter = app.newUser();
+    await app.actingAs(exporter, ['exporter']);
+    const lines = async (): Promise<number> => {
+      const reply = await app.server.inject({
+        method: 'GET',
+        url: `${BASE}/export?format=ndjson&action=crm.*`,
+        headers: { [USER_HEADER]: exporter.id, [TENANT_HEADER]: app.tenant },
+      });
+      return reply.body.trim().split('\n').length;
+    };
+    expect(await lines()).toBe(2);
+    stored['audit-log.export.max-rows'] = 1;
+    expect(await lines()).toBe(1);
+    await app.close();
+  });
+
+  it('SET-01 the limit of an export is a setting that starts from the variable of the server', () => {
+    expect(declared()).toEqual({
+      'audit-log.export.max-rows': ['AUDIT_LOG_EXPORT_MAX_ROWS', 'global', false],
+    });
   });
 
   it('AUD-04 the actions are distinct, in order, and kept for 60 seconds', async () => {

@@ -119,7 +119,9 @@ export const userRoutes: readonly RouteDef[] = [
     },
     async handler(ctx) {
       const { groupIds } = await lookupOf(ctx);
-      const page = await usersOf(ctx).list({ ...listQuery(ctx), ...(groupIds === undefined ? {} : { groupIds }) });
+      const page = await (
+        await usersOf(ctx)
+      ).list({ ...listQuery(ctx), ...(groupIds === undefined ? {} : { groupIds }) });
       return {
         data: page.data,
         meta: {
@@ -136,7 +138,7 @@ export const userRoutes: readonly RouteDef[] = [
     permission: 'users.read',
     schema: { params: byId, response: { 200: detail } },
     async handler(ctx) {
-      return usersOf(ctx).get(idOf(ctx), await lookupOf(ctx));
+      return (await usersOf(ctx)).get(idOf(ctx), await lookupOf(ctx));
     },
   }),
   defineRoute({
@@ -175,7 +177,9 @@ export const userRoutes: readonly RouteDef[] = [
         );
       }
       const { groupIds } = await lookupOf(ctx);
-      const made = await usersOf(ctx).create({
+      const made = await (
+        await usersOf(ctx)
+      ).create({
         name: String(field(body, 'name')),
         email: String(field(body, 'email')),
         ...(password === undefined ? {} : { password }),
@@ -210,7 +214,7 @@ export const userRoutes: readonly RouteDef[] = [
       const name = text(field(ctx.body, 'name'));
       const email = text(field(ctx.body, 'email'));
       await ownAccountOf(ctx);
-      return usersOf(ctx).update({
+      return (await usersOf(ctx)).update({
         overrideExternal: await overridesExternal(ctx),
         userId: idOf(ctx),
         ...(name === undefined ? {} : { name }),
@@ -232,7 +236,7 @@ export const userRoutes: readonly RouteDef[] = [
     async handler(ctx) {
       const { groupIds } = await ownAccountOf(ctx);
       const groups = field(ctx.body, 'groups');
-      return usersOf(ctx).setGroups({
+      return (await usersOf(ctx)).setGroups({
         userId: idOf(ctx),
         groups: Array.isArray(groups) ? groups.map(String) : [],
         ...(groupIds === undefined ? {} : { groupIds }),

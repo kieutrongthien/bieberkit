@@ -30,7 +30,8 @@ import pkg from '../package.json' with { type: 'json' };
 import { routes } from './routes/index.ts';
 import { peopleTransfer } from './routes/people-transfer.ts';
 import { sendInvitationsJob } from './jobs/send-invitations.ts';
-import { bindInvitations, DEFAULT_PER_MINUTE } from './services/invitations.ts';
+import { bindInvitations } from './services/invitations.ts';
+import { DEFAULT_PER_MINUTE, userSettings } from './settings/invitations.ts';
 import type { Invitations } from './services/invitations.ts';
 export { routes } from './routes/index.ts';
 export { sendInvitationsJob } from './jobs/send-invitations.ts';
@@ -69,6 +70,7 @@ const plugin: PluginDef = definePlugin({
   },
   permissions: ['users.read', 'users.manage', 'users.revoke-sessions', 'users.reset-mfa', 'users.override-external'],
   routes,
+  settings: userSettings,
   // The export and the import of the people (IO-01, IO-06).
   transfers: [peopleTransfer],
   jobs: [sendInvitationsJob],
@@ -76,9 +78,9 @@ const plugin: PluginDef = definePlugin({
   services: {
     userInvitations: {
       scope: 'singleton',
-      deps: ['database', 'auth', 'pluginEnv'],
+      deps: ['database', 'auth', 'settingReader'],
       create: (services) =>
-        bindInvitations({ db: services.database, auth: services.auth, pluginEnv: services.pluginEnv }),
+        bindInvitations({ db: services.database, auth: services.auth, settings: services.settingReader }),
     },
   },
   /** Makes the administrator account and gives it the administrator role. It does nothing when the account has the role already. */

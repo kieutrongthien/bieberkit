@@ -27,6 +27,7 @@ import type { PluginDef } from '@bieberkit/core';
 import pkg from '../package.json' with { type: 'json' };
 import { DEFAULT_EXPORT_MAX } from './routes/shared.ts';
 import { routes } from './routes/index.ts';
+import { exportMaxRows } from './settings/export.ts';
 import { mirrorJob } from './jobs/mirror.ts';
 import { subscriptions } from './events/subscriptions.ts';
 export type { Actor, EntryView, Filters } from './services/entries.ts';
@@ -52,6 +53,7 @@ const plugin: PluginDef = definePlugin({
   },
   permissions: ['audit-log.read', 'audit-log.export', 'audit-log.hold'],
   routes,
+  settings: [exportMaxRows],
   jobs: [mirrorJob],
   subscriptions,
 });

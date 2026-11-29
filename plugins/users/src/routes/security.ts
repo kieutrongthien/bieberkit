@@ -43,7 +43,7 @@ export const securityRoutes: readonly RouteDef[] = [
       idempotent: true,
       schema: { params: byId, response: { 202: accepted } },
       async handler(ctx) {
-        const users = usersOf(ctx);
+        const users = await usersOf(ctx);
         await ownAccountOf(ctx);
         await users[action]({ userId: idOf(ctx), actorId: actorOf(ctx) });
         ctx.status(202);
@@ -58,7 +58,7 @@ export const securityRoutes: readonly RouteDef[] = [
     idempotent: true,
     schema: { params: byId, response: { 204: none } },
     async handler(ctx) {
-      const users = usersOf(ctx);
+      const users = await usersOf(ctx);
       await ownAccountOf(ctx);
       await users.resetMfa({ userId: idOf(ctx), actorId: actorOf(ctx) });
       ctx.status(204);
@@ -93,7 +93,7 @@ export const securityRoutes: readonly RouteDef[] = [
       },
     },
     async handler(ctx) {
-      await usersOf(ctx).get(idOf(ctx), await lookupOf(ctx));
+      await (await usersOf(ctx)).get(idOf(ctx), await lookupOf(ctx));
       return { data: await effectivePermissions(ctx.services.database, { userId: idOf(ctx), ...tenantOf(ctx) }) };
     },
   }),

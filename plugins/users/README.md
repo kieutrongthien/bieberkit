@@ -30,6 +30,7 @@ The users of the application: a list, an invitation with a password, and the adm
 - In a request that names a tenant, an account is changed only when its roles are of that tenant (`USERS_SHARED_ACCOUNT`), and a new person needs a role of it (`USERS_ROLE_REQUIRED`), ADR 0042.
 - A first-party plugin of the `blank` template (spec section 12). It is a dependency of the project and is never copied into it (PLG-01).
 - Status: in progress (M1.8). The design is in [the specification](../../docs/spec/SPEC.md) and in [docs/modules/plugins.md](../../docs/modules/plugins.md).
+- Options: how long an invitation lasts and how many invitations of an import are sent each minute are settings of the group `users`. Until an administrator stores one, its variable (`USERS_INVITE_TTL_DAYS`, `USERS_IMPORT_INVITES_PER_MINUTE`) holds.
 
 ## License
 

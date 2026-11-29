@@ -24,7 +24,9 @@
 
 import { currentEntityManager, emitEvent, recordAudit, runInTransaction } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
+import type { SettingReader } from '@bieberkit/core';
 import { MAIL_JOB } from '@bieberkit/mail';
+import { mailChannel } from '../settings/delivery.ts';
 import type { Mail } from '@bieberkit/mail';
 import { HttpError } from '@bieberkit/http';
 import { isUuid, uuid7 } from '@bieberkit/data';
@@ -44,7 +46,7 @@ type EntityManager = Parameters<Parameters<typeof runInTransaction>[1]>[0];
 interface Bound {
   readonly db: Database;
   readonly mail: Mail;
-  readonly retentionDays: number;
+  readonly settings: SettingReader;
   readonly notifier: Notifier;
 }
 
@@ -133,7 +135,13 @@ async function inTransaction<T>(db: Database, run: (em: EntityManager) => Promis
   return em?.isInTransaction() === true ? run(em) : runInTransaction(db, run);
 }
 
-async function deliver(em: EntityManager, mail: Mail, users: readonly string[], note: Checked): Promise<number> {
+async function deliver(
+  em: EntityManager,
+  mail: Mail,
+  users: readonly string[],
+  note: Checked,
+  mailAllowed: boolean,
+): Promise<number> {
   if (users.length === 0) return 0;
   const off = new Set(
     (
@@ -152,7 +160,7 @@ async function deliver(em: EntityManager, mail: Mail, users: readonly string[], 
             await em.find(classOf(em, Notification.name), { userId: { $in: [...users] }, dedupeKey: note.dedupeKey })
           ).map((row) => String(text(row, 'userId'))),
         );
-  const wantsMail = note.channels.includes('mail');
+  const wantsMail = mailAllowed && note.channels.includes('mail');
   const emails = wantsMail
     ? new Map(
         (await em.find(AuthUser, { id: { $in: [...users] }, deletedAt: null })).map(
@@ -202,13 +210,15 @@ async function deliver(em: EntityManager, mail: Mail, users: readonly string[], 
 export function createNotifier(input: {
   readonly db: Database;
   readonly mail: Mail;
-  readonly retentionDays: number;
+  readonly settings: SettingReader;
 }): Notifier {
   const { db, mail } = input;
   const notifier: Notifier = {
     async send(sent) {
       const note = checked(sent);
       const target = sent.to;
+      // Asked only when a mail is wanted, and before a transaction of this send is opened.
+      const mailAllowed = note.channels.includes('mail') && (await input.settings.read(mailChannel));
       return inTransaction(db, async (em) => {
         let users: string[];
         if (typeof target === 'string') users = usersOf([target]);
@@ -238,7 +248,7 @@ export function createNotifier(input: {
             return { created: 0, queued: true };
           }
         }
-        const created = await deliver(em, mail, users, note);
+        const created = await deliver(em, mail, users, note, mailAllowed);
         recordAudit(em, {
           action: 'notifications.notification.sent',
           entity: Notification.name,
@@ -249,6 +259,6 @@ export function createNotifier(input: {
       });
     },
   };
-  bound.current = { db, mail, retentionDays: input.retentionDays, notifier };
+  bound.current = { db, mail, settings: input.settings, notifier };
   return notifier;
 }

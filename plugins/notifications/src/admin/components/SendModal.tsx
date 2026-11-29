@@ -22,11 +22,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Refusal, StatusBadge, useAction, useText } from '@bieberkit/admin-antd';
+import { Refusal, StatusBadge, useAction, useAdminClient, useText } from '@bieberkit/admin-antd';
+import { useQuery } from '@tanstack/react-query';
 import { App, Checkbox, Form, Input, Modal, Select } from 'antd';
 import type { JSX } from 'react';
 import { PeoplePicker } from './PeoplePicker.tsx';
-import { LEVELS, safeLink, toneOf, toSend } from '../lib/inbox.ts';
+import { LEVELS, mailAllowed, safeLink, toneOf, toSend } from '../lib/inbox.ts';
 import type { MessageForm } from '../lib/inbox.ts';
 import { useCountChanged, useInboxApi } from '../lib/useInbox.ts';
 
@@ -67,6 +68,8 @@ export function SendModal(props: { readonly onClose: () => void; readonly onSent
   const { run, busy, failure } = useAction();
   const [form] = Form.useForm<MessageForm>();
   const draft: Partial<MessageForm> | undefined = Form.useWatch([], form);
+  const client = useAdminClient();
+  const byMail = useQuery({ queryKey: ['notifications', 'mail-allowed'], queryFn: () => mailAllowed(client) });
   const send = async (values: MessageForm): Promise<void> => {
     let sent: { readonly created: number; readonly queued: boolean } | undefined;
     if (!(await run(async () => (sent = await api.send(toSend(values))))) || sent === undefined) return;
@@ -130,9 +133,13 @@ export function SendModal(props: { readonly onClose: () => void; readonly onSent
             <Input />
           </Form.Item>
         </details>
-        <Form.Item name="mail" valuePropName="checked" extra={t('notifications.send.section.how.help')}>
-          <Checkbox>{t('notifications.send.mail')}</Checkbox>
-        </Form.Item>
+        {byMail.data === false ? (
+          <p>{t('notifications.send.mailOff')}</p>
+        ) : (
+          <Form.Item name="mail" valuePropName="checked" extra={t('notifications.send.section.how.help')}>
+            <Checkbox>{t('notifications.send.mail')}</Checkbox>
+          </Form.Item>
+        )}
       </Form>
     </Modal>
   );

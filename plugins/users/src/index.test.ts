@@ -23,7 +23,7 @@
  */
 
 import { expect, it } from 'vitest';
-import { assignRole, AuthUserGroup, AuthUserRole, createRole } from '@bieberkit/auth';
+import { assignRole, AuthUserGroup, AuthUserRole, AuthVerification, createRole } from '@bieberkit/auth';
 import { runInUnitOfWork } from '@bieberkit/data/orm';
 import { createTestApp, describeDialects } from '@bieberkit/testing';
 import type { TestApp } from '@bieberkit/testing';
@@ -65,13 +65,25 @@ async function limited(app: TestApp, email: string, group: string) {
   return { id, client };
 }
 
+const declared = (): Record<string, readonly unknown[]> => {
+  const contributions: unknown = plugin.module.contributions['settings'];
+  const settings: readonly unknown[] = Array.isArray(contributions) ? contributions : [];
+  return Object.fromEntries(
+    settings.map((setting) => {
+      const of = (field: string): unknown => Reflect.get(Object(setting), field);
+      return [String(of('key')), [of('env'), of('scope'), of('public')]];
+    }),
+  );
+};
+
 describeDialects('USR the users plugin', ({ open }) => {
-  async function world(pluginEnv: Record<string, unknown> = {}) {
+  async function world(pluginEnv: Record<string, unknown> = {}, settingValues: Record<string, unknown> = {}) {
     const app = await createTestApp({
       modules: [roles.module, plugin.module],
       open,
       tenant: NIL,
       pluginEnv,
+      settingValues,
       roles: {
         manager: ['users.read', 'users.manage', 'roles.read'],
         reader: ['users.read'],
@@ -199,6 +211,31 @@ describeDialects('USR the users plugin', ({ open }) => {
       (await manager.post(USERS, { name: 'X', email: 'x@example.test', invite: true, password: PASSWORD })).status,
     ).toBe(400);
     await app.close();
+  });
+
+  it('SET-05 USR-10 an invitation lives as long as the administrator says, from the next one on', async () => {
+    const stored: Record<string, unknown> = {};
+    const { app, manager } = await world({ USERS_INVITE_TTL_DAYS: 2 }, stored);
+    const daysOfNewest = async (email: string): Promise<number> => {
+      const before = new Set(
+        (await runInUnitOfWork(app.db, (em) => em.find(AuthVerification, {}))).map((row) => row.id),
+      );
+      expect((await manager.post(USERS, { name: 'Invited', email, invite: true })).status).toBe(201);
+      const rows = await runInUnitOfWork(app.db, (em) => em.find(AuthVerification, {}));
+      const made = rows.find((row) => !before.has(row.id));
+      return Math.round((new Date(made?.expiresAt ?? 0).getTime() - Date.now()) / 86_400_000);
+    };
+    expect(await daysOfNewest('first@example.test')).toBe(2);
+    stored['users.invite.ttl-days'] = 5;
+    expect(await daysOfNewest('second@example.test')).toBe(5);
+    await app.close();
+  });
+
+  it('SET-01 the options of the invitations are settings that start from the variables of the server', () => {
+    expect(declared()).toEqual({
+      'users.invite.ttl-days': ['USERS_INVITE_TTL_DAYS', 'global', false],
+      'users.import.invites-per-minute': ['USERS_IMPORT_INVITES_PER_MINUTE', 'global', false],
+    });
   });
 
   it('USR-04 a patch changes the name and the email, and never takes a password', async () => {

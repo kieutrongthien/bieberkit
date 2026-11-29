@@ -25,15 +25,21 @@
 import { createUserService } from '@bieberkit/auth';
 import type { AuthInstance, UserService } from '@bieberkit/auth';
 import type { Database } from '@bieberkit/data/orm';
+import type { SettingReader } from '@bieberkit/core';
 import { HttpError } from '@bieberkit/http';
+import { inviteTtlDays, invitesPerMinute } from '../settings/invitations.ts';
 
 const DAY = 86_400;
-export const DEFAULT_PER_MINUTE = 30;
 
-export interface Invitations {
+export interface Run {
   readonly users: UserService;
   /** The most invitations of one run, which the scheduler makes every minute. */
   readonly perRun: number;
+}
+
+export interface Invitations {
+  /** What a run of the job works with, as the settings are now (SET-05). */
+  current(): Promise<Run>;
 }
 
 const bound: { current?: Invitations } = {};
@@ -53,17 +59,19 @@ export function boundInvitations(): Invitations {
 export function bindInvitations(input: {
   readonly db: Database;
   readonly auth: AuthInstance;
-  readonly pluginEnv: Readonly<Record<string, unknown>>;
+  readonly settings: SettingReader;
 }): Invitations {
-  const days = input.pluginEnv['USERS_INVITE_TTL_DAYS'];
-  const perMinute = input.pluginEnv['USERS_IMPORT_INVITES_PER_MINUTE'];
   bound.current = {
-    users: createUserService({
-      db: input.db,
-      auth: input.auth,
-      ...(typeof days === 'number' ? { inviteTtlSeconds: days * DAY } : {}),
-    }),
-    perRun: typeof perMinute === 'number' ? perMinute : DEFAULT_PER_MINUTE,
+    async current() {
+      const [days, perRun] = await Promise.all([
+        input.settings.read(inviteTtlDays),
+        input.settings.read(invitesPerMinute),
+      ]);
+      return {
+        users: createUserService({ db: input.db, auth: input.auth, inviteTtlSeconds: days * DAY }),
+        perRun,
+      };
+    },
   };
   return bound.current;
 }
