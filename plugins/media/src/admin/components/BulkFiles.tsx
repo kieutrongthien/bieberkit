@@ -29,7 +29,7 @@ import { useState } from 'react';
 import type { JSX } from 'react';
 import type { LibraryFile } from '../lib/library.ts';
 import { useLibraryApi } from '../lib/useLibrary.ts';
-import { MoveFile } from './MoveFile.tsx';
+import { MoveDialog } from './MoveDialog.tsx';
 
 export function BulkFiles(props: {
   readonly selection: Selection<LibraryFile>;
@@ -69,11 +69,12 @@ export function BulkFiles(props: {
         </Button>
       </SelectionBar>
       {moving ? (
-        <MoveFile
+        <MoveDialog
+          title={t('media.move')}
+          top={t('media.folder.unfiled')}
           onClose={() => setMoving(false)}
           // Each file answers for itself, so one that is refused does not stop the others.
-          move={(folderId) => each((file) => api.update(file.id, { folderId }))}
-          note={false}
+          move={(to) => each((file) => api.update(file.id, { folderId: to.at(-1) ?? null }))}
         />
       ) : null}
     </>

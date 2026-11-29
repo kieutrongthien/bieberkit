@@ -43,7 +43,7 @@ import type { LibraryFile } from '../lib/library.ts';
 import { sizeText } from '../lib/rules.ts';
 import { useLibraryApi } from '../lib/useLibrary.ts';
 import styles from './media.module.css';
-import { MoveFile } from './MoveFile.tsx';
+import { MoveDialog } from './MoveDialog.tsx';
 
 function Preview(props: { readonly file: LibraryFile }): JSX.Element | null {
   const { file } = props;
@@ -91,6 +91,12 @@ function Contents(props: {
       link.rel = 'noopener';
       link.click();
     });
+  /** The address as it can be pasted elsewhere. That of a private file is signed and works for a few minutes. */
+  const copy = (): Promise<boolean> =>
+    run(
+      async () => navigator.clipboard.writeText(new URL(await api.address(file.id), window.location.origin).href),
+      t(file.visibility === 'private' ? 'media.copied.private' : 'media.copied'),
+    );
   const save = (values: Words): Promise<boolean> =>
     run(async () => {
       await api.update(file.id, { alt: values.alt.trim() || null, description: values.description.trim() || null });
@@ -111,7 +117,14 @@ function Contents(props: {
       {failure === undefined ? null : <Refusal error={failure} />}
       <Preview file={file} />
       <Flex gap="small" wrap style={{ marginBottom: 16 }}>
-        {file.status === 'ready' ? <Button onClick={() => void download()}>{t('media.download')}</Button> : null}
+        {file.status === 'ready' ? (
+          <>
+            <Button type="primary" onClick={() => void download()}>
+              {t('media.download')}
+            </Button>
+            <Button onClick={() => void copy()}>{t('media.copyLink')}</Button>
+          </>
+        ) : null}
         {manages ? (
           <>
             <Button onClick={() => setMoving(true)}>{t('media.move')}</Button>
@@ -175,10 +188,13 @@ function Contents(props: {
       />
       <SaveBar dirty={dirty} busy={busy} onSave={() => form.submit()} onDiscard={() => form.resetFields()} />
       {moving ? (
-        <MoveFile
+        <MoveDialog
+          title={t('media.move')}
+          top={t('media.folder.unfiled')}
+          done={t('media.moved')}
           onClose={() => setMoving(false)}
-          move={async (folderId) => {
-            await api.update(file.id, { folderId });
+          move={async (to) => {
+            await api.update(file.id, { folderId: to.at(-1) ?? null });
             await changed();
           }}
         />

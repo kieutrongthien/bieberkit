@@ -25,7 +25,7 @@
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
 import pkg from '../../../package.json' with { type: 'json' };
-import { extensionOf, libraryApi, readItem, readUsage, trailOf, typeNames, uploadProblem } from './library.ts';
+import { extensionOf, libraryApi, readItem, readUsage, typeNames, uploadProblem } from './library.ts';
 
 interface Call {
   readonly method: string;
@@ -130,12 +130,6 @@ describe('UI-31 a file of the library', () => {
     ).toBe('JPG, PNG, WebP, PDF, TXT, Word, Excel, PowerPoint');
     // A type that is not known is said as it is, so that nothing is hidden.
     expect(typeNames(['application/x-thing', 'video/mp4'])).toBe('application/x-thing, MP4');
-  });
-
-  it('MED-05 keeps the folders that are open in the address', () => {
-    expect(trailOf(undefined)).toEqual([]);
-    expect(trailOf('')).toEqual([]);
-    expect(trailOf('a.b')).toEqual(['a', 'b']);
   });
 });
 

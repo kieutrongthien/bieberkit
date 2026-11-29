@@ -51,6 +51,11 @@ export interface Folder {
   readonly name: string;
 }
 
+/** A folder as a screen knows it: with the ids that lead to it, its own the last. */
+export interface FolderRef extends Folder {
+  readonly path: readonly string[];
+}
+
 /** What may be sent, and what the tenant holds (MED-07). */
 export interface Usage {
   readonly maxBytes: number;
@@ -145,10 +150,6 @@ export function extensionOf(filename: string): string {
   return ending === '' ? 'FILE' : ending.toUpperCase();
 }
 
-/** The folders that are open, outermost first, as the address holds them: their ids with dots between. */
-export const trailOf = (query: string | undefined): readonly string[] =>
-  (query ?? '').split('.').filter((id) => id !== '');
-
 export interface LibraryApi {
   limits(): Promise<Usage>;
   get(id: string): Promise<LibraryFile | undefined>;
@@ -156,6 +157,8 @@ export interface LibraryApi {
   folders(parentId?: string): Promise<readonly Folder[]>;
   createFolder(name: string, parentId?: string): Promise<void>;
   renameFolder(id: string, name: string): Promise<void>;
+  /** `null` is the top. */
+  moveFolder(id: string, parentId: string | null): Promise<void>;
   removeFolder(id: string): Promise<void>;
   update(id: string, changes: FileChanges): Promise<void>;
   remove(id: string): Promise<void>;
@@ -196,6 +199,9 @@ export function libraryApi(client: Pick<AdminClient, 'request'>): LibraryApi {
     },
     async renameFolder(id, name) {
       await client.request('PATCH', folder(id), { body: { name } });
+    },
+    async moveFolder(id, parentId) {
+      await client.request('PATCH', folder(id), { body: { parentId } });
     },
     async removeFolder(id) {
       await client.request('DELETE', folder(id));

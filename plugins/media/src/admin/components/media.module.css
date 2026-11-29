@@ -24,24 +24,9 @@
 
 .library {
   display: grid;
-  grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
   gap: 20px;
   align-items: start;
-}
-
-.side {
-  min-width: 0;
-}
-
-.main {
-  min-width: 0;
-  border-radius: 12px;
-}
-
-/* While files are held over the library: it says where they will go. */
-.dropping {
-  outline: 2px dashed var(--bk-color-primary);
-  outline-offset: 4px;
 }
 
 @media (max-width: 767px) {
@@ -50,58 +35,243 @@
   }
 }
 
-/* The area of the upload stays small, so that the files are on the first screen also on a phone. */
-.main :global(.bk-file-drop) {
-  gap: 6px;
-  padding: 12px 16px;
+/* The folders stand in a panel of their own, which stays in view while the files are scrolled. */
+.side {
+  position: sticky;
+  top: 12px;
+  min-width: 0;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--bk-color-border);
+  border-radius: 12px;
+  background: var(--bk-color-background);
 }
 
-.folders {
+.main {
+  position: relative;
+  min-width: 0;
+  min-height: 360px;
+}
+
+/* A place that takes what is held over it. */
+.dropping {
+  outline: 2px dashed var(--bk-color-primary);
+  outline-offset: -2px;
+}
+
+/* While files of the computer are held over the library: it says where they will go, and lets the drop through. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0 0 12px;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border: 2px dashed var(--bk-color-primary);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bk-color-primary) 10%, var(--bk-color-background));
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+}
+
+.tree,
+.branch {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.folders :global(.ant-btn) {
-  justify-content: flex-start;
-  width: 100%;
-  height: auto;
-  min-height: 32px;
-  white-space: normal;
-  text-align: start;
-  overflow-wrap: anywhere;
+/* Each level of the tree is a step in. */
+.branch .branch {
+  padding-inline-start: 16px;
 }
 
+.node {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 8px;
+}
+
+.node:hover {
+  background: color-mix(in srgb, var(--bk-color-text) 5%, var(--bk-color-background));
+}
+
+.node:has([aria-current='page']) {
+  background: color-mix(in srgb, var(--bk-color-primary) 12%, var(--bk-color-background));
+}
+
+.twist {
+  flex: none;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+}
+
+.twist svg {
+  transition: transform 0.15s;
+}
+
+.twisted svg {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .twist svg {
+    transition: none;
+  }
+}
+
+/* What opens a folder, in the tree and on a card. */
+.place {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.place svg {
+  flex: none;
+}
+
+.place[aria-current='page'] {
+  font-weight: 600;
+}
+
+.place:focus-visible,
+.step:focus-visible {
+  outline: 2px solid var(--bk-color-primary);
+  outline-offset: -2px;
+}
+
+.hollow {
+  padding: 4px 8px 4px 32px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--bk-color-text) 75%, var(--bk-color-background));
+}
+
+.usage {
+  margin: 8px 0 0;
+  padding: 8px 6px 0;
+  border-top: 1px solid var(--bk-color-border);
+  font-size: 12px;
+  color: color-mix(in srgb, var(--bk-color-text) 80%, var(--bk-color-background));
+}
+
+.way {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.way ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.way li + li::before {
+  content: '/';
+  margin-inline: 2px;
+  color: color-mix(in srgb, var(--bk-color-text) 60%, var(--bk-color-background));
+}
+
+.step {
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.step[aria-current='page'] {
+  font-weight: 600;
+}
+
+/* One line on a wide screen. On a narrow one the search takes its own. */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
   margin-bottom: 12px;
 }
 
-.queue {
-  margin: 8px 0 12px;
+.search {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.order {
+  min-width: 150px;
+}
+
+.filters {
+  min-width: 220px;
+}
+
+.filters label {
+  display: grid;
+  gap: 4px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
   padding: 0;
   list-style: none;
 }
 
-.queue li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(120px, 200px);
-  gap: 4px 12px;
+.card {
+  display: flex;
   align-items: center;
-  padding: 4px 0;
-  overflow-wrap: anywhere;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid var(--bk-color-border);
+  border-radius: 10px;
+  background: var(--bk-color-background);
+}
+
+.card:hover {
+  border-color: var(--bk-color-primary);
+}
+
+/* The cards are of one height: a long name is cut, and said whole when the pointer rests on it. */
+.card .place span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
   gap: 12px;
   margin: 0 0 16px;
   padding: 0;
@@ -114,6 +284,11 @@
   border: 1px solid var(--bk-color-border);
   border-radius: 12px;
   overflow: hidden;
+  background: var(--bk-color-background);
+}
+
+.tile:hover {
+  border-color: var(--bk-color-primary);
 }
 
 .chosen {
@@ -203,9 +378,68 @@
   object-fit: cover;
 }
 
+/* The picture fills a large area whatever its own size, and keeps its shape. */
 .preview {
-  max-width: 100%;
-  max-height: 320px;
+  display: block;
+  width: 100%;
+  height: min(360px, 45vh);
   margin-bottom: 16px;
-  border-radius: 8px;
+  object-fit: contain;
+  border: 1px solid var(--bk-color-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bk-color-text) 6%, var(--bk-color-background));
+}
+
+/* What may be done with the chosen files stays in reach while the list is scrolled. */
+.bulk {
+  position: sticky;
+  bottom: 12px;
+  z-index: 4;
+}
+
+.access {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+/* The uploads stand at the corner, over the page, so that the files stay where they are. */
+.queue {
+  position: fixed;
+  inset-inline-end: 16px;
+  bottom: 16px;
+  z-index: 900;
+  width: min(380px, calc(100vw - 32px));
+  max-height: 50vh;
+  overflow: auto;
+  padding: 12px 16px;
+  border: 1px solid var(--bk-color-border);
+  border-radius: 12px;
+  background: var(--bk-color-background);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.queue header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.queue h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.queue ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queue li {
+  display: grid;
+  gap: 2px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
 }

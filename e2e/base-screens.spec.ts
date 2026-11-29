@@ -26,7 +26,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import type { Browser, Download, Page } from '@playwright/test';
+import type { Browser, Download, Locator, Page } from '@playwright/test';
 import { callApi, expectPalette, exportFile, followSystem, settle, signIn } from './support.ts';
 
 const RULES = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -700,6 +700,23 @@ const PIXEL = Buffer.from(
   'base64',
 );
 
+type Uploaded = Parameters<ReturnType<Page['getByLabel']>['setInputFiles']>[0];
+
+/** Uploads through the window that the button of the page opens, where the access of the new files is chosen. */
+async function upload(page: Page, files: Uploaded, access: 'Private' | 'Public' = 'Private'): Promise<void> {
+  await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+  const opened = page.getByRole('dialog', { name: 'Upload files' });
+  await opened.getByRole('radio', { name: new RegExp(`^${access}`) }).check();
+  await opened.getByLabel('Choose files').setInputFiles(files);
+  await expect(opened).toHaveCount(0);
+}
+
+/** A choice of the menu of a folder, which its button at `within` opens. */
+async function onFolder(within: Locator, folder: string, choice: string): Promise<void> {
+  await within.getByRole('button', { name: `Actions of the folder ${folder}` }).click();
+  await within.page().getByRole('menuitem', { name: choice }).click();
+}
+
 /** The question that the admin asks before something is deleted, by its title. */
 async function confirmDelete(page: Page, title: string): Promise<void> {
   await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'Delete' }).click();
@@ -713,8 +730,11 @@ test.describe('UI-31 the media screen', () => {
     for (const access of ['private', 'public']) {
       const picture = `${access}-${randomUUID().slice(0, 8)}.png`;
       await page.goto('/admin/media');
-      await pick(page, 'Access of the new files', `New files: ${access}`);
-      await page.getByLabel('Upload files').setInputFiles({ name: picture, mimeType: 'image/png', buffer: PIXEL });
+      await upload(
+        page,
+        { name: picture, mimeType: 'image/png', buffer: PIXEL },
+        access === 'public' ? 'Public' : 'Private',
+      );
       // The grid shows the picture itself, by the address that one call gave for the whole page.
       const tile = page.getByRole('list', { name: 'Files' }).getByRole('listitem').filter({ hasText: picture });
       await expect.poll(() => tile.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1);
@@ -743,7 +763,11 @@ test.describe('UI-31 the media screen', () => {
     await page.goto('/admin/');
     await menu(page).getByRole('menuitem', { name: 'Media' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Media' })).toBeVisible();
-    await expect(page.getByText('Up to 25.0 MB a file.', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Upload files', exact: true }).click();
+    const limits = page.getByRole('dialog', { name: 'Upload files' });
+    await expect(limits.getByText('Up to 25.0 MB a file.', { exact: false })).toBeVisible();
+    await checkScreen(page, 'media-upload');
+    await limits.getByRole('button', { name: 'Close' }).click();
     await page.getByRole('button', { name: 'New folder' }).click();
     await page.getByLabel('Folder name').fill(folder);
     await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
@@ -752,21 +776,23 @@ test.describe('UI-31 the media screen', () => {
     await expect(page.getByText('No files here')).toBeVisible();
 
     // A type that the project does not take is not sent.
-    await page.getByLabel('Upload files').setInputFiles(note('application/x-msdownload', 'tool.exe'));
+    await upload(page, note('application/x-msdownload', 'tool.exe'));
     await expect(page.getByRole('alert').filter({ hasText: 'This type of file is not allowed' })).toBeVisible();
     expect(sent).toEqual([]);
     // The local disk of this project takes the bytes at a URL that it signed (ADR 0044).
-    await page.getByLabel('Upload files').setInputFiles(note('text/plain', name));
+    await upload(page, note('text/plain', name));
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     await expect(page.getByRole('progressbar', { name: `Progress of ${name}` })).toHaveAttribute(
       'aria-valuenow',
       '100',
     );
     await expect(page.getByRole('alert')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close the list of uploads' }).click();
     await expectNoCodes(page, ['text/plain', 'media.read']);
     await checkScreen(page, 'media-folder');
     await page.reload();
-    await expect(page.getByRole('navigation', { name: 'Folder' }).getByRole('button', { name: folder })).toBeVisible();
+    const way = page.getByRole('navigation', { name: 'Folder', exact: true });
+    await expect(way.getByRole('button', { name: folder, exact: true })).toBeVisible();
 
     await page.getByRole('button', { name, exact: true }).click();
     const drawer = page.getByRole('dialog', { name });
@@ -774,6 +800,10 @@ test.describe('UI-31 the media screen', () => {
     await drawer.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await checkScreen(page, 'media-file');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await drawer.getByRole('button', { name: 'Copy link' }).click();
+    await expect(page.getByText('The link was copied')).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/_storage\//);
     const saving = page.waitForEvent('download');
     await drawer.getByRole('button', { name: 'Download' }).click();
     expect(await textOfDownload(await saving)).toBe('hello');
@@ -783,7 +813,7 @@ test.describe('UI-31 the media screen', () => {
     await drawer.getByRole('button', { name: 'Close' }).click();
     await expect(page.getByText('No files here')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Delete folder' }).click();
+    await onFolder(way, folder, 'Delete folder');
     await confirmDelete(page, `Delete the folder “${folder}”?`);
     await expect(page.getByRole('button', { name: `Open the folder ${folder}` })).toHaveCount(0);
     await page.getByRole('button', { name, exact: true }).click();
@@ -797,7 +827,10 @@ test.describe('UI-31 the media screen', () => {
     const page = admin;
     const names = [`a-${randomUUID().slice(0, 8)}.txt`, `b-${randomUUID().slice(0, 8)}.txt`];
     await page.goto('/admin/media');
-    await page.getByLabel('Upload files').setInputFiles(names.map((file) => note('text/plain', file)));
+    await upload(
+      page,
+      names.map((file) => note('text/plain', file)),
+    );
     for (const file of names) await expect(page.getByRole('button', { name: file, exact: true })).toBeVisible();
     await page.getByRole('checkbox', { name: `Choose ${names[0] ?? ''}` }).check();
     await page.getByRole('checkbox', { name: `Choose ${names[1] ?? ''}` }).check();
@@ -812,6 +845,63 @@ test.describe('UI-31 the media screen', () => {
     await page.reload();
     await expect(page.locator('label', { has: page.getByTitle('List') })).toHaveClass(/selected/);
     await page.getByTitle('Grid').click();
+  });
+
+  test('UI-31 MED-05 MED-06 folders are a tree, and folders and files are moved by their menu or by dragging', async () => {
+    const page = admin;
+    const mark = randomUUID().slice(0, 6);
+    const [shelf, box] = [`Shelf ${mark}`, `Box ${mark}`];
+    const made = await callApi(page, 'POST', '/api/v1/media/folders', { name: shelf });
+    const shelfId = String(Reflect.get(Object(Reflect.get(Object(made.body), 'data')), 'id'));
+    await callApi(page, 'POST', '/api/v1/media/folders', { name: `Inner ${mark}`, parentId: shelfId });
+    await callApi(page, 'POST', '/api/v1/media/folders', { name: box });
+    await page.goto('/admin/media');
+    await upload(page, [note('text/plain', `b-${mark}.txt`), note('text/plain', `a-${mark}.txt`)]);
+    await expect(page.getByRole('button', { name: `a-${mark}.txt`, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Close the list of uploads' }).click();
+
+    // A branch of the tree opens and closes where it is, with no folder opened.
+    const tree = page.getByRole('navigation', { name: 'Folders', exact: true });
+    await tree.getByRole('button', { name: `Show the folders in ${shelf}` }).click();
+    await expect(tree.getByRole('button', { name: `Inner ${mark}`, exact: true })).toBeVisible();
+    await tree.getByRole('button', { name: `Hide the folders in ${shelf}` }).click();
+    await expect(tree.getByRole('button', { name: `Inner ${mark}`, exact: true })).toHaveCount(0);
+
+    // A folder goes into another by its menu, which offers no place inside itself.
+    await onFolder(tree, box, 'Move folder');
+    const moving = page.getByRole('dialog', { name: 'Move folder' });
+    await expect(moving.getByRole('button', { name: box, exact: true })).toHaveCount(0);
+    await moving.getByRole('button', { name: shelf, exact: true }).click();
+    await moving.getByRole('button', { name: 'Move here' }).click();
+    await expect(page.getByText('The folder was moved')).toBeVisible();
+    await expect(tree.getByRole('button', { name: box, exact: true })).toHaveCount(0);
+    await tree.getByRole('button', { name: `Show the folders in ${shelf}` }).click();
+    await expect(tree.getByRole('button', { name: box, exact: true })).toBeVisible();
+
+    // Files are ordered by name, and one is dragged onto a folder.
+    await pick(page, 'Order', 'Name');
+    const files = page.getByRole('list', { name: 'Files' }).getByRole('listitem').filter({ hasText: mark });
+    await expect(files.first()).toContainText(`a-${mark}.txt`);
+    await files.first().dragTo(tree.getByRole('button', { name: shelf, exact: true }));
+    await expect(page.getByText('The file was moved')).toBeVisible();
+    await page.getByRole('button', { name: `Open the folder ${shelf}` }).click();
+    await expect(page.getByRole('button', { name: `a-${mark}.txt`, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: `Open the folder ${box}` })).toBeVisible();
+    await checkScreen(page, 'media-tree');
+
+    // The files that are in no folder.
+    await tree.getByRole('button', { name: 'Not in a folder' }).click();
+    await expect(page.getByRole('button', { name: `b-${mark}.txt`, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: `a-${mark}.txt`, exact: true })).toHaveCount(0);
+
+    // On a phone the tree is in a drawer.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.getByRole('button', { name: 'Folders', exact: true }).click();
+    const drawn = page.getByRole('dialog', { name: 'Folders' });
+    await drawn.getByRole('button', { name: shelf, exact: true }).click();
+    await expect(drawn).toHaveCount(0);
+    await expect(page.getByRole('button', { name: `a-${mark}.txt`, exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
   });
 });
 

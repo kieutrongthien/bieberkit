@@ -26,6 +26,7 @@ import { StatusBadge, useLanguage, useText } from '@bieberkit/admin-antd';
 import type { Selection } from '@bieberkit/admin-antd';
 import { Checkbox } from 'antd';
 import type { JSX } from 'react';
+import { carry } from '../lib/drag.ts';
 import { extensionOf } from '../lib/library.ts';
 import type { LibraryFile } from '../lib/library.ts';
 import { sizeText } from '../lib/rules.ts';
@@ -39,7 +40,11 @@ export function Art(props: {
 }): JSX.Element {
   return (
     <span className={props.className} aria-hidden="true">
-      {props.source === undefined ? extensionOf(props.file.filename) : <img src={props.source} alt="" loading="lazy" />}
+      {props.source === undefined ? (
+        extensionOf(props.file.filename)
+      ) : (
+        <img src={props.source} alt="" loading="lazy" draggable={false} />
+      )}
     </span>
   );
 }
@@ -49,6 +54,8 @@ export function FileTiles(props: {
   readonly thumbnails: ReadonlyMap<string, string>;
   readonly selection: Selection<LibraryFile> | undefined;
   readonly onOpen: (id: string) => void;
+  /** The tiles can be dragged to a folder: for a person who may move files. */
+  readonly movable: boolean;
 }): JSX.Element {
   const t = useText();
   const { locale } = useLanguage();
@@ -62,7 +69,13 @@ export function FileTiles(props: {
   return (
     <ul className={styles.grid} aria-label={t('media.files')}>
       {files.map((file) => (
-        <li key={file.id} className={chosen.has(file.id) ? `${styles.tile} ${styles.chosen}` : styles.tile}>
+        <li
+          key={file.id}
+          className={chosen.has(file.id) ? `${styles.tile} ${styles.chosen}` : styles.tile}
+          draggable={props.movable}
+          // A tile that is one of the chosen takes the others with it.
+          onDragStart={(event) => carry(event.dataTransfer, { files: chosen.has(file.id) ? [...chosen] : [file.id] })}
+        >
           {selection === undefined ? null : (
             <Checkbox
               className={styles.pick}
