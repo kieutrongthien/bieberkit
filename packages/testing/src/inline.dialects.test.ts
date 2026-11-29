@@ -64,11 +64,19 @@ describeDialects('MOD-09 the lines of a record on a dialect', ({ open }) => {
           'shop.order.read',
           'shop.order.create',
           'shop.order.update',
+          'shop.line.read',
           'shop.line.create',
           'shop.line.update',
           'shop.line.delete',
         ],
-        noRemove: ['shop.order.read', 'shop.order.create', 'shop.order.update', 'shop.line.create', 'shop.line.update'],
+        noRemove: [
+          'shop.order.read',
+          'shop.order.create',
+          'shop.order.update',
+          'shop.line.read',
+          'shop.line.create',
+          'shop.line.update',
+        ],
       },
     });
     const writer = await app.actingAs(app.newUser(), ['writer']);

@@ -44,6 +44,7 @@ import {
 } from '@bieberkit/data/orm';
 import type { Database, OrmSchema } from '@bieberkit/data/orm';
 import type { AccessAnswer } from './ports.ts';
+import { authzDenied, closedKeys, defaultsOf, fieldForbidden, reach, snapshotOf } from './entity-access.ts';
 import { MAX_BULK, MAX_BULK_INLINE } from './bulk.ts';
 import type { BulkQueue } from './bulk.ts';
 import { createAjv, issuesOf } from '@bieberkit/data/build';
@@ -141,58 +142,6 @@ function recordNotFound(): DataError {
     'The record does not exist.',
     'Check the id, and that the record belongs to this tenant.',
   );
-}
-
-/** 403 for a caller who may not do this. The entity and the action travel with the problem, so the audit knows what was refused. */
-function authzDenied(
-  entity: string,
-  action: string,
-  reason: 'no-permission' | 'unsupported-condition' | undefined,
-): HttpError {
-  const unsupported = reason === 'unsupported-condition';
-  return new HttpError(
-    unsupported ? 'AUTHZ_UNSUPPORTED_CONDITION' : 'AUTHZ_DENIED',
-    403,
-    'You may not do this.',
-    unsupported
-      ? 'A condition of the role uses an operator that the language does not have. Ask an administrator.'
-      : 'Ask an administrator for the permission, or for the rows that this needs.',
-    {},
-    undefined,
-    { entity, action },
-  );
-}
-
-function fieldForbidden(entity: string, action: string, fields: readonly string[]): HttpError {
-  return new HttpError(
-    'AUTHZ_FIELD_FORBIDDEN',
-    403,
-    'You may not use these fields.',
-    'Remove the fields that the caller has no permission for.',
-    {},
-    undefined,
-    { entity, action, fields },
-  );
-}
-
-const refOrValue = (value: unknown): unknown =>
-  typeof value === 'object' && value !== null && !(value instanceof Date) && 'id' in value ? value.id : value;
-
-/** The values of a row that a condition may look at, in the properties of the entity. A relation is its id. */
-function snapshotOf(def: EntityDef<string>, entity: Row): Row {
-  const out: Row = { id: entity['id'] };
-  for (const name of Object.keys(def.fields)) out[name] = refOrValue(entity[name]);
-  return out;
-}
-
-/** What a new row has before it is stored: the defaults of the fields. */
-function defaultsOf(def: EntityDef<string>): Row {
-  const out: Row = {};
-  for (const [name, field] of Object.entries(def.fields)) {
-    if (field.kind === 'state' && field.initial !== undefined) out[name] = field.initial;
-    else if (field.default !== undefined) out[name] = field.default;
-  }
-  return out;
 }
 
 /** The ORM properties behind a key of the API, for `select`. */
@@ -299,25 +248,71 @@ function fieldsInvalid(message: string): never {
   );
 }
 
-/** One row of a page, in the shape of the API, with the fields and the relations that were asked for. */
-function shapeRow(
-  schema: OrmSchema,
-  reader: Reader,
-  row: Row,
-  fields: readonly string[],
-  include: readonly string[],
-): Row {
+/** What the caller may see of one relation that it asked to include. */
+interface Reached {
+  readonly name: string;
+  readonly schema: OrmSchema;
+  readonly access: AccessAnswer;
+  /** The keys of the masked fields of the target that the caller may not read. */
+  readonly closed: readonly string[];
+}
+
+/**
+ * What the caller may read of each relation that it asked for. A relation to an entity that it may not read refuses the request, as
+ * a direct read of that entity would be refused: also when there is no row to include.
+ */
+async function reachedBy(ctx: RouteContext, reader: Reader, include: readonly string[]): Promise<Reached[]> {
+  const out: Reached[] = [];
+  for (const name of include) {
+    const schema = reader.includes.get(name);
+    if (schema === undefined) continue;
+    const target = entityOfSchema(schema);
+    const access = await reach(ctx, target.name, permissionOf(target, 'read'), 'read');
+    if (!access.allowed) throw authzDenied(target.name, 'read', access.reason);
+    out.push({ name, schema, access, closed: closedKeys(target, access.readable) });
+  }
+  return out;
+}
+
+const relatedOf = (row: Row, name: string): Row | null => {
+  const related: unknown = row[name];
+  return typeof related !== 'object' || related === null ? null : Object.fromEntries(Object.entries(related));
+};
+
+/**
+ * What each relation of these rows gives: nothing for a row outside the rows that the caller may read, and a row without the fields
+ * that it may not read. One query for each relation that has a scope, for the whole page.
+ */
+async function includedOf(
+  em: EntityManager,
+  rows: readonly Row[],
+  reached: readonly Reached[],
+): Promise<(row: Row) => Row> {
+  const allowed = new Map<string, ReadonlySet<string>>();
+  for (const { name, schema, access } of reached) {
+    if (access.scope === undefined) continue;
+    const ids = [...new Set(rows.flatMap((row) => textOf(relatedOf(row, name)?.['id']) ?? []))];
+    const found = await findAllScoped(em, schema, ids, access.scope);
+    allowed.set(name, new Set(found.map((row) => String(row['id']))));
+  }
+  return (row) =>
+    Object.fromEntries(
+      reached.map(({ name, schema, closed }) => {
+        const related = relatedOf(row, name);
+        const visible = allowed.get(name)?.has(String(related?.['id'])) ?? true;
+        if (related === null || !visible) return [name, null];
+        const shown = toApiRow(schema, related);
+        for (const key of closed) delete shown[key];
+        return [name, shown];
+      }),
+    );
+}
+
+/** One row of a page, in the shape of the API, with the fields that were asked for. */
+function shapeRow(schema: OrmSchema, row: Row, fields: readonly string[]): Row {
   const api = toApiRow(schema, row);
   const out: Row = fields.length === 0 ? api : { id: api['id'], version: api['version'] };
   for (const key of fields) out[key] = api[key];
-  for (const name of include) {
-    const target = reader.includes.get(name);
-    const related: unknown = row[name];
-    out[name] =
-      target === undefined || typeof related !== 'object' || related === null
-        ? null
-        : toApiRow(target, Object.fromEntries(Object.entries(related)));
-  }
   return out;
 }
 
@@ -414,15 +409,6 @@ function listQuery(reader: Reader, withPaging: boolean, searchable = false): Jso
   };
 }
 
-/** Asks for the permission of the line entity before a line is made, changed or removed, and refuses the whole write when it is not given. */
-const allowLines =
-  (ctx: RouteContext) =>
-  async (permission: string): Promise<void> => {
-    if (!(await ctx.can(permission))) {
-      throw new HttpError('HTTP_FORBIDDEN', 403, 'You may not do this.', `The permission ${permission} is needed.`);
-    }
-  };
-
 /** The routes of one entity, for the operations that its `api` turns on. */
 export function entityRoutes(schema: OrmSchema, context: EntityRoutesContext): RouteDef[] {
   return buildEntity(schema, context).routes;
@@ -498,6 +484,9 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
     if (!read.allowed) return { id: row['id'], version: row['version'] };
     return strip(closedOf(read.readable), row);
   };
+  /** The lines of a record that a write answers: none to a caller who may not read the record itself. */
+  const answeredLines = async (ctx: RouteContext, em: EntityManager, id: string): Promise<Row> =>
+    (await ctx.access(def.name, 'read')).allowed ? readInline(em, links, id, ctx) : {};
   /** The write that the body asks for, checked against the fields that the caller may write. */
   const checkWritable = (access: AccessAnswer, body: Row, action: string): void =>
     refuseNames(closedOf(access.writable), Object.keys(body).map(nameOfKey), action);
@@ -541,7 +530,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       throw authzDenied(def.name, 'create', 'no-permission');
     const created = em.create(schema, split.own);
     await writeExtensions(em, created, split.extensions);
-    for (const [link, items] of lines) await writeInline(em, link, created, items, 'create', allowLines(ctx));
+    for (const [link, items] of lines) await writeInline(em, link, created, items, 'create', ctx);
     const id = String(created['id']);
     emitEvent(em, { name: event('created'), payload: { id }, record: { entity: def.name, id, version: 1 } });
     recordAudit(em, { action: `${def.name}.create`, entity: def.name, recordId: id });
@@ -568,7 +557,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       Object.keys(split.own).length === 0 || lines.size > 0 ? { ...split.own, updatedAt: new Date() } : split.own,
     );
     await writeExtensions(em, found, split.extensions);
-    for (const [link, items] of lines) await writeInline(em, link, found, items, 'update', allowLines(ctx));
+    for (const [link, items] of lines) await writeInline(em, link, found, items, 'update', ctx);
     const next = (typeof found['version'] === 'number' ? found['version'] : 0) + 1;
     const fields = [...Object.keys(body), ...[...lines.keys()].map((link) => link.name)];
     emitEvent(em, {
@@ -659,6 +648,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           const { fields, include, select } = shape(query);
           const sort = sortOf(textOf(query['sort']), reader);
           const read = await need(ctx, 'read');
+          const reached = await reachedBy(ctx, reader, include);
           const closed = closedOf(read.readable);
           const filtered = whereOf(query, reader);
           const search = searchWhere(def, textOf(query['q']));
@@ -686,8 +676,12 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
             ...(include.length === 0 ? {} : { populate: include }),
             ...(typeof query['locale'] === 'string' ? { locale: query['locale'] } : {}),
           });
+          const included = await includedOf(em, result.rows, reached);
           return {
-            data: result.rows.map((item) => strip(closed, shapeRow(schema, reader, item, fields, include))),
+            data: result.rows.map((item) => ({
+              ...strip(closed, shapeRow(schema, item, fields)),
+              ...included(item),
+            })),
             meta: {
               pageSize: result.limit,
               ...(page === undefined ? { nextCursor: result.nextCursor } : { page }),
@@ -796,6 +790,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
         runInUnitOfWork(db, async (em) => {
           const { fields, include, select } = shape(ctx.query);
           const read = await need(ctx, 'read');
+          const reached = await reachedBy(ctx, reader, include);
           const closed = closedOf(read.readable);
           refuseNames(closed, fields.map(nameOfKey), 'read');
           const found = await readOne(em, schema, String(ctx.params['id']), {
@@ -804,9 +799,10 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
             ...(include.length === 0 ? {} : { populate: include }),
             ...(typeof ctx.query['locale'] === 'string' ? { locale: ctx.query['locale'] } : {}),
           });
-          const data = strip(closed, shapeRow(schema, reader, found, fields, include));
+          const included = await includedOf(em, [found], reached);
+          const data: Row = { ...strip(closed, shapeRow(schema, found, fields)), ...included(found) };
           // The lines of the record come with it, unless the caller asked for some fields only.
-          if (fields.length === 0) Object.assign(data, await readInline(em, links, String(found['id'])));
+          if (fields.length === 0) Object.assign(data, await readInline(em, links, String(found['id']), ctx));
           // The version names the record, so it is the tag that a client sends back as If-Match (API-13).
           if (include.length === 0) ctx.header('etag', `W/"${String(data['version'])}"`);
           return { data };
@@ -832,7 +828,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           return {
             data: {
               ...(await respond(ctx, await writtenRow(em, schema, created))),
-              ...(await readInline(em, links, id)),
+              ...(await answeredLines(ctx, em, id)),
             },
           };
         });
@@ -861,7 +857,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
             return {
               data: {
                 ...(await respond(ctx, await writtenRow(em, schema, found))),
-                ...(await readInline(em, links, id)),
+                ...(await answeredLines(ctx, em, id)),
               },
             };
           }),

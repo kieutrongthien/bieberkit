@@ -64,6 +64,8 @@ export function LinesEditor(props: {
             title: field.required ? `${words.field(inline.entity, field)} *` : words.field(inline.entity, field),
             render: (_value: unknown, line: Line & { readonly index: number }) => {
               const problem = checked ? lineProblems(inline, line).find((item) => item.key === field.key) : undefined;
+              // A field that the person may only read is text: a control would take what a save does not send.
+              if (field.readOnly) return <span>{words.value(field, line[field.key])}</span>;
               return (
                 <div>
                   <Control

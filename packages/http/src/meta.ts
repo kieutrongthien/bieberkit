@@ -127,7 +127,7 @@ export const META_SCHEMA: JsonSchema = {
                 target: {
                   type: 'object',
                   required: ['entity', 'path'],
-                  properties: { entity: text, path: text, title: text },
+                  properties: { entity: text, path: text, title: text, readable: { type: 'boolean' } },
                   additionalProperties: false,
                 },
               },
@@ -182,13 +182,15 @@ interface StaticField {
   readonly writable: boolean;
   readonly read: string | undefined;
   readonly update: string | undefined;
+  /** For a relation: the permission that reads the entity that it points at. */
+  readonly targetRead: string | undefined;
 }
 
 interface StaticInline {
   readonly name: string;
   readonly child: EntityDef<string>;
-  readonly fields: readonly Record<string, unknown>[];
-  readonly permissions: Readonly<Record<'create' | 'update' | 'delete', string>>;
+  readonly fields: readonly StaticField[];
+  readonly permissions: Readonly<Record<'read' | 'create' | 'update' | 'delete', string>>;
 }
 
 interface StaticEntity {
@@ -236,6 +238,10 @@ function fieldOf(
     writable: field.writable,
     read: permissions?.read,
     update: permissions?.update,
+    targetRead:
+      declared.kind === 'belongsTo' && declared.target !== undefined
+        ? permissionOf(declared.target(), 'read')
+        : undefined,
     descriptor: {
       key: field.key,
       kind: declared.kind,
@@ -301,8 +307,9 @@ function inlineOf(def: EntityDef<string>): StaticInline[] {
       child,
       fields: apiFields(child)
         .filter((one) => one.name !== back && one.writable)
-        .map((one) => fieldOf(child, one, create, read, keyOf).descriptor),
+        .map((one) => fieldOf(child, one, create, read, keyOf)),
       permissions: {
+        read: permissionOf(child, 'read'),
         create: permissionOf(child, 'create'),
         update: permissionOf(child, 'update'),
         delete: permissionOf(child, 'delete'),
@@ -338,6 +345,49 @@ function staticOf(def: EntityDef<string>): StaticEntity {
       delete: permissionOf(def, 'delete'),
     },
   };
+}
+
+type Can = (permission: string) => Promise<boolean>;
+
+/** A relation to an entity that the caller may not read says so, so that a screen does not ask to include it (AUTHZ-04). */
+async function describedFor(field: StaticField, can: Can): Promise<Record<string, unknown>> {
+  if (field.targetRead === undefined || (await can(field.targetRead))) return field.descriptor;
+  return { ...field.descriptor, target: { ...Object(field.descriptor['target']), readable: false } };
+}
+
+/**
+ * The collections of lines that the caller may read, each with the fields of a line that it may read. A masked field that it may not
+ * write is read-only and not part of the form, as the server refuses it (MOD-09, AUTHZ-03).
+ */
+async function linesOf(entity: StaticEntity, can: Can): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  for (const line of entity.inline) {
+    if (!(await can(line.permissions.read))) continue;
+    const fields: Record<string, unknown>[] = [];
+    const form: string[] = [];
+    for (const field of line.fields) {
+      if (field.read !== undefined && !(await can(field.read))) continue;
+      const masked = field.read !== undefined || field.update !== undefined;
+      const closed = masked && (field.update === undefined || !(await can(field.update)));
+      const described = await describedFor(field, can);
+      fields.push(closed ? { ...described, readOnly: true, required: false, widget: 'readonly' } : described);
+      if (!closed) form.push(String(field.descriptor['key']));
+    }
+    out.push({
+      name: line.name,
+      entity: line.child.name,
+      label: { ...line.child.label },
+      ...(line.child.admin.title === undefined ? {} : { title: line.child.admin.title }),
+      fields,
+      form,
+      can: {
+        create: await can(line.permissions.create),
+        update: await can(line.permissions.update),
+        delete: await can(line.permissions.delete),
+      },
+    });
+  }
+  return out;
 }
 
 /**
@@ -388,7 +438,8 @@ export function registerMeta(
           if (field.read !== undefined && !(await can(field.read))) continue;
           const readOnly = !field.writable || !mayUpdate || (field.update !== undefined && !(await can(field.update)));
           const key = String(field.descriptor['key']);
-          fields.push({ ...field.descriptor, readOnly, ...(readOnly && field.writable ? { widget: 'readonly' } : {}) });
+          const described = await describedFor(field, can);
+          fields.push({ ...described, readOnly, ...(readOnly && field.writable ? { widget: 'readonly' } : {}) });
           if (!readOnly) form.push(key);
         }
         const keys = fields.map((field) => String(field['key']));
@@ -425,21 +476,7 @@ export function registerMeta(
             delete: await can(permissions.delete),
           },
           features: [...def.features],
-          inline: await Promise.all(
-            entity.inline.map(async (line) => ({
-              name: line.name,
-              entity: line.child.name,
-              label: { ...line.child.label },
-              ...(line.child.admin.title === undefined ? {} : { title: line.child.admin.title }),
-              fields: line.fields,
-              form: line.fields.map((one) => String(one['key'])),
-              can: {
-                create: await can(line.permissions.create),
-                update: await can(line.permissions.update),
-                delete: await can(line.permissions.delete),
-              },
-            })),
-          ),
+          inline: await linesOf(entity, can),
           // What `q` looks in, by the keys of the API, for the fields that the caller may read.
           searchable: searchableOf(def)
             .map((field) => field.key)

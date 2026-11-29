@@ -137,6 +137,18 @@ describe('UI-11 a relation in a list names the row', () => {
     expect(includeOf(ENTITY)).toEqual([]);
   });
 
+  it('AUTHZ-04 asks for no relation that the person may not read, and shows that it is not theirs to see', () => {
+    const closed: MetaField = { ...owner, target: { entity: 'crm.Person', path: '/x', readable: false } };
+    const entity: MetaEntity = {
+      ...ticket,
+      fields: ticket.fields.map((one) => (one.key === 'ownerId' ? closed : one)),
+    };
+    expect(includeOf(entity)).toEqual([]);
+    // A dash and not the id, which is a code (UI-39). A record that points at nothing shows nothing.
+    expect(relationLabel([person], closed, { ownerId: 'p1' })).toBe('—');
+    expect(relationLabel([person], closed, { ownerId: null })).toBeUndefined();
+  });
+
   it('UI-11 gives the name of the included row, and nothing when the row was not included or the entity is not known', () => {
     expect(relationLabel([person], owner, { ownerId: 'p1', owner: { id: 'p1', name: 'Ann' } })).toBe('Ann');
     expect(relationLabel([person], owner, { ownerId: 'p1', owner: null })).toBeUndefined();

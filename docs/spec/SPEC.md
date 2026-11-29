@@ -690,7 +690,7 @@ export const PurchaseOrder: EntityDef<'purchasing.PurchaseOrder'> = defineEntity
 - **MOD-06** Each transition and action becomes `POST /api/v1/<module>/<resource>/:id/actions/<name>`, a button in the admin UI shown only to users with its permission, an audit log entry, and an event such as `purchasing.po.approved`.
 - **MOD-07** Transitions are validated on the server. A record can only change state through its declared transitions, never through a plain update.
 - **MOD-08** Computed fields are calculated on save and stored when `stored: true`, so they can be filtered and sorted. Otherwise they are calculated on read.
-- **MOD-09** `.inline()` child collections are edited inside the parent form and saved in the parent's transaction.
+- **MOD-09** `.inline()` child collections are edited inside the parent form and saved in the parent's transaction. They are read and written as their own entity says (AUTHZ-02, AUTHZ-03): a caller who may not read the line entity, or not read the record, gets no key for the collection, never an empty list; only the lines in the rows of the caller are answered, changed or removed, and the others stay; a masked field is left out of an answer and refused in a body, whatever its value; a new or changed line passes the rows of the caller, and a line that is sent as it is needs no right to change it.
 - **MOD-10** Runtime custom fields (fields added by administrators without code) are provided by an optional `custom-fields` plugin that stores values in a JSON column validated by a runtime schema. Filtering on them is limited to equality.
 
 ### 10.5 Domain helpers
@@ -1059,7 +1059,7 @@ Better Auth handles identity and sessions. CASL evaluates permissions per reques
 
 - **AUTHZ-01** A CASL ability is built per request from the user's roles and cached for the request only.
 - **AUTHZ-02** CASL conditions are translated into MikroORM query conditions, so list endpoints return only permitted rows instead of filtering after loading. BieberKit owns this translator. It reads CASL's condition tree (`rulesToAST`) and supports the operators `eq` (also `null`), `ne`, `in`, `nin`, `gt`, `gte`, `lt` and `lte` on entity properties, with the `and`, `or` and `not` nodes that CASL builds from several rules. Anything else throws `AUTHZ_UNSUPPORTED_CONDITION` before a query runs, so a list answers 403 and never widens. The tenant filter is AND-ed outside the translated condition (ADR 0013).
-- **AUTHZ-03** Field masks apply to both reads (fields removed from responses) and writes (fields rejected in input).
+- **AUTHZ-03** Field masks apply to both reads (fields removed from responses) and writes (fields rejected in input). This holds for every entity that a call reaches, not only for the entity of its address: through `include`, a caller needs the read permission of the target (403 without it, also when no row is answered), gets `null` for a target outside its rows, and gets no masked field that it may not read; through inline lines, see MOD-09 (ADR 0047).
 - **AUTHZ-04** Default deny: a route without a matching permission returns 403.
 - **AUTHZ-05** Role and permission changes, impersonation, `asSystem()` calls and failed authorization attempts are written to the audit log. Unsupported conditions are written too.
 
@@ -1322,7 +1322,7 @@ apps/site/src/
 - **META-01** The response carries a `schemaVersion`. A breaking change to its shape bumps the version, and admin-core supports the current and the previous version.
 - **META-02** It describes entities (fields with type, label per locale, validation, widget hints, visibility rules), actions and transitions, list and form layouts, dashboards, enabled features, and the permissions of the current user. Menu entries of plugins are not in it: they are in their admin parts, which the build of the project holds (UI-35).
 - **META-03** It is computed per tenant, role set and deployment version, cached with an ETag, and invalidated when roles, plugins or the deployment change.
-- **META-04** It never contains data rows, secrets or fields the user cannot read.
+- **META-04** It never contains data rows, secrets or fields the user cannot read. This covers inline lines: a collection and a line field that the user cannot read are left out, and one that the user cannot write is read-only. A relation to an entity that the user cannot read says `target.readable: false`, so that a screen does not ask to include it.
 - **META-05** Its JSON Schema is published with every release, so third-party adapters and tools can validate against it.
 
 ## 17. Security requirements
@@ -1761,6 +1761,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.69 | 2026-11-29 | AUTHZ-03, MOD-09 and META-04: access through `include` and inline lines (ADR 0047, which waits for review) |
 | 0.8.68 | 2026-11-29 | UI-05: names of what the generic screens show, one spelling in a language, and the names that a screen reader says (section 18) |
 | 0.8.67 | 2026-11-29 | UI-03, UI-24 and UI-26: the generic screens, the home page and My account as rebuilt (section 18) |
 | 0.8.66 | 2026-11-29 | UI-31: the media library as rebuilt, and the call for the thumbnails of a page (section 18) |

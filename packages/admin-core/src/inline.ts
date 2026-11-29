@@ -70,7 +70,8 @@ export function linesBody(
     body[inline.name] = (lines[inline.name] ?? []).map((line) => {
       const out: Record<string, unknown> = {};
       if (typeof line['id'] === 'string') out['id'] = line['id'];
-      for (const field of inline.fields) {
+      // A field that the person may only read is not sent: the server refuses a write of it, whatever its value.
+      for (const field of inline.fields.filter((one) => !one.readOnly)) {
         const value = line[field.key];
         if (empty(value)) {
           if (typeof line['id'] === 'string' && !field.required) out[field.key] = null;
@@ -86,10 +87,12 @@ export function linesBody(
 
 /** What is wrong with one line, by the key of the field, in the order of the fields. */
 export function lineProblems(inline: MetaInline, line: Readonly<Line>): { key: string; problem: ValueProblem }[] {
-  return inline.fields.flatMap((field) => {
-    const problem = problemOf(field, line[field.key]);
-    return problem === undefined ? [] : [{ key: field.key, problem }];
-  });
+  return inline.fields
+    .filter((field) => !field.readOnly)
+    .flatMap((field) => {
+      const problem = problemOf(field, line[field.key]);
+      return problem === undefined ? [] : [{ key: field.key, problem }];
+    });
 }
 
 /** Whether the collection is changed from where it started: another number of lines, another id or another value. */

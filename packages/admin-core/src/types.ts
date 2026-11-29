@@ -59,6 +59,8 @@ export interface MetaField {
     readonly entity: string;
     readonly path: string;
     /** The key of the field that names a row of the target. */ readonly title?: string;
+    /** `false` when the person may not read the entity that the relation points at: a list does not ask to include it. */
+    readonly readable?: boolean;
   };
   readonly validation?: Readonly<Record<string, unknown>>;
   /** The field is shown when this holds, and it is not sent when it does not. */

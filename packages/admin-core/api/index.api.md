@@ -139,6 +139,7 @@ interface MetaField {
     readonly entity: string;
     readonly path: string;
      readonly title?: string;
+    readonly readable?: boolean;
   };
   readonly validation?: Readonly<Record<string, unknown>>;
   readonly visibleWhen?: When;

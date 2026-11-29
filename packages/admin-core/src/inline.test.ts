@@ -78,6 +78,16 @@ describe('MOD-09 the lines that a form starts from', () => {
 });
 
 describe('MOD-09 the lines in the body of a save', () => {
+  it('AUTHZ-03 send no field that the person may only read, which the server would refuse', () => {
+    const inline: MetaInline = {
+      ...NOTES,
+      fields: [...NOTES.fields, field('secret', { readOnly: true, widget: 'readonly' })],
+    };
+    const entity: MetaEntity = { ...ENTITY, inline: [inline] };
+    const lines = { notes: [{ id: 'n1', text: 'x', secret: 'kept' }] };
+    expect(linesBody(entity, lines, new Set(['notes']))).toEqual({ notes: [{ id: 'n1', text: 'x', position: null }] });
+  });
+
   it('MOD-09 carry the id of a line that exists, the fields that have a value, and null for a field of an old line that was cleared', () => {
     const body = linesBody(
       ENTITY,

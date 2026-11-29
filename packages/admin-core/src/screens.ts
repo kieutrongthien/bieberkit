@@ -105,7 +105,7 @@ const relationName = (key: string): string => key.replace(/Id$/, '');
 /** The relations that the columns of the list show, to be asked for with `include=` so that a row is named and not an id (UI-11). */
 export function includeOf(entity: MetaEntity): readonly string[] {
   return columnsOf(entity)
-    .filter((field) => field.kind === 'belongsTo' && field.target !== undefined)
+    .filter((field) => field.kind === 'belongsTo' && field.target !== undefined && field.target.readable !== false)
     .map((field) => relationName(field.key));
 }
 
@@ -115,6 +115,8 @@ export function includeOf(entity: MetaEntity): readonly string[] {
  */
 export function relationLabel(entities: readonly MetaEntity[], field: MetaField, row: Row): string | undefined {
   if (field.kind !== 'belongsTo' || field.target === undefined) return undefined;
+  // The person may not read what the relation points at: the id would be a code on the screen (UI-39).
+  if (field.target.readable === false) return typeof row[field.key] === 'string' ? '—' : undefined;
   const related = row[relationName(field.key)];
   if (typeof related !== 'object' || related === null || Array.isArray(related)) return undefined;
   const target = entities.find((entity) => entity.name === field.target?.entity);

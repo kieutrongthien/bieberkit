@@ -107,7 +107,14 @@ describe('13.1 which routes an entity gets', () => {
     await app.server.inject({ method: 'GET', url: '/api/v1/crm/notes' });
     await app.server.inject({ method: 'POST', url: BASE, payload: valid() });
     await app.server.inject({ method: 'DELETE', url: `/api/v1/crm/notes/${id}`, headers: { 'if-match': '1' } });
-    expect(app.asked).toEqual(['crm.account.read', 'crm.note.read', 'crm.account.create', 'crm.note.delete']);
+    // The answer of a create carries the lines of the record, which are read with the permission of their entity (MOD-09).
+    expect(app.asked).toEqual([
+      'crm.account.read',
+      'crm.note.read',
+      'crm.account.create',
+      'crm.account_note.read',
+      'crm.note.delete',
+    ]);
   });
 
   it('API-02 a caller that is not signed in is refused', async () => {

@@ -28,13 +28,18 @@ import {
   childEntities,
   childRows,
   entityOfSchema,
+  findAllScoped,
   MAX_INLINE_ROWS,
   softDelete,
   toApiRow,
   toOrmData,
 } from '@bieberkit/data/orm';
 import type { OrmSchema, runInUnitOfWork } from '@bieberkit/data/orm';
-import { ValidationFailed } from './problem.ts';
+import { isDeepStrictEqual } from 'node:util';
+import { authzDenied, closedKeys, defaultsOf, fieldForbidden, reach, refOrValue, snapshotOf } from './entity-access.ts';
+import type { AccessAnswer } from './ports.ts';
+import { HttpError, ValidationFailed } from './problem.ts';
+import type { RouteContext } from './route.ts';
 
 type Row = Record<string, unknown>;
 type EntityManager = Parameters<Parameters<typeof runInUnitOfWork>[1]>[0];
@@ -47,8 +52,11 @@ export interface InlineLink {
   /** The name of the relation of a line to its record, and the key that the API gives it (`accountId`). */
   readonly back: string;
   readonly backKey: string;
-  readonly permissions: Readonly<Record<'create' | 'update' | 'delete', string>>;
+  readonly permissions: Readonly<Record<'read' | 'create' | 'update' | 'delete', string>>;
 }
+
+/** Who reads or writes the lines: what the context of a route answers about the caller. */
+export type LineCaller = Pick<RouteContext, 'can' | 'access' | 'allows'>;
 
 /**
  * The inline collections of `def`. A collection whose lines are not among the compiled schemas, or whose line entity has no single
@@ -58,7 +66,7 @@ export interface InlineLink {
 export function inlineLinksOf(
   def: EntityDef<string>,
   schemas: readonly OrmSchema[],
-  permissionOf: (child: EntityDef<string>, action: 'create' | 'update' | 'delete') => string,
+  permissionOf: (child: EntityDef<string>, action: 'read' | 'create' | 'update' | 'delete') => string,
 ): readonly InlineLink[] {
   const links: InlineLink[] = [];
   for (const [name, field] of Object.entries(def.fields)) {
@@ -77,6 +85,7 @@ export function inlineLinksOf(
       back,
       backKey: `${back}Id`,
       permissions: {
+        read: permissionOf(child, 'read'),
         create: permissionOf(child, 'create'),
         update: permissionOf(child, 'update'),
         delete: permissionOf(child, 'delete'),
@@ -128,27 +137,105 @@ export function takeInline(links: readonly InlineLink[], body: Row): { rest: Row
   return { rest, lines };
 }
 
-/** The lines of a record, by the name of their collection, as the API gives them. */
+/**
+ * The lines among `rows` that the caller may read, and how it may read them. `undefined` for a caller who may not read the line
+ * entity at all.
+ */
+async function visibleLines(
+  em: EntityManager,
+  link: InlineLink,
+  caller: LineCaller,
+  rows: readonly Row[],
+): Promise<{ readonly access: AccessAnswer; readonly rows: readonly Row[] } | undefined> {
+  const access = await reach(caller, link.child.name, link.permissions.read, 'read');
+  if (!access.allowed) return undefined;
+  if (access.scope === undefined) return { access, rows };
+  const ids = rows.map((row) => String(row['id']));
+  const allowed = new Set((await findAllScoped(em, link.schema, ids, access.scope)).map((row) => String(row['id'])));
+  return { access, rows: rows.filter((row) => allowed.has(String(row['id']))) };
+}
+
+/**
+ * The lines of a record, by the name of their collection, as the API gives them to this caller. A collection that the caller may not
+ * read has no key at all: an empty list that a form sent back would remove every line (MOD-09, AUTHZ-03).
+ */
 export async function readInline(
   em: EntityManager,
   links: readonly InlineLink[],
   id: string,
+  caller: LineCaller,
 ): Promise<Record<string, Row[]>> {
   const out: Record<string, Row[]> = {};
   for (const link of links) {
-    // The relation back to the record is the record itself, so it is said here and not read from a composite key.
-    out[link.name] = (await childRows(em, link.schema, link.back, id)).map((row) => ({
-      ...toApiRow(link.schema, row),
-      [link.backKey]: id,
-    }));
+    const found = await visibleLines(em, link, caller, await childRows(em, link.schema, link.back, id));
+    if (found === undefined) continue;
+    const closed = closedKeys(link.child, found.access.readable);
+    out[link.name] = found.rows.map((row) => {
+      // The relation back to the record is the record itself, so it is said here and not read from a composite key.
+      const line: Row = { ...toApiRow(link.schema, row), [link.backKey]: id };
+      for (const key of closed) delete line[key];
+      return line;
+    });
   }
   return out;
 }
 
+/** Refuses the whole write when the caller has not the permission of the line entity for this kind of change. */
+async function permit(caller: LineCaller, permission: string): Promise<void> {
+  if (!(await caller.can(permission))) {
+    throw new HttpError('HTTP_FORBIDDEN', 403, 'You may not do this.', `The permission ${permission} is needed.`);
+  }
+}
+
 /**
- * Saves the lines of a record in the transaction that saves the record. A line with an `id` is one that the record has and is changed, a
- * line without is made, and a line of the record that is not in the list is removed (`create` has none to remove). `allow` is asked for
- * each kind of change that is made, with the permission of the line entity, and refuses by throwing.
+ * Refuses a masked field that the caller may not write, whatever value it has. It is asked before a line is compared with what is
+ * stored: an answer that differed for the stored value would tell a caller who may not read the field what it holds.
+ */
+async function refuseClosedFields(
+  caller: LineCaller,
+  link: InlineLink,
+  action: 'create' | 'update',
+  data: Row,
+): Promise<void> {
+  const masked = Object.keys(link.child.permissions.fields ?? {});
+  if (masked.length === 0) return;
+  const access = await caller.access(link.child.name, action);
+  // A caller who may not write the entity at all may write none of the masked fields.
+  const closed = closedKeys(link.child, access.allowed ? access.writable : new Set<string>());
+  const sent = closed.filter((key) => key in data);
+  if (sent.length > 0) throw fieldForbidden(link.child.name, action, sent);
+}
+
+/** Refuses a change of a line that the rows of the caller do not allow: each of `rows` is the line as it is or as it will be. */
+async function allowRows(
+  caller: LineCaller,
+  link: InlineLink,
+  action: 'create' | 'update' | 'delete',
+  rows: readonly Row[],
+): Promise<void> {
+  await permit(caller, link.permissions[action]);
+  const access = await caller.access(link.child.name, action);
+  if (!access.allowed) throw authzDenied(link.child.name, action, access.reason);
+  for (const row of rows) {
+    if (!(await caller.allows(link.child.name, action, row))) {
+      throw authzDenied(link.child.name, action, 'no-permission');
+    }
+  }
+}
+
+const plain = (value: unknown): unknown => (value === undefined ? null : JSON.parse(JSON.stringify(value)));
+
+/** Whether each value that was sent is the one that the line holds, so that the line is not changed. */
+function sameAs(link: InlineLink, row: Row, data: Row): boolean {
+  const held = toApiRow(link.schema, row);
+  return Object.entries(data).every(([key, value]) => isDeepStrictEqual(plain(held[key]), value ?? null));
+}
+
+/**
+ * Saves the lines of a record in the transaction that saves the record. A line with an `id` is one that the record has and is changed,
+ * a line without is made, and a line of the record that is not in the list is removed (`create` has none to remove). Only the lines
+ * that the caller may read are its to change or to remove: the others stay as they are. A line that is sent as it is needs no right
+ * to change it. Each change needs the permission of the line entity, its rows and its fields, and refuses by throwing.
  */
 export async function writeInline(
   em: EntityManager,
@@ -156,19 +243,19 @@ export async function writeInline(
   parent: Row,
   items: readonly Row[],
   mode: 'create' | 'update',
-  allow: (permission: string) => Promise<void>,
+  caller: LineCaller,
 ): Promise<void> {
   if (items.length > MAX_INLINE_ROWS) {
     throw new ValidationFailed([
       { path: `body.${link.name}`, keyword: 'maxItems', message: `has more than ${String(MAX_INLINE_ROWS)} lines` },
     ]);
   }
-  const existing = mode === 'update' ? await childEntities(em, link.schema, link.back, String(parent['id'])) : [];
+  const held = mode === 'update' ? await childEntities(em, link.schema, link.back, String(parent['id'])) : [];
+  const existing = held.length === 0 ? [] : ((await visibleLines(em, link, caller, held))?.rows ?? []);
   const byId = new Map(existing.map((row) => [String(row['id']), row]));
   const kept = new Set<string>();
   for (const item of items) {
     const { id, ...data } = item;
-    const values = toOrmData(link.schema, data, mode);
     if (typeof id === 'string') {
       const row = byId.get(id);
       if (row === undefined) {
@@ -176,17 +263,29 @@ export async function writeInline(
           { path: `body.${link.name}`, keyword: 'id', message: `${id} is not a line of this record` },
         ]);
       }
-      await allow(link.permissions.update);
-      em.assign(row, Object.keys(values).length === 0 ? { updatedAt: new Date() } : values);
       kept.add(id);
+      await refuseClosedFields(caller, link, 'update', data);
+      if (sameAs(link, row, data)) continue;
+      const values = toOrmData(link.schema, data, 'update');
+      const before = snapshotOf(link.child, row);
+      const after = { ...before, ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, refOrValue(v)])) };
+      await allowRows(caller, link, 'update', [before, after]);
+      em.assign(row, values);
     } else {
-      await allow(link.permissions.create);
+      await refuseClosedFields(caller, link, 'create', data);
+      const values = toOrmData(link.schema, data, 'create');
+      const after = {
+        ...defaultsOf(link.child),
+        ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, refOrValue(v)])),
+        [link.back]: parent['id'],
+      };
+      await allowRows(caller, link, 'create', [after]);
       em.create(link.schema, { ...values, [link.back]: parent });
     }
   }
   for (const row of existing) {
     if (kept.has(String(row['id']))) continue;
-    await allow(link.permissions.delete);
+    await allowRows(caller, link, 'delete', [snapshotOf(link.child, row)]);
     if (link.child.softDelete) softDelete(em, row);
     else em.remove(row);
   }
