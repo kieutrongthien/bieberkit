@@ -74,7 +74,7 @@ Every new back-office, CMS or CRM project rebuilds the same parts: login, roles,
 
 How versions work:
 
-- **One number for everything.** All 26 packages and plugins share one version, today `0.4.1` in this repository, so an upgrade moves one number.
+- **One number for everything.** All 27 packages and plugins share one version, today `0.4.1` in this repository, so an upgrade moves one number.
 - **Every `0.x` is a beta.** A minor version (`0.5.0`) may break things, and a patch (`0.4.2`) only fixes them. `1.0.0` comes after the security review and a pilot in production (roadmap M3.5). Until then no release is published as `latest`.
 - **How a beta is published.** A tag on `main` named `v0.4.1-beta` publishes version `0.4.1` under the npm tag `beta`, with GitHub Actions and npm trusted publishing (ADR 0014). The suffix names the npm tag. It is not part of the version.
 - **How to install one.** `pnpm add @bieberkit/core@beta`, or `pnpm create bieberkit@beta my-app`. Always ask for `@beta`: a plain name does not get a beta, and today `latest` still points at the empty placeholder `0.0.1`.
@@ -84,7 +84,7 @@ How versions work:
 | ------------------------ | ----------------------------------------------------------- | ------------------------------------------------ |
 | 0. Foundations           | ADRs, repository, CI and release pipeline                   | Decisions accepted; the first GitHub run is open |
 | 1. Core MVP              | Core, data, HTTP, auth, contracts, CLI, `blank`, deployment | Built (M1.1 to M1.9); the pilot project is next  |
-| 2. Plugins and templates | Admin renderer, content and site, `cms`, `crm`, `saas`      | Started with the plugin system (M2.1)            |
+| 2. Plugins and templates | Admin renderer, content and site, `cms`, `crm`, `saas`      | In progress: plugins, admin, content and site    |
 | 3. Hardening and 1.0     | Security review, performance, upgrade path, documentation   | Not started                                      |
 
 The roadmap is a checklist that is ticked only when its evidence exists: [docs/ROADMAP.md](docs/ROADMAP.md).
@@ -147,17 +147,17 @@ Driver libraries (BullMQ, BentoCache, FlyDrive, mail transports) are imported on
 | ------------------------ | -------------------------------------------------------------------------------------- | ----------------------------- |
 | Foundation and contracts | `core`, `data`, `http`, `auth`, `queue`, `cache`, `storage`, `mail`, `log`, `transfer` | Built, tested on 3 dialects   |
 | Runtime and tooling      | `server`, `testing`, `cli` (`bieberkit`), `create` (`create-bieberkit`)                | Built                         |
-| Admin                    | `admin-core`, `admin-antd`                                                             | Thin slice: login, list, form |
-| Content and public site  | `content`, `site-kit`, `tokens`                                                        | Planned (Phase 2)             |
+| Admin                    | `admin-core`, `admin-antd`                                                             | Built, some items open (M2.2) |
+| Content and public site  | `content`, `site-kit`, `tokens`                                                        | In progress (Phase 2)         |
 | Search and agents        | `search`, `mcp`                                                                        | Planned                       |
 
-| Plugin (`plugins/`) | What it gives a project                                       | State                     |
-| ------------------- | ------------------------------------------------------------- | ------------------------- |
-| `users`, `roles`    | Accounts and role-based access, with the administrator seeded | Baseline, being completed |
-| `settings`          | Application settings                                          | Baseline, being completed |
-| `audit-log`         | Reading the append-only audit trail                           | Baseline, being completed |
-| `notifications`     | In-app notifications for a user                               | Baseline, being completed |
-| `media`             | Direct, signed uploads with content checks                    | Baseline, being completed |
+| Plugin (`plugins/`) | What it gives a project                                       | State         |
+| ------------------- | ------------------------------------------------------------- | ------------- |
+| `users`, `roles`    | Accounts and role-based access, with the administrator seeded | Built (M1.11) |
+| `settings`          | Application settings                                          | Built (M1.11) |
+| `audit-log`         | Reading the append-only audit trail                           | Built (M1.11) |
+| `notifications`     | In-app notifications for a user                               | Built (M1.11) |
+| `media`             | Direct, signed uploads with content checks                    | Built (M1.11) |
 
 Starter templates are presets of plugins: `blank` (the base plugins and an administrator account) is in the scaffolder, and `cms`, `crm` and `saas` come in Phase 2. Other folders: `registry/` (copy-in UI blocks), `skills/` (Agent Skills shipped into generated projects), `examples/` and `tools/`.
 
@@ -183,7 +183,7 @@ sh tools/bootstrap.sh    # first time only: git hooks, dev tools, install, check
 Requirements: Node.js 26 LTS (24.12 or later), pnpm, git, and Docker for the database and Valkey tests.
 
 ```sh
-pnpm check                              # headers, package layers, env access, skills, workflows, manifests
+pnpm check                              # headers, layers, env access, skills, workflows, manifests, shared admin, file layout
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
 sh tools/test-services.sh start         # PostgreSQL, MySQL, Valkey and an S3 server for the full suite
 BK_REQUIRE_DIALECTS=all pnpm test       # fail, and not skip, when a dialect is missing
