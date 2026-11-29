@@ -30,6 +30,7 @@ import {
   draftKey,
   formatDateTime,
   formFieldsOf,
+  viewedOnly,
   editableInline,
   initialLines,
   initialValues,
@@ -121,6 +122,8 @@ function Editor(props: {
   const updating = base !== undefined;
   const fields = formFieldsOf(entity);
   const canSave = updating ? allows(entity, 'update') : allows(entity, 'create');
+  // A record that cannot be changed is read: its values as text, under its own name, and no field to fill in (UI-03).
+  const viewing = updating && !canSave;
   const initial = updating ? initialValues(entity, base) : { ...initialValues(entity), ...props.prefill };
   const meta = useMeta();
   const controls = (values: Readonly<Record<string, unknown>>): Record<string, unknown> =>
@@ -295,12 +298,12 @@ function Editor(props: {
   const details = (
     <>
       {base === undefined || (computed.length === 0 && (entity.transitions ?? []).length === 0) ? null : (
-        <Space orientation="vertical" style={{ width: '100%', marginBottom: 16 }}>
+        <Space orientation="vertical" style={{ width: '100%', marginBottom: 16, marginTop: viewing ? 12 : 0 }}>
           {computed.length === 0 ? null : (
             <Descriptions
               size="small"
               column={{ xs: 1, sm: 2 }}
-              title={t('detail.computed')}
+              {...(viewing ? {} : { title: t('detail.computed') })}
               items={computed.map((item) => ({
                 key: item.key,
                 label: nameOf(item.key),
@@ -389,22 +392,24 @@ function Editor(props: {
         onValuesChange={changed}
         onFinish={(values) => void save(values)}
       >
-        <FormSection title={t('detail.details')}>
-          {fields
-            .filter((field) => states.visible.has(field.key))
-            .map((field) => (
-              <Form.Item
-                key={field.key}
-                label={nameOf(field.key)}
-                name={field.key}
-                required={states.required.has(field.key)}
-                valuePropName={field.widget === 'switch' ? 'checked' : 'value'}
-                rules={rulesOf({ ...field, required: states.required.has(field.key) }, t)}
-              >
-                <Control field={field} />
-              </Form.Item>
-            ))}
-        </FormSection>
+        {viewing ? null : (
+          <FormSection title={t('detail.details')}>
+            {fields
+              .filter((field) => states.visible.has(field.key))
+              .map((field) => (
+                <Form.Item
+                  key={field.key}
+                  label={nameOf(field.key)}
+                  name={field.key}
+                  required={states.required.has(field.key)}
+                  valuePropName={field.widget === 'switch' ? 'checked' : 'value'}
+                  rules={rulesOf({ ...field, required: states.required.has(field.key) }, t)}
+                >
+                  <Control field={field} />
+                </Form.Item>
+              ))}
+          </FormSection>
+        )}
         {collections.map((inline) => (
           <FormSection key={inline.name} title={labelOf({ ...entity, label: inline.label }, locale)}>
             <LinesEditor
@@ -446,9 +451,13 @@ function Editor(props: {
   return (
     <>
       <PageHeader
-        title={t(updating ? 'form.edit' : 'form.new', { name: labelOf(entity, locale) })}
+        title={
+          viewing
+            ? titled || labelOf(entity, locale)
+            : t(updating ? 'form.edit' : 'form.new', { name: labelOf(entity, locale) })
+        }
         back={{ to: `/${where}`, label: labelOf(entity, locale) }}
-        {...(titled === '' ? {} : { description: titled })}
+        {...(titled === '' || viewing ? {} : { description: titled })}
       />
       <Card>
         {id === undefined ? (
@@ -515,7 +524,7 @@ export function FormScreen(): JSX.Element {
   return (
     <Editor
       key={id ?? 'new'}
-      entity={entity}
+      entity={id !== undefined && !allows(entity, 'update') ? viewedOnly(entity) : entity}
       {...(id === undefined ? { prefill: prefillOf(formFieldsOf(entity), search) } : { row: row.data })}
     />
   );

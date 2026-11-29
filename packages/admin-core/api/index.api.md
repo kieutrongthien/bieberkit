@@ -627,6 +627,7 @@ export declare function allowed<T extends {
 }>(items: readonly T[], can: ReadonlySet<string>): readonly T[];
 export declare function labelOf(entity: MetaEntity, language: string): string;
 export declare function columnsOf(entity: MetaEntity): readonly MetaField[];
+export declare function viewedOnly(entity: MetaEntity): MetaEntity;
 export declare function formFieldsOf(entity: MetaEntity): readonly MetaField[];
 export declare function listFields(entity: MetaEntity): readonly string[];
 export declare function initialValues(entity: MetaEntity, row?: Row): Record<string, unknown>;

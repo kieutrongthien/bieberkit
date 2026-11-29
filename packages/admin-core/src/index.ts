@@ -67,6 +67,7 @@ export {
   listFields,
   relationLabel,
   titleOf,
+  viewedOnly,
 } from './screens.ts';
 export type {
   BulkOperation,

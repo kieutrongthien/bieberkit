@@ -34,7 +34,9 @@ import {
   listFields,
   relationLabel,
   titleOf,
+  viewedOnly,
 } from './screens.ts';
+import { readOnlyOf } from './related.ts';
 import type { MetaEntity, MetaField } from './types.ts';
 
 const field = (key: string, extra: Partial<MetaField> = {}): MetaField => ({
@@ -135,6 +137,27 @@ describe('UI-11 a relation in a list names the row', () => {
   it('UI-11 asks for the relations that the columns show, by the name that the API includes them under', () => {
     expect(includeOf(ticket)).toEqual(['owner']);
     expect(includeOf(ENTITY)).toEqual([]);
+  });
+
+  it('UI-03 the page of a record that cannot be changed shows its values and offers no field to fill in', () => {
+    // The person holds the permission, and the entity has no route that changes a record.
+    const entity: MetaEntity = {
+      ...ticket,
+      operations: { ...ticket.operations, update: false },
+      can: { ...ticket.can, update: true },
+      form: ticket.fields.map((one) => one.key),
+    };
+    const viewed = viewedOnly(entity);
+    expect(formFieldsOf(viewed)).toEqual([]);
+    expect(readOnlyOf(viewed, { id: 't1' }).map((item) => item.key)).toEqual(
+      ticket.fields.map((one) => one.key).filter((key) => key !== 'id'),
+    );
+    // What it shows and what it may do stay as they were.
+    expect([viewed.operations, viewed.can, viewed.fields.map((one) => one.key)]).toEqual([
+      entity.operations,
+      entity.can,
+      entity.fields.map((one) => one.key),
+    ]);
   });
 
   it('AUTHZ-04 asks for no relation that the person may not read, and shows that it is not theirs to see', () => {

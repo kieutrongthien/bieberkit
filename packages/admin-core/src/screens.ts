@@ -39,6 +39,14 @@ export function columnsOf(entity: MetaEntity): readonly MetaField[] {
   return entity.fields.filter((field) => field.pii !== true && field.encrypted !== true).slice(0, 6);
 }
 
+/**
+ * The entity as the page of a record that cannot be changed shows it: every field is read and none is filled in. For a record that
+ * has no route that changes it, or that the person may not change, whatever the metadata says of one field (UI-03).
+ */
+export function viewedOnly(entity: MetaEntity): MetaEntity {
+  return { ...entity, form: [], fields: entity.fields.map((field) => ({ ...field, readOnly: true })) };
+}
+
 /** The fields that a person fills in, in the order of the form: not the ones the server fills in (`readOnly`). */
 export function formFieldsOf(entity: MetaEntity): readonly MetaField[] {
   const known = byKey(entity);
