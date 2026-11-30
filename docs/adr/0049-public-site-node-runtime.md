@@ -63,6 +63,7 @@ The generated site depends on `@bieberkit/site-kit` for canonical metadata and l
 - Production routing ships with the site image. The proxy routes `/api/*` to web and `/admin/*` to the admin, then routes public pages and their assets to site. Docker startup follows the migrate, web and worker, site order in section 19.7.
 - The first rendering slice reads public fragments. API-12 forwarding of the service token, visitor IP and session follows the separate maintainer review for authentication changes. Cacheable and personal responses follow SITE-18 and the CSP rules in SEC-01.
 - Request middleware checks the outgoing headers after the site handler runs. A response with `Set-Cookie` uses the private cache policy from `@bieberkit/site-kit`. The check covers cookies written through a response or a Start helper.
+- The root route provides localized fallback pages for missing content and failed renders. The HTML document stays in the root shell, and TanStack Start supplies the 404 or 500 status. The fallbacks can render even when the composition API is unavailable.
 - The first smoke test checks HTML before hydration, 404 and health on the built app. The release test checks secrets are absent from client assets, and checks proxy routing and SIGTERM draining with the image.
 
 ## Evidence

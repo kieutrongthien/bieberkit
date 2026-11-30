@@ -400,8 +400,8 @@ The identity, the frame and the account screens:
 - [ ] Private caching for session-rendered pages and the generated test for it (SITE-18). The generated site applies `private, no-store` to responses with `Set-Cookie`. Session-read tracking and its generated test remain open.
 - [x] CDN purge driver contract with webhook and Cloudflare drivers (SEO-07). Evidence: `cache/src/adapters/purge-{webhook,cloudflare}/index.test.ts`, `server/src/site.test.ts`. Not tested against Cloudflare itself
 - [x] Image variants in the worker, `srcset` (SEO-08). Evidence: `storage/src/adapters/sharp/index.test.ts`, the SEO-08 cases of `plugins/media/src/index.test.ts`, `site-kit/src/image.test.ts`, ADR 0043. `sharp` is installed by the project; a packed install was checked with and without it. Not done: copies for files uploaded before the widths were set
-- [ ] Forms with honeypot and rate limit; consent banner; 404, 500 and maintenance pages (SITE-15 to SITE-17)
-- [ ] Streaming and Suspense for slow sections; client JS under 100 KB on content pages (SITE-11, SITE-13)
+- [ ] Forms with honeypot and rate limit; consent banner; 404, 500 and maintenance pages (SITE-15 to SITE-17). The generated site serves localized fallback 404 and 500 pages with the matching status. Admin-editable pages and maintenance mode remain open.
+- [ ] Streaming and Suspense for slow sections; client JS under 100 KB on content pages (SITE-11, SITE-13). The localized Nitro fixture uses the default streaming handler. Its client entry alone measured 112.81 kB gzip. Slow-section probes and limiting hydration to interactive parts remain open.
 - [ ] Lighthouse CI on `cms` home and article pages (SEO-09)
 - [x] Site Dockerfile and image (§19.7). Evidence: digest-pinned hardened runtime built from a generated site fixture and served through Caddy. Nitro drains in-flight requests on SIGTERM. Open under §19.4: the readiness delay before closing the listener and the exit code on a forced close.
 

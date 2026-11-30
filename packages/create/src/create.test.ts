@@ -669,6 +669,16 @@ describe('section 5.1 the choices', () => {
     expect(start).toContain('new Headers(pageCacheHeaders({ sessionRead: false, setsCookie: true }))');
   });
 
+  it('SITE-17 renders missing and failed pages inside the localized document shell', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const root = read(cwd, 'demo/apps/site/src/routes/__root.tsx');
+    expect(root).toContain('shellComponent: Document');
+    expect(root).toContain('notFoundComponent: MissingPage');
+    expect(read(cwd, 'demo/apps/site/src/router.tsx')).toContain('defaultErrorComponent: FailedPage');
+    expect(read(cwd, 'demo/apps/site/src/error-page.tsx')).toContain("href={'/' + locale + '/'}");
+  });
+
   it('23.7 keeps populated dotenv files out of Git while allowing the examples', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);

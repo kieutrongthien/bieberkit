@@ -111,10 +111,11 @@ export default config;
       'src/router.tsx',
       'Creates the router for each render of the public site.',
       `import { createRouter } from '@tanstack/react-router';
+import { FailedPage } from './error-page.tsx';
 import { routeTree } from './routeTree.gen.ts';
 
 export function getRouter() {
-  return createRouter({ routeTree });
+  return createRouter({ routeTree, defaultErrorComponent: FailedPage });
 }
 `,
     ),
@@ -123,6 +124,11 @@ export function getRouter() {
       'Lists the locales served by the public site.',
       `export const defaultLocale = ${JSON.stringify(locales.default)};
 export const supportedLocales: readonly string[] = ${JSON.stringify(locales.supported)};
+
+export function localeForPath(pathname: string): string {
+  const prefix = pathname.split('/')[1];
+  return prefix !== undefined && supportedLocales.includes(prefix) ? prefix : defaultLocale;
+}
 `,
     ),
     file(
@@ -262,10 +268,47 @@ export function Page({ page }: { readonly page: SitePage }) {
 `,
     ),
     file(
+      'src/error-page.tsx',
+      'Renders the public site error pages with a link to the locale home.',
+      `import { useRouterState } from '@tanstack/react-router';
+import { localeForPath } from './locales.ts';
+
+const messages = {
+  en: { notFound: 'Page not found', failed: 'Something went wrong', home: 'Go to the homepage' },
+  vi: { notFound: 'Không tìm thấy trang', failed: 'Đã xảy ra lỗi', home: 'Về trang chủ' },
+  zh: { notFound: '找不到页面', failed: '发生错误', home: '返回首页' },
+};
+
+function ErrorPage({ kind }: { readonly kind: 'notFound' | 'failed' }) {
+  const locale = useRouterState({ select: ({ location }) => localeForPath(location.pathname) });
+  const base = locale.split('-')[0]?.toLowerCase();
+  const language = base === 'vi' || base === 'zh' ? base : 'en';
+  const message = messages[language];
+  return (
+    <main lang={language}>
+      <title>{message[kind]}</title>
+      <h1>{message[kind]}</h1>
+      <a href={'/' + locale + '/'}>{message.home}</a>
+    </main>
+  );
+}
+
+export function MissingPage() {
+  return <ErrorPage kind="notFound" />;
+}
+
+export function FailedPage() {
+  return <ErrorPage kind="failed" />;
+}
+`,
+    ),
+    file(
       'src/routes/__root.tsx',
-      'Defines the public HTML document and the missing-page view.',
-      `import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router';
-import { defaultLocale, supportedLocales } from '../locales.ts';
+      'Defines the public document shell and its metadata.',
+      `import { createRootRoute, HeadContent, Scripts, useRouterState } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
+import { MissingPage } from '../error-page.tsx';
+import { localeForPath } from '../locales.ts';
 import { publicSite } from '../seo.ts';
 
 export const Route = createRootRoute({
@@ -273,18 +316,17 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }],
   }),
-  component: Document,
-  notFoundComponent: () => <main><h1>404</h1><a href="/">Home</a></main>,
+  shellComponent: Document,
+  notFoundComponent: MissingPage,
 });
 
-function Document() {
-  const { site } = Route.useRouteContext();
-  const prefix = useRouterState({ select: (state) => state.location.pathname.split('/')[1] });
-  const locale = prefix !== undefined && supportedLocales.includes(prefix) ? prefix : defaultLocale;
+function Document({ children }: { readonly children: ReactNode }) {
+  const site = publicSite();
+  const locale = useRouterState({ select: ({ location }) => localeForPath(location.pathname) });
   return (
     <html lang={locale} data-site-origin={site.origin} data-site-indexable={String(site.indexable)}>
       <head><HeadContent /></head>
-      <body><Outlet /><Scripts /></body>
+      <body>{children}<Scripts /></body>
     </html>
   );
 }
