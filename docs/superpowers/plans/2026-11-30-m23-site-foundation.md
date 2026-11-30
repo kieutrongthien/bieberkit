@@ -1,0 +1,46 @@
+<!--
+  BieberKit
+
+  @file        docs/superpowers/plans/2026-11-30-m23-site-foundation.md
+  @description Plans the M2.3 public site scaffold and CLI lifecycle.
+  @author      Bieber Kieu <kieutrongthien@gmail.com>
+  @copyright   Copyright (c) 2026 Bieber Kieu
+  @license     Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+
+  SPDX-License-Identifier: Apache-2.0
+-->
+
+# Public site foundation implementation plan
+
+> Builders use Superpowers Executing Plans or Subagent-Driven Development and track each task below.
+
+Generate a standalone TanStack Start and Nitro app when a project enables `--site`. Follow [ADR 0049](../../adr/0049-public-site-node-runtime.md), SITE-01, SITE-04 and SITE-09.
+
+## Global constraints
+
+- Keep the current checkout and use pnpm. Apply the project dependency policy without exceptions.
+- A generated site starts with a public project heading and a health endpoint. A missing route returns 404.
+- The standalone preview and development server have no dependency on CMS fragments. The subsequent content integration owns the typed composition calls, localized routes and block payload.
+- The production proxy and site image ship together. Service-token forwarding follows the maintainer workflow for API-12.
+
+## Tasks
+
+- [x] Add scaffold tests in `packages/create/src/create.test.ts` for `--site` and the default project. Verify separate TypeScript configuration, tight dependency scope and the absence of the placeholder note.
+- [x] Implement `siteFiles` in `packages/create/src/scaffold/site.ts` and call it from `renderProject`. Pin TanStack Start, Router and Nitro alongside the existing Vite and React versions. Serve the home route with SSR and `/health` with a server route.
+- [x] Add tests in `packages/cli/src/runtime.test.ts` and `packages/cli/src/build.test.ts`. Check the default site port and worker shutdown, site typechecking, Vite build location and the build error code.
+- [x] Update `devCommand` and `buildCommand` to detect `apps/site/package.json` and run site Vite after client generation.
+- [x] Install and build a generated fixture with unchanged supply-chain policy. Start Nitro and verify the raw HTML, HTTP 404 and health. Run `pnpm check`, `pnpm typecheck`, `pnpm lint` and `pnpm test`.
+
+The generated fixture passed a frozen install, Vite build and TypeScript check. The HTTP smoke checks covered SSR HTML, 404, health and shutdown on SIGTERM in production and the API and site lifecycle under `bieberkit dev`. The repository checks passed with 4,659 tests and 415 skipped.

@@ -1,0 +1,81 @@
+<!--
+  BieberKit
+
+  @file        docs/adr/0049-public-site-node-runtime.md
+  @description Proposes Nitro as the Node.js runtime for the generated public site.
+  @author      Bieber Kieu <kieutrongthien@gmail.com>
+  @copyright   Copyright (c) 2026 Bieber Kieu
+  @license     Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+
+  SPDX-License-Identifier: Apache-2.0
+-->
+
+# 0049. Node.js runtime for the public site
+
+- Status: Proposed
+- Date: 2026-11-30
+- Deciders: Bieber Kieu
+- Requirements: SITE-01 to SITE-04, SITE-06, SITE-09, FE-01, P8, P9, SEC-01, SEC-11, section 19.7
+
+## Context
+
+The specification selects TanStack Start for public SSR. The scaffolder already accepts `--site` and writes the four site environment keys. It still needs to generate an app, start it in development and build it for a separate Node.js deployment. The generated client can describe composition routes from project fragments.
+
+## Options
+
+| Option                                                       | For                                                                                                                   | Against                                                                                                          |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| A. TanStack Start with Vite and the Nitro Node preset        | Uses the documented integration for SSR, production assets and the Node server. Shares Vite with the admin toolchain. | Adds Nitro to projects with a site and ties deployment to a compatible Start and Nitro pair.                     |
+| B. TanStack Start with Vite and a project-owned Node adapter | Owns the HTTP boundary and adds no hosting integration package.                                                       | The framework would own the HTTP-to-Fetch bridge, asset serving, streaming, connection draining and their tests. |
+
+## Decision
+
+The maintainer selected A. The generated `apps/site` uses the Vite build and Nitro Node preset. Run the built site with `node .output/server/index.mjs`. Use the default streaming SSR handler for public routes and keep prerendering disabled.
+
+| Package                 | Reason                                                                               | Maintainer                               | License |
+| ----------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------- | ------- |
+| `@tanstack/react-start` | File routing and React SSR, as specified in SITE-01                                  | Tanner Linsley and TanStack contributors | MIT     |
+| `nitro`                 | Vite integration and deployable Node server with asset serving and graceful shutdown | Pooya Parsa and Nitro contributors       | MIT     |
+
+The implementation pins a compatible set of Start, Router, Vite and Nitro versions after a frozen install and build of a generated project under SEC-11. Only a project with a site declares the new dependencies.
+
+## App and request flow
+
+- Keep `--site` optional. The first slice scaffolds a public home page with the project name, a real 404 and `/health`. `bieberkit dev` starts Vite after regenerating the project client and terminates it on shutdown. `bieberkit build` builds the site when present.
+- Site server code reads validated site configuration through core's configuration layer. The site process receives the site settings it uses. Its client bundle and serialized SSR data contain only public values.
+- The content integration defines a stable page-fragment payload before the generated route uses it. Server-side page loads then call the generated composition client at `SITE_API_URL`. Start request context keeps the client on the server. Browser reads use a same-origin API proxy in development and production. Server functions are reserved for form submissions under SITE-04.
+- Production routing ships with the site image. The proxy routes `/api/*` to web and `/admin/*` to the admin, then routes public pages and their assets to site. Docker startup follows the migrate, web and worker, site order in section 19.7.
+- The first rendering slice reads public fragments. API-12 forwarding of the service token, visitor IP and session follows the separate maintainer review for authentication changes. Cacheable and personal responses follow SITE-18 and the CSP rules in SEC-01.
+- The first smoke test checks HTML before hydration, 404 and health on the built app. The release test checks secrets are absent from client assets, and checks proxy routing and SIGTERM draining with the image.
+
+## Evidence
+
+TanStack documents the Vite and Nitro configuration for a Node deployment. Nitro documents the standalone output and graceful shutdown. [TanStack Start hosting guide](https://tanstack.com/start/latest/docs/framework/react/guide/hosting) · [Nitro Node runtime](https://nitro.build/deploy/runtimes/node)
+
+The first generated site fixture installed under SEC-11 with Start 1.169.7, Router 1.170.46, Vite 8.3.8 and Nitro 3.0.261103-rc. It built, passed its TypeScript check, returned SSR HTML, 404 and health over HTTP, and exited with code 0 on SIGTERM. Running `bieberkit dev` brought up both the API and site, and SIGTERM closed both. The client entry was 110.20 kB gzip in the starter build, so the content-page budget remains open.
+
+The package repositories publish MIT licenses. [TanStack Router and Start license](https://github.com/TanStack/router/blob/main/LICENSE) · [Nitro license](https://github.com/nitrojs/nitro/blob/main/LICENSE)
+
+## Consequences
+
+The site can deploy as its own Node process and image. Upgrades verify both the Vite plugin chain and the built Node server. The CLI retains responsibility for launching development processes, and Nitro owns asset serving and draining in production.
+
+## Spec changes
+
+Section 19.2 already names Nitro as the Node server. SITE-01 to SITE-04 and SITE-09 define the site behavior.
+
+## Follow-ups
+
+Land the scaffold and CLI integration first. Build on that app for locale routes, SITE-18 cache enforcement and its generated test, the site image, and the remaining SEO and content flows in M2.3. Use the CMS and privacy plugin dependencies named by the spec for redirects, consent and release budgets.

@@ -27,7 +27,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { writeStandalone } from '@bieberkit/data/build';
 import { loadApp } from '../app.ts';
-import { localPlugins } from '../project.ts';
+import { localPlugins, SITE_APP } from '../project.ts';
 import type { Command } from '../command.ts';
 import { CliError } from '../errors.ts';
 import { generateFiles, writeFiles } from '../generate/files.ts';
@@ -48,7 +48,7 @@ export function buildCommand(deps: BuildDeps = {}): Command {
   return {
     name: 'build',
     summary:
-      'Regenerate everything, check the types, emit the standalone validators and serializers, and build the admin.',
+      'Regenerate everything, check the types, emit standalone validators and serializers, and build the admin and site.',
     flags: [
       { name: 'check', type: 'boolean', description: 'Verify a plugin manifest without writing files.' },
       {
@@ -75,7 +75,17 @@ export function buildCommand(deps: BuildDeps = {}): Command {
       writeFiles(root, generateFiles(app));
       steps.push('generate');
       const admin = existsSync(join(root, ADMIN_APP, 'package.json'));
-      if (context.args.flags['typecheck'] !== false && existsSync(join(root, 'tsconfig.json'))) {
+      const typecheck = context.args.flags['typecheck'] !== false;
+      const checkTypes = async (config: string): Promise<void> => {
+        const code = await supervise(spawn('pnpm', ['exec', 'tsc', '--noEmit', '-p', config], { cwd: root }));
+        if (code !== 0) {
+          throw new CliError(`The type check of ${config} failed (tsc exited with ${String(code)}).`, {
+            code: 'BK_BUILD_TYPECHECK',
+            fix: 'Fix the errors above. bieberkit generate refreshes .bieberkit/types if an entity changed.',
+          });
+        }
+      };
+      if (typecheck && existsSync(join(root, 'tsconfig.json'))) {
         context.log('tsc --noEmit');
         // The admin has a tsconfig of its own: its screens need the types of the DOM and of JSX, which the server must not have.
         // So have the screens of each plugin of the project.
@@ -84,15 +94,7 @@ export function buildCommand(deps: BuildDeps = {}): Command {
           ...localPlugins(root).map((folder) => `${folder}/src/admin`),
         ].map((folder) => `${folder}/tsconfig.json`);
         const configs = ['tsconfig.json', ...screens.filter((config) => existsSync(join(root, config)))];
-        for (const config of configs) {
-          const code = await supervise(spawn('pnpm', ['exec', 'tsc', '--noEmit', '-p', config], { cwd: root }));
-          if (code !== 0) {
-            throw new CliError(`The type check of ${config} failed (tsc exited with ${String(code)}).`, {
-              code: 'BK_BUILD_TYPECHECK',
-              fix: 'Fix the errors above. bieberkit generate refreshes .bieberkit/types if an entity changed.',
-            });
-          }
-        }
+        for (const config of configs) await checkTypes(config);
         steps.push('typecheck');
       }
       const standalone = await writeStandalone(app.entities, join(root, STANDALONE_DIR));
@@ -107,6 +109,20 @@ export function buildCommand(deps: BuildDeps = {}): Command {
           });
         }
         steps.push('admin');
+      }
+      if (existsSync(join(root, SITE_APP, 'package.json'))) {
+        context.log('vite build (the site)');
+        const code = await supervise(spawn('pnpm', ['exec', 'vite', 'build'], { cwd: join(root, SITE_APP) }));
+        if (code !== 0) {
+          throw new CliError(`The site did not build (vite exited with ${String(code)}).`, {
+            code: 'BK_BUILD_SITE',
+            fix: `Fix the Vite diagnostics for ${SITE_APP}.`,
+          });
+        }
+        // Start writes the generated route tree during Vite's build.
+        const config = `${SITE_APP}/tsconfig.json`;
+        if (typecheck && existsSync(join(root, config))) await checkTypes(config);
+        steps.push('site');
       }
       return {
         data: { steps, standalone: standalone.manifest },

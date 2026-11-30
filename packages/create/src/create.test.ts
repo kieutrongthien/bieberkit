@@ -559,11 +559,35 @@ describe('section 5.1 the choices', () => {
     expect((await create(cwd, ['demo', '--yes', '--no-install', '--no-git'])).code).toBe(0);
   });
 
-  it('5.1 --site is accepted and the result says that its app is not part of this version', async () => {
+  it('SITE-01 --site scaffolds a standalone SSR app without data store dependencies', async () => {
     const cwd = workdir();
     const { data } = await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git', '--json']);
-    expect(data.notes).toEqual([expect.stringContaining('site app')]);
+    expect(data.notes).toEqual([]);
+    const site = JSON.parse(read(cwd, 'demo/apps/site/package.json'));
+    expect(site).toMatchObject({
+      name: 'demo-site',
+      private: true,
+      scripts: { start: 'node .output/server/index.mjs' },
+      dependencies: { '@tanstack/react-start': expect.any(String) },
+      devDependencies: { nitro: expect.any(String) },
+    });
+    expect(Object.keys(site.dependencies).toSorted()).toEqual([
+      '@tanstack/react-router',
+      '@tanstack/react-start',
+      'react',
+      'react-dom',
+    ]);
+    expect(read(cwd, 'demo/apps/site/vite.config.ts')).toContain('nitro(');
+    expect(JSON.parse(read(cwd, 'demo/tsconfig.json')).exclude).toContain('apps/site');
     expect(read(cwd, 'demo/.env')).toContain('SITE_SERVICE_TOKEN=secret-');
+    expect(read(cwd, 'demo/.gitignore')).toContain('.output');
+  });
+
+  it('SITE-09 leaves the site and its runtime dependencies out of a default project', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
+    expect(readdirSync(join(cwd, 'demo/apps')).toSorted()).toEqual(['admin', 'server']);
+    expect(read(cwd, 'demo/.env')).not.toContain('SITE_URL=');
   });
 
   it('UI-37 a project with an admin has apps/admin, which builds the admin from the plugins with Vite', async () => {

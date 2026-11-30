@@ -23,6 +23,7 @@
  */
 
 import { adminFiles } from './admin.ts';
+import { siteFiles } from './site.ts';
 import { coreEnv, describeEnv } from '@bieberkit/core';
 import type { Dialect, EnvDescription } from '@bieberkit/core';
 import type { Choices } from './choices.ts';
@@ -376,7 +377,11 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
           '.bieberkit/types/*.d.ts',
         ],
         // The admin and the screens of a plugin have a tsconfig of their own: they need the DOM and JSX, which the server must not see.
-        exclude: [...(choices.admin ? ['apps/admin'] : []), 'plugins/*/src/admin'],
+        exclude: [
+          ...(choices.admin ? ['apps/admin'] : []),
+          ...(choices.site ? ['apps/site'] : []),
+          'plugins/*/src/admin',
+        ],
       }),
     },
     { path: 'bieberkit.config.ts', content: renderConfig(choices, plan) },
@@ -390,7 +395,7 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
     },
     {
       path: '.gitignore',
-      content: `${header('hash', choices, plan, '.gitignore', 'What git leaves out: installed packages, builds, the environment, and what is generated and not committed.')}node_modules\ndist\ncoverage\n.env\n.bieberkit\nstorage\ndata/*.db\ndata/admin-assets\n.turbo\n`,
+      content: `${header('hash', choices, plan, '.gitignore', 'What git leaves out: installed packages, builds, the environment, and what is generated and not committed.')}node_modules\ndist\ncoverage\n.env\n.bieberkit\nstorage\ndata/*.db\ndata/admin-assets\n.turbo\n${choices.site ? '.output\n.tanstack\napps/site/src/routeTree.gen.ts\n' : ''}`,
     },
   ];
   if (choices.admin) {
@@ -399,6 +404,15 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
         folder,
         pins,
         plugins: pluginPins,
+        header: (style, path, description) => header(style, choices, plan, path, description),
+      }),
+    );
+  }
+  if (choices.site) {
+    files.push(
+      ...siteFiles({
+        folder,
+        locale: choices.template.locales?.default ?? 'en',
         header: (style, path, description) => header(style, choices, plan, path, description),
       }),
     );

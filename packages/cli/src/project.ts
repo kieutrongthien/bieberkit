@@ -28,6 +28,9 @@ import { join } from 'node:path';
 export { CONFIG_FILE, envOwnersOf, findProjectRoot, importFile, loadConfig, loadProject } from '@bieberkit/server';
 export type { LoadedPlugin, Project, ProjectConfig } from '@bieberkit/server';
 
+/** Where a project keeps its optional public site (section 16.6). */
+export const SITE_APP: string = 'apps/site';
+
 /** The plugins that the project holds in `plugins/`, as folders from its root, in the order of their names. */
 export function localPlugins(root: string): readonly string[] {
   const folder = join(root, 'plugins');

@@ -84,6 +84,25 @@ const failingVite: Spawn = (_file, args) => ({
 });
 
 describe('section 5.2 build', () => {
+  it('SITE-01 type checks and builds the site into its own app directory', async () => {
+    const { root } = project();
+    const site = join(root, 'apps/site');
+    mkdirSync(site, { recursive: true });
+    writeFileSync(join(site, 'package.json'), '{}');
+    writeFileSync(join(site, 'tsconfig.json'), '{}');
+    writeFileSync(join(root, 'tsconfig.json'), '{}');
+    const { deps, calls } = fake();
+    const { data } = await run(root, deps, ['build', '--json']);
+    expect(calls).toEqual([
+      { file: 'pnpm', args: ['exec', 'tsc', '--noEmit', '-p', 'tsconfig.json'], cwd: root },
+      { file: 'pnpm', args: ['exec', 'vite', 'build'], cwd: site },
+      { file: 'pnpm', args: ['exec', 'tsc', '--noEmit', '-p', 'apps/site/tsconfig.json'], cwd: root },
+    ]);
+    expect(data['steps']).toEqual(['generate', 'typecheck', 'standalone', 'site']);
+    const { code, error } = await run(root, { spawn: failingVite }, ['build', '--json']);
+    expect([code, error['code']]).toEqual([1, 'BK_BUILD_SITE']);
+  });
+
   it('GEN-02 regenerates from scratch, so a generated file that a person deleted or changed comes back', async () => {
     const { root } = project();
     const { deps } = fake();

@@ -208,7 +208,6 @@ export async function resolveChoices(args: ParsedArgs, deps: ChoiceDeps): Promis
 
   const admin =
     on(args, 'admin') ?? (prompts === undefined ? true : await prompts.confirm('Include the admin app?', true));
-  // The site app is not part of this version (see planProject), so it is taken from its flag or the template, and not asked.
   const site = on(args, 'site') ?? template.site === true;
 
   let license = text(args, 'license');

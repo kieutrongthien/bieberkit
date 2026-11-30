@@ -121,6 +121,54 @@ describe('section 5.2 start', () => {
 });
 
 describe('section 5.2 dev', () => {
+  it('SITE-09 reports a site that exits early and stops the API', async () => {
+    const { root } = project({ 'apps/site/package.json': '{}' });
+    const stopped: string[] = [];
+    const spawn: Spawn = (file) => {
+      if (file === 'pnpm') return { exit: Promise.resolve(2), kill: () => undefined };
+      const { promise: exit, resolve } = Promise.withResolvers<number>();
+      setImmediate(() => resolve(0));
+      return {
+        exit,
+        kill: (signal) => {
+          stopped.push(signal);
+          resolve(0);
+        },
+      };
+    };
+    const { code, error } = await run(root, { spawn, watch: () => () => undefined }, [
+      'dev',
+      '--no-services',
+      '--json',
+    ]);
+    expect(code).toBe(1);
+    expect(error).toMatchObject({ code: 'BK_DEV_SITE' });
+    expect(stopped).toEqual(['SIGTERM']);
+  });
+
+  it('SITE-09 starts the site after generating the client and stops it when the server exits', async () => {
+    const { root } = project({ 'apps/site/package.json': '{}' });
+    const site = join(root, 'apps/site');
+    const calls: unknown[] = [];
+    const stopped: string[] = [];
+    const spawn: Spawn = (file, args, { cwd }) => {
+      calls.push({ file, args, cwd, clientReady: existsSync(join(root, 'packages/client/src/index.ts')) });
+      return {
+        exit: cwd === site ? new Promise<number>(() => undefined) : Promise.resolve(0),
+        kill: (signal) => void stopped.push(`${cwd} ${signal}`),
+      };
+    };
+    const { code } = await run(root, { spawn, watch: () => () => undefined }, ['dev', '--no-services']);
+    expect(code).toBe(0);
+    expect(calls).toContainEqual({
+      file: 'pnpm',
+      args: ['exec', 'vite', '--port', '3001', '--strictPort'],
+      cwd: site,
+      clientReady: true,
+    });
+    expect(stopped).toContain(`${site} SIGTERM`);
+  });
+
   it('5.2 writes the generated files, starts the services of compose.yaml, and runs the server in watch mode with the three roles', async () => {
     const { root } = project({ 'compose.yaml': 'services: {}\n' });
     const { spawn, calls } = fake();
