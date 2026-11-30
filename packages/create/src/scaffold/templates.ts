@@ -79,4 +79,6 @@ export const BUILTIN_TEMPLATES: Readonly<Record<string, Template>> = {
  */
 export { BUILTIN_PLUGIN_INDEX } from './plugin-index.ts';
 
+export const SITE_PRIVACY_PLUGIN: string = '@bieberkit/plugin-privacy';
+
 export const DIALECT_NAMES: readonly Dialect[] = ['postgres', 'mysql', 'sqlite'];

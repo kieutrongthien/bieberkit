@@ -83,3 +83,9 @@ This slice implements SITE-03 and the image and rollout topology in sections 19.
 - [x] Verify that the generated client, routes, submission service and honeypot are present only when the site is selected.
 - [x] Register the contact, newsletter and lead capture forms and store valid submissions. Reuse the resolved visitor IP and the shared rate counters.
 - [x] Exercise the generated browser form and the API over loopback. Verify that honeypot submissions leave no row and that the rate limit returns 429. Run the repository checks.
+
+## Optional script consent (SITE-16, PDP-02)
+
+- [x] Test that a visitor starts with denial, can grant each purpose independently, and can withdraw a stored choice.
+- [x] Scaffold the privacy plugin and the optional script controls. Keep disabled scripts out of the document and browser requests before consent.
+- [x] Probe a generated site with Chromium for independent purpose grants, persistence after reload, withdrawal and the default no-script build.

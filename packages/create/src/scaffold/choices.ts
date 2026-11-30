@@ -32,7 +32,7 @@ import { checkProjectName } from './names.ts';
 import { targetProblem } from './plan.ts';
 import type { ProjectName } from './names.ts';
 import { SPDX_ID } from './licenses.ts';
-import { DIALECT_NAMES } from './templates.ts';
+import { DIALECT_NAMES, SITE_PRIVACY_PLUGIN } from './templates.ts';
 import type { PluginIndex, Template } from './templates.ts';
 
 export interface Choices {
@@ -193,7 +193,10 @@ export async function resolveChoices(args: ParsedArgs, deps: ChoiceDeps): Promis
   }
 
   const offered = Object.entries(deps.index)
-    .filter(([name, entry]) => !template.plugins.includes(name) && entry.manifest.dialects.includes(dialect))
+    .filter(
+      ([name, entry]) =>
+        name !== SITE_PRIVACY_PLUGIN && !template.plugins.includes(name) && entry.manifest.dialects.includes(dialect),
+    )
     .map(([name]) => ({ value: name, label: name }));
   const flagged = text(args, 'plugins');
   const extraPlugins =

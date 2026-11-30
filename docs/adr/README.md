@@ -83,6 +83,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0048](0048-conditions-on-tenant-relations.md) | Conditions on a relation whose foreign key holds the tenant | Proposed |
 | [0049](0049-public-site-node-runtime.md) | Node.js runtime for the public site | Proposed |
 | [0050](0050-content-editor-integration.md) | Lazy Tiptap admin field and shared content preview | Proposed |
+| [0051](0051-public-site-consent.md) | Store and apply consent for optional site scripts | Proposed |
 
 ## Needed for the Phase 0 gate
 

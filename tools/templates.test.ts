@@ -29,12 +29,14 @@ import { COLLECTORS } from '../packages/server/src/index.ts';
 import audit from '../plugins/audit-log/src/index.ts';
 import media from '../plugins/media/src/index.ts';
 import notifications from '../plugins/notifications/src/index.ts';
+import privacy from '../plugins/privacy/src/index.ts';
 import roles from '../plugins/roles/src/index.ts';
 import settings from '../plugins/settings/src/index.ts';
 import users from '../plugins/users/src/index.ts';
 import { expect, it } from 'vitest';
 
-const PLUGINS = [audit, media, notifications, roles, settings, users];
+const BASE_PLUGINS = [audit, media, notifications, roles, settings, users];
+const PLUGINS = [...BASE_PLUGINS, privacy];
 
 it('PLG-07 each plugin of the index has the version and the manifest that the plugin gives itself', () => {
   for (const plugin of PLUGINS) {
@@ -56,7 +58,7 @@ it('PLG-07 each plugin of the index has the version and the manifest that the pl
 
 it('12 the blank template lists the base plugins, and the graph resolves on every dialect', () => {
   expect([...(BUILTIN_TEMPLATES['blank']?.plugins ?? [])].toSorted()).toEqual(
-    PLUGINS.map((plugin) => plugin.name).toSorted(),
+    BASE_PLUGINS.map((plugin) => plugin.name).toSorted(),
   );
   for (const dialect of ['postgres', 'mysql', 'sqlite'] as const) {
     const { order } = resolvePlugins(

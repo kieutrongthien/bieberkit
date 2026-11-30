@@ -203,6 +203,20 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       },
     ],
   },
+  '@bieberkit/plugin-privacy': {
+    version: '0.5.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: ['bk_privacy_consents'],
+      routes: ['GET /api/v1/privacy/consent', 'POST /api/v1/privacy/consent'],
+      permissions: [],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-roles': {
     version: '0.5.0',
     manifest: {

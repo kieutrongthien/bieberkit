@@ -624,6 +624,19 @@ describe('section 5.1 the choices', () => {
     expect(existsSync(join(cwd, 'no-site/apps/server/src/modules/forms'))).toBe(false);
   });
 
+  it('SITE-16 enables the privacy plugin and gates scripts behind stored choices', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const manifest = JSON.parse(read(cwd, 'demo/apps/server/package.json'));
+    expect(manifest.dependencies).toHaveProperty('@bieberkit/plugin-privacy');
+    const site = 'demo/apps/site/src/';
+    expect(read(cwd, site + 'optional-scripts.ts')).toContain('{ analytics: [], marketing: [] }');
+    const banner = read(cwd, site + 'consent.tsx');
+    expect(banner).toContain('getPrivacyConsent()');
+    expect(banner).toContain('postPrivacyConsent(');
+    expect(read(cwd, site + 'routes/__root.tsx')).toContain('{consentEnabled && <ConsentBanner locale={locale} />}');
+  });
+
   it('API-12 uses the service token only on the generated site server and resets headers at the proxy', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
@@ -762,7 +775,7 @@ describe('section 5.1 the choices', () => {
     const site = 'demo/apps/site/src/';
     expect(read(cwd, site + 'routes/$locale.index.tsx')).toContain('staticData: { documentOnly: true }');
     expect(read(cwd, site + 'routes/$locale.$slug.tsx')).toContain('staticData: { documentOnly: true }');
-    expect(read(cwd, site + 'routes/__root.tsx')).toContain('{!documentOnly && <Scripts />}');
+    expect(read(cwd, site + 'routes/__root.tsx')).toContain('{(consentEnabled || !documentOnly) && <Scripts />}');
     const server = read(cwd, site + 'server.ts');
     expect(server).toContain('return defaultStreamHandler(context)');
     expect(server).toContain('renderToReadableStream(createElement(StartServer, { router })');

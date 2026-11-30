@@ -24,6 +24,7 @@
 
 import { ADMIN_VERSIONS } from './admin.ts';
 import type { AdminApp } from './admin.ts';
+import { siteConsentFiles } from './site-consent.ts';
 import type { ProjectFile } from './render.ts';
 import type { Template } from './templates.ts';
 
@@ -138,12 +139,13 @@ import { renderToReadableStream } from 'react-dom/server';
 import { createSsrStreamResponse, defineHandlerCallback, getSsrStatus } from '@tanstack/react-router/ssr/server';
 import { createServerEntry, createStartHandler, defaultStreamHandler, StartServer } from '@tanstack/react-start/server';
 import { renderFailedDocument } from './maintenance.server.tsx';
+import { consentEnabled } from './optional-scripts.ts';
 import { withSiteCache } from './site-cache.server.ts';
 
 const render = defineHandlerCallback(async (context) => {
   const { router, request, responseHeaders } = context;
   const matches = router.state.matches;
-  if (matches.at(-1)?.staticData.documentOnly !== true) return defaultStreamHandler(context);
+  if (consentEnabled || matches.at(-1)?.staticData.documentOnly !== true) return defaultStreamHandler(context);
 
   const manifest = router.ssr?.manifest;
   if (manifest !== undefined) {
@@ -738,8 +740,10 @@ export function FailedPage() {
       'Defines the public document shell and its metadata.',
       `import { createRootRoute, HeadContent, redirect, Scripts, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { ConsentBanner } from '../consent.tsx';
 import { MissingPage } from '../error-page.tsx';
 import { localeForPath } from '../locales.ts';
+import { consentEnabled } from '../optional-scripts.ts';
 import { publicSite } from '../seo.ts';
 import { publicSitePolicy, siteIsUnderMaintenance } from '../site-policy.ts';
 
@@ -765,7 +769,7 @@ function Document({ children }: { readonly children: ReactNode }) {
   return (
     <html lang={locale} data-site-origin={site.origin} data-site-indexable={String(site.indexable)} data-site-policy={JSON.stringify(policy)}>
       <head><HeadContent /></head>
-      <body>{children}{!documentOnly && <Scripts />}</body>
+      <body>{children}{consentEnabled && <ConsentBanner locale={locale} />}{(consentEnabled || !documentOnly) && <Scripts />}</body>
     </html>
   );
 }
@@ -1076,6 +1080,7 @@ export const Route = createFileRoute('/robots.txt')({
 });
 `,
     ),
+    ...siteConsentFiles(file, GENERATED_CLIENT),
     file(
       'src/routes/health.ts',
       'Answers the health probe of the public site.',
