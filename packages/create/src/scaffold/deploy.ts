@@ -109,7 +109,7 @@ RUN pnpm exec bieberkit client:generate
 RUN pnpm --filter ./apps/site exec vite build
 
 FROM ${SITE_NODE} AS runtime
-ENV NODE_ENV=production NITRO_HOST=0.0.0.0 NITRO_PORT=3000 SERVER_SHUTDOWN_TIMEOUT=20
+ENV NODE_ENV=production APP_ENV=production NITRO_HOST=0.0.0.0 NITRO_PORT=3000 SERVER_SHUTDOWN_TIMEOUT=20
 WORKDIR /app
 COPY --from=build /app/apps/site/.output/ ./
 USER 1000
@@ -339,6 +339,7 @@ export function renderComposeProduction(
     environment:
       SITE_URL: \${APP_URL:-https://${folder}.example.com}
       SITE_API_URL: http://web:3000
+      APP_ENV: \${APP_ENV:-production}
       NODE_OPTIONS: --max-old-space-size=${String(HEAP_MB)}
     mem_limit: ${String(MEMORY_MB)}m
     restart: unless-stopped

@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineEnv, env } from './env.ts';
-import { loadEnv } from './load-env.ts';
+import { loadEnv, loadSiteEnv } from './load-env.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -60,6 +60,13 @@ describe('CFG-02 loadEnv', () => {
 });
 
 describe('CFG-03 and CFG-04 .env file', () => {
+  it('SEO-01 preserves the file site address when only the API origin is overridden', () => {
+    const file = envFile('SITE_URL=https://public.example\nSITE_API_URL=http://old.example\n');
+    expect(loadSiteEnv({ source: { SITE_API_URL: 'http://web:3000' }, envFile: file })).toMatchObject({
+      SITE_API_URL: 'http://web:3000',
+      SITE_URL: 'https://public.example',
+    });
+  });
   it('CFG-03 real variables win over the file, and the file fills the rest', () => {
     const file = envFile('APP_PORT=3000\nAPP_NAME=from-file\n');
     const { env: values } = loadEnv({ source: { APP_PORT: '9000' }, envFile: file });

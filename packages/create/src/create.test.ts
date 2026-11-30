@@ -574,6 +574,7 @@ describe('section 5.1 the choices', () => {
     expect(Object.keys(site.dependencies).toSorted()).toEqual([
       '@bieberkit/content',
       '@bieberkit/core',
+      '@bieberkit/site-kit',
       '@tanstack/react-router',
       '@tanstack/react-start',
       'react',
@@ -626,6 +627,10 @@ describe('section 5.1 the choices', () => {
     expect(read(cwd, 'demo/apps/site/src/locales.ts')).toContain('defaultLocale = "vi"');
     expect(read(cwd, 'demo/apps/site/src/routes/index.tsx')).toContain('throw redirect(');
     expect(read(cwd, 'demo/apps/site/src/routes/$locale.index.tsx')).toContain('throw notFound()');
+    const seo = read(cwd, 'demo/apps/site/src/seo.ts');
+    expect(seo).toContain('seoHead(');
+    expect(seo).toContain('alternates(');
+    expect(read(cwd, 'demo/apps/site/src/routes/$locale.$slug.tsx')).toContain('pageHead(');
   });
 
   it('SITE-09 leaves the site and its runtime dependencies out of a default project', async () => {

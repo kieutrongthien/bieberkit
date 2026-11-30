@@ -31,6 +31,7 @@ type SiteApp = Pick<AdminApp, 'folder' | 'header' | 'pins'> & { readonly locales
 
 // These imports belong to the generated application rather than the scaffolder.
 const CONTENT = '@bieberkit/content';
+const SITE_KIT = '@bieberkit/site-kit';
 const GENERATED_CLIENT = '../../../packages/client/src/index.ts';
 
 export function siteFiles({ folder, header, locales, pins }: SiteApp): ProjectFile[] {
@@ -54,7 +55,7 @@ export function siteFiles({ folder, header, locales, pins }: SiteApp): ProjectFi
           type: 'module',
           scripts: { start: 'node .output/server/index.mjs' },
           dependencies: {
-            ...pins(['@bieberkit/core', CONTENT]),
+            ...pins(['@bieberkit/core', CONTENT, SITE_KIT]),
             '@tanstack/react-router': '1.170.46',
             '@tanstack/react-start': '1.169.7',
             react: ADMIN_VERSIONS.dependencies['react'],
@@ -129,10 +130,19 @@ export const supportedLocales: readonly string[] = ${JSON.stringify(locales.supp
       'Reads the validated internal API origin on the site server.',
       `import { loadSiteEnv } from '@bieberkit/core';
 
-let origin: string | undefined;
+let settings: ReturnType<typeof loadSiteEnv> | undefined;
+
+function siteSettings(): ReturnType<typeof loadSiteEnv> {
+  return settings ??= loadSiteEnv({ envFile: '../../.env' });
+}
 
 export function siteApiUrl(): string {
-  return origin ??= loadSiteEnv({ envFile: '../../.env' }).SITE_API_URL;
+  return siteSettings().SITE_API_URL;
+}
+
+export function publicSiteSettings() {
+  const { SITE_URL, APP_ENV } = siteSettings();
+  return { origin: SITE_URL, indexable: APP_ENV === 'production' && SITE_URL !== undefined };
 }
 `,
     ),
@@ -148,6 +158,8 @@ const apiUrl = createIsomorphicFn().server(siteApiUrl).client(() => '');
 export interface SitePage {
   readonly title: string;
   readonly document: unknown;
+  readonly excerpt?: string;
+  readonly paths?: object;
 }
 
 export async function loadPage(locale: string, slug: string): Promise<SitePage | undefined> {
@@ -161,11 +173,54 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
     const page = data['pages.content'];
     if (typeof page !== 'object' || page === null || !('title' in page) || typeof page.title !== 'string' ||
       !('document' in page)) return undefined;
-    return { title: page.title, document: page.document };
+    return {
+      title: page.title,
+      document: page.document,
+      ...('excerpt' in page && typeof page.excerpt === 'string' ? { excerpt: page.excerpt } : {}),
+      ...('paths' in page && typeof page.paths === 'object' && page.paths !== null ? { paths: page.paths } : {}),
+    };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return undefined;
     throw error;
   }
+}
+`,
+    ),
+    file(
+      'src/seo.ts',
+      'Builds metadata and language links for published site routes.',
+      `import { createIsomorphicFn } from '@tanstack/react-start';
+import { alternates, seoHead } from '${SITE_KIT}';
+import { publicSiteSettings } from './api.server.ts';
+import { defaultLocale, supportedLocales } from './locales.ts';
+import type { SitePage } from './composition.ts';
+
+export const publicSite = createIsomorphicFn().server(publicSiteSettings).client(() => ({
+  origin: document.documentElement.dataset.siteOrigin,
+  indexable: document.documentElement.dataset.siteIndexable === 'true',
+}));
+
+export function isSlug(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9._-]{1,120}$/.test(value) && value !== '.' && value !== '..';
+}
+
+export function pageHead(site: ReturnType<typeof publicSiteSettings>, locale: string, slug: string, title: string, page?: SitePage) {
+  if (site.origin === undefined) return { meta: [{ title }, { name: 'robots', content: 'noindex, nofollow' }] };
+  const paths: Record<string, string> = Object.create(null);
+  for (const language of supportedLocales) {
+    const path: unknown = page?.paths === undefined ? undefined : Reflect.get(page.paths, language);
+    if (path === '' || (isSlug(path) && path !== 'home')) paths[language] = path;
+  }
+  paths[locale] = slug;
+  const url = site.origin + '/' + locale + '/' + slug;
+  const tags = seoHead({ title, url, ...(page?.excerpt === undefined ? {} : { excerpt: page.excerpt }) }, {}, {
+    indexable: site.indexable && page !== undefined,
+  });
+  const localized = alternates({ base: site.origin, locales: supportedLocales, defaultLocale, paths });
+  const homes = new Set(supportedLocales.filter((language) => paths[language] === '')
+    .map((language) => site.origin + '/' + language));
+  const links = localized.map((link) => homes.has(link.href) ? { ...link, href: link.href + '/' } : link);
+  return { meta: [...tags.meta], links: [...tags.links, ...links] };
 }
 `,
     ),
@@ -188,8 +243,10 @@ export function Page({ page }: { readonly page: SitePage }) {
       'Defines the public HTML document and the missing-page view.',
       `import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router';
 import { defaultLocale, supportedLocales } from '../locales.ts';
+import { publicSite } from '../seo.ts';
 
 export const Route = createRootRoute({
+  beforeLoad: () => ({ site: publicSite() }),
   head: () => ({
     meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }],
   }),
@@ -198,10 +255,11 @@ export const Route = createRootRoute({
 });
 
 function Document() {
+  const { site } = Route.useRouteContext();
   const prefix = useRouterState({ select: (state) => state.location.pathname.split('/')[1] });
   const locale = prefix !== undefined && supportedLocales.includes(prefix) ? prefix : defaultLocale;
   return (
-    <html lang={locale}>
+    <html lang={locale} data-site-origin={site.origin} data-site-indexable={String(site.indexable)}>
       <head><HeadContent /></head>
       <body><Outlet /><Scripts /></body>
     </html>
@@ -229,6 +287,7 @@ export const Route = createFileRoute('/')({
 import { supportedLocales } from '../locales.ts';
 import { loadPage } from '../composition.ts';
 import { Page } from '../page.tsx';
+import { pageHead } from '../seo.ts';
 
 const name = ${JSON.stringify(folder)};
 
@@ -236,13 +295,15 @@ export const Route = createFileRoute('/$locale/')({
   beforeLoad: ({ params }) => {
     if (!supportedLocales.includes(params.locale)) throw notFound();
   },
-  loader: ({ params }) => loadPage(params.locale, 'home'),
-  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.title ?? name }] }),
+  loader: ({ params, context }) => loadPage(params.locale, 'home').then((page) => ({
+    page, head: pageHead(context.site, params.locale, '', page?.title ?? name, page),
+  })),
+  head: ({ loaderData }) => loaderData?.head ?? {},
   component: Home,
 });
 
 function Home() {
-  const page = Route.useLoaderData();
+  const { page } = Route.useLoaderData();
   return page === undefined ? <main><h1>{name}</h1></main> : <Page page={page} />;
 }
 `,
@@ -250,25 +311,26 @@ function Home() {
     file(
       'src/routes/$locale.$slug.tsx',
       'Renders a localized public content page fetched through composition.',
-      `import { createFileRoute, notFound } from '@tanstack/react-router';
+      `import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { supportedLocales } from '../locales.ts';
 import { loadPage } from '../composition.ts';
 import { Page } from '../page.tsx';
+import { isSlug, pageHead } from '../seo.ts';
 
 export const Route = createFileRoute('/$locale/$slug')({
-  loader: async ({ params }) => {
-    if (!supportedLocales.includes(params.locale) || !/^[A-Za-z0-9._-]{1,120}$/.test(params.slug) ||
-      params.slug === '.' || params.slug === '..') throw notFound();
+  loader: async ({ params, context, location }) => {
+    if (!supportedLocales.includes(params.locale) || !isSlug(params.slug)) throw notFound();
+    if (params.slug === 'home') throw redirect({ href: '/' + params.locale + '/' + location.searchStr, statusCode: 308 });
     const page = await loadPage(params.locale, params.slug);
     if (page === undefined) throw notFound();
-    return page;
+    return { page, head: pageHead(context.site, params.locale, params.slug, page.title, page) };
   },
-  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.title }] }),
+  head: ({ loaderData }) => loaderData?.head ?? {},
   component: ContentPage,
 });
 
 function ContentPage() {
-  return <Page page={Route.useLoaderData()} />;
+  return <Page page={Route.useLoaderData().page} />;
 }
 `,
     ),

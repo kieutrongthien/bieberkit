@@ -51,6 +51,8 @@ The maintainer selected A. The generated `apps/site` uses the Vite build and Nit
 
 The implementation pins a compatible set of Start, Router, Vite and Nitro versions after a frozen install and build of a generated project under SEC-11. Only a project with a site declares the new dependencies.
 
+The generated site depends on `@bieberkit/site-kit` for canonical metadata and language alternates. BieberKit maintains the package under Apache-2.0.
+
 ## App and request flow
 
 - Keep `--site` optional. The scaffold has a public home page with the project name, a real 404 and `/health`. The site generates its locale list from the template in `apps/site/src/locales.ts`. The root redirects to the default locale, and each supported home page renders its own HTML language. `bieberkit dev` starts Vite after regenerating the project client and terminates it on shutdown. `bieberkit build` builds the site when present.

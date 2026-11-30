@@ -24,7 +24,7 @@
 
 import { resolve } from 'node:path';
 import { assertProductionSafe, readCoreEnv } from './core-env.ts';
-import type { CoreEnvResult, ReadCoreEnvOptions } from './core-env.ts';
+import type { AppEnv, CoreEnvResult, ReadCoreEnvOptions } from './core-env.ts';
 import { defineEnv, env, readEnv } from './env.ts';
 import type { EnvSource } from './env.ts';
 import { readEnvFile, withEnvFile } from './env-file.ts';
@@ -48,29 +48,41 @@ export function loadEnv(options: LoadEnvOptions = {}): CoreEnvResult {
   return result;
 }
 
-const siteEnv = defineEnv({
-  SITE_API_URL: env.custom('an HTTP or HTTPS origin without credentials', (value) => {
-    if (!URL.canParse(value)) return undefined;
-    const url = new URL(value);
-    if (
-      (url.protocol !== 'https:' && url.protocol !== 'http:') ||
-      url.username ||
-      url.password ||
-      url.pathname !== '/' ||
-      url.search ||
-      url.hash
-    )
-      return undefined;
-    return { value: url.origin };
-  }),
+const httpOrigin = env.custom('an HTTP or HTTPS origin without credentials', (value) => {
+  if (!URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  if (
+    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  )
+    return undefined;
+  return { value: url.origin };
 });
 
-/** Loads only the site API origin, with the project's dotenv file as a fallback. */
+const siteEnv = defineEnv({
+  SITE_API_URL: httpOrigin,
+  SITE_URL: httpOrigin.optional(),
+  APP_ENV: env.enum(['development', 'test', 'production']).default('development'),
+});
+
+/** Loads site origins and the indexing environment. An explicit production process uses its supplied environment. */
 export function loadSiteEnv(options: Pick<LoadEnvOptions, 'source' | 'envFile'> = {}): {
   readonly SITE_API_URL: string;
+  readonly SITE_URL: string | undefined;
+  readonly APP_ENV: AppEnv;
 } {
-  const given = (options.source ?? process.env)['SITE_API_URL'];
-  const value =
-    given ?? (options.envFile === false ? undefined : readEnvFile(resolve(options.envFile ?? '.env'))['SITE_API_URL']);
-  return readEnv(siteEnv, { SITE_API_URL: value });
+  const given = options.source ?? process.env;
+  const file =
+    given['APP_ENV'] === 'production' || options.envFile === false
+      ? {}
+      : readEnvFile(resolve(options.envFile ?? '.env'));
+  return readEnv(siteEnv, {
+    SITE_API_URL: given['SITE_API_URL'] ?? file['SITE_API_URL'],
+    SITE_URL: given['SITE_URL'] ?? file['SITE_URL'],
+    APP_ENV: given['APP_ENV'] ?? file['APP_ENV'],
+  });
 }

@@ -69,6 +69,8 @@ The generated site renders the `pages.content` page fragment. It expects a strin
 
 Each render reads the page composition endpoint with its slug and locale. SSR uses the validated HTTP origin in `SITE_API_URL`. Browser navigation uses the same-origin API, proxied by Vite in development and by Caddy in production. These reads use the public fragment contract. Forwarding the visitor's credentials and service token follows the separate API-12 design.
 
+A published `pages.content` fragment may carry `excerpt` and a `paths` object keyed by locale. Each path is the published slug without its locale prefix, or an empty string for a locale home. Omit unpublished translations. The generated site validates those entries against its supported locales and slug rules and uses them for `hreflang` and `x-default`. The current route supplies its canonical path. All URLs use `SITE_URL`. A starter page without published content and a site outside production both render `noindex`.
+
 ## Purging
 
 `purgeSite(em, tags)` writes an outbox event with the change that publishes. After commit, a job of the server drops the cached fragments of those tags, then tells the CDN. Nothing is called inside the transaction.

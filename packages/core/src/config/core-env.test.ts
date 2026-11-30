@@ -32,8 +32,13 @@ import { loadSiteEnv } from './load-env.ts';
 
 it('SITE-02 reads only the API origin without database credentials in production', () => {
   const source = { APP_ENV: 'production', SITE_API_URL: 'http://web:3000/', DATABASE_URL: 'private' };
-  expect(loadSiteEnv({ source, envFile: false })).toEqual({ SITE_API_URL: 'http://web:3000' });
-  expect(loadSiteEnv({ source, envFile: process.cwd() })).toEqual({ SITE_API_URL: 'http://web:3000' });
+  expect(loadSiteEnv({ source, envFile: false })).toMatchObject({ SITE_API_URL: 'http://web:3000' });
+  expect(loadSiteEnv({ source, envFile: process.cwd() })).toMatchObject({ SITE_API_URL: 'http://web:3000' });
+  expect(loadSiteEnv({ source: { ...source, SITE_URL: 'https://public.example/' }, envFile: false })).toEqual({
+    SITE_API_URL: 'http://web:3000',
+    SITE_URL: 'https://public.example',
+    APP_ENV: 'production',
+  });
   expect(() => loadSiteEnv({ source: { SITE_API_URL: 'https://user:password@web/' }, envFile: false })).toThrow(
     EnvValidationError,
   );
