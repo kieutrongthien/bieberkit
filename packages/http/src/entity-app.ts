@@ -142,8 +142,12 @@ export interface EntityApp {
 }
 
 /** A server whose user may do everything, over a fresh in-memory SQLite database that holds the sample entities. */
-export async function entityApp(options: HttpServerOptions = {}, env?: HttpEnv): Promise<EntityApp> {
-  const schemas = compileEntities([Person, Account, AccountNote, Note, Hidden]);
+export async function entityApp(
+  options: HttpServerOptions = {},
+  env?: HttpEnv,
+  extra: readonly EntityDef<string>[] = [],
+): Promise<EntityApp> {
+  const schemas = compileEntities([Person, Account, AccountNote, Note, Hidden, ...extra]);
   const queries: string[] = [];
   const db = await createDatabase(
     { DB_CONNECTION: 'sqlite', DATABASE_URL: ':memory:', DATABASE_READ_URLS: [], DB_POOL_MAX: 1 },

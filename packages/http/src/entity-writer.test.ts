@@ -25,7 +25,9 @@
 import { createContainer, requestContext } from '@bieberkit/core';
 import { uuid7 } from '@bieberkit/data';
 import { AuditLog, entityOfSchema, OutboxEntry, runInTransaction } from '@bieberkit/data/orm';
+import { defineEntity, f } from '@bieberkit/data/schema';
 import { describe, expect, it } from 'vitest';
+import * as z from 'zod/mini';
 import { authorizationFor } from './authorization.ts';
 import { entityApp, USER } from './entity-app.ts';
 import type { EntityApp } from './entity-app.ts';
@@ -78,6 +80,40 @@ const count = async (app: EntityApp): Promise<number> => {
 };
 
 describe('IO-01 the writer of an entity', () => {
+  it('SCH-07 enforces a custom field schema on the create route and the import writer', async () => {
+    const Article = defineEntity({
+      name: 'cms.Article',
+      table: 'cms_articles',
+      fields: {
+        id: f.id(),
+        code: f.custom({
+          column: { type: 'varchar', length: 32 },
+          jsonSchema: { type: 'string' },
+          zod: z.string().check(z.startsWith('article-')),
+          tsType: 'string',
+        }),
+      },
+      api: { create: true },
+    });
+    const app = await entityApp({}, undefined, [Article]);
+    try {
+      const schema = app.schemas.find((candidate) => entityOfSchema(candidate).name === Article.name);
+      if (schema === undefined) throw new Error('Missing article schema');
+      const writer = entityWriter(schema, { db: app.db, schemas: app.schemas });
+      const create = (code: string) =>
+        app.server.inject({ method: 'POST', url: '/api/v1/cms/articles', payload: { code } });
+      expect((await create('article-valid')).statusCode).toBe(201);
+      const refused = await create('invalid');
+      expect(refused.statusCode).toBe(400);
+      expect(JSON.parse(refused.body)).toMatchObject({ errors: [{ path: 'body.code', code: 'custom' }] });
+      await expect(writer.prepare(contextOf(app), 'create', { code: 'invalid' })).rejects.toMatchObject({
+        errors: [{ path: 'body.code', code: 'custom' }],
+      });
+    } finally {
+      await app.db.close();
+    }
+  });
+
   it('IO-01 refuses a body exactly as the create route refuses it', async () => {
     const app = await entityApp();
     const writer = writerOf(app);
