@@ -650,8 +650,15 @@ describe('section 5.1 the choices', () => {
     expect(route).toContain('robotsTxt({ production: publicSiteSettings().indexable })');
     expect(route).toContain("'content-type': 'text/plain; charset=utf-8'");
     const start = read(cwd, 'demo/apps/site/src/start.ts');
-    expect(start).toContain('requestMiddleware: [crawlerPolicy]');
     expect(start).toContain("if (!publicSiteSettings().indexable) setResponseHeader('x-robots-tag', 'noindex')");
+  });
+
+  it('SITE-04 preserves TanStack Start CSRF protection when installing site middleware', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const start = read(cwd, 'demo/apps/site/src/start.ts');
+    expect(start).toContain("createCsrfMiddleware({ filter: ({ handlerType }) => handlerType === 'serverFn' })");
+    expect(start).toContain('requestMiddleware: [crawlerPolicy, csrf]');
   });
 
   it('23.7 keeps populated dotenv files out of Git while allowing the examples', async () => {

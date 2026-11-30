@@ -148,8 +148,8 @@ export function publicSiteSettings() {
     ),
     file(
       'src/start.ts',
-      'Sets the crawler policy on public site responses.',
-      `import { createMiddleware, createStart } from '@tanstack/react-start';
+      'Configures the request middleware of the public site.',
+      `import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { publicSiteSettings } from './api.server.ts';
 
@@ -158,7 +158,9 @@ const crawlerPolicy = createMiddleware().server(({ next }) => {
   return next();
 });
 
-export const startInstance = createStart(() => ({ requestMiddleware: [crawlerPolicy] }));
+const csrf = createCsrfMiddleware({ filter: ({ handlerType }) => handlerType === 'serverFn' });
+
+export const startInstance = createStart(() => ({ requestMiddleware: [crawlerPolicy, csrf] }));
 `,
     ),
     file(
