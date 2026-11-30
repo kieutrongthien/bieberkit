@@ -24,6 +24,7 @@
 
 import { adminFiles } from './admin.ts';
 import { siteFiles } from './site.ts';
+import { siteFormFiles } from './site-forms.ts';
 import { coreEnv, describeEnv } from '@bieberkit/core';
 import type { Dialect, EnvDescription } from '@bieberkit/core';
 import type { Choices } from './choices.ts';
@@ -342,6 +343,7 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
         type: 'module',
         dependencies: {
           ...pins(['@bieberkit/core', '@bieberkit/data', '@bieberkit/http', '@bieberkit/queue', '@bieberkit/server']),
+          ...(choices.site ? pins(['@bieberkit/auth']) : {}),
           ...pluginPins,
           // Reads the XLSX files of an import. An optional peer of `@bieberkit/transfer`: without it, CSV alone (ADR 0045).
           'read-excel-file': '9.3.20',
@@ -410,13 +412,16 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
     );
   }
   if (choices.site) {
+    const siteHeader: Parameters<typeof siteFormFiles>[0] = (style, path, description) =>
+      header(style, choices, plan, path, description);
     files.push(
       ...siteFiles({
         folder,
         pins,
         locales: choices.template.locales ?? { default: 'en', supported: ['en'] },
-        header: (style, path, description) => header(style, choices, plan, path, description),
+        header: siteHeader,
       }),
+      ...siteFormFiles(siteHeader),
     );
   }
   const head = (path: string, description: string): string => header('hash', choices, plan, path, description);

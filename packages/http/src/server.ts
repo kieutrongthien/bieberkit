@@ -1010,6 +1010,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
           query: asRecord(request.query),
           body: request.body,
           headers: request.headers,
+          ip: current.ip,
           principal: current.principal,
           tenantId: current.tenantId,
           requestId: request.id,

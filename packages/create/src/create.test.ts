@@ -609,6 +609,21 @@ describe('section 5.1 the choices', () => {
     expect(read(cwd, 'demo/apps/site/src/page.tsx')).toContain('renderContent(');
   });
 
+  it('SITE-15 generates localized forms, an API route and a submission service only with a site', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const root = 'demo/apps/server/src/modules/forms/';
+    expect(read(cwd, root + 'routes/index.ts')).toContain("url: '/api/v1/site/forms/:kind'");
+    expect(read(cwd, root + 'services/submit.ts')).toContain('limitActor(');
+    expect(read(cwd, root + 'services/submit.ts')).toContain("if (website.trim() !== '') return");
+    expect(read(cwd, root + 'entities/submission.ts')).toContain('.pii()');
+    expect(read(cwd, 'demo/apps/site/src/forms.tsx')).toContain('postSiteFormsByKind(');
+    expect(read(cwd, 'demo/apps/site/src/forms.tsx')).toContain('name="website"');
+    expect(read(cwd, 'demo/apps/site/src/routes/$locale.forms.$kind.tsx')).toContain('PublicForm');
+    await create(cwd, ['no-site', '--yes', '--no-install', '--no-git']);
+    expect(existsSync(join(cwd, 'no-site/apps/server/src/modules/forms'))).toBe(false);
+  });
+
   it('API-12 uses the service token only on the generated site server and resets headers at the proxy', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);

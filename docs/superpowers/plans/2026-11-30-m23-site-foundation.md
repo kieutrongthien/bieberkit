@@ -77,3 +77,9 @@ This slice implements SITE-03 and the image and rollout topology in sections 19.
 - [x] Cover a valid private peer and token, invalid and missing credentials, public peers, forwarded-IP validation, session permissions, CORS origins, and the generated proxy boundary.
 - [x] Resolve the authenticated visitor address before the limiter. Preserve session and authorization checks. Remove site credentials before exposing request headers to application code.
 - [x] Forward the validated Caddy visitor address and session from the server-only generated client, with a direct local peer fallback for development. Verify the production proxy and site build and run the four repository checks.
+
+## Public submissions (SITE-15)
+
+- [x] Verify that the generated client, routes, submission service and honeypot are present only when the site is selected.
+- [x] Register the contact, newsletter and lead capture forms and store valid submissions. Reuse the resolved visitor IP and the shared rate counters.
+- [x] Exercise the generated browser form and the API over loopback. Verify that honeypot submissions leave no row and that the rate limit returns 429. Run the repository checks.

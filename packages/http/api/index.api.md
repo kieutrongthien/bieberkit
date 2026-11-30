@@ -118,6 +118,7 @@ interface RouteContext {
   readonly query: Readonly<Record<string, unknown>>;
   readonly body: unknown;
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+  readonly ip?: string;
   readonly principal: Principal | undefined;
   readonly tenantId: string | undefined;
   readonly requestId: string;
