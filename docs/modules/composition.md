@@ -71,6 +71,8 @@ Each render reads the page composition endpoint with its slug and locale. SSR us
 
 A published `pages.content` fragment may carry `excerpt` and a `paths` object keyed by locale. Each path is the published slug without its locale prefix, or an empty string for a locale home. Omit unpublished translations. The generated site validates those entries against its supported locales and slug rules and uses them for `hreflang` and `x-default`. The current route supplies its canonical path. All URLs use `SITE_URL`. A starter page without published content and a site outside production both render `noindex`.
 
+The page route and composition endpoint accept Unicode letters and numbers in a slug. The site encodes each validated slug segment for canonical and alternate URLs, and composition gives its fragment loaders the decoded slug. Composition hashes non-ASCII slugs for its internal cache keys. A fragment uses an ASCII cache tag such as a stable entity identifier.
+
 When the public origin and a published page are available, the generated site emits Schema.org `WebPage` JSON-LD in the document head. It uses the same title, excerpt, canonical URL and locale as the page. The shared `jsonLdText()` serializer escapes the script text.
 
 ## Purging

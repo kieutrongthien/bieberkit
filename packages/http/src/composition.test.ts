@@ -134,6 +134,26 @@ describe('API-10 a page and the layout in one call', () => {
       expect((await get('/api/v1/site/layout?locale=' + locale)).status).toBe(200);
     }
   });
+
+  it('SEO-03 forwards a percent-encoded Unicode slug to the primary fragment', async () => {
+    const { get, cache } = site([{ ...content, tags: () => ['page:example'] }]);
+    const slug = '关于我们';
+    const answer = await get(`/api/v1/site/pages/${encodeURIComponent(slug)}?locale=zh`);
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual({ data: { 'pages.content': { title: slug, locale: 'zh' } } });
+    expect(cache.kept[0]?.key).toMatch(/^site:-:zh:pages\.content:hash:[A-Za-z0-9_-]{43}$/);
+  });
+
+  it.each(['%2E', '%2E%2E', 'a%2Fb', 'a%5Cb', '%252F', 'a'.repeat(121)])(
+    'SEO-03 keeps invalid path %s out of the fragment loader',
+    async (slug) => {
+      const { get } = site();
+      const answer = await get(`/api/v1/site/pages/${slug}`);
+      expect(answer.status).toBeGreaterThanOrEqual(400);
+      expect(answer.status).toBeLessThan(500);
+      expect(loads).toEqual([]);
+    },
+  );
 });
 
 describe('COMP-03 the cache of the fragments', () => {

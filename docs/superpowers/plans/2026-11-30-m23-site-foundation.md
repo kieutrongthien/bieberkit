@@ -53,3 +53,9 @@ This slice implements SITE-03 and the image and rollout topology in sections 19.
 - [x] Generate the site Dockerfile and extend Compose and Caddy only for projects with a public site. Pin the runtime base by digest.
 - [x] Check the generated Compose model, build and probe the site image, and exercise Caddy's routing when the Docker registry and daemon permit.
 - [x] Run the repository checks and record deployment evidence and remaining gates in the roadmap.
+
+## Content-page JavaScript budget
+
+- [x] Assert that generated content routes select document-only rendering, while the generated server keeps Start's normal renderer available to interactive routes.
+- [x] Run the standalone Nitro build against a real composition API and verify HTML, stylesheet and structured-data output. Check the stock content pages in Chromium for zero JavaScript downloads and exercise an interactive fixture route on the same server.
+- [x] Verify that a slow Suspense section can stream after the initial HTML when a route uses the default Start handler. Record the exact coverage and remaining work in the roadmap.

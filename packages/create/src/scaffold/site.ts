@@ -114,9 +114,70 @@ export default config;
 import { FailedPage } from './error-page.tsx';
 import { routeTree } from './routeTree.gen.ts';
 
+declare module '@tanstack/react-router' {
+  interface StaticDataRouteOption {
+    documentOnly?: boolean;
+  }
+}
+
 export function getRouter() {
   return createRouter({ routeTree, defaultErrorComponent: FailedPage });
 }
+`,
+    ),
+    file(
+      'src/server.ts',
+      'Streams localized content without sending the Start client to the browser.',
+      `import { createElement } from 'react';
+import { renderToReadableStream } from 'react-dom/server';
+import { createSsrStreamResponse, getSsrStatus } from '@tanstack/react-router/ssr/server';
+import { createServerEntry, createStartHandler, defaultStreamHandler, StartServer } from '@tanstack/react-start/server';
+
+const fetch = createStartHandler(async (context) => {
+  const { router, request, responseHeaders } = context;
+  const matches = router.state.matches;
+  if (matches.at(-1)?.staticData.documentOnly !== true) return defaultStreamHandler(context);
+
+  const manifest = router.ssr?.manifest;
+  if (manifest !== undefined) {
+    // Keep CSS for the matched routes without modifying the shared asset manifest.
+    const routes = Object.fromEntries(matches.map(({ routeId }) => [
+      routeId, { ...manifest.routes[routeId], preloads: [] },
+    ]));
+    router.ssr = { manifest: { ...manifest, routes } };
+  }
+
+  const body = await renderToReadableStream(createElement(StartServer, { router }), {
+    signal: request.signal,
+    nonce: router.options.ssr?.nonce,
+  });
+  const reader = body.getReader();
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const chunk = await reader.read();
+        if (!chunk.done) {
+          controller.enqueue(chunk.value);
+          return;
+        }
+        controller.close();
+      } catch (error) {
+        controller.error(error);
+      }
+      router.serverSsr?.cleanup();
+    },
+    cancel(reason: unknown) {
+      router.serverSsr?.cleanup();
+      return reader.cancel(reason);
+    },
+  });
+  return createSsrStreamResponse(router, new Response(stream, {
+    headers: responseHeaders,
+    status: getSsrStatus(router),
+  }));
+});
+
+export default createServerEntry({ fetch });
 `,
     ),
     file(
@@ -237,7 +298,7 @@ export const publicSite = createIsomorphicFn().server(publicSiteSettings).client
 }));
 
 export function isSlug(value: unknown): value is string {
-  return typeof value === 'string' && /^[A-Za-z0-9._-]{1,120}$/.test(value) && value !== '.' && value !== '..';
+  return typeof value === 'string' && /^[\\p{L}\\p{N}._-]{1,120}$/u.test(value) && value !== '.' && value !== '..';
 }
 
 export function pageHead(site: ReturnType<typeof publicSiteSettings>, locale: string, slug: string, title: string, page?: SitePage) {
@@ -245,10 +306,11 @@ export function pageHead(site: ReturnType<typeof publicSiteSettings>, locale: st
   const paths: Record<string, string> = Object.create(null);
   for (const language of supportedLocales) {
     const path: unknown = page?.paths === undefined ? undefined : Reflect.get(page.paths, language);
-    if (path === '' || (isSlug(path) && path !== 'home')) paths[language] = path;
+    if (path === '' || (isSlug(path) && path !== 'home')) paths[language] = encodeURIComponent(path);
   }
-  paths[locale] = slug;
-  const url = site.origin + '/' + locale + '/' + slug;
+  const encodedSlug = encodeURIComponent(slug);
+  paths[locale] = encodedSlug;
+  const url = site.origin + '/' + locale + '/' + encodedSlug;
   const tags = seoHead({ title, url, ...(page?.excerpt === undefined ? {} : { excerpt: page.excerpt }) }, {}, {
     indexable: site.indexable && page !== undefined,
   });
@@ -341,10 +403,11 @@ export const Route = createRootRoute({
 function Document({ children }: { readonly children: ReactNode }) {
   const site = publicSite();
   const locale = useRouterState({ select: ({ location }) => localeForPath(location.pathname) });
+  const documentOnly = useRouterState({ select: ({ matches }) => matches.at(-1)?.staticData.documentOnly === true });
   return (
     <html lang={locale} data-site-origin={site.origin} data-site-indexable={String(site.indexable)}>
       <head><HeadContent /></head>
-      <body>{children}<Scripts /></body>
+      <body>{children}{!documentOnly && <Scripts />}</body>
     </html>
   );
 }
@@ -375,6 +438,7 @@ import { pageHead } from '../seo.ts';
 const name = ${JSON.stringify(folder)};
 
 export const Route = createFileRoute('/$locale/')({
+  staticData: { documentOnly: true },
   beforeLoad: ({ params }) => {
     if (!supportedLocales.includes(params.locale)) throw notFound();
   },
@@ -401,6 +465,7 @@ import { Page } from '../page.tsx';
 import { isSlug, pageHead } from '../seo.ts';
 
 export const Route = createFileRoute('/$locale/$slug')({
+  staticData: { documentOnly: true },
   loader: async ({ params, context, location }) => {
     if (!supportedLocales.includes(params.locale) || !isSlug(params.slug)) throw notFound();
     if (params.slug === 'home') throw redirect({ href: '/' + params.locale + '/' + location.searchStr, statusCode: 308 });

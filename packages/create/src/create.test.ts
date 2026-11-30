@@ -665,6 +665,15 @@ describe('section 5.1 the choices', () => {
     expect(seo).toContain('inLanguage: locale');
   });
 
+  it('SEO-03 accepts Unicode slugs and encodes them in canonical and alternate URLs', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const seo = read(cwd, 'demo/apps/site/src/seo.ts');
+    expect(seo).toContain(String.raw`[\p{L}\p{N}._-]{1,120}$/u`);
+    expect(seo).toContain('encodeURIComponent(slug)');
+    expect(seo).toContain('encodeURIComponent(path)');
+  });
+
   it('SITE-04 preserves TanStack Start CSRF protection when installing site middleware', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
@@ -689,6 +698,19 @@ describe('section 5.1 the choices', () => {
     expect(root).toContain('notFoundComponent: MissingPage');
     expect(read(cwd, 'demo/apps/site/src/router.tsx')).toContain('defaultErrorComponent: FailedPage');
     expect(read(cwd, 'demo/apps/site/src/error-page.tsx')).toContain("href={'/' + locale + '/'}");
+  });
+
+  it('SITE-13 renders stock content routes without the Start client bundle', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const site = 'demo/apps/site/src/';
+    expect(read(cwd, site + 'routes/$locale.index.tsx')).toContain('staticData: { documentOnly: true }');
+    expect(read(cwd, site + 'routes/$locale.$slug.tsx')).toContain('staticData: { documentOnly: true }');
+    expect(read(cwd, site + 'routes/__root.tsx')).toContain('{!documentOnly && <Scripts />}');
+    const server = read(cwd, site + 'server.ts');
+    expect(server).toContain('return defaultStreamHandler(context)');
+    expect(server).toContain('renderToReadableStream(createElement(StartServer, { router })');
+    expect(server).toContain('preloads: []');
   });
 
   it('23.7 keeps populated dotenv files out of Git while allowing the examples', async () => {

@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { createHash } from 'node:crypto';
 import type { JsonSchema } from '@bieberkit/data/schema';
 import type { ServiceRegistry } from '@bieberkit/core';
 import { emitEvent } from '@bieberkit/data/orm';
@@ -96,7 +97,7 @@ export function defineFragment(fragment: Fragment): Fragment {
   return fragment;
 }
 
-const slug = { type: 'string', minLength: 1, maxLength: 120, pattern: '^[A-Za-z0-9._-]+$' } as const;
+const slug = { type: 'string', minLength: 1, maxLength: 120, pattern: '^(?!\\.{1,2}$)[\\p{L}\\p{N}._-]+$' } as const;
 
 const query: JsonSchema = {
   type: 'object',
@@ -150,6 +151,10 @@ export function compositionRoutes(options: {
       slug: textOf(ctx.params['slug']),
       locale: textOf(ctx.query['locale']),
     };
+    const slugSegment = input.slug ?? '-';
+    const cacheSlug = /^[A-Za-z0-9._-]+$/.test(slugSegment)
+      ? slugSegment
+      : `hash:${createHash('sha256').update(slugSegment).digest('base64url')}`;
     const wanted = wantedOf(
       fragments.filter((fragment) => fragment.on === on),
       textOf(ctx.query['fragments']),
@@ -157,7 +162,7 @@ export function compositionRoutes(options: {
     const found = await Promise.all(
       wanted.map(async (fragment) => {
         const tags = fragment.tags(input);
-        const key = `site:${ctx.tenantId ?? '-'}:${input.locale ?? '-'}:${fragment.name}:${input.slug ?? '-'}`;
+        const key = `site:${ctx.tenantId ?? '-'}:${input.locale ?? '-'}:${fragment.name}:${cacheSlug}`;
         // A list of none or one, so that "nothing found" is kept too, and is not a value that a fragment could answer.
         const kept = await cache.remember(key, tags, (fragment.ttlSeconds ?? TTL_SECONDS) * 1000, async () => {
           const value = await fragment.load(input, ctx.services);

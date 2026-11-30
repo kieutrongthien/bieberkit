@@ -42,7 +42,7 @@ The specification selects TanStack Start for public SSR. The scaffolder already 
 
 ## Decision
 
-The maintainer selected A. The generated `apps/site` uses the Vite build and Nitro Node preset. Run the built site with `node .output/server/index.mjs`. Use the default streaming SSR handler for public routes and keep prerendering disabled.
+The maintainer selected A. The generated `apps/site` uses the Vite build and Nitro Node preset. Run the built site with `node .output/server/index.mjs`. Keep prerendering disabled. Routes that need client-side React use the default Start streaming handler. Routes that mark themselves `staticData: { documentOnly: true }` render the loaded Start router through the React HTML stream without Start's hydration payload, client entry or JavaScript preloads. The request-local manifest keeps the styles and other route metadata. The scaffold opts the localized home and content routes into document-only rendering. A project that adds client-side React to either route removes its flag.
 
 The generated site serves `/robots.txt` from a server route using the same validated environment and public origin as page metadata. When indexing is disabled, request middleware adds a global `noindex` directive to `X-Robots-Tag` after downstream handlers run, including on redirects and missing pages. The Start configuration explicitly registers the framework's server-function CSRF middleware alongside the crawler policy. Production with a configured origin permits crawling. The sitemap directive is added when the publish job and sitemap route are available.
 
