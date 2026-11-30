@@ -700,9 +700,9 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     if (route === undefined || route.internal) return undefined;
     const permission = route.def.permission;
     if (permission !== undefined) {
-      const { principal } = stateOf(requests, request);
+      const { principal, ip } = stateOf(requests, request);
       if (principal === undefined) return undefined;
-      const allowed = (await options.authorizer?.can(principal, permission, pickInfo(request))) === true;
+      const allowed = (await options.authorizer?.can(principal, permission, pickInfo(request, ip))) === true;
       if (!allowed)
         throw new HttpError('HTTP_FORBIDDEN', 403, 'You may not do this.', `The permission ${permission} is needed.`);
     }
@@ -1022,7 +1022,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
           header: (name, value) => {
             current.headers[name] = value;
           },
-          ...authorizationFor(options.authorizer, current.principal, pickInfo(request)),
+          ...authorizationFor(options.authorizer, current.principal, pickInfo(request, current.ip)),
         };
         const result: unknown = await route.handler(context);
         for (const [name, value] of Object.entries(current.headers)) void reply.header(name, value);

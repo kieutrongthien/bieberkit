@@ -274,7 +274,7 @@ describe('API-12 internal site forwarding', () => {
               ? { id: 'u-1', kind: 'user', via: 'cookie', sessionId: 'session-1' }
               : undefined,
         },
-        authorizer: { can: async () => true },
+        authorizer: { can: async (_principal, _permission, info) => info.ip === visitor },
       },
       { ...TEST_ENV, SITE_SERVICE_TOKEN: token, TRUST_PROXY: true },
     );
