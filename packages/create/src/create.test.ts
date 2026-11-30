@@ -676,11 +676,16 @@ describe('section 5.1 the choices', () => {
     expect(read(cwd, 'demo/apps/site/src/locales.ts')).toContain('["vi","en"]');
     expect(read(cwd, 'demo/apps/site/src/locales.ts')).toContain('defaultLocale = "vi"');
     expect(read(cwd, 'demo/apps/site/src/routes/index.tsx')).toContain('throw redirect(');
-    expect(read(cwd, 'demo/apps/site/src/routes/$locale.index.tsx')).toContain('throw notFound()');
+    expect(read(cwd, 'demo/apps/site/src/router.tsx')).toContain("trailingSlash: 'preserve'");
+    const home = read(cwd, 'demo/apps/site/src/routes/$locale.index.tsx');
+    expect(home).toContain('throw notFound()');
+    expect(home).toContain("href: '/' + params.locale + '/' + location.searchStr, statusCode: 308");
     const seo = read(cwd, 'demo/apps/site/src/seo.ts');
     expect(seo).toContain('seoHead(');
     expect(seo).toContain('alternates(');
-    expect(read(cwd, 'demo/apps/site/src/routes/$locale.$slug.tsx')).toContain('pageHead(');
+    const page = read(cwd, 'demo/apps/site/src/routes/$locale.$slug.tsx');
+    expect(page).toContain('pageHead(');
+    expect(page).toContain("encodeURIComponent(params.slug) + location.searchStr, statusCode: 308");
   });
 
   it('SITE-09 leaves the site and its runtime dependencies out of a default project', async () => {

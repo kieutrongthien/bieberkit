@@ -127,7 +127,7 @@ declare module '@tanstack/react-router' {
 }
 
 export function getRouter() {
-  return createRouter({ routeTree, defaultErrorComponent: FailedPage });
+  return createRouter({ routeTree, trailingSlash: 'preserve', defaultErrorComponent: FailedPage });
 }
 `,
     ),
@@ -791,7 +791,7 @@ export const Route = createFileRoute('/')({
     file(
       'src/routes/$locale.index.tsx',
       'Renders the home page when its locale is supported.',
-      `import { createFileRoute, notFound } from '@tanstack/react-router';
+      `import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { supportedLocales } from '../locales.ts';
 import { loadPage } from '../composition.ts';
 import { Page } from '../page.tsx';
@@ -801,8 +801,11 @@ const name = ${JSON.stringify(folder)};
 
 export const Route = createFileRoute('/$locale/')({
   staticData: { documentOnly: true },
-  beforeLoad: ({ params }) => {
+  beforeLoad: ({ params, location }) => {
     if (!supportedLocales.includes(params.locale)) throw notFound();
+    if (!location.pathname.endsWith('/')) {
+      throw redirect({ href: '/' + params.locale + '/' + location.searchStr, statusCode: 308 });
+    }
   },
   loader: ({ params, context }) => loadPage(params.locale, 'home').then((page) => ({
     page, head: pageHead(context.site, params.locale, '', page?.title ?? name, page),
@@ -941,6 +944,9 @@ export const Route = createFileRoute('/$locale/$slug')({
   loader: async ({ params, context, location }) => {
     if (!supportedLocales.includes(params.locale) || !isSlug(params.slug)) throw notFound();
     if (params.slug === 'home') throw redirect({ href: '/' + params.locale + '/' + location.searchStr, statusCode: 308 });
+    if (location.pathname.endsWith('/')) {
+      throw redirect({ href: '/' + params.locale + '/' + encodeURIComponent(params.slug) + location.searchStr, statusCode: 308 });
+    }
     const page = await loadPage(params.locale, params.slug);
     if (page === undefined) throw notFound();
     return { page, head: pageHead(context.site, params.locale, params.slug, page.title, page) };
