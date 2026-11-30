@@ -224,9 +224,9 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
     ),
     file(
       'src/seo.ts',
-      'Builds metadata and language links for published site routes.',
+      'Builds metadata, language links and structured data for published site routes.',
       `import { createIsomorphicFn } from '@tanstack/react-start';
-import { alternates, seoHead } from '${SITE_KIT}';
+import { alternates, jsonLdText, seoHead } from '${SITE_KIT}';
 import { publicSiteSettings } from './api.server.ts';
 import { defaultLocale, supportedLocales } from './locales.ts';
 import type { SitePage } from './composition.ts';
@@ -256,7 +256,18 @@ export function pageHead(site: ReturnType<typeof publicSiteSettings>, locale: st
   const homes = new Set(supportedLocales.filter((language) => paths[language] === '')
     .map((language) => site.origin + '/' + language));
   const links = localized.map((link) => homes.has(link.href) ? { ...link, href: link.href + '/' } : link);
-  return { meta: [...tags.meta], links: [...tags.links, ...links] };
+  const scripts = page === undefined ? [] : [{
+    type: 'application/ld+json',
+    children: jsonLdText({
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: title,
+      url,
+      inLanguage: locale,
+      description: page.excerpt,
+    }),
+  }];
+  return { meta: [...tags.meta], links: [...tags.links, ...links], scripts };
 }
 `,
     ),

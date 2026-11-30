@@ -71,6 +71,8 @@ Each render reads the page composition endpoint with its slug and locale. SSR us
 
 A published `pages.content` fragment may carry `excerpt` and a `paths` object keyed by locale. Each path is the published slug without its locale prefix, or an empty string for a locale home. Omit unpublished translations. The generated site validates those entries against its supported locales and slug rules and uses them for `hreflang` and `x-default`. The current route supplies its canonical path. All URLs use `SITE_URL`. A starter page without published content and a site outside production both render `noindex`.
 
+When the public origin and a published page are available, the generated site emits Schema.org `WebPage` JSON-LD in the document head. It uses the same title, excerpt, canonical URL and locale as the page. The shared `jsonLdText()` serializer escapes the script text.
+
 ## Purging
 
 `purgeSite(em, tags)` writes an outbox event with the change that publishes. After commit, a job of the server drops the cached fragments of those tags, then tells the CDN. Nothing is called inside the transaction.

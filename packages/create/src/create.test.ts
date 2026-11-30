@@ -654,6 +654,17 @@ describe('section 5.1 the choices', () => {
     expect(start).toMatch(/await next\(\)[\s\S]*setResponseHeader\('x-robots-tag',/);
   });
 
+  it('SEO-04 scaffolds safe WebPage structured data for published localized content', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const seo = read(cwd, 'demo/apps/site/src/seo.ts');
+    expect(seo).toContain('page === undefined ? []');
+    expect(seo).toContain("type: 'application/ld+json'");
+    expect(seo).toContain('children: jsonLdText(');
+    expect(seo).toContain("'@type': 'WebPage'");
+    expect(seo).toContain('inLanguage: locale');
+  });
+
   it('SITE-04 preserves TanStack Start CSRF protection when installing site middleware', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
