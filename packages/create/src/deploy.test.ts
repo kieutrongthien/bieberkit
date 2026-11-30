@@ -183,6 +183,15 @@ describe('UI-14 the admin on a host of its own, behind the proxy', () => {
 });
 
 describe('OBS-04 the proxy', () => {
+  it('SITE-03 sends API and admin to web, preserves the dedicated admin host, and sends pages to site', () => {
+    const caddy = renderCaddyfile(head, { site: true });
+    expect(caddy).toContain('@adminHost not host {$SITE_ADDRESS:localhost}');
+    expect(caddy).toContain('@web path /api /api/* /health/* {$ADMIN_PATH:/admin} {$ADMIN_PATH:/admin}/*');
+    expect(caddy).toContain('handle @adminHost');
+    expect(caddy).toContain('handle @web');
+    expect(caddy).toMatch(/handle\s+\{\s+reverse_proxy site:3000\s+\{/);
+  });
+
   it('sends everything to the web role and has no route for the metrics port', () => {
     const caddy = renderCaddyfile(head);
     expect(caddy).toContain('reverse_proxy web:3000');

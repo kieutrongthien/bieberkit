@@ -35,6 +35,7 @@ import {
   renderDockerignore,
   renderImageScript,
   renderProductionEnv,
+  renderSiteDockerfile,
   renderSqliteBackupScript,
   renderUploadScript,
 } from './deploy.ts';
@@ -422,16 +423,17 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
   const blockHead = (path: string, description: string): string => header('block', choices, plan, path, description);
   files.push(
     { path: 'Dockerfile', content: renderDockerfile(folder, head, { admin: choices.admin }) },
-    { path: '.dockerignore', content: renderDockerignore(head) },
-    { path: 'compose.prod.yaml', content: renderComposeProduction(choices.dialect, folder, head) },
-    { path: '.env.production.example', content: renderProductionEnv(choices.dialect, folder, head) },
-    { path: 'deploy/Caddyfile', content: renderCaddyfile(head) },
+    { path: '.dockerignore', content: renderDockerignore(head, choices) },
+    { path: 'compose.prod.yaml', content: renderComposeProduction(choices.dialect, folder, head, choices) },
+    { path: '.env.production.example', content: renderProductionEnv(choices.dialect, folder, head, choices) },
+    { path: 'deploy/Caddyfile', content: renderCaddyfile(head, choices) },
     { path: 'deploy/upload.sh', content: renderUploadScript(head) },
     { path: 'deploy/image.mjs', content: renderImageScript(blockHead) },
     choices.dialect === 'sqlite'
       ? { path: 'deploy/backup.mjs', content: renderSqliteBackupScript(blockHead) }
       : { path: 'deploy/backup.sh', content: renderBackupScript(choices.dialect, head) },
   );
+  if (choices.site) files.push({ path: 'apps/site/Dockerfile', content: renderSiteDockerfile(head) });
   if (choices.dialect === 'sqlite') files.push({ path: 'data/.gitkeep', content: '' });
   const text = LICENSES[choices.license];
   if (text !== undefined) {

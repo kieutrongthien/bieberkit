@@ -44,3 +44,12 @@ Generate a standalone TanStack Start and Nitro app when a project enables `--sit
 - [x] Install and build a generated fixture with unchanged supply-chain policy. Start Nitro and verify the raw HTML, HTTP 404 and health. Run `pnpm check`, `pnpm typecheck`, `pnpm lint` and `pnpm test`.
 
 The generated fixture passed a frozen install, Vite build and TypeScript check. The HTTP smoke checks covered SSR HTML, 404, health and shutdown on SIGTERM in production and the API and site lifecycle under `bieberkit dev`. The repository checks passed with 4,659 tests and 415 skipped.
+
+## Production deployment
+
+This slice implements SITE-03 and the image and rollout topology in sections 19.2 and 19.7. It uses the proxy and Compose conventions from ADR 0026 and the Nitro runtime from ADR 0049.
+
+- [x] Write failing scaffold tests for the optional Dockerfile, same-origin proxy routes, site rollout and restricted runtime environment.
+- [x] Generate the site Dockerfile and extend Compose and Caddy only for projects with a public site. Pin the runtime base by digest.
+- [x] Check the generated Compose model, build and probe the site image, and exercise Caddy's routing when the Docker registry and daemon permit.
+- [x] Run the repository checks and record deployment evidence and remaining gates in the roadmap.

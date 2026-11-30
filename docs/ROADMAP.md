@@ -393,7 +393,7 @@ The identity, the frame and the account screens:
 
 - [x] `@bieberkit/content`: block schema, shared React renderers, sanitization, framework-free HTML serializer (CNT-01 to CNT-03, CNT-05). Evidence: `content/src/{parse,safety,html,react}.test.ts`, the module spec `docs/modules/content.md` and ADR 0038. Open: the admin preview and the site do not use the renderers yet, no entity field stores a document, and a plugin cannot contribute a block through `definePlugin` (a project passes it to `createContent`)
 - [ ] Editor integrated per the accepted ADR (CNT-04)
-- [ ] `apps/site` on TanStack Start with SSR on by default, same-origin routing, no data store credentials (SITE-01 to SITE-04, SITE-09). Done: `--site` scaffolds the standalone Nitro app, and the CLI starts and builds it. The generated client includes typed composition calls when a project contributes fragments. Evidence: ADR 0049, `create/src/create.test.ts`, `cli/src/{build,generate,runtime}.test.ts` and the Nitro smoke test. Open: the site's composition calls and same-origin routing.
+- [ ] `apps/site` on TanStack Start with SSR on by default, same-origin routing, no data store credentials (SITE-01 to SITE-04, SITE-09). Done: the standalone Nitro app, CLI dev and build, same-origin production routing through Caddy and generated composition client methods. Evidence: ADR 0049, `create/src/{create,deploy}.test.ts`, `cli/src/{build,generate,runtime}.test.ts` and the Nitro and Caddy smoke tests. Open: composition reads from the site.
 - [x] `@bieberkit/site-kit`: `seoHead()`, sitemap, preview tokens, cache helpers (SEO-01, SEO-05, SITE-05). Evidence: `site-kit/src/{seo,slug,sitemap,preview}.test.ts`. Open: the job that rebuilds the sitemap on publish and the route that serves it come with `apps/site`
 - [ ] Composition endpoints and `site.fragment` with tag purging (API-10, API-12, COMP-01 to COMP-03). Done: fragments, the two endpoints, the cache per fragment and tenant, purge through the outbox (`http/src/composition.test.ts`, `server/src/site.test.ts`, `docs/modules/composition.md`). Open: the service token of the site (API-12)
 - [ ] Locale routing, hreflang, per-locale slugs, redirects, JSON-LD (SEO-02 to SEO-04, SEO-06). Done in `site-kit`: `alternates()` with `x-default`, `slugify()` with Vietnamese transliteration and `uniqueSlug()`, the JSON-LD helpers. Open: routing by prefix in `apps/site`, and redirects, which need the `redirects` plugin of M2.5
@@ -403,7 +403,7 @@ The identity, the frame and the account screens:
 - [ ] Forms with honeypot and rate limit; consent banner; 404, 500 and maintenance pages (SITE-15 to SITE-17)
 - [ ] Streaming and Suspense for slow sections; client JS under 100 KB on content pages (SITE-11, SITE-13)
 - [ ] Lighthouse CI on `cms` home and article pages (SEO-09)
-- [ ] Site Dockerfile and image (§19.7)
+- [x] Site Dockerfile and image (§19.7). Evidence: digest-pinned hardened runtime built from a generated site fixture and served through Caddy. Nitro drains in-flight requests on SIGTERM. Open under §19.4: the readiness delay before closing the listener and the exit code on a forced close.
 
 ### M2.4 Cross-cutting features
 

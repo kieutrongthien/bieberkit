@@ -68,6 +68,8 @@ The first generated site fixture installed under SEC-11 with Start 1.169.7, Rout
 
 The package repositories publish MIT licenses. [TanStack Router and Start license](https://github.com/TanStack/router/blob/main/LICENSE) · [Nitro license](https://github.com/nitrojs/nitro/blob/main/LICENSE)
 
+The generated Dockerfile takes the pnpm binary from the digest-pinned pnpm image maintained by the pnpm project (MIT). The build stage uses the existing digest-pinned Node Slim image. The runtime uses the digest-pinned Docker Hardened Node 26 image specified in section 19.2. [pnpm source](https://github.com/pnpm/pnpm) · [Docker Hardened Node migration guide](https://docs.docker.com/dhi/migration/examples/node/)
+
 ## Consequences
 
 The site can deploy as its own Node process and image. Upgrades verify both the Vite plugin chain and the built Node server. The CLI retains responsibility for launching development processes, and Nitro owns asset serving and draining in production.

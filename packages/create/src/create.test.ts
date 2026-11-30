@@ -581,6 +581,18 @@ describe('section 5.1 the choices', () => {
     expect(JSON.parse(read(cwd, 'demo/tsconfig.json')).exclude).toContain('apps/site');
     expect(read(cwd, 'demo/.env')).toContain('SITE_SERVICE_TOKEN=secret-');
     expect(read(cwd, 'demo/.gitignore')).toContain('.output');
+    const dockerfile = read(cwd, 'demo/apps/site/Dockerfile');
+    expect(dockerfile).toMatch(/FROM dhi\.io\/node:26@sha256:[a-f0-9]{64}/);
+    expect(dockerfile).toContain('COPY --from=build /app/apps/site/.output/ ./');
+    expect(dockerfile).toContain('ENTRYPOINT ["node", "server/index.mjs"]');
+    expect(read(cwd, 'demo/.dockerignore')).toContain('**/.output');
+    const compose = read(cwd, 'demo/compose.prod.yaml');
+    expect(compose).toContain('dockerfile: apps/site/Dockerfile');
+    const siteService = compose.split('\n  site:\n')[1]?.split(/\n  [\w-]+:\n/)[0];
+    expect(siteService).toContain('web: { condition: service_healthy }');
+    expect(siteService).toContain('worker: { condition: service_started }');
+    expect(siteService).toContain('read_only: true');
+    expect(siteService).not.toMatch(/env_file:|ports:|volumes:|DATABASE_URL|REDIS_URL/);
   });
 
   it('SITE-09 leaves the site and its runtime dependencies out of a default project', async () => {
@@ -588,6 +600,8 @@ describe('section 5.1 the choices', () => {
     await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
     expect(readdirSync(join(cwd, 'demo/apps')).toSorted()).toEqual(['admin', 'server']);
     expect(read(cwd, 'demo/.env')).not.toContain('SITE_URL=');
+    expect(read(cwd, 'demo/compose.prod.yaml')).not.toContain('  site:');
+    expect(read(cwd, 'demo/deploy/Caddyfile')).not.toContain('site:3000');
   });
 
   it('UI-37 a project with an admin has apps/admin, which builds the admin from the plugins with Vite', async () => {

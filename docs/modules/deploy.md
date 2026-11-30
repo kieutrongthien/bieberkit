@@ -42,6 +42,16 @@
 
 The scripts of `deploy/` run in their own containers, so `bieberkit check env-access` does not read them.
 
+## Deploying the public site
+
+Projects created with `--site` also get `apps/site/Dockerfile` and a `site` service. Build with the project root as the context, or start the generated stack with `docker compose --env-file .env.production -f compose.prod.yaml up -d --build`. The site waits for a healthy web role and a started worker, which both wait for the migration. Docker documents how to authenticate to the DHI registry when your environment requires it. [Docker Hardened Images registry access](https://docs.docker.com/dhi/how-to/use/)
+
+Caddy sends `/api` and `/api/*` to web, together with `/admin`, `/admin/*` and the existing web health probes under `/health/*`. The site answers `/health` and renders public pages at the same origin. Set `ADMIN_PATH` to the path in `ADMIN_URL` for a custom same-origin admin prefix. Set `ADMIN_ADDRESS` when the admin is on a separate host, where all requests go to web.
+
+The runtime image copies Nitro's standalone output into the digest-pinned hardened Node image and starts Node directly as UID 1000. Compose provides the site URL and internal API address explicitly. It runs the site with a read-only filesystem and gives Nitro up to 20 seconds to drain active requests after closing its listener.
+
+The generated site image built successfully and served SSR and health through Caddy. The smoke test used a stand-in for web to verify API and admin routing, including a custom prefix and a dedicated host. The idle site container exited with code 0 on SIGTERM. Nitro closes the listener immediately. The readiness delay and forced-close exit status from section 19.4 remain open.
+
 ## `bieberkit backup:verify [--dir backups] [--passphrase-file file]` (DEP-09)
 
 Takes the newest `*.dump.enc`, decrypts it, restores it into a throwaway database (a container of `postgres:15` or `mysql:8.4` on a free port of 127.0.0.1, or a temporary file for SQLite) and asks the migrator what is left to run. Nothing left is the pass. The failures have their own codes: `BK_BACKUP_NONE`, `BK_BACKUP_DECRYPT` (a wrong passphrase, or a file that is not a dump), `BK_BACKUP_RESTORE` (the restore failed), `BK_BACKUP_DOCKER` (Docker is not there), `BK_BACKUP_PENDING` (the dump is older than the code, or was never migrated), and `BK_USAGE_PASSPHRASE`. The container is removed in every case. Run it weekly.
@@ -78,7 +88,7 @@ Neither target was relaxed: section 18.1 keeps them. The two that were missed ar
 - **The image has not been built to the end.** `@bieberkit/*` is not published, so `pnpm install` inside a build has nothing to fetch. The Dockerfile passes `docker build --check`, and each compose file passes `docker compose config`. A local registry (Verdaccio) or the first release closes this.
 - **The hardened image, the SBOM, the provenance and the Trivy gate (SEC-18, SEC-19)**: the base image is `node:26-slim` by digest (ADR 0026), and the gates are steps of the CI, in `.github/workflows/`, which waits for the maintainer. So is a k6 run on every release candidate (PERF-08).
 - **`worker --queues=critical,default`** (DEP-05): the role takes no list of queues yet, and the file says `worker`.
-- **The Helm chart** (`bieberkit deploy:helm`, section 19.2) and **the site image** are not in the list of M1.9.
+- **The Helm chart** (`bieberkit deploy:helm`, section 19.2) remains open.
 - **MySQL `backup:verify`** was tested with a fake Docker and not against a real dump. **The upload** (`rclone`) was not run against a bucket.
 
 ## Tests
