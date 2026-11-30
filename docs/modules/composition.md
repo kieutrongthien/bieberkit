@@ -61,6 +61,7 @@ A loader gets no principal: a fragment returns public data only (COMP-03), whoev
 - A page whose primary fragments find nothing is `SITE_PAGE_NOT_FOUND` (404), which is not cached.
 - Both are public, `s-maxage=60, stale-while-revalidate=300`, with `cache-tag` the union of the tags of what ran (API-09).
 - The routes exist only when a module contributes a fragment.
+- `bieberkit client:generate` includes `getSitePagesBySlug` and `getSiteLayout` when the project contributes fragments (SITE-02). The generator reads the route definitions without running the fragment loaders.
 
 ## Purging
 

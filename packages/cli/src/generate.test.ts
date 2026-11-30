@@ -202,6 +202,38 @@ describe('API-07 the typed client', () => {
       return new Response(body === undefined ? null : JSON.stringify(body), { status });
     };
 
+  it('SITE-02 generates client methods for the composition routes of contributed fragments', async () => {
+    calls.length = 0;
+    const { root } = project({
+      files: {
+        [MODULE]: `import { defineModule } from '@bieberkit/core';
+import { defineFragment } from '@bieberkit/http';
+export default defineModule({
+  name: 'crm',
+  fragments: [defineFragment({
+    name: 'crm.about',
+    on: 'page',
+    primary: true,
+    tags: () => ['page:about'],
+    load: async () => { throw new Error('Generation must not load fragments.'); },
+  })],
+});
+`,
+      },
+    });
+    const body = { data: { 'crm.about': { title: 'About' } } };
+    const { api } = await client(root, answer(200, body));
+    expect(Object.keys(api)).toEqual(['getSiteLayout', 'getSitePagesBySlug']);
+    expect(
+      await api['getSitePagesBySlug']?.({ path: { slug: 'about' }, query: { locale: 'vi', fragments: 'crm.about' } }),
+    ).toEqual(body);
+    await api['getSiteLayout']?.({ query: { locale: 'vi' } });
+    expect(calls.map(({ url }) => url)).toEqual([
+      'https://api.test/api/v1/site/pages/about?locale=vi&fragments=crm.about',
+      'https://api.test/api/v1/site/layout?locale=vi',
+    ]);
+  });
+
   it('API-07 has a function for each operation, which builds the path, the query, the headers and the body', async () => {
     calls.length = 0;
     const { root } = project();
