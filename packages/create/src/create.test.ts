@@ -650,7 +650,8 @@ describe('section 5.1 the choices', () => {
     expect(route).toContain('robotsTxt({ production: publicSiteSettings().indexable })');
     expect(route).toContain("'content-type': 'text/plain; charset=utf-8'");
     const start = read(cwd, 'demo/apps/site/src/start.ts');
-    expect(start).toContain("if (!publicSiteSettings().indexable) setResponseHeader('x-robots-tag', 'noindex')");
+    expect(start).toContain('publicSiteSettings().indexable');
+    expect(start).toMatch(/await next\(\)[\s\S]*setResponseHeader\('x-robots-tag',/);
   });
 
   it('SITE-04 preserves TanStack Start CSRF protection when installing site middleware', async () => {

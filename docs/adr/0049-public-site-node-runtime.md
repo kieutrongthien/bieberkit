@@ -44,7 +44,7 @@ The specification selects TanStack Start for public SSR. The scaffolder already 
 
 The maintainer selected A. The generated `apps/site` uses the Vite build and Nitro Node preset. Run the built site with `node .output/server/index.mjs`. Use the default streaming SSR handler for public routes and keep prerendering disabled.
 
-The generated site serves `/robots.txt` from a server route using the same validated environment and public origin as page metadata. Request middleware sends `X-Robots-Tag: noindex` when indexing is disabled, including on redirects and missing pages. The Start configuration explicitly registers the framework's server-function CSRF middleware alongside the crawler policy. Production with a configured origin permits crawling. The sitemap directive is added when the publish job and sitemap route are available.
+The generated site serves `/robots.txt` from a server route using the same validated environment and public origin as page metadata. When indexing is disabled, request middleware adds a global `noindex` directive to `X-Robots-Tag` after downstream handlers run, including on redirects and missing pages. The Start configuration explicitly registers the framework's server-function CSRF middleware alongside the crawler policy. Production with a configured origin permits crawling. The sitemap directive is added when the publish job and sitemap route are available.
 
 | Package                 | Reason                                                                               | Maintainer                               | License |
 | ----------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------- | ------- |

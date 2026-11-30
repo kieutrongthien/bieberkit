@@ -161,13 +161,20 @@ import { getResponseHeader, setResponseHeader, setResponseHeaders } from '@tanst
 import { publicSiteSettings } from './api.server.ts';
 
 const responsePolicy = createMiddleware().server(async ({ next }) => {
-  if (!publicSiteSettings().indexable) setResponseHeader('x-robots-tag', 'noindex');
-  const result = await next();
-  if (getResponseHeader('set-cookie') !== undefined) {
-    const headers = new Headers(pageCacheHeaders({ sessionRead: false, setsCookie: true }));
-    setResponseHeaders(headers);
+  const indexable = publicSiteSettings().indexable;
+  try {
+    const result = await next();
+    if (getResponseHeader('set-cookie') !== undefined) {
+      const headers = new Headers(pageCacheHeaders({ sessionRead: false, setsCookie: true }));
+      setResponseHeaders(headers);
+    }
+    return result;
+  } finally {
+    if (!indexable) {
+      const robots = getResponseHeader('x-robots-tag');
+      setResponseHeader('x-robots-tag', robots ? 'noindex, ' + robots : 'noindex');
+    }
   }
-  return result;
 });
 
 const csrf = createCsrfMiddleware({ filter: ({ handlerType }) => handlerType === 'serverFn' });
