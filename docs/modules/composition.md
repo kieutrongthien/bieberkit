@@ -63,6 +63,12 @@ A loader gets no principal: a fragment returns public data only (COMP-03), whoev
 - The routes exist only when a module contributes a fragment.
 - `bieberkit client:generate` includes `getSitePagesBySlug` and `getSiteLayout` when the project contributes fragments (SITE-02). The generator reads the route definitions without running the fragment loaders.
 
+## Generated public pages
+
+The generated site renders the `pages.content` page fragment. It expects a string `title` and a `document` in the versioned block format. The site uses the shared React renderer to draw the document. The locale home looks up slug `home` and keeps the starter heading when that page is absent. A missing fragment on a locale-prefixed slug route produces HTTP 404. Other API errors reach the route error boundary.
+
+Each render reads the page composition endpoint with its slug and locale. SSR uses the validated HTTP origin in `SITE_API_URL`. Browser navigation uses the same-origin API, proxied by Vite in development and by Caddy in production. These reads use the public fragment contract. Forwarding the visitor's credentials and service token follows the separate API-12 design.
+
 ## Purging
 
 `purgeSite(em, tags)` writes an outbox event with the change that publishes. After commit, a job of the server drops the cached fragments of those tags, then tells the CDN. Nothing is called inside the transaction.

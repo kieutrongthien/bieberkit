@@ -572,6 +572,8 @@ describe('section 5.1 the choices', () => {
       devDependencies: { nitro: expect.any(String) },
     });
     expect(Object.keys(site.dependencies).toSorted()).toEqual([
+      '@bieberkit/content',
+      '@bieberkit/core',
       '@tanstack/react-router',
       '@tanstack/react-start',
       'react',
@@ -585,6 +587,7 @@ describe('section 5.1 the choices', () => {
     expect(dockerfile).toMatch(/FROM dhi\.io\/node:26@sha256:[a-f0-9]{64}/);
     expect(dockerfile).toContain('COPY --from=build /app/apps/site/.output/ ./');
     expect(dockerfile).toContain('ENTRYPOINT ["node", "server/index.mjs"]');
+    expect(dockerfile).toContain('RUN pnpm exec bieberkit client:generate');
     expect(read(cwd, 'demo/.dockerignore')).toContain('**/.output');
     const compose = read(cwd, 'demo/compose.prod.yaml');
     expect(compose).toContain('dockerfile: apps/site/Dockerfile');
@@ -593,6 +596,16 @@ describe('section 5.1 the choices', () => {
     expect(siteService).toContain('worker: { condition: service_started }');
     expect(siteService).toContain('read_only: true');
     expect(siteService).not.toMatch(/env_file:|ports:|volumes:|DATABASE_URL|REDIS_URL/);
+  });
+
+  it('SITE-02 wires localized content routes to the generated composition client', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const composition = read(cwd, 'demo/apps/site/src/composition.ts');
+    expect(composition).toContain('packages/client/src/index.ts');
+    expect(composition).toContain('getSitePagesBySlug');
+    expect(read(cwd, 'demo/apps/site/src/routes/$locale.$slug.tsx')).toContain('loadPage(');
+    expect(read(cwd, 'demo/apps/site/src/page.tsx')).toContain('renderContent(');
   });
 
   it('SEO-02 scaffolds locale-prefixed routes using the template locales', async () => {

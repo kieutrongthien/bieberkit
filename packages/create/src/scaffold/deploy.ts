@@ -105,6 +105,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --offline --frozen-lockfile
+RUN pnpm exec bieberkit client:generate
 RUN pnpm --filter ./apps/site exec vite build
 
 FROM ${SITE_NODE} AS runtime

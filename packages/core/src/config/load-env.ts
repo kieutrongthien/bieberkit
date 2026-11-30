@@ -25,6 +25,7 @@
 import { resolve } from 'node:path';
 import { assertProductionSafe, readCoreEnv } from './core-env.ts';
 import type { CoreEnvResult, ReadCoreEnvOptions } from './core-env.ts';
+import { defineEnv, env, readEnv } from './env.ts';
 import type { EnvSource } from './env.ts';
 import { readEnvFile, withEnvFile } from './env-file.ts';
 
@@ -45,4 +46,31 @@ export function loadEnv(options: LoadEnvOptions = {}): CoreEnvResult {
   const result = readCoreEnv(withEnvFile(real, file), options);
   assertProductionSafe(result.env);
   return result;
+}
+
+const siteEnv = defineEnv({
+  SITE_API_URL: env.custom('an HTTP or HTTPS origin without credentials', (value) => {
+    if (!URL.canParse(value)) return undefined;
+    const url = new URL(value);
+    if (
+      (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+      url.username ||
+      url.password ||
+      url.pathname !== '/' ||
+      url.search ||
+      url.hash
+    )
+      return undefined;
+    return { value: url.origin };
+  }),
+});
+
+/** Loads only the site API origin, with the project's dotenv file as a fallback. */
+export function loadSiteEnv(options: Pick<LoadEnvOptions, 'source' | 'envFile'> = {}): {
+  readonly SITE_API_URL: string;
+} {
+  const given = (options.source ?? process.env)['SITE_API_URL'];
+  const value =
+    given ?? (options.envFile === false ? undefined : readEnvFile(resolve(options.envFile ?? '.env'))['SITE_API_URL']);
+  return readEnv(siteEnv, { SITE_API_URL: value });
 }

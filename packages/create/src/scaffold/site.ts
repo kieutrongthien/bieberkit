@@ -27,9 +27,13 @@ import type { AdminApp } from './admin.ts';
 import type { ProjectFile } from './render.ts';
 import type { Template } from './templates.ts';
 
-type SiteApp = Pick<AdminApp, 'folder' | 'header'> & { readonly locales: NonNullable<Template['locales']> };
+type SiteApp = Pick<AdminApp, 'folder' | 'header' | 'pins'> & { readonly locales: NonNullable<Template['locales']> };
 
-export function siteFiles({ folder, header, locales }: SiteApp): ProjectFile[] {
+// These imports belong to the generated application rather than the scaffolder.
+const CONTENT = '@bieberkit/content';
+const GENERATED_CLIENT = '../../../packages/client/src/index.ts';
+
+export function siteFiles({ folder, header, locales, pins }: SiteApp): ProjectFile[] {
   const file = (name: string, description: string, source: string): ProjectFile => {
     const path = `apps/site/${name}`;
     return { path, content: header('block', path, description) + source };
@@ -50,6 +54,7 @@ export function siteFiles({ folder, header, locales }: SiteApp): ProjectFile[] {
           type: 'module',
           scripts: { start: 'node .output/server/index.mjs' },
           dependencies: {
+            ...pins(['@bieberkit/core', CONTENT]),
             '@tanstack/react-router': '1.170.46',
             '@tanstack/react-start': '1.169.7',
             react: ADMIN_VERSIONS.dependencies['react'],
@@ -83,18 +88,20 @@ export function siteFiles({ folder, header, locales }: SiteApp): ProjectFile[] {
       'vite.config.ts',
       'Builds the public site and its standalone Node.js server.',
       `import { tanstackStart } from '@tanstack/react-start/plugin/vite';
+import { loadSiteEnv } from '@bieberkit/core';
 import react from '@vitejs/plugin-react';
 import { nitro } from 'nitro/vite';
 import { defineConfig } from 'vite';
 import type { UserConfig } from 'vite';
 
-const config: UserConfig = defineConfig({
+const config = defineConfig(({ command }): UserConfig => ({
   plugins: [
     tanstackStart({ router: { routeTreeFileHeader: ${JSON.stringify([routeHeader, '// @generated TanStack Start'])} } }),
     nitro({ preset: 'node_server' }),
     react(),
   ],
-});
+  ...(command === 'serve' ? { server: { proxy: { '/api/': loadSiteEnv({ envFile: '../../.env' }).SITE_API_URL } } } : {}),
+}));
 
 export default config;
 `,
@@ -115,6 +122,65 @@ export function getRouter() {
       'Lists the locales served by the public site.',
       `export const defaultLocale = ${JSON.stringify(locales.default)};
 export const supportedLocales: readonly string[] = ${JSON.stringify(locales.supported)};
+`,
+    ),
+    file(
+      'src/api.server.ts',
+      'Reads the validated internal API origin on the site server.',
+      `import { loadSiteEnv } from '@bieberkit/core';
+
+let origin: string | undefined;
+
+export function siteApiUrl(): string {
+  return origin ??= loadSiteEnv({ envFile: '../../.env' }).SITE_API_URL;
+}
+`,
+    ),
+    file(
+      'src/composition.ts',
+      'Reads a public page from the project-generated client.',
+      `import { createIsomorphicFn } from '@tanstack/react-start';
+import { ApiError, createClient } from '${GENERATED_CLIENT}';
+import { siteApiUrl } from './api.server.ts';
+
+const apiUrl = createIsomorphicFn().server(siteApiUrl).client(() => '');
+
+export interface SitePage {
+  readonly title: string;
+  readonly document: unknown;
+}
+
+export async function loadPage(locale: string, slug: string): Promise<SitePage | undefined> {
+  const client = createClient({ baseUrl: apiUrl(), credentials: 'omit' });
+  if (!('getSitePagesBySlug' in client) || typeof client.getSitePagesBySlug !== 'function') return undefined;
+  try {
+    const response: unknown = await client.getSitePagesBySlug({ path: { slug }, query: { locale } });
+    if (typeof response !== 'object' || response === null || !('data' in response)) return undefined;
+    const data = response.data;
+    if (typeof data !== 'object' || data === null || !('pages.content' in data)) return undefined;
+    const page = data['pages.content'];
+    if (typeof page !== 'object' || page === null || !('title' in page) || typeof page.title !== 'string' ||
+      !('document' in page)) return undefined;
+    return { title: page.title, document: page.document };
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
+  }
+}
+`,
+    ),
+    file(
+      'src/page.tsx',
+      'Renders a page title and its stored block document.',
+      `import { createContent } from '${CONTENT}';
+import { renderContent } from '${CONTENT}/react';
+import type { SitePage } from './composition.ts';
+
+const content = createContent();
+
+export function Page({ page }: { readonly page: SitePage }) {
+  return <main><h1>{page.title}</h1>{renderContent(content, page.document)}</main>;
+}
 `,
     ),
     file(
@@ -161,6 +227,8 @@ export const Route = createFileRoute('/')({
       'Renders the home page when its locale is supported.',
       `import { createFileRoute, notFound } from '@tanstack/react-router';
 import { supportedLocales } from '../locales.ts';
+import { loadPage } from '../composition.ts';
+import { Page } from '../page.tsx';
 
 const name = ${JSON.stringify(folder)};
 
@@ -168,12 +236,39 @@ export const Route = createFileRoute('/$locale/')({
   beforeLoad: ({ params }) => {
     if (!supportedLocales.includes(params.locale)) throw notFound();
   },
-  head: () => ({ meta: [{ title: name }] }),
+  loader: ({ params }) => loadPage(params.locale, 'home'),
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.title ?? name }] }),
   component: Home,
 });
 
 function Home() {
-  return <main><h1>{name}</h1></main>;
+  const page = Route.useLoaderData();
+  return page === undefined ? <main><h1>{name}</h1></main> : <Page page={page} />;
+}
+`,
+    ),
+    file(
+      'src/routes/$locale.$slug.tsx',
+      'Renders a localized public content page fetched through composition.',
+      `import { createFileRoute, notFound } from '@tanstack/react-router';
+import { supportedLocales } from '../locales.ts';
+import { loadPage } from '../composition.ts';
+import { Page } from '../page.tsx';
+
+export const Route = createFileRoute('/$locale/$slug')({
+  loader: async ({ params }) => {
+    if (!supportedLocales.includes(params.locale) || !/^[A-Za-z0-9._-]{1,120}$/.test(params.slug) ||
+      params.slug === '.' || params.slug === '..') throw notFound();
+    const page = await loadPage(params.locale, params.slug);
+    if (page === undefined) throw notFound();
+    return page;
+  },
+  head: ({ loaderData }) => ({ meta: [{ title: loaderData?.title }] }),
+  component: ContentPage,
+});
+
+function ContentPage() {
+  return <Page page={Route.useLoaderData()} />;
 }
 `,
     ),

@@ -177,6 +177,9 @@ interface LoadEnvOptions extends ReadCoreEnvOptions {
   readonly envFile?: string | false;
 }
 export declare function loadEnv(options?: LoadEnvOptions): CoreEnvResult;
+export declare function loadSiteEnv(options?: Pick<LoadEnvOptions, "source" | "envFile">): {
+  readonly SITE_API_URL: string;
+};
 type LogFields = Readonly<Record<string, unknown>>;
 interface Logger {
   readonly level: LogLevel;
