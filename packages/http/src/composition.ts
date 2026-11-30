@@ -101,7 +101,8 @@ const slug = { type: 'string', minLength: 1, maxLength: 120, pattern: '^[A-Za-z0
 const query: JsonSchema = {
   type: 'object',
   properties: {
-    locale: { type: 'string', pattern: '^[a-z]{2}(-[A-Z]{2})?$' },
+    // Match the project locale grammar in CFG-09.
+    locale: { type: 'string', pattern: '^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$' },
     fragments: { type: 'string', maxLength: 1000 },
   },
   additionalProperties: false,

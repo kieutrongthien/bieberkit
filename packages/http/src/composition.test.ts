@@ -126,6 +126,14 @@ describe('API-10 a page and the layout in one call', () => {
     expect((await get('/api/v1/site/pages/a%20b')).status).toBe(400);
     expect((await get('/api/v1/site/layout?locale=<x>')).status).toBe(400);
   });
+
+  it('SEO-02 accepts configured three-letter and script subtags on page and layout requests', async () => {
+    const { get } = site();
+    for (const locale of ['fil', 'zh-Hant-TW']) {
+      expect((await get('/api/v1/site/pages/about?locale=' + locale)).status).toBe(200);
+      expect((await get('/api/v1/site/layout?locale=' + locale)).status).toBe(200);
+    }
+  });
 });
 
 describe('COMP-03 the cache of the fragments', () => {
