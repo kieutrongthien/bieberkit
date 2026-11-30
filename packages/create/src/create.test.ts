@@ -595,6 +595,26 @@ describe('section 5.1 the choices', () => {
     expect(siteService).not.toMatch(/env_file:|ports:|volumes:|DATABASE_URL|REDIS_URL/);
   });
 
+  it('SEO-02 scaffolds locale-prefixed routes using the template locales', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git'], {
+      deps: {
+        templates: {
+          blank: {
+            name: 'blank',
+            description: 'Localized',
+            plugins: [],
+            locales: { default: 'vi', supported: ['vi', 'en'] },
+          },
+        },
+      },
+    });
+    expect(read(cwd, 'demo/apps/site/src/locales.ts')).toContain('["vi","en"]');
+    expect(read(cwd, 'demo/apps/site/src/locales.ts')).toContain('defaultLocale = "vi"');
+    expect(read(cwd, 'demo/apps/site/src/routes/index.tsx')).toContain('throw redirect(');
+    expect(read(cwd, 'demo/apps/site/src/routes/$locale.index.tsx')).toContain('throw notFound()');
+  });
+
   it('SITE-09 leaves the site and its runtime dependencies out of a default project', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);

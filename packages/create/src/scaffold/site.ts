@@ -25,10 +25,11 @@
 import { ADMIN_VERSIONS } from './admin.ts';
 import type { AdminApp } from './admin.ts';
 import type { ProjectFile } from './render.ts';
+import type { Template } from './templates.ts';
 
-type SiteApp = Pick<AdminApp, 'folder' | 'header'> & { readonly locale: string };
+type SiteApp = Pick<AdminApp, 'folder' | 'header'> & { readonly locales: NonNullable<Template['locales']> };
 
-export function siteFiles({ folder, header, locale }: SiteApp): ProjectFile[] {
+export function siteFiles({ folder, header, locales }: SiteApp): ProjectFile[] {
   const file = (name: string, description: string, source: string): ProjectFile => {
     const path = `apps/site/${name}`;
     return { path, content: header('block', path, description) + source };
@@ -110,9 +111,17 @@ export function getRouter() {
 `,
     ),
     file(
+      'src/locales.ts',
+      'Lists the locales served by the public site.',
+      `export const defaultLocale = ${JSON.stringify(locales.default)};
+export const supportedLocales: readonly string[] = ${JSON.stringify(locales.supported)};
+`,
+    ),
+    file(
       'src/routes/__root.tsx',
       'Defines the public HTML document and the missing-page view.',
-      `import { createRootRoute, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+      `import { createRootRoute, HeadContent, Outlet, Scripts, useRouterState } from '@tanstack/react-router';
+import { defaultLocale, supportedLocales } from '../locales.ts';
 
 export const Route = createRootRoute({
   head: () => ({
@@ -123,8 +132,10 @@ export const Route = createRootRoute({
 });
 
 function Document() {
+  const prefix = useRouterState({ select: (state) => state.location.pathname.split('/')[1] });
+  const locale = prefix !== undefined && supportedLocales.includes(prefix) ? prefix : defaultLocale;
   return (
-    <html lang=${JSON.stringify(locale)}>
+    <html lang={locale}>
       <head><HeadContent /></head>
       <body><Outlet /><Scripts /></body>
     </html>
@@ -134,12 +145,29 @@ function Document() {
     ),
     file(
       'src/routes/index.tsx',
-      'Renders the home page of the public site.',
-      `import { createFileRoute } from '@tanstack/react-router';
+      'Redirects the site root to the default locale.',
+      `import { createFileRoute, redirect } from '@tanstack/react-router';
+import { defaultLocale } from '../locales.ts';
+
+export const Route = createFileRoute('/')({
+  beforeLoad: ({ location }) => {
+    throw redirect({ href: '/' + defaultLocale + '/' + location.searchStr, statusCode: 308 });
+  },
+});
+`,
+    ),
+    file(
+      'src/routes/$locale.index.tsx',
+      'Renders the home page when its locale is supported.',
+      `import { createFileRoute, notFound } from '@tanstack/react-router';
+import { supportedLocales } from '../locales.ts';
 
 const name = ${JSON.stringify(folder)};
 
-export const Route = createFileRoute('/')({
+export const Route = createFileRoute('/$locale/')({
+  beforeLoad: ({ params }) => {
+    if (!supportedLocales.includes(params.locale)) throw notFound();
+  },
   head: () => ({ meta: [{ title: name }] }),
   component: Home,
 });

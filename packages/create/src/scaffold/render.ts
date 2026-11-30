@@ -413,7 +413,7 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
     files.push(
       ...siteFiles({
         folder,
-        locale: choices.template.locales?.default ?? 'en',
+        locales: choices.template.locales ?? { default: 'en', supported: ['en'] },
         header: (style, path, description) => header(style, choices, plan, path, description),
       }),
     );

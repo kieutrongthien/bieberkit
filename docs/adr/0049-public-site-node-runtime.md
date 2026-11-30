@@ -53,7 +53,7 @@ The implementation pins a compatible set of Start, Router, Vite and Nitro versio
 
 ## App and request flow
 
-- Keep `--site` optional. The first slice scaffolds a public home page with the project name, a real 404 and `/health`. `bieberkit dev` starts Vite after regenerating the project client and terminates it on shutdown. `bieberkit build` builds the site when present.
+- Keep `--site` optional. The scaffold has a public home page with the project name, a real 404 and `/health`. The site generates its locale list from the template in `apps/site/src/locales.ts`. The root redirects to the default locale, and each supported home page renders its own HTML language. `bieberkit dev` starts Vite after regenerating the project client and terminates it on shutdown. `bieberkit build` builds the site when present.
 - Site server code reads validated site configuration through core's configuration layer. The site process receives the site settings it uses. Its client bundle and serialized SSR data contain only public values.
 - The content integration defines a stable page-fragment payload before the generated route uses it. Server-side page loads then call the generated composition client at `SITE_API_URL`. Start request context keeps the client on the server. Browser reads use a same-origin API proxy in development and production. Server functions are reserved for form submissions under SITE-04.
 - Production routing ships with the site image. The proxy routes `/api/*` to web and `/admin/*` to the admin, then routes public pages and their assets to site. Docker startup follows the migrate, web and worker, site order in section 19.7.
