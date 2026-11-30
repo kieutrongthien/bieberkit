@@ -133,6 +133,7 @@ import { renderToReadableStream } from 'react-dom/server';
 import { createSsrStreamResponse, defineHandlerCallback, getSsrStatus } from '@tanstack/react-router/ssr/server';
 import { createServerEntry, createStartHandler, defaultStreamHandler, StartServer } from '@tanstack/react-start/server';
 import { renderFailedDocument } from './maintenance.server.tsx';
+import { withSiteCache } from './site-cache.server.ts';
 
 const render = defineHandlerCallback(async (context) => {
   const { router, request, responseHeaders } = context;
@@ -198,7 +199,9 @@ const fetch = createStartHandler(async (context) => {
   }
 });
 
-export default createServerEntry({ fetch });
+export default createServerEntry({
+  fetch: (request, options) => withSiteCache(request, () => fetch(request, options)),
+});
 `,
     ),
     file(
@@ -237,9 +240,8 @@ export function publicSiteSettings() {
     file(
       'src/start.ts',
       'Configures the request middleware of the public site.',
-      `import { pageCacheHeaders } from '${SITE_KIT}';
-import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
-import { getResponseHeader, setResponseHeader, setResponseHeaders } from '@tanstack/react-start/server';
+      `import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
+import { getResponseHeader, setResponseHeader } from '@tanstack/react-start/server';
 import { publicSiteSettings } from './api.server.ts';
 import { renderMaintenance } from './maintenance.server.tsx';
 import { loadSitePolicy } from './site-policy.server.ts';
@@ -253,12 +255,7 @@ const responsePolicy = createMiddleware().server(async ({ next, request, pathnam
       const policy = await loadSitePolicy(request);
       if (policy?.maintenance === true) return renderMaintenance(request, pathname, policy);
     }
-    const result = await next();
-    if (getResponseHeader('set-cookie') !== undefined) {
-      const headers = new Headers(pageCacheHeaders({ sessionRead: false, setsCookie: true }));
-      setResponseHeaders(headers);
-    }
-    return result;
+    return await next();
   } finally {
     if (!indexable) {
       const robots = getResponseHeader('x-robots-tag');
@@ -270,6 +267,121 @@ const responsePolicy = createMiddleware().server(async ({ next, request, pathnam
 const csrf = createCsrfMiddleware({ filter: ({ handlerType }) => handlerType === 'serverFn' });
 
 export const startInstance = createStart(() => ({ requestMiddleware: [responsePolicy, csrf] }));
+`,
+    ),
+    file(
+      'src/site-cache.server.ts',
+      'Prevents shared caching of site responses that depend on a visitor session.',
+      `import { AsyncLocalStorage } from 'node:async_hooks';
+import { BkError } from '@bieberkit/core';
+import { pageCacheHeaders } from '${SITE_KIT}';
+
+interface SiteRequest {
+  readonly request: Request;
+  sessionRead: boolean;
+  rejectLateRead: boolean;
+}
+
+const current = new AsyncLocalStorage<SiteRequest>();
+
+/** Use this to forward the session to the API from SSR or a site server handler. */
+export function readVisitorSessionCookie(): string | undefined {
+  const state = current.getStore();
+  if (state === undefined || state.rejectLateRead) {
+    throw new BkError('Read the visitor session before the response headers are sent.', {
+      code: 'SITE_SESSION_BEFORE_HEADERS',
+    });
+  }
+  state.sessionRead = true;
+  return state.request.headers.get('cookie')?.split(';').map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith('__Host-bk_session='));
+}
+
+export function withSiteCache(request: Request, render: () => Response | Promise<Response>): Promise<Response> {
+  const state: SiteRequest = { request, sessionRead: false, rejectLateRead: false };
+  return current.run(state, async () => {
+    const response = await render();
+    const setsCookie = response.headers.has('set-cookie');
+    if (!state.sessionRead && !setsCookie) {
+      // A deferred component cannot personalize a stream whose headers allow caching.
+      state.rejectLateRead = response.headers.get('cache-control') !== 'private, no-store';
+      return response;
+    }
+    const headers = new Headers(response.headers);
+    const policy = pageCacheHeaders({ sessionRead: state.sessionRead, setsCookie });
+    for (const [name, value] of Object.entries(policy)) headers.set(name, value);
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  });
+}
+`,
+    ),
+    file(
+      'src/site-cache.test.ts',
+      'Checks that a route advertised as shareable cannot use the visitor session.',
+      `import { describe, expect, it } from 'vitest';
+import { pageCacheHeaders } from '${SITE_KIT}';
+import { readVisitorSessionCookie, withSiteCache } from './site-cache.server.ts';
+
+// Use a request with a session when testing any route that advertises shared caching.
+function expectSharedPage(response: Response): void {
+  expect(response.headers.get('cache-control')).toMatch(/^public, s-maxage=\\d+/);
+  expect(response.headers.has('set-cookie')).toBe(false);
+}
+
+const request = () => new Request('https://site.example/en/', {
+  headers: { cookie: 'unrelated=1; __Host-bk_session=visitor; preference=2' },
+});
+const publicPage = (body: string) => new Response(body, {
+  headers: pageCacheHeaders({ sessionRead: false, setsCookie: false }),
+});
+
+describe('SITE-18 shared site caching', () => {
+  it('preserves public cache headers when the response ignores the visitor session', async () => {
+    expectSharedPage(await withSiteCache(request(), async () => publicPage('Welcome')));
+  });
+
+  it('fails the public-cache assertion if a render reads the session, even for a guest', async () => {
+    const guest = new Request('https://site.example/en/', { headers: { cookie: 'unrelated=1' } });
+    const cases = [[request(), '__Host-bk_session=visitor'], [guest, undefined]] as const;
+    for (const [incoming, session] of cases) {
+      const response = await withSiteCache(incoming, async () => {
+        expect(readVisitorSessionCookie()).toBe(session);
+        return publicPage('Welcome');
+      });
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      expect(() => expectSharedPage(response)).toThrow();
+    }
+  });
+
+  it('preserves outgoing cookies and forces a redirect that sets them to bypass shared caches', async () => {
+    const response = await withSiteCache(request(), async () => {
+      const response = publicPage('Welcome');
+      response.headers.append('set-cookie', 'one=1; Path=/');
+      response.headers.append('set-cookie', 'two=2; Path=/');
+      response.headers.set('location', '/en/');
+      return new Response(null, { status: 303, headers: response.headers });
+    });
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/en/');
+    expect(response.headers.getSetCookie()).toEqual(['one=1; Path=/', 'two=2; Path=/']);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('rejects a session read in a deferred section after shared cache headers are sent', async () => {
+    const boundary = Promise.withResolvers<void>();
+    const response = await withSiteCache(request(), async () => new Response(new ReadableStream({
+      start(controller) {
+        void boundary.promise.then(() => {
+          controller.enqueue(readVisitorSessionCookie());
+          controller.close();
+        }).catch((error: unknown) => controller.error(error));
+      },
+    }), { headers: publicPage('').headers }));
+    expectSharedPage(response);
+    boundary.resolve();
+    await expect(response.text()).rejects.toMatchObject({ code: 'SITE_SESSION_BEFORE_HEADERS' });
+  });
+});
 `,
     ),
     file(

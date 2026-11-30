@@ -59,3 +59,9 @@ This slice implements SITE-03 and the image and rollout topology in sections 19.
 - [x] Assert that generated content routes select document-only rendering, while the generated server keeps Start's normal renderer available to interactive routes.
 - [x] Run the standalone Nitro build against a real composition API and verify HTML, stylesheet and structured-data output. Check the stock content pages in Chromium for zero JavaScript downloads and exercise an interactive fixture route on the same server.
 - [x] Verify that a slow Suspense section can stream after the initial HTML when a route uses the default Start handler. Record the exact coverage and remaining work in the roadmap.
+
+## Session-dependent responses (SITE-18)
+
+- [x] Test the scaffold's cache protection at the final Start response and test the generated guard against a render that reads the visitor's session and declares shared caching.
+- [x] Keep the session-read flag in request scope. Check the finalized response for that flag and for every outgoing cookie. Freeze access before writing shared headers so a deferred component cannot personalize an already-shareable stream.
+- [x] Run the generated tests and probe the actual Start server with header-declaring, session-reading, cookie-setting and streaming routes. Run the four repository checks.

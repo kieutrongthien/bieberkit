@@ -682,12 +682,18 @@ describe('section 5.1 the choices', () => {
     expect(start).toMatch(/requestMiddleware: \[[\w, ]*csrf\]/);
   });
 
-  it('SITE-18 applies the private cache policy when the outgoing response sets a cookie', async () => {
+  it('SITE-18 checks the final Start response and generates a session cache regression test', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
-    const start = read(cwd, 'demo/apps/site/src/start.ts');
-    expect(start).toMatch(/await next\(\)[\s\S]*getResponseHeader\('set-cookie'\)/);
-    expect(start).toContain('new Headers(pageCacheHeaders({ sessionRead: false, setsCookie: true }))');
+    const site = 'demo/apps/site/src/';
+    const server = read(cwd, site + 'server.ts');
+    expect(server).toMatch(/withSiteCache\(request, \(\) => fetch\(request, options\)\)/);
+    const cache = read(cwd, site + 'site-cache.server.ts');
+    expect(cache).toContain('readVisitorSessionCookie');
+    expect(cache).toContain("response.headers.has('set-cookie')");
+    const test = read(cwd, site + 'site-cache.test.ts');
+    expect(test).toContain('readVisitorSessionCookie()');
+    expect(test).toContain('expectSharedPage');
   });
 
   it('SITE-17 renders missing and failed pages inside the localized document shell', async () => {
