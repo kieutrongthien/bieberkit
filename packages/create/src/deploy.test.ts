@@ -113,8 +113,8 @@ describe('DEP-01 the image', () => {
 
   it('keeps the environment, the data and git out of the image', () => {
     const ignore = renderDockerignore(head);
-    for (const line of ['.env', 'node_modules', 'data', '.git', 'storage']) expect(ignore.split('\n')).toContain(line);
-    expect(ignore.split('\n')).toContain('!.env.production.example');
+    for (const line of ['node_modules', 'data', '.git', 'storage']) expect(ignore.split('\n')).toContain(line);
+    expect(ignore).toContain('\n**/.env\n**/.env.*\n!**/.env.example\n!**/.env.production.example\n');
   });
 });
 

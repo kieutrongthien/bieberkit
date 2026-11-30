@@ -52,6 +52,8 @@ The runtime image copies Nitro's standalone output into the digest-pinned harden
 
 The generated site image built successfully and served SSR and health through Caddy. The smoke test used a stand-in for web to verify API and admin routing, including a custom prefix and a dedicated host. The idle site container exited with code 0 on SIGTERM. Nitro closes the listener immediately. The readiness delay and forced-close exit status from section 19.4 remain open.
 
+The generated Git and Docker ignore files exclude populated dotenv files at the root and inside apps. Both retain the example files. Existing projects can copy the dotenv rules from a newly generated project.
+
 ## `bieberkit backup:verify [--dir backups] [--passphrase-file file]` (DEP-09)
 
 Takes the newest `*.dump.enc`, decrypts it, restores it into a throwaway database (a container of `postgres:15` or `mysql:8.4` on a free port of 127.0.0.1, or a temporary file for SQLite) and asks the migrator what is left to run. Nothing left is the pass. The failures have their own codes: `BK_BACKUP_NONE`, `BK_BACKUP_DECRYPT` (a wrong passphrase, or a file that is not a dump), `BK_BACKUP_RESTORE` (the restore failed), `BK_BACKUP_DOCKER` (Docker is not there), `BK_BACKUP_PENDING` (the dump is older than the code, or was never migrated), and `BK_USAGE_PASSPHRASE`. The container is removed in every case. Run it weekly.

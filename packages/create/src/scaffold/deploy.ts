@@ -124,10 +124,10 @@ dist
 **/dist
 ${site ? '**/.output\n**/.tanstack\napps/site/src/routeTree.gen.ts\n' : ''}coverage
 .git
-.env
-.env.*
-!.env.example
-!.env.production.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.production.example
 data
 storage
 .bieberkit

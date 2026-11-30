@@ -396,7 +396,7 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
     },
     {
       path: '.gitignore',
-      content: `${header('hash', choices, plan, '.gitignore', 'What git leaves out: installed packages, builds, the environment, and what is generated and not committed.')}node_modules\ndist\ncoverage\n.env\n.bieberkit\nstorage\ndata/*.db\ndata/admin-assets\n.turbo\n${choices.site ? '.output\n.tanstack\napps/site/src/routeTree.gen.ts\n' : ''}`,
+      content: `${header('hash', choices, plan, '.gitignore', 'What git leaves out: installed packages, builds, the environment, and what is generated and not committed.')}node_modules\ndist\ncoverage\n.env\n.env.*\n!.env.example\n!.env.production.example\n.bieberkit\nstorage\ndata/*.db\ndata/admin-assets\n.turbo\n${choices.site ? '.output\n.tanstack\napps/site/src/routeTree.gen.ts\n' : ''}`,
     },
   ];
   if (choices.admin) {

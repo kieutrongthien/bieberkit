@@ -604,6 +604,22 @@ describe('section 5.1 the choices', () => {
     expect(read(cwd, 'demo/deploy/Caddyfile')).not.toContain('site:3000');
   });
 
+  it('23.7 keeps populated dotenv files out of Git while allowing the examples', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const root = join(cwd, 'demo');
+    execFileSync('git', ['init', '--quiet'], { cwd: root });
+    expect(
+      execFileSync(
+        'git',
+        ['check-ignore', '.env', '.env.production', 'apps/site/.env.local', '.env.example', '.env.production.example'],
+        { cwd: root, encoding: 'utf8' },
+      )
+        .trim()
+        .split('\n'),
+    ).toEqual(['.env', '.env.production', 'apps/site/.env.local']);
+  });
+
   it('UI-37 a project with an admin has apps/admin, which builds the admin from the plugins with Vite', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--no-install', '--no-git', '--author', AUTHOR]);
