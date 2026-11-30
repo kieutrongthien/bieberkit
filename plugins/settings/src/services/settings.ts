@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { HttpError } from '@bieberkit/http';
+import { HttpError, purgeSite } from '@bieberkit/http';
 import { requestContext, settingFallback } from '@bieberkit/core';
 import type { SettingDef } from '@bieberkit/core';
 import { decodeCursor, encodeCursor, pageSize, uuid7 } from '@bieberkit/data';
@@ -266,6 +266,7 @@ export function createSettingsService(input: {
             ...(row === null ? {} : { recordId: String(field(row, 'id')) }),
             data: auditData(def, old, next),
           });
+          if (def.key.startsWith('settings.site.')) purgeSite(em, ['site:policy']);
           await em.flush();
           cache.tags([TAG]).flushAfterCommit();
         }),
@@ -293,6 +294,7 @@ export function createSettingsService(input: {
             recordId: String(field(row, 'id')),
             data: auditData(def, old, null),
           });
+          if (def.key.startsWith('settings.site.')) purgeSite(em, ['site:policy']);
           await em.flush();
           cache.tags([TAG]).flushAfterCommit();
         }),

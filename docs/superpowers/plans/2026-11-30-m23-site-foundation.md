@@ -89,3 +89,9 @@ This slice implements SITE-03 and the image and rollout topology in sections 19.
 - [x] Test that a visitor starts with denial, can grant each purpose independently, and can withdraw a stored choice.
 - [x] Scaffold the privacy plugin and the optional script controls. Keep disabled scripts out of the document and browser requests before consent.
 - [x] Probe a generated site with Chromium for independent purpose grants, persistence after reload, withdrawal and the default no-script build.
+
+## Published HTML caching (SITE-12, SITE-18)
+
+- [x] Add a generated SSR test that requests a published route with a visitor cookie and validates its cache headers and purge tags. Add coverage for maintenance, private policy reads and a session-aware render.
+- [x] Accept cache metadata from the public composition read and apply it to successful HTML after the response guard. Serve public composition upstream without a visitor session.
+- [x] Use `site:policy` for site setting invalidation and document the CDN key and API bypass. Test the outbox and verify the generated SSR test.

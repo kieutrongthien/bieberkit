@@ -189,6 +189,8 @@ describe('OBS-04 the proxy', () => {
     expect(caddy).toContain('@web path /api /api/* /health/* {$ADMIN_PATH:/admin} {$ADMIN_PATH:/admin}/*');
     expect(caddy).toContain('handle @adminHost');
     expect(caddy).toContain('handle @web');
+    expect(caddy).toContain('@siteApi path /api /api/*');
+    expect(caddy).toContain('header @siteApi >Cache-Control "private, no-store"');
     expect(caddy).toMatch(/handle\s+\{\s+reverse_proxy site:3000\s+\{/);
   });
 

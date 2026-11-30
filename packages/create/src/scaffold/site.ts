@@ -230,7 +230,7 @@ export function localeForPath(pathname: string): string {
 import { BkError, isInternalSiteAddress, loadSiteEnv } from '@bieberkit/core';
 import { getRequest, getRequestIP } from '@tanstack/react-start/server';
 import { createClient } from '${GENERATED_CLIENT}';
-import { readVisitorSessionCookie, sessionCookieOf } from './site-cache.server.ts';
+import { readVisitorSessionCookie } from './site-cache.server.ts';
 
 let settings: ReturnType<typeof loadSiteEnv> | undefined;
 
@@ -250,12 +250,12 @@ function publicRead(path: string, method: string): boolean {
   );
 }
 
-export function siteServerClient(timeout?: number): ReturnType<typeof createClient> {
+export function siteServerClient(timeout?: number, onResponse?: (response: Response) => void): ReturnType<typeof createClient> {
   const { SITE_API_URL, SITE_SERVICE_TOKEN } = siteSettings();
   return createClient({
     baseUrl: SITE_API_URL,
     credentials: 'omit',
-    fetch: (input, init) => {
+    fetch: async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input);
       if (url.origin !== SITE_API_URL) throw new BkError('The site client can only call the configured API.', {
         code: 'SITE_API_ORIGIN',
@@ -264,19 +264,19 @@ export function siteServerClient(timeout?: number): ReturnType<typeof createClie
       const peer = getRequestIP();
       const supplied = request.headers.get('x-bk-visitor-ip');
       const ip = supplied !== null && isIP(supplied) !== 0 && isInternalSiteAddress(peer) ? supplied : peer;
-      const cookie = publicRead(url.pathname, init?.method ?? 'GET')
-        ? sessionCookieOf(request)
-        : readVisitorSessionCookie();
+      const cookie = publicRead(url.pathname, init?.method ?? 'GET') ? undefined : readVisitorSessionCookie();
       const headers = new Headers(init?.headers);
       if (SITE_SERVICE_TOKEN !== undefined && ip !== undefined && isIP(ip) !== 0) {
         headers.set('x-bk-visitor-ip', ip);
         headers.set('x-bk-site-token', SITE_SERVICE_TOKEN);
         if (cookie !== undefined) headers.set('cookie', cookie);
       }
-      return fetch(input, {
+      const response = await fetch(input, {
         ...init, headers, redirect: 'error',
         signal: timeout === undefined ? request.signal : AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]),
       });
+      onResponse?.(response);
+      return response;
     },
   });
 }
@@ -298,7 +298,7 @@ const responsePolicy = createMiddleware().server(async ({ next, request, pathnam
     const infrastructure = pathname === '/health' || pathname === '/robots.txt' || pathname === '/sitemap.xml' ||
       pathname.startsWith('/sitemap/') || pathname.startsWith('/api/');
     if (handlerType === 'router' && read && !infrastructure) {
-      const policy = await loadSitePolicy(request);
+      const policy = await loadSitePolicy(request, indexable);
       if (policy?.maintenance === true) return renderMaintenance(request, pathname, policy);
     }
     return await next();
@@ -326,13 +326,24 @@ interface SiteRequest {
   readonly request: Request;
   sessionRead: boolean;
   rejectLateRead: boolean;
+  policyIsCurrent: boolean;
+  publishedPage?: { readonly cache: string; readonly tags: string };
 }
 
 const current = new AsyncLocalStorage<SiteRequest>();
 
-export function sessionCookieOf(request: Request): string | undefined {
-  return request.headers.get('cookie')?.split(';').map((cookie) => cookie.trim())
-    .find((cookie) => cookie.startsWith('__Host-bk_session='));
+export function confirmSitePolicy(): void {
+  const state = current.getStore();
+  if (state !== undefined) state.policyIsCurrent = true;
+}
+
+export function sharePublishedPage(headers: Headers | undefined): void {
+  const state = current.getStore();
+  const cache = headers?.get('cache-control');
+  const tags = headers?.get('cache-tag')?.split(',').map((tag) => tag.trim()).filter(Boolean) ?? [];
+  if (state === undefined || cache == null || !/^public, s-maxage=[1-9]\\d*(?:, stale-while-revalidate=\\d+)?$/.test(cache) ||
+      tags.length === 0 || headers?.has('set-cookie') === true) return;
+  state.publishedPage = { cache, tags: [...new Set([...tags, 'site:policy'])].join(',') };
 }
 
 /** Use this to forward the session to the API from SSR or a site server handler. */
@@ -344,22 +355,39 @@ export function readVisitorSessionCookie(): string | undefined {
     });
   }
   state.sessionRead = true;
-  return sessionCookieOf(state.request);
+  return state.request.headers.get('cookie')?.split(';').map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith('__Host-bk_session='));
 }
 
 export function withSiteCache(request: Request, render: () => Response | Promise<Response>): Promise<Response> {
-  const state: SiteRequest = { request, sessionRead: false, rejectLateRead: false };
+  const state: SiteRequest = { request, sessionRead: false, rejectLateRead: false, policyIsCurrent: false };
   return current.run(state, async () => {
     const response = await render();
     const setsCookie = response.headers.has('set-cookie');
-    if (!state.sessionRead && !setsCookie) {
-      // A deferred component cannot personalize a stream whose headers allow caching.
+    const html = response.headers.get('content-type')?.split(';', 1)[0] === 'text/html';
+    if (!state.sessionRead && !setsCookie && (!html || response.headers.has('cache-control'))) {
       state.rejectLateRead = response.headers.get('cache-control') !== 'private, no-store';
       return response;
     }
     const headers = new Headers(response.headers);
-    const policy = pageCacheHeaders({ sessionRead: state.sessionRead, setsCookie });
-    for (const [name, value] of Object.entries(policy)) headers.set(name, value);
+    if (state.sessionRead || setsCookie) {
+      const policy = pageCacheHeaders({ sessionRead: state.sessionRead, setsCookie });
+      for (const [name, value] of Object.entries(policy)) headers.set(name, value);
+      headers.delete('cache-tag');
+    } else {
+      const readable = request.method === 'GET' || request.method === 'HEAD';
+      const vary = headers.get('vary')?.toLowerCase().split(',').map((name) => name.trim()) ?? [];
+      const page = state.publishedPage;
+      if (response.status === 200 && readable && state.policyIsCurrent && page !== undefined &&
+          !request.headers.has('authorization') && !vary.some((name) => name === 'cookie' || name === 'authorization' || name === '*')) {
+        headers.set('cache-control', page.cache);
+        headers.set('cache-tag', page.tags);
+      } else {
+        headers.set('cache-control', 'private, no-store');
+      }
+    }
+    // A deferred component cannot personalize a stream whose headers allow caching.
+    state.rejectLateRead = headers.get('cache-control') !== 'private, no-store';
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
   });
 }
@@ -368,13 +396,19 @@ export function withSiteCache(request: Request, render: () => Response | Promise
     file(
       'src/site-cache.test.ts',
       'Checks that a route advertised as shareable cannot use the visitor session.',
-      `import { describe, expect, it } from 'vitest';
+      `import { fileURLToPath } from 'node:url';
+import { tanstackStart } from '@tanstack/react-start/plugin/vite';
+import react from '@vitejs/plugin-react';
+import { createServer, isRunnableDevEnvironment } from 'vite';
+import type { Plugin } from 'vite';
+import { describe, expect, it, vi } from 'vitest';
 import { pageCacheHeaders } from '${SITE_KIT}';
+import { defaultLocale } from './locales.ts';
 import { readVisitorSessionCookie, withSiteCache } from './site-cache.server.ts';
 
 // Use a request with a session when testing any route that advertises shared caching.
 function expectSharedPage(response: Response): void {
-  expect(response.headers.get('cache-control')).toMatch(/^public, s-maxage=\\d+/);
+  expect(response.headers.get('cache-control') ?? '').toMatch(/^public, s-maxage=\\d+/);
   expect(response.headers.has('set-cookie')).toBe(false);
 }
 
@@ -385,7 +419,90 @@ const publicPage = (body: string) => new Response(body, {
   headers: pageCacheHeaders({ sessionRead: false, setsCookie: false }),
 });
 
+// A blank project has no page endpoint until a module contributes the page fragment.
+function fixtureClient(): Plugin {
+  const module = '\\0site-cache-client';
+  return {
+    name: 'site-cache-test-client',
+    resolveId: (source) => source.endsWith('/packages/client/src/index.ts') ? module : undefined,
+    load: (id) => id !== module ? undefined : [
+      'export class ApiError extends Error { constructor(status) { super(); this.status = status; } }',
+      'export function createClient(options) {',
+      '  async function get(path) {',
+      '    const response = await options.fetch(options.baseUrl + path);',
+      '    if (!response.ok) throw new ApiError(response.status);',
+      '    return response.json();',
+      '  }',
+      '  return { getSettingsSitePolicy: () => get("/api/v1/settings/site-policy"),',
+      '    getSitePagesBySlug: ({ path }) => get("/api/v1/site/pages/" + encodeURIComponent(path.slug)) };',
+      '}',
+    ].join('\\n'),
+  };
+}
+
 describe('SITE-18 shared site caching', () => {
+  it('serves published HTML through Start without depending on a visitor cookie', async () => {
+    vi.stubEnv('APP_ENV', 'production');
+    vi.stubEnv('SITE_URL', 'https://site.example');
+    vi.stubEnv('SITE_API_URL', 'https://api.site.example');
+    const vite = await createServer({
+      root: fileURLToPath(new URL('../', import.meta.url)),
+      configFile: false,
+      mode: 'test',
+      plugins: [fixtureClient(), tanstackStart(), react()],
+      optimizeDeps: { noDiscovery: true, include: [] },
+      server: { middlewareMode: true, ws: false, watch: null },
+    });
+    try {
+      const ssr = vite.environments.ssr;
+      if (!isRunnableDevEnvironment(ssr)) throw new Error('The Vite SSR runner is unavailable.');
+      const { default: entry } = await ssr.runner.import<typeof import('./server.ts')>('/src/server.ts');
+      let maintenance = false;
+      let unavailable = false;
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        expect(url.origin).toBe('https://api.site.example');
+        expect(new Headers(init?.headers).get('cookie')).toBeNull();
+        if (url.pathname === '/api/v1/settings/site-policy') {
+          if (unavailable) return Response.json({}, { status: 503 });
+          return Response.json({
+            data: { maintenance, retryAfter: 60, notFound: {}, serverError: {}, maintenanceMessage: {} },
+          });
+        }
+        expect(url.pathname).toBe('/api/v1/site/pages/about');
+        return Response.json({
+          data: { 'pages.content': { title: 'Shared page', document: { version: 1, blocks: [] } } },
+        }, { headers: { 'cache-control': 'public, s-maxage=60', 'cache-tag': 'page:about' } });
+      });
+      const load = (cookie: string) => entry.fetch(new Request('https://site.example/' + defaultLocale + '/about', {
+        headers: { cookie },
+      }));
+      const published = await load('__Host-bk_session=visitor');
+      expect(published.status).toBe(200);
+      expectSharedPage(published);
+      expect(published.headers.get('cache-tag')).toBe('page:about,site:policy');
+      expect(await published.text()).toContain('Shared page');
+
+      unavailable = true;
+      const fallback = await load('__Host-bk_session=another');
+      expect(fallback.status).toBe(200);
+      expect(fallback.headers.get('cache-control')).toBe('private, no-store');
+      await fallback.body?.cancel();
+
+      unavailable = false;
+      maintenance = true;
+      const paused = await load('');
+      expect(paused.status).toBe(503);
+      expect(paused.headers.get('retry-after')).toBe('60');
+      expect(paused.headers.get('cache-control')).toBe('private, no-store');
+      await paused.body?.cancel();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      await vite.close();
+    }
+  }, 20_000);
+
   it('preserves public cache headers when the response ignores the visitor session', async () => {
     expectSharedPage(await withSiteCache(request(), async () => publicPage('Welcome')));
   });
@@ -514,6 +631,7 @@ export async function fetchSitePolicy(client: ReturnType<typeof createClient>): 
       'Reads and snapshots the published site settings for a request.',
       `import { getRequest } from '@tanstack/react-start/server';
 import { siteServerClient } from './api.server.ts';
+import { confirmSitePolicy } from './site-cache.server.ts';
 import { fetchSitePolicy } from './site-policy-client.ts';
 import type { SitePolicy } from './site-policy-client.ts';
 
@@ -522,15 +640,19 @@ let snapshot: SitePolicy | undefined;
 let nextRefresh = 0;
 let pending: Promise<SitePolicy | undefined> | undefined;
 
-export async function loadSitePolicy(request: Request): Promise<SitePolicy | undefined> {
-  if (Date.now() >= nextRefresh) {
+export async function loadSitePolicy(request: Request, fresh: boolean): Promise<SitePolicy | undefined> {
+  if (fresh || Date.now() >= nextRefresh) {
     pending ??= fetchSitePolicy(siteServerClient(1500))
-      .then((policy) => (snapshot = policy ?? snapshot), () => snapshot)
+      .then((policy) => {
+        if (policy !== undefined) snapshot = policy;
+        return policy;
+      }, () => undefined)
       .finally(() => {
         nextRefresh = Date.now() + 1000;
         pending = undefined;
       });
-    await pending;
+    const policy = await pending;
+    if (fresh && policy?.maintenance === false) confirmSitePolicy();
   }
   if (snapshot !== undefined) requestPolicy.set(request, snapshot);
   return snapshot;
@@ -597,8 +719,10 @@ function statusPage(request: Request, locale: string, message: string, init: Res
       `import { createIsomorphicFn } from '@tanstack/react-start';
 import { ApiError, createClient } from '${GENERATED_CLIENT}';
 import { siteServerClient } from './api.server.ts';
+import { sharePublishedPage } from './site-cache.server.ts';
 
 const siteClient = createIsomorphicFn().server(siteServerClient).client(() => createClient({ baseUrl: '', credentials: 'omit' }));
+const sharePage = createIsomorphicFn().server(sharePublishedPage).client(() => {});
 
 export interface SitePage {
   readonly title: string;
@@ -608,7 +732,8 @@ export interface SitePage {
 }
 
 export async function loadPage(locale: string, slug: string): Promise<SitePage | undefined> {
-  const client = siteClient();
+  let headers: Headers | undefined;
+  const client = siteClient(undefined, (response) => { if (response.status === 200) headers = response.headers; });
   if (!('getSitePagesBySlug' in client) || typeof client.getSitePagesBySlug !== 'function') return undefined;
   try {
     const response: unknown = await client.getSitePagesBySlug({ path: { slug }, query: { locale } });
@@ -618,6 +743,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
     const page = data['pages.content'];
     if (typeof page !== 'object' || page === null || !('title' in page) || typeof page.title !== 'string' ||
       !('document' in page)) return undefined;
+    sharePage(headers);
     return {
       title: page.title,
       document: page.document,

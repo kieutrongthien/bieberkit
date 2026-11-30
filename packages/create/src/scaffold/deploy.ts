@@ -155,6 +155,8 @@ export function renderCaddyfile(head: Head, { site = false }: SiteDeploymentOpti
 	handle @adminHost {
 		import bieberkit-web
 	}
+	@siteApi path /api /api/*
+	header @siteApi >Cache-Control "private, no-store"
 	@web path /api /api/* /health/* {$ADMIN_PATH:/admin} {$ADMIN_PATH:/admin}/*
 	handle @web {
 		import bieberkit-web

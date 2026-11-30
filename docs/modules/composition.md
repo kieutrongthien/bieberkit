@@ -75,9 +75,15 @@ The page route and composition endpoint accept Unicode letters and numbers in a 
 
 When the public origin and a published page are available, the generated site emits Schema.org `WebPage` JSON-LD in the document head. It uses the same title, excerpt, canonical URL and locale as the page. The shared `jsonLdText()` serializer escapes the script text.
 
+### Shared HTML (SITE-12, SITE-18)
+
+A production HTML response is eligible for shared caching when its published composition response names purge tags and permits shared caching, and the current site policy was read successfully. The HTML reply carries the composition tags and `site:policy`. Changes to the built-in site settings publish a purge through the outbox. A failed policy read may reuse the local snapshot for rendering, with shared caching disabled for that response.
+
+Configure the CDN to honor origin `Cache-Control` and key eligible HTML by host, path and query. Leave cookies out of the cache key. Bypass `/api`, `/api/*`, the admin paths and requests with `Authorization` at the edge. The generated Caddy proxy also sends `private, no-store` on API responses. Routes with session-dependent output must use `readVisitorSessionCookie()` for guests and signed-in visitors, or set `private, no-store` for every visitor. Preview and maintenance responses are private. The generated site test checks a published route with an incoming cookie through the SSR entry point.
+
 ## Site-to-API requests (API-12)
 
-The site sends `X-Bk-Site-Token` and `X-Bk-Visitor-IP` to `SITE_API_URL` from its server-side generated client. It forwards only the BieberKit session cookie. The token never enters Vite's client bundle and the client refuses upstream redirects. Public composition, policy and sitemap reads have public response contracts. SSR code that calls a personal API endpoint uses the session-tracking accessor before sending headers.
+The site sends `X-Bk-Site-Token` and `X-Bk-Visitor-IP` to `SITE_API_URL` from its server-side generated client. It forwards the BieberKit session cookie only to personal API endpoints. The token never enters Vite's client bundle and the client refuses upstream redirects. Public composition, policy and sitemap reads have public response contracts. SSR code that calls a personal API endpoint uses the session-tracking accessor before sending headers.
 
 The API trusts the visitor IP only when the token matches and the TCP peer is on a loopback or private IPv4/IPv6 network. The peer check does not use `TRUST_PROXY`. Indirect browser requests cannot present either internal header: the generated Caddy proxy removes both before routing to the API and overwrites the visitor address before routing to the site. The site validates both its proxy peer and the IP literal before forwarding. The generated web role trusts one Caddy hop for direct browser API requests. A deployment with another public proxy applies the same header policy and sets the appropriate trusted hop count. The API strips the internal headers from what handlers and loggers can read.
 

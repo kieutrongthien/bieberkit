@@ -685,7 +685,7 @@ describe('section 5.1 the choices', () => {
     expect(seo).toContain('alternates(');
     const page = read(cwd, 'demo/apps/site/src/routes/$locale.$slug.tsx');
     expect(page).toContain('pageHead(');
-    expect(page).toContain("encodeURIComponent(params.slug) + location.searchStr, statusCode: 308");
+    expect(page).toContain('encodeURIComponent(params.slug) + location.searchStr, statusCode: 308');
   });
 
   it('SITE-09 leaves the site and its runtime dependencies out of a default project', async () => {
@@ -762,6 +762,7 @@ describe('section 5.1 the choices', () => {
     const test = read(cwd, site + 'site-cache.test.ts');
     expect(test).toContain('readVisitorSessionCookie()');
     expect(test).toContain('expectSharedPage');
+    expect(test).toContain("ssr.runner.import<typeof import('./server.ts')>('/src/server.ts')");
   });
 
   it('SITE-17 renders missing and failed pages inside the localized document shell', async () => {
@@ -792,7 +793,7 @@ describe('section 5.1 the choices', () => {
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
     const site = 'demo/apps/site/src/';
     const start = read(cwd, site + 'start.ts');
-    expect(start).toContain('await loadSitePolicy(request)');
+    expect(start).toContain('await loadSitePolicy(request, indexable)');
     expect(start).toContain('return renderMaintenance(request, pathname, policy)');
     const settings = read(cwd, site + 'site-policy-client.ts');
     expect(settings).toContain('client.getSettingsSitePolicy()');

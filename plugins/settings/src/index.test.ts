@@ -25,7 +25,7 @@
 import { expect, it, vi } from 'vitest';
 import { defineModule, defineSetting } from '@bieberkit/core';
 import type { Parser } from '@bieberkit/core';
-import { AuditLog, runInUnitOfWork, runInTransaction } from '@bieberkit/data/orm';
+import { AuditLog, OutboxEntry, runInUnitOfWork, runInTransaction } from '@bieberkit/data/orm';
 import { createTestApp, describeDialects } from '@bieberkit/testing';
 import type { TestApp } from '@bieberkit/testing';
 import plugin, { siteName } from './index.ts';
@@ -466,6 +466,10 @@ describeDialects('SET the settings plugin', ({ open }) => {
 
       expect((await manager.delete(`${SETTINGS}/settings.site.maintenance`, 1)).status).toBe(204);
       expect((await anonymous.get(SITE_POLICY)).body).toMatchObject({ data: { maintenance: false } });
+      const purgeEvents = await runInUnitOfWork(app.db, async (em) => em.find(OutboxEntry, { event: 'site.purge' }));
+      expect(purgeEvents.map((entry) => JSON.parse(entry.payload))).toEqual(
+        Array.from({ length: 6 }, () => ({ tags: ['site:policy'] })),
+      );
     } finally {
       await app.close();
     }
