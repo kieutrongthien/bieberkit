@@ -416,6 +416,9 @@ function statusPage(request: Request, locale: string, message: string, init: Res
     </html>,
   );
   const headers = new Headers(init.headers);
+  for (const name of ['content-encoding', 'content-length', 'content-range', 'etag']) {
+    headers.delete(name);
+  }
   headers.set('content-type', 'text/html; charset=utf-8');
   headers.set('cache-control', 'private, no-store');
   return new Response(request.method === 'HEAD' ? null : '<!DOCTYPE html>' + html, {
