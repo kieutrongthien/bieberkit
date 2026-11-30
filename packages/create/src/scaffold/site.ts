@@ -147,6 +147,21 @@ export function publicSiteSettings() {
 `,
     ),
     file(
+      'src/start.ts',
+      'Sets the crawler policy on public site responses.',
+      `import { createMiddleware, createStart } from '@tanstack/react-start';
+import { setResponseHeader } from '@tanstack/react-start/server';
+import { publicSiteSettings } from './api.server.ts';
+
+const crawlerPolicy = createMiddleware().server(({ next }) => {
+  if (!publicSiteSettings().indexable) setResponseHeader('x-robots-tag', 'noindex');
+  return next();
+});
+
+export const startInstance = createStart(() => ({ requestMiddleware: [crawlerPolicy] }));
+`,
+    ),
+    file(
       'src/composition.ts',
       'Reads a public page from the project-generated client.',
       `import { createIsomorphicFn } from '@tanstack/react-start';
@@ -332,6 +347,24 @@ export const Route = createFileRoute('/$locale/$slug')({
 function ContentPage() {
   return <Page page={Route.useLoaderData().page} />;
 }
+`,
+    ),
+    file(
+      'src/routes/robots[.]txt.ts',
+      'Serves the public crawler directives for the current environment.',
+      `import { createFileRoute } from '@tanstack/react-router';
+import { robotsTxt } from '${SITE_KIT}';
+import { publicSiteSettings } from '../api.server.ts';
+
+export const Route = createFileRoute('/robots.txt')({
+  server: {
+    handlers: {
+      GET: () => new Response(robotsTxt({ production: publicSiteSettings().indexable }), {
+        headers: { 'content-type': 'text/plain; charset=utf-8' },
+      }),
+    },
+  },
+});
 `,
     ),
     file(

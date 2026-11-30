@@ -48,6 +48,11 @@ describe('SEO-05 sitemaps', () => {
       'User-agent: *\nDisallow: /\n',
     );
   });
+
+  it('SEO-05 leaves out the sitemap directive until the site publishes a sitemap', () => {
+    expect(robotsTxt({ production: true })).toBe('User-agent: *\nAllow: /\n');
+    expect(robotsTxt({ production: false })).toBe('User-agent: *\nDisallow: /\n');
+  });
 });
 
 describe('SITE-18 what a shared cache keeps', () => {

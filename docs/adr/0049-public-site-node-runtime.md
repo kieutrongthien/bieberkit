@@ -44,6 +44,8 @@ The specification selects TanStack Start for public SSR. The scaffolder already 
 
 The maintainer selected A. The generated `apps/site` uses the Vite build and Nitro Node preset. Run the built site with `node .output/server/index.mjs`. Use the default streaming SSR handler for public routes and keep prerendering disabled.
 
+The generated site serves `/robots.txt` from a server route using the same validated environment and public origin as page metadata. Request middleware sends `X-Robots-Tag: noindex` when indexing is disabled, including on redirects and missing pages. Production with a configured origin permits crawling. The sitemap directive is added when the publish job and sitemap route are available.
+
 | Package                 | Reason                                                                               | Maintainer                               | License |
 | ----------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------- | ------- |
 | `@tanstack/react-start` | File routing and React SSR, as specified in SITE-01                                  | Tanner Linsley and TanStack contributors | MIT     |
