@@ -244,6 +244,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         'GET /api/v1/settings/public',
         'GET /api/v1/settings/settings',
         'GET /api/v1/settings/settings/:key',
+        'GET /api/v1/settings/site-policy',
         'GET /api/v1/settings/system',
         'POST /api/v1/settings/import',
         'POST /api/v1/settings/system/test-mail',

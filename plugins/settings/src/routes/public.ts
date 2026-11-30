@@ -25,7 +25,18 @@
 import { defineRoute } from '@bieberkit/http';
 import type { RouteDef } from '@bieberkit/http';
 import type { SettingsService, Where } from '../services/types.ts';
-import { siteAppearance, siteColor, siteLocale, siteLogo, siteName } from '../settings/site.ts';
+import {
+  siteAppearance,
+  siteColor,
+  siteLocale,
+  siteLogo,
+  siteMaintenance,
+  siteMaintenanceMessage,
+  siteName,
+  siteNotFound,
+  siteRetryAfter,
+  siteServerError,
+} from '../settings/site.ts';
 import { where } from './shared.ts';
 
 /** The settings that say how the admin looks, by what the admin calls each (UI-33). */
@@ -48,6 +59,8 @@ async function lookOf(settings: SettingsService, at: Where): Promise<Record<stri
   );
   return Object.fromEntries(found.filter(([, text]) => text !== ''));
 }
+
+const messages = { type: 'object', additionalProperties: { type: 'string' } } as const;
 
 export const publicRoutes: readonly RouteDef[] = [
   defineRoute({
@@ -86,5 +99,43 @@ export const publicRoutes: readonly RouteDef[] = [
       },
     },
     handler: async (ctx) => ({ data: await lookOf(ctx.services.settings, where(ctx)) }),
+  }),
+  defineRoute({
+    method: 'GET',
+    url: '/api/v1/settings/site-policy',
+    public: true,
+    schema: {
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'object',
+              properties: {
+                maintenance: { type: 'boolean' },
+                retryAfter: { type: 'integer' },
+                notFound: messages,
+                serverError: messages,
+                maintenanceMessage: messages,
+              },
+              required: ['maintenance', 'retryAfter', 'notFound', 'serverError', 'maintenanceMessage'],
+            },
+          },
+          required: ['data'],
+        },
+      },
+    },
+    handler: async (ctx) => {
+      const { settings } = ctx.services;
+      const [maintenance, retryAfter, notFound, serverError, maintenanceMessage] = await Promise.all([
+        settings.getStrict(siteMaintenance),
+        settings.getStrict(siteRetryAfter),
+        settings.getStrict(siteNotFound),
+        settings.getStrict(siteServerError),
+        settings.getStrict(siteMaintenanceMessage),
+      ]);
+      ctx.header('cache-control', 'private, no-store');
+      return { data: { maintenance, retryAfter, notFound, serverError, maintenanceMessage } };
+    },
   }),
 ];

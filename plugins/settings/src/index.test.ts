@@ -32,6 +32,7 @@ import plugin, { siteName } from './index.ts';
 
 const SETTINGS = '/api/v1/settings/settings';
 const PUBLIC = '/api/v1/settings/public';
+const SITE_POLICY = '/api/v1/settings/site-policy';
 const NIL = '00000000-0000-0000-0000-000000000000';
 const TENANT_A = '0190a0a0-0000-7000-8000-00000000000a';
 const TENANT_B = '0190a0a0-0000-7000-8000-00000000000b';
@@ -432,6 +433,67 @@ describeDialects('SET the settings plugin', ({ open }) => {
     expect(rowsOf(reply.body).find((row) => row.key === 'settings.site.name')?.value).toBe('Demo');
     expect(String(reply.headers['cache-control'])).toMatch(/public/);
     await app.close();
+  });
+
+  it('SITE-17 serves the site policy without a session and reflects edits without shared caching', async () => {
+    const { app, manager } = await world();
+    try {
+      const anonymous = app.anonymous();
+      const defaults = await anonymous.get(SITE_POLICY);
+      expect(defaults.status).toBe(200);
+      expect(defaults.headers['cache-control']).toBe('private, no-store');
+      expect(defaults.body).toEqual({
+        data: { maintenance: false, retryAfter: 300, notFound: {}, serverError: {}, maintenanceMessage: {} },
+      });
+
+      const set = (key: string, value: unknown) => manager.put(`${SETTINGS}/settings.site.${key}`, { value });
+      expect((await set('maintenance', true)).status).toBe(200);
+      expect((await set('retry-after', 900)).status).toBe(200);
+      expect((await set('not-found', { en: 'Nothing here', vi: 'Không có trang' })).status).toBe(200);
+      expect((await set('server-error', { 'zh-Hant': '請稍後再試' })).status).toBe(200);
+      expect((await set('maintenance-message', { en: 'Planned maintenance' })).status).toBe(200);
+      expect((await anonymous.get(SITE_POLICY)).body).toEqual({
+        data: {
+          maintenance: true,
+          retryAfter: 900,
+          notFound: { en: 'Nothing here', vi: 'Không có trang' },
+          serverError: { 'zh-Hant': '請稍後再試' },
+          maintenanceMessage: { en: 'Planned maintenance' },
+        },
+      });
+      const publicKeys = rowsOf((await anonymous.get(PUBLIC)).body).map((row) => row.key);
+      expect(publicKeys).not.toContain('settings.site.maintenance');
+
+      expect((await manager.delete(`${SETTINGS}/settings.site.maintenance`, 1)).status).toBe(204);
+      expect((await anonymous.get(SITE_POLICY)).body).toMatchObject({ data: { maintenance: false } });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('SITE-17 validates policy edits using the generic settings endpoint', async () => {
+    const { app, manager } = await world();
+    try {
+      for (const [key, value] of [
+        ['maintenance', 'true'],
+        ['retry-after', 0],
+        ['retry-after', 86401],
+        ['retry-after', 1.5],
+        ['not-found', ['Not found']],
+        ['server-error', { en: 500 }],
+        ['maintenance-message', { 'not a language': 'Under maintenance' }],
+      ] as const) {
+        const reply = await manager.put(`${SETTINGS}/settings.site.${key}`, { value });
+        expect([key, reply.status, reply.body['code']]).toEqual([key, 422, 'SETTINGS_INVALID_VALUE']);
+      }
+      const reader = await app.actingAs(app.newUser(), ['reader']);
+      expect((await reader.put(`${SETTINGS}/settings.site.maintenance`, { value: true })).status).toBe(403);
+      expect((await app.anonymous().get(SITE_POLICY)).body).toMatchObject({
+        data: { maintenance: false, retryAfter: 300, notFound: {}, serverError: {}, maintenanceMessage: {} },
+      });
+    } finally {
+      await app.close();
+    }
   });
 
   it('UI-33 SET-07 the look of the admin is only what was stored, and needs no session', async () => {
