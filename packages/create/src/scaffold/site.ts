@@ -98,18 +98,15 @@ import type { UserConfig } from 'vite';
 const config = defineConfig(({ command }): UserConfig => ({
   plugins: [
     tanstackStart({ router: { routeTreeFileHeader: ${JSON.stringify([routeHeader, '// @generated TanStack Start'])} } }),
-    nitro({ preset: 'node_server' }),
+    nitro({
+      preset: 'node_server',
+      ...(command === 'serve' ? { devProxy: { '/api/**': {
+        target: loadSiteEnv({ envFile: '../../.env' }).SITE_API_URL,
+        headers: { 'x-bk-site-token': '', 'x-bk-visitor-ip': '' },
+      } } } : {}),
+    }),
     react(),
   ],
-  ...(command === 'serve' ? { server: { proxy: { '/api/': {
-    target: loadSiteEnv({ envFile: '../../.env' }).SITE_API_URL,
-    configure(proxy) {
-      proxy.on('proxyReq', (request) => {
-        request.removeHeader('x-bk-site-token');
-        request.removeHeader('x-bk-visitor-ip');
-      });
-    },
-  } } } } : {}),
 }));
 
 export default config;

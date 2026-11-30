@@ -67,7 +67,7 @@ A loader gets no principal: a fragment returns public data only (COMP-03), whoev
 
 The generated site renders the `pages.content` page fragment. It expects a string `title` and a `document` in the versioned block format. The site uses the shared React renderer to draw the document. The locale home looks up slug `home` and keeps the starter heading when that page is absent. A missing fragment on a locale-prefixed slug route produces HTTP 404. Other API errors reach the route error boundary.
 
-Each render reads the page composition endpoint with its slug and locale. SSR uses the validated HTTP origin in `SITE_API_URL`. Browser navigation uses the same-origin API, proxied by Vite in development and by Caddy in production. These reads use the public fragment contract. SSR uses the site-to-API forwarding contract below.
+Each render reads the page composition endpoint with its slug and locale. SSR uses the validated HTTP origin in `SITE_API_URL`. Browser navigation uses the same-origin API, proxied by Nitro’s Vite integration in development and by Caddy in production. These reads use the public fragment contract. SSR uses the site-to-API forwarding contract below.
 
 A published `pages.content` fragment may carry `excerpt` and a `paths` object keyed by locale. Each path is the published slug without its locale prefix, or an empty string for a locale home. Omit unpublished translations. The generated site validates those entries against its supported locales and slug rules and uses them for `hreflang` and `x-default`. The current route supplies its canonical path. All URLs use `SITE_URL`. A starter page without published content and a site outside production both render `noindex`.
 

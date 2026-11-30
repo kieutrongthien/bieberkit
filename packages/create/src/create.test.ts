@@ -617,6 +617,9 @@ describe('section 5.1 the choices', () => {
     expect(api).toContain('SITE_SERVICE_TOKEN');
     expect(api).toContain("'x-bk-visitor-ip'");
     expect(api).toContain("redirect: 'error'");
+    const config = read(cwd, 'demo/apps/site/vite.config.ts');
+    expect(config).toContain("devProxy: { '/api/**':");
+    expect(config).toContain("headers: { 'x-bk-site-token': '', 'x-bk-visitor-ip': '' }");
     expect(read(cwd, root + 'composition.ts')).toContain('.server(siteServerClient)');
     const caddy = read(cwd, 'demo/deploy/Caddyfile');
     expect(caddy).toContain('header_up -X-Bk-Site-Token');
