@@ -23,7 +23,8 @@
  */
 
 import { Readable, Transform } from 'node:stream';
-import { createHash } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import Fastify, { LogController } from 'fastify';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import {
@@ -31,6 +32,7 @@ import {
   createLogger,
   createNoopMetrics,
   createNoopTracer,
+  isInternalSiteAddress,
   reportError,
   requestContext,
 } from '@bieberkit/core';
@@ -55,6 +57,7 @@ export interface HttpEnv {
   readonly APP_ENV: 'development' | 'test' | 'production';
   readonly APP_PORT: number;
   readonly TRUST_PROXY: boolean | number;
+  readonly SITE_SERVICE_TOKEN?: string | undefined;
   /** Whether `openapi.json` is public in production (API-06). */
   readonly API_DOCS_PUBLIC: boolean;
 }
@@ -132,6 +135,7 @@ export interface InjectOptions {
   readonly url: string;
   readonly headers?: Record<string, string>;
   readonly payload?: string | object;
+  readonly remoteAddress?: string;
 }
 
 export interface InjectResponse {
@@ -146,7 +150,7 @@ export interface HttpServer {
   /**
    * Hands every request under `prefix` to a web handler, such as the one of Better Auth (AUTH-09). The request goes through the
    * stages of the pipeline (id, limit by address, authentication, tenant, CSRF) and the handler gets a web `Request` whose
-   * `x-bk-client-ip` is the address that `TRUST_PROXY` resolved, whatever the client sent. The handler's `Response` is the answer.
+   * `x-bk-client-ip` is the address resolved by API-12 or `TRUST_PROXY`. The handler's `Response` is the answer.
    * A mounted prefix has no schema and no permission, so it is not in `routes()` nor in the OpenAPI document.
    */
   mount(mount: MountDef): void;
@@ -192,6 +196,7 @@ interface RouteState {
 }
 
 interface RequestState {
+  ip: string;
   principal: Principal | undefined;
   tenantId: string | undefined;
   status: number | undefined;
@@ -351,19 +356,38 @@ function trustProxyOf(value: boolean | number): boolean | ((address: string, hop
   return typeof value === 'number' ? (_address, hop) => hop < value : value;
 }
 
-function pickInfo(request: FastifyRequest): RequestInfo {
+function pickInfo(request: FastifyRequest, ip = request.ip): RequestInfo {
   return {
     method: request.method,
     path: request.url.split('?')[0] ?? request.url,
     headers: request.headers,
-    ip: request.ip,
+    ip,
   };
+}
+
+const digestSiteToken = (token: string): Buffer => createHash('sha256').update(token).digest();
+
+function takeSiteVisitorIp(request: FastifyRequest, expected: Buffer | undefined): string | undefined {
+  const token = request.headers['x-bk-site-token'];
+  const ip = request.headers['x-bk-visitor-ip'];
+  delete request.headers['x-bk-site-token'];
+  delete request.headers['x-bk-visitor-ip'];
+  if (
+    expected === undefined ||
+    typeof token !== 'string' ||
+    typeof ip !== 'string' ||
+    isIP(ip) === 0 ||
+    !isInternalSiteAddress(request.raw.socket.remoteAddress)
+  )
+    return undefined;
+  return timingSafeEqual(expected, digestSiteToken(token)) ? ip : undefined;
 }
 
 function stateOf(map: WeakMap<FastifyRequest, RequestState>, request: FastifyRequest): RequestState {
   let state = map.get(request);
   if (state === undefined) {
     state = {
+      ip: request.ip,
       principal: undefined,
       tenantId: undefined,
       status: undefined,
@@ -379,22 +403,21 @@ function stateOf(map: WeakMap<FastifyRequest, RequestState>, request: FastifyReq
   return state;
 }
 
-const webHeaders = (request: FastifyRequest): Headers => {
+const webHeaders = (request: FastifyRequest, ip: string): Headers => {
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
     if (value === undefined || ['content-length', 'transfer-encoding', 'x-bk-client-ip'].includes(name)) continue;
     for (const item of Array.isArray(value) ? value : [value]) headers.append(name, item);
   }
-  // The address that TRUST_PROXY resolved is the only one that the handler may use (AUTH-10).
-  headers.set('x-bk-client-ip', request.ip);
+  headers.set('x-bk-client-ip', ip);
   return headers;
 };
 
 const urlOfRequest = (request: FastifyRequest): string => `${request.protocol}://${request.host}${request.url}`;
 
 /** A request of Fastify as a web `Request`, which is what a mounted handler and the fallback take. */
-const toWebRequest = (request: FastifyRequest): Request => {
-  const headers = webHeaders(request);
+const toWebRequest = (request: FastifyRequest, ip: string): Request => {
+  const headers = webHeaders(request, ip);
   const body =
     request.method === 'GET' || request.method === 'HEAD' || request.body === undefined || request.body === null
       ? undefined
@@ -415,12 +438,12 @@ const tooLarge = (): HttpError =>
  * The request of a byte mount: its body is the stream of the connection, cut at `limit`. The stream of the connection is piped and
  * never destroyed, so that a refusal still reaches the client.
  */
-const toByteRequest = (request: FastifyRequest, limit: number): Request => {
+const toByteRequest = (request: FastifyRequest, limit: number, ip: string): Request => {
   if (Number(request.headers['content-length'] ?? 0) > limit) throw tooLarge();
   const source = request.body instanceof Readable ? request.body : undefined;
   const method = request.method;
   if (source === undefined || method === 'GET' || method === 'HEAD') {
-    return new Request(urlOfRequest(request), { method, headers: webHeaders(request) });
+    return new Request(urlOfRequest(request), { method, headers: webHeaders(request, ip) });
   }
   let length = 0;
   const limited = new Transform({
@@ -433,7 +456,7 @@ const toByteRequest = (request: FastifyRequest, limit: number): Request => {
   source.pipe(limited);
   return new Request(urlOfRequest(request), {
     method,
-    headers: webHeaders(request),
+    headers: webHeaders(request, ip),
     body: Readable.toWeb(limited) as ReadableStream<Uint8Array>,
     duplex: 'half',
   });
@@ -498,6 +521,9 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
   const bodyLimit = checkLimit('bodyLimit', options.bodyLimit ?? DEFAULT_BODY_LIMIT, 1);
   const requestTimeoutMs = checkLimit('requestTimeoutMs', options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT, 0);
   const keepAliveTimeoutMs = checkLimit('keepAliveTimeoutMs', options.keepAliveTimeoutMs ?? DEFAULT_KEEP_ALIVE, 0);
+  const siteSecret = env.SITE_SERVICE_TOKEN;
+  const siteToken =
+    siteSecret !== undefined && Buffer.byteLength(siteSecret) >= 32 ? digestSiteToken(siteSecret) : undefined;
   const showFix = env.APP_ENV !== 'production';
   const security = securityConfig(options.headers, options.cors);
   const tracer = options.tracer ?? createNoopTracer();
@@ -597,8 +623,10 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
   app.addHook('onRequest', async (request) => {
     if (routeStateOf(request)?.internal === true) return;
     const state = stateOf(requests, request);
-    const info = pickInfo(request);
-    if (options.ipLimiter !== undefined) refuseLimit(await options.ipLimiter.hit(request.ip));
+    const forwarded = takeSiteVisitorIp(request, siteToken);
+    state.ip = forwarded ?? request.ip;
+    const info = pickInfo(request, state.ip);
+    if (options.ipLimiter !== undefined) refuseLimit(await options.ipLimiter.hit(state.ip));
     state.principal = await options.authenticator?.authenticate(info);
     // A route that needs a permission needs someone to be signed in, and that is known here, before the body is read (stage 3).
     if (state.principal === undefined && routeStateOf(request)?.def.permission !== undefined) {
@@ -613,7 +641,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       ...(state.principal === undefined ? {} : { userId: state.principal.id }),
     });
     // Stage 6: CSRF, after the principal is known and before any plugin hook (SEC-03).
-    checkCsrf(request, state.principal);
+    checkCsrf(request, state.principal, forwarded !== undefined);
   });
 
   const stageContext = (request: FastifyRequest, result?: unknown, answered?: { status: number }): StageContext => {
@@ -745,10 +773,10 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
   });
 
   /** SEC-03: a state change by a browser that signed in with a cookie must come from the same origin, or carry a token of its session. */
-  function checkCsrf(request: FastifyRequest, principal: Principal | undefined): void {
+  function checkCsrf(request: FastifyRequest, principal: Principal | undefined, fromSite: boolean): void {
     if (principal === undefined || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) return;
     if (principal.kind === 'service' || principal.via === 'token') return;
-    if (request.headers['sec-fetch-site'] === 'same-origin') return;
+    if (!fromSite && request.headers['sec-fetch-site'] === 'same-origin') return;
     const origin = request.headers['origin'];
     const own = `${request.protocol}://${request.host}`;
     const originOk = origin === undefined || origin === own || security.origins.has(origin);
@@ -759,7 +787,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       principal.sessionId !== undefined &&
       options.csrf !== undefined &&
       options.csrf.verify(token, principal.sessionId);
-    if (!originOk || !tokenOk) {
+    if (!originOk || (!tokenOk && !fromSite)) {
       throw new HttpError(
         'HTTP_CSRF_FAILED',
         403,
@@ -916,7 +944,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
   let fallbackHandler: ((request: Request) => Promise<Response | undefined>) | undefined;
   app.setNotFoundHandler(async (request, reply) => {
     if (fallbackHandler !== undefined && (request.method === 'GET' || request.method === 'HEAD')) {
-      const response = await fallbackHandler(toWebRequest(request));
+      const response = await fallbackHandler(toWebRequest(request, stateOf(requests, request).ip));
       if (response !== undefined) {
         await sendWeb(reply, response);
         return reply;
@@ -1034,7 +1062,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
         url: `${mount.prefix}/*`,
         config: { bk: state },
         handler: async (request, reply) => {
-          await sendWeb(reply, await mount.handler(toWebRequest(request)));
+          await sendWeb(reply, await mount.handler(toWebRequest(request, stateOf(requests, request).ip)));
           return reply;
         },
       });
@@ -1056,7 +1084,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
         bodyLimit: limit,
         handler: async (request, reply) => {
           try {
-            const response = await mount.handler(toByteRequest(request, limit));
+            const response = await mount.handler(toByteRequest(request, limit, stateOf(requests, request).ip));
             copyHeaders(reply, response);
             void reply.code(response.status);
             await reply.send(
@@ -1120,6 +1148,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
         url: request.url,
         ...(request.headers === undefined ? {} : { headers: request.headers }),
         ...(request.payload === undefined ? {} : { payload: request.payload }),
+        ...(request.remoteAddress === undefined ? {} : { remoteAddress: request.remoteAddress }),
       });
       // The `onResponse` hooks start when the answer ends. Let them start, then wait for them.
       await new Promise<void>((resolve) => void setImmediate(resolve));

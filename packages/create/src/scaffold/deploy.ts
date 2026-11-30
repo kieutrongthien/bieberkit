@@ -142,6 +142,8 @@ export function renderCaddyfile(head: Head, { site = false }: SiteDeploymentOpti
   if (site) {
     return `${head('deploy/Caddyfile', 'Routes the API and admin to web and public pages to the site on the same origin (SITE-03).')}(bieberkit-web) {
 	reverse_proxy web:3000 {
+		header_up -X-Bk-Site-Token
+		header_up -X-Bk-Visitor-IP
 		health_uri /health/ready
 		health_interval 10s
 	}
@@ -159,6 +161,8 @@ export function renderCaddyfile(head: Head, { site = false }: SiteDeploymentOpti
 	}
 	handle {
 		reverse_proxy site:3000 {
+			header_up -X-Bk-Site-Token
+			header_up X-Bk-Visitor-IP {client_ip}
 			health_uri /health
 			health_interval 10s
 		}
@@ -200,6 +204,15 @@ export function renderProductionEnv(
   return `${head('.env.production.example', 'What production reads: copy it to .env.production and give every change-me a value. The file with the values is never committed.')}APP_ENV=production
 APP_URL=https://${folder}.example.com
 SITE_ADDRESS=${folder}.example.com
+${
+  site
+    ? `SITE_URL=https://${folder}.example.com
+SITE_SERVICE_TOKEN=change-me
+SITE_REVALIDATE_SECRET=change-me
+TRUST_PROXY=1
+`
+    : ''
+}
 
 # Where the admin is (UI-14). Leave ADMIN_URL out for /admin of APP_URL. A path of the application: APP_URL/panel. A host of its own:
 # https://admin.${folder}.example.com, and then ADMIN_ADDRESS is that host, so that the proxy answers for it and gets its certificate.
@@ -337,8 +350,9 @@ export function renderComposeProduction(
       context: .
       dockerfile: apps/site/Dockerfile
     environment:
-      SITE_URL: \${APP_URL:-https://${folder}.example.com}
+      SITE_URL: \${SITE_URL:-https://${folder}.example.com}
       SITE_API_URL: http://web:3000
+      SITE_SERVICE_TOKEN: \${SITE_SERVICE_TOKEN:?Set SITE_SERVICE_TOKEN to the shared site API secret}
       APP_ENV: \${APP_ENV:-production}
       NODE_OPTIONS: --max-old-space-size=${String(HEAP_MB)}
     mem_limit: ${String(MEMORY_MB)}m
@@ -365,7 +379,7 @@ x-app: &app
   environment:
     # About 75 percent of the memory of the container (PERF-03).
     NODE_OPTIONS: --max-old-space-size=\${APP_HEAP_MB:-${String(HEAP_MB)}}
-  mem_limit: \${APP_MEMORY:-${String(MEMORY_MB)}m}
+${site ? '    TRUST_PROXY: ${TRUST_PROXY:-1}\n' : ''}  mem_limit: \${APP_MEMORY:-${String(MEMORY_MB)}m}
   restart: unless-stopped
   # Longer than the drain (5 s) and the shutdown (20 s) of section 19.4.
   stop_grace_period: ${STOP_GRACE}

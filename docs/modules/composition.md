@@ -67,13 +67,21 @@ A loader gets no principal: a fragment returns public data only (COMP-03), whoev
 
 The generated site renders the `pages.content` page fragment. It expects a string `title` and a `document` in the versioned block format. The site uses the shared React renderer to draw the document. The locale home looks up slug `home` and keeps the starter heading when that page is absent. A missing fragment on a locale-prefixed slug route produces HTTP 404. Other API errors reach the route error boundary.
 
-Each render reads the page composition endpoint with its slug and locale. SSR uses the validated HTTP origin in `SITE_API_URL`. Browser navigation uses the same-origin API, proxied by Vite in development and by Caddy in production. These reads use the public fragment contract. Forwarding the visitor's credentials and service token follows the separate API-12 design.
+Each render reads the page composition endpoint with its slug and locale. SSR uses the validated HTTP origin in `SITE_API_URL`. Browser navigation uses the same-origin API, proxied by Vite in development and by Caddy in production. These reads use the public fragment contract. SSR uses the site-to-API forwarding contract below.
 
 A published `pages.content` fragment may carry `excerpt` and a `paths` object keyed by locale. Each path is the published slug without its locale prefix, or an empty string for a locale home. Omit unpublished translations. The generated site validates those entries against its supported locales and slug rules and uses them for `hreflang` and `x-default`. The current route supplies its canonical path. All URLs use `SITE_URL`. A starter page without published content and a site outside production both render `noindex`.
 
 The page route and composition endpoint accept Unicode letters and numbers in a slug. The site encodes each validated slug segment for canonical and alternate URLs, and composition gives its fragment loaders the decoded slug. Composition hashes non-ASCII slugs for its internal cache keys. A fragment uses an ASCII cache tag such as a stable entity identifier.
 
 When the public origin and a published page are available, the generated site emits Schema.org `WebPage` JSON-LD in the document head. It uses the same title, excerpt, canonical URL and locale as the page. The shared `jsonLdText()` serializer escapes the script text.
+
+## Site-to-API requests (API-12)
+
+The site sends `X-Bk-Site-Token` and `X-Bk-Visitor-IP` to `SITE_API_URL` from its server-side generated client. It forwards only the BieberKit session cookie. The token never enters Vite's client bundle and the client refuses upstream redirects. Public composition, policy and sitemap reads have public response contracts. SSR code that calls a personal API endpoint uses the session-tracking accessor before sending headers.
+
+The API trusts the visitor IP only when the token matches and the TCP peer is on a loopback or private IPv4/IPv6 network. The peer check does not use `TRUST_PROXY`. Indirect browser requests cannot present either internal header: the generated Caddy proxy removes both before routing to the API and overwrites the visitor address before routing to the site. The site validates both its proxy peer and the IP literal before forwarding. The generated web role trusts one Caddy hop for direct browser API requests. A deployment with another public proxy applies the same header policy and sets the appropriate trusted hop count. The API strips the internal headers from what handlers and loggers can read.
+
+Valid site forwarding affects IP-based limits and the Fetch Metadata check. A site-enabled project uses the shared database counters for the coarse limit of 1,200 requests per minute per address. It grants no application permissions and carries no tenant identity. A disallowed Origin is still refused. Requests with missing or invalid forwarding use the normal HTTP pipeline and its existing CSRF checks.
 
 ## Published sitemaps (SEO-05)
 

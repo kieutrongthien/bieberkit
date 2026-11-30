@@ -180,8 +180,10 @@ export declare function loadEnv(options?: LoadEnvOptions): CoreEnvResult;
 export declare function loadSiteEnv(options?: Pick<LoadEnvOptions, "source" | "envFile">): {
   readonly SITE_API_URL: string;
   readonly SITE_URL: string | undefined;
+  readonly SITE_SERVICE_TOKEN: string | undefined;
   readonly APP_ENV: AppEnv;
 };
+export declare function isInternalSiteAddress(address: string | undefined): boolean;
 type LogFields = Readonly<Record<string, unknown>>;
 interface Logger {
   readonly level: LogLevel;

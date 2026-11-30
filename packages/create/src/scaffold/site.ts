@@ -101,7 +101,15 @@ const config = defineConfig(({ command }): UserConfig => ({
     nitro({ preset: 'node_server' }),
     react(),
   ],
-  ...(command === 'serve' ? { server: { proxy: { '/api/': loadSiteEnv({ envFile: '../../.env' }).SITE_API_URL } } } : {}),
+  ...(command === 'serve' ? { server: { proxy: { '/api/': {
+    target: loadSiteEnv({ envFile: '../../.env' }).SITE_API_URL,
+    configure(proxy) {
+      proxy.on('proxyReq', (request) => {
+        request.removeHeader('x-bk-site-token');
+        request.removeHeader('x-bk-visitor-ip');
+      });
+    },
+  } } } } : {}),
 }));
 
 export default config;
@@ -218,8 +226,12 @@ export function localeForPath(pathname: string): string {
     ),
     file(
       'src/api.server.ts',
-      'Reads the validated internal API origin on the site server.',
-      `import { loadSiteEnv } from '@bieberkit/core';
+      'Uses validated site-only credentials for the generated server-side API client.',
+      `import { isIP } from 'node:net';
+import { BkError, isInternalSiteAddress, loadSiteEnv } from '@bieberkit/core';
+import { getRequest, getRequestIP } from '@tanstack/react-start/server';
+import { createClient } from '${GENERATED_CLIENT}';
+import { readVisitorSessionCookie, sessionCookieOf } from './site-cache.server.ts';
 
 let settings: ReturnType<typeof loadSiteEnv> | undefined;
 
@@ -227,13 +239,47 @@ function siteSettings(): ReturnType<typeof loadSiteEnv> {
   return settings ??= loadSiteEnv({ envFile: '../../.env' });
 }
 
-export function siteApiUrl(): string {
-  return siteSettings().SITE_API_URL;
-}
-
 export function publicSiteSettings() {
   const { SITE_URL, APP_ENV } = siteSettings();
   return { origin: SITE_URL, indexable: APP_ENV === 'production' && SITE_URL !== undefined };
+}
+
+function publicRead(path: string, method: string): boolean {
+  return method === 'GET' && (
+    path === '/api/v1/settings/site-policy' ||
+    /^\\/api\\/v1\\/site\\/(?:layout|pages\\/[^/]+|sitemap(?:\\/[^/]+)?)$/.test(path)
+  );
+}
+
+export function siteServerClient(timeout?: number): ReturnType<typeof createClient> {
+  const { SITE_API_URL, SITE_SERVICE_TOKEN } = siteSettings();
+  return createClient({
+    baseUrl: SITE_API_URL,
+    credentials: 'omit',
+    fetch: (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.origin !== SITE_API_URL) throw new BkError('The site client can only call the configured API.', {
+        code: 'SITE_API_ORIGIN',
+      });
+      const request = getRequest();
+      const peer = getRequestIP();
+      const supplied = request.headers.get('x-bk-visitor-ip');
+      const ip = supplied !== null && isIP(supplied) !== 0 && isInternalSiteAddress(peer) ? supplied : peer;
+      const cookie = publicRead(url.pathname, init?.method ?? 'GET')
+        ? sessionCookieOf(request)
+        : readVisitorSessionCookie();
+      const headers = new Headers(init?.headers);
+      if (SITE_SERVICE_TOKEN !== undefined && ip !== undefined && isIP(ip) !== 0) {
+        headers.set('x-bk-visitor-ip', ip);
+        headers.set('x-bk-site-token', SITE_SERVICE_TOKEN);
+        if (cookie !== undefined) headers.set('cookie', cookie);
+      }
+      return fetch(input, {
+        ...init, headers, redirect: 'error',
+        signal: timeout === undefined ? request.signal : AbortSignal.any([request.signal, AbortSignal.timeout(timeout)]),
+      });
+    },
+  });
 }
 `,
     ),
@@ -285,6 +331,11 @@ interface SiteRequest {
 
 const current = new AsyncLocalStorage<SiteRequest>();
 
+export function sessionCookieOf(request: Request): string | undefined {
+  return request.headers.get('cookie')?.split(';').map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith('__Host-bk_session='));
+}
+
 /** Use this to forward the session to the API from SSR or a site server handler. */
 export function readVisitorSessionCookie(): string | undefined {
   const state = current.getStore();
@@ -294,8 +345,7 @@ export function readVisitorSessionCookie(): string | undefined {
     });
   }
   state.sessionRead = true;
-  return state.request.headers.get('cookie')?.split(';').map((cookie) => cookie.trim())
-    .find((cookie) => cookie.startsWith('__Host-bk_session='));
+  return sessionCookieOf(state.request);
 }
 
 export function withSiteCache(request: Request, render: () => Response | Promise<Response>): Promise<Response> {
@@ -389,6 +439,7 @@ describe('SITE-18 shared site caching', () => {
       'src/site-policy.ts',
       'Share the public site policy between the server and browser.',
       `import { createIsomorphicFn } from '@tanstack/react-start';
+import { createClient } from '${GENERATED_CLIENT}';
 import { currentSitePolicy } from './site-policy.server.ts';
 import { fetchSitePolicy } from './site-policy-client.ts';
 import type { SitePolicy } from './site-policy-client.ts';
@@ -410,7 +461,12 @@ export const publicSitePolicy = createIsomorphicFn().server(currentSitePolicy).c
 });
 
 export const siteIsUnderMaintenance = createIsomorphicFn().server(() => false).client(async () => {
-  const policy = await fetchSitePolicy('').catch(() => undefined);
+  const client = createClient({
+    baseUrl: '',
+    credentials: 'omit',
+    fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(1500) }),
+  });
+  const policy = await fetchSitePolicy(client).catch(() => undefined);
   browserPolicy = policy ?? browserPolicy;
   return (browserPolicy ?? publicSitePolicy())?.maintenance === true;
 });
@@ -419,7 +475,7 @@ export const siteIsUnderMaintenance = createIsomorphicFn().server(() => false).c
     file(
       'src/site-policy-client.ts',
       'Reads and validates the published site settings through the generated client.',
-      `import { createClient } from '${GENERATED_CLIENT}';
+      `import type { createClient } from '${GENERATED_CLIENT}';
 
 export interface SitePolicy {
   readonly maintenance: boolean;
@@ -446,12 +502,7 @@ function readSitePolicy(value: unknown): SitePolicy | undefined {
   };
 }
 
-export async function fetchSitePolicy(baseUrl: string): Promise<SitePolicy | undefined> {
-  const client = createClient({
-    baseUrl,
-    credentials: 'omit',
-    fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(1500) }),
-  });
+export async function fetchSitePolicy(client: ReturnType<typeof createClient>): Promise<SitePolicy | undefined> {
   if (!('getSettingsSitePolicy' in client) || typeof client.getSettingsSitePolicy !== 'function') return;
   const response: unknown = await client.getSettingsSitePolicy();
   if (typeof response !== 'object' || response === null || !('data' in response)) return;
@@ -463,7 +514,7 @@ export async function fetchSitePolicy(baseUrl: string): Promise<SitePolicy | und
       'src/site-policy.server.ts',
       'Reads and snapshots the published site settings for a request.',
       `import { getRequest } from '@tanstack/react-start/server';
-import { siteApiUrl } from './api.server.ts';
+import { siteServerClient } from './api.server.ts';
 import { fetchSitePolicy } from './site-policy-client.ts';
 import type { SitePolicy } from './site-policy-client.ts';
 
@@ -474,7 +525,7 @@ let pending: Promise<SitePolicy | undefined> | undefined;
 
 export async function loadSitePolicy(request: Request): Promise<SitePolicy | undefined> {
   if (Date.now() >= nextRefresh) {
-    pending ??= fetchSitePolicy(siteApiUrl())
+    pending ??= fetchSitePolicy(siteServerClient(1500))
       .then((policy) => (snapshot = policy ?? snapshot), () => snapshot)
       .finally(() => {
         nextRefresh = Date.now() + 1000;
@@ -546,9 +597,9 @@ function statusPage(request: Request, locale: string, message: string, init: Res
       'Reads a public page from the project-generated client.',
       `import { createIsomorphicFn } from '@tanstack/react-start';
 import { ApiError, createClient } from '${GENERATED_CLIENT}';
-import { siteApiUrl } from './api.server.ts';
+import { siteServerClient } from './api.server.ts';
 
-const apiUrl = createIsomorphicFn().server(siteApiUrl).client(() => '');
+const siteClient = createIsomorphicFn().server(siteServerClient).client(() => createClient({ baseUrl: '', credentials: 'omit' }));
 
 export interface SitePage {
   readonly title: string;
@@ -558,7 +609,7 @@ export interface SitePage {
 }
 
 export async function loadPage(locale: string, slug: string): Promise<SitePage | undefined> {
-  const client = createClient({ baseUrl: apiUrl(), credentials: 'omit' });
+  const client = siteClient();
   if (!('getSitePagesBySlug' in client) || typeof client.getSitePagesBySlug !== 'function') return undefined;
   try {
     const response: unknown = await client.getSitePagesBySlug({ path: { slug }, query: { locale } });
@@ -797,11 +848,10 @@ function ContentPage() {
       'Renders XML sitemaps from public data in the generated API client.',
       `import { pageCacheHeaders, sitemap, sitemapIndex } from '${SITE_KIT}';
 import type { SitemapEntry } from '${SITE_KIT}';
-import { ApiError, createClient } from '${GENERATED_CLIENT}';
-import { publicSiteSettings, siteApiUrl } from './api.server.ts';
+import { ApiError } from '${GENERATED_CLIENT}';
+import { publicSiteSettings, siteServerClient } from './api.server.ts';
 
 const validType = /^[a-z][a-z0-9-]{0,63}$/;
-const client = () => createClient({ baseUrl: siteApiUrl(), credentials: 'omit' });
 
 function dataOf(response: unknown): unknown {
   return typeof response === 'object' && response !== null && 'data' in response ? response.data : undefined;
@@ -827,7 +877,7 @@ function missing(): Response {
 }
 
 async function types(): Promise<string[]> {
-  const api = client();
+  const api = siteServerClient();
   if (!('getSiteSitemap' in api) || typeof api.getSiteSitemap !== 'function') return [];
   try {
     const data = dataOf(await api.getSiteSitemap());
@@ -863,7 +913,7 @@ export async function sitemapFileResponse(file: string): Promise<Response> {
   if (origin === undefined || !file.endsWith('.xml')) return missing();
   const type = file.slice(0, -4);
   if (!validType.test(type)) return missing();
-  const api = client();
+  const api = siteServerClient();
   if (!('getSiteSitemapByType' in api) || typeof api.getSiteSitemapByType !== 'function') return missing();
   try {
     const data = dataOf(await api.getSiteSitemapByType({ path: { type } }));

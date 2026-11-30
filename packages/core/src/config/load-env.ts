@@ -66,6 +66,7 @@ const httpOrigin = env.custom('an HTTP or HTTPS origin without credentials', (va
 const siteEnv = defineEnv({
   SITE_API_URL: httpOrigin,
   SITE_URL: httpOrigin.optional(),
+  SITE_SERVICE_TOKEN: env.string().secret().optional(),
   APP_ENV: env.enum(['development', 'test', 'production']).default('development'),
 });
 
@@ -73,6 +74,7 @@ const siteEnv = defineEnv({
 export function loadSiteEnv(options: Pick<LoadEnvOptions, 'source' | 'envFile'> = {}): {
   readonly SITE_API_URL: string;
   readonly SITE_URL: string | undefined;
+  readonly SITE_SERVICE_TOKEN: string | undefined;
   readonly APP_ENV: AppEnv;
 } {
   const given = options.source ?? process.env;
@@ -83,6 +85,7 @@ export function loadSiteEnv(options: Pick<LoadEnvOptions, 'source' | 'envFile'> 
   return readEnv(siteEnv, {
     SITE_API_URL: given['SITE_API_URL'] ?? file['SITE_API_URL'],
     SITE_URL: given['SITE_URL'] ?? file['SITE_URL'],
+    SITE_SERVICE_TOKEN: given['SITE_SERVICE_TOKEN'] ?? file['SITE_SERVICE_TOKEN'],
     APP_ENV: given['APP_ENV'] ?? file['APP_ENV'],
   });
 }

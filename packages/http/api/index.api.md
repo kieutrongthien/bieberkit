@@ -155,6 +155,7 @@ interface HttpEnv {
   readonly APP_ENV: "development" | "test" | "production";
   readonly APP_PORT: number;
   readonly TRUST_PROXY: boolean | number;
+  readonly SITE_SERVICE_TOKEN?: string | undefined;
   readonly API_DOCS_PUBLIC: boolean;
 }
 export declare const STAGE_NAMES: readonly ["afterAuth", "beforeHandler", "afterHandler", "onResponse"];
@@ -204,6 +205,7 @@ interface InjectOptions {
   readonly url: string;
   readonly headers?: Record<string, string>;
   readonly payload?: string | object;
+  readonly remoteAddress?: string;
 }
 interface InjectResponse {
   readonly statusCode: number;

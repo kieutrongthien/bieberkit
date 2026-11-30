@@ -258,6 +258,86 @@ describe('API-05 rate limits', () => {
   });
 });
 
+describe('API-12 internal site forwarding', () => {
+  const token = 'site-secret-for-tests'.repeat(2);
+  const path = '/api/v1/t/site';
+  const visitor = '2001:db8::12';
+
+  function site() {
+    const addresses: string[] = [];
+    const { server } = testServer(
+      {
+        ipLimiter: { hit: async (ip) => (addresses.push(ip), { allowed: true }) },
+        authenticator: {
+          authenticate: async ({ headers }) =>
+            headers['cookie'] === '__Host-bk_session=valid'
+              ? { id: 'u-1', kind: 'user', via: 'cookie', sessionId: 'session-1' }
+              : undefined,
+        },
+        authorizer: { can: async () => true },
+      },
+      { ...TEST_ENV, SITE_SERVICE_TOKEN: token, TRUST_PROXY: true },
+    );
+    const { public: _public, ...route } = okRoute(path, { method: 'POST' });
+    server.route({
+      ...route,
+      permission: 'crm.thing.read',
+      handler: ({ headers }) => ({
+        ok: headers['x-bk-site-token'] === undefined && headers['x-bk-visitor-ip'] === undefined,
+      }),
+    });
+    return { server, addresses };
+  }
+
+  it.each(['10.0.0.2', '172.18.0.2', '::ffff:192.168.2.2', '::1', 'fd00::2'])(
+    'uses the visitor IP from a signed request at internal peer %s without bypassing session authentication',
+    async (remoteAddress) => {
+      const { server, addresses } = site();
+      const headers = { 'x-bk-site-token': token, 'x-bk-visitor-ip': visitor };
+      const forwarded = await server.inject({
+        method: 'POST',
+        url: path,
+        remoteAddress,
+        headers: {
+          ...headers,
+          cookie: '__Host-bk_session=valid',
+        },
+      });
+      expect(forwarded.statusCode).toBe(200);
+      expect(JSON.parse(forwarded.body)).toEqual({ ok: true });
+      expect((await server.inject({ method: 'POST', url: path, remoteAddress, headers })).statusCode).toBe(401);
+      expect(addresses).toEqual([visitor, visitor]);
+    },
+  );
+
+  it.each([
+    ['198.51.100.3', token, visitor, undefined, '203.0.113.3'],
+    ['172.18.0.2', 'invalid', visitor, undefined, '203.0.113.3'],
+    ['172.18.0.2', token, '198.51.100.1, 198.51.100.2', undefined, '203.0.113.3'],
+    ['172.18.0.2', token, visitor, 'https://foreign.example', visitor],
+  ])(
+    'preserves the CSRF refusal for peer %s and untrusted forwarding or Origin',
+    async (remoteAddress, received, address, origin, rateKey) => {
+      const { server, addresses } = site();
+      const result = await server.inject({
+        method: 'POST',
+        url: path,
+        remoteAddress,
+        headers: {
+          cookie: '__Host-bk_session=valid',
+          'x-bk-site-token': received,
+          'x-bk-visitor-ip': address,
+          'x-forwarded-for': '203.0.113.3',
+          ...(origin === undefined ? {} : { origin }),
+        },
+      });
+      expect(result.statusCode).toBe(403);
+      expect(problemOf(result.body)).toMatchObject({ code: 'HTTP_CSRF_FAILED' });
+      expect(addresses).toEqual([rateKey]);
+    },
+  );
+});
+
 describe('REQ-01 the hooks of plugins', () => {
   it('REQ-01 only the four named stages can be hooked', () => {
     const { server } = testServer();

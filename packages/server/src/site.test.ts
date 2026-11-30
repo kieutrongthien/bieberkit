@@ -22,8 +22,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
+import { AuthRateLimit } from '@bieberkit/auth';
+import { runInUnitOfWork } from '@bieberkit/data/orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { boot } from './boot.ts';
 import type { Running } from './boot.ts';
@@ -83,6 +86,29 @@ async function webhook(): Promise<{ url: string; received: string[] }> {
 }
 
 describe('API-10 the site of a booted project', () => {
+  it('API-12 limits site requests by the verified visitor address using the shared counters', async () => {
+    const fixture = makeProject({ 'apps/server/src/modules/menus/module.ts': MENUS });
+    fixtures.push(fixture);
+    const token = 's'.repeat(40);
+    const env = await testEnv(fixture.root, { SITE_URL: 'https://public.example', SITE_SERVICE_TOKEN: token });
+    const one = await boot({ role: 'dev', cwd: fixture.root, env });
+    running.push(one);
+    const visitor = '198.51.100.20';
+    await runInUnitOfWork(one.database, async (em) => {
+      const key = createHash('sha256').update(visitor).digest('hex');
+      em.create(AuthRateLimit, { id: randomUUID(), key: 'site:ip:' + key, count: 1200, lastRequest: Date.now() });
+      await em.flush();
+    });
+    const get = (forwardedToken: string): Promise<Response> =>
+      fetch(`http://127.0.0.1:${String(one.port)}/api/v1/site/layout`, {
+        headers: { 'x-bk-site-token': forwardedToken, 'x-bk-visitor-ip': visitor },
+      });
+    const limited = await get(token);
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect((await get('wrong')).status).toBe(200);
+  });
+
   it('SEO-05 the publish job rebuilds the sitemap before purging the CDN', async () => {
     const cdn = await webhook();
     const fixture = makeProject({

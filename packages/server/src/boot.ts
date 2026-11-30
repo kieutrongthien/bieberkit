@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
   authEntities,
@@ -32,6 +33,7 @@ import {
   securitySettings,
   createAuthorizer,
   createTenantResolver,
+  limiterOf,
   registerAuthRoutes,
 } from '@bieberkit/auth';
 import type { ScopedPermission } from '@bieberkit/auth';
@@ -268,6 +270,7 @@ export async function boot(options: BootOptions): Promise<Running> {
     if (roles.includes('web')) {
       // Sign in with Better Auth under /api/auth, and the session cookie that gives a request its principal (AUTH-01, AUTH-09).
       const { auth } = container.services;
+      const ipCounters = env.SITE_URL === undefined ? undefined : limiterOf(auth)?.storage;
       server = createHttpServer(env, {
         logger,
         tracer,
@@ -275,6 +278,20 @@ export async function boot(options: BootOptions): Promise<Running> {
         errorReporter: reporter,
         authorizer,
         services: container.services,
+        ...(ipCounters === undefined
+          ? {}
+          : {
+              ipLimiter: {
+                async hit(ip: string) {
+                  const key = createHash('sha256').update(ip).digest('hex');
+                  const result = await ipCounters.consume(`site:ip:${key}`, { max: 1200, window: 60 });
+                  return {
+                    allowed: result.allowed,
+                    ...(result.retryAfter === null ? {} : { retryAfterSeconds: result.retryAfter }),
+                  };
+                },
+              },
+            }),
         authenticator: createAuthenticator(auth, {
           policy: settingsPolicyReader(settingsOf(container.services)),
           restricted: restrictedRoleLookup(db),

@@ -67,6 +67,15 @@ describe('CFG-03 and CFG-04 .env file', () => {
       SITE_URL: 'https://public.example',
     });
   });
+
+  it('API-12 loads the server-side site service secret from the runtime environment in production', () => {
+    const file = envFile('SITE_SERVICE_TOKEN=development-only\n');
+    const source = { APP_ENV: 'production', SITE_API_URL: 'http://web:3000', SITE_SERVICE_TOKEN: 'runtime-token' };
+    expect(loadSiteEnv({ source, envFile: file }).SITE_SERVICE_TOKEN).toBe('runtime-token');
+    expect(
+      loadSiteEnv({ source: { ...source, SITE_SERVICE_TOKEN: undefined }, envFile: file }).SITE_SERVICE_TOKEN,
+    ).toBeUndefined();
+  });
   it('CFG-03 real variables win over the file, and the file fills the rest', () => {
     const file = envFile('APP_PORT=3000\nAPP_NAME=from-file\n');
     const { env: values } = loadEnv({ source: { APP_PORT: '9000' }, envFile: file });

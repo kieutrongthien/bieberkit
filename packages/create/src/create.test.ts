@@ -609,6 +609,25 @@ describe('section 5.1 the choices', () => {
     expect(read(cwd, 'demo/apps/site/src/page.tsx')).toContain('renderContent(');
   });
 
+  it('API-12 uses the service token only on the generated site server and resets headers at the proxy', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const root = 'demo/apps/site/src/';
+    const api = read(cwd, root + 'api.server.ts');
+    expect(api).toContain('SITE_SERVICE_TOKEN');
+    expect(api).toContain("'x-bk-visitor-ip'");
+    expect(api).toContain("redirect: 'error'");
+    expect(read(cwd, root + 'composition.ts')).toContain('.server(siteServerClient)');
+    const caddy = read(cwd, 'demo/deploy/Caddyfile');
+    expect(caddy).toContain('header_up -X-Bk-Site-Token');
+    expect(caddy).toContain('header_up -X-Bk-Visitor-IP');
+    expect(caddy).toContain('header_up X-Bk-Visitor-IP {client_ip}');
+    expect(read(cwd, 'demo/compose.prod.yaml')).toContain('SITE_SERVICE_TOKEN: ${SITE_SERVICE_TOKEN:?');
+    expect(read(cwd, 'demo/compose.prod.yaml')).toContain('    TRUST_PROXY: ${TRUST_PROXY:-1}');
+    expect(read(cwd, 'demo/.env.production.example')).toContain('SITE_SERVICE_TOKEN=change-me');
+    expect(read(cwd, 'demo/.env.production.example')).toContain('SITE_REVALIDATE_SECRET=change-me');
+  });
+
   it('SEO-02 scaffolds locale-prefixed routes using the template locales', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git'], {
@@ -748,7 +767,7 @@ describe('section 5.1 the choices', () => {
     expect(maintenance).toContain("headers.set('cache-control', 'private, no-store')");
     expect(read(cwd, site + 'server.ts')).toContain('return renderFailedDocument(request, responseHeaders)');
     expect(read(cwd, site + 'routes/__root.tsx')).toContain('reloadDocument: true');
-    expect(read(cwd, site + 'site-policy.ts')).toContain("fetchSitePolicy('')");
+    expect(read(cwd, site + 'site-policy.ts')).toContain('fetchSitePolicy(client)');
   });
 
   it('23.7 keeps populated dotenv files out of Git while allowing the examples', async () => {
