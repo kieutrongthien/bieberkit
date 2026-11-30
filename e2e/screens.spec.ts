@@ -65,6 +65,53 @@ test.afterAll(async () => {
   await closeShared?.();
 });
 
+test('CNT-04 saves Vietnamese text as block JSON and reopens the shared preview', async () => {
+  const page = shared;
+  const editorScripts: string[] = [];
+  page.on('request', (request) => {
+    if (request.resourceType() === 'script' && /content-?editor[^/]*\.js(?:\?|$)/i.test(request.url()))
+      editorScripts.push(request.url());
+  });
+  await page.goto('/admin/crm/articles');
+  await expect(page.getByRole('table')).toBeVisible();
+  expect(editorScripts).toEqual([]);
+  await page.goto('/admin/crm/articles/new');
+  await page.getByRole('textbox', { name: 'Title' }).fill('Vietnamese article');
+  const input = page.locator('.tiptap[contenteditable="true"]');
+  await input.fill('Tiếng Việt có dấu');
+  expect(editorScripts.length).toBeGreaterThan(0);
+  await input.press('Control+a');
+  await page.getByRole('button', { name: 'Bold', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(page.locator('[aria-label="Preview"] strong')).toHaveText('Tiếng Việt có dấu');
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/crm/articles') && response.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const response = await saved;
+  expect(response.status()).toBe(201);
+  expect(await response.json()).toMatchObject({
+    data: {
+      document: {
+        version: 1,
+        blocks: [{ type: 'paragraph', content: [{ text: 'Tiếng Việt có dấu', marks: ['bold'] }] }],
+      },
+    },
+  });
+  await expect(page).toHaveURL(/\/admin\/crm\/articles$/);
+  await page.getByRole('link', { name: 'Vietnamese article', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/crm\/articles\/[0-9a-f-]+$/);
+  await page.reload();
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  await expect(page.locator('[aria-label="Preview"] strong')).toHaveText('Tiếng Việt có dấu');
+  const refused = await callApi(page, 'POST', '/api/v1/crm/articles', {
+    title: 'Invalid content',
+    document: { version: 1, blocks: [{ type: 'html', html: '<p>Raw HTML</p>' }] },
+  });
+  expect(refused.status).toBe(400);
+  expect(refused.body).toMatchObject({ errors: [{ path: 'body.document', code: 'custom' }] });
+});
+
 test('UI-03 a filter narrows the list, lives in the address, and a saved view brings it back', async () => {
   const page = shared;
   await page.goto('/admin/');

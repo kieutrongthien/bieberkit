@@ -25,6 +25,7 @@
 import { problemOf } from '@bieberkit/admin-core';
 import type { FieldProps } from '../slots/slot-props.ts';
 import { Slot, useAllowed, useRegistry } from '../slots/slots.tsx';
+import type { ContentEditorProps } from './ContentEditor.tsx';
 import { RelationSelect } from './RelationSelect.tsx';
 import type { MetaField, MessageKey } from '@bieberkit/admin-core';
 import type { Rule } from 'antd/es/form';
@@ -71,9 +72,12 @@ function HeldFile(props: {
   );
 }
 
+const loadContentEditor = async () => ({ default: (await import('./ContentEditor.tsx')).ContentEditor });
+
 export function Control(props: ControlProps): JSX.Element {
   const { field, id, onChange } = props;
   const words = useEntityWords();
+  const t = useT();
   const identity = {
     ...(id === undefined ? {} : { id }),
     ...(props.label === undefined ? {} : { 'aria-label': props.label }),
@@ -96,6 +100,15 @@ export function Control(props: ControlProps): JSX.Element {
       />
     );
   switch (field.widget) {
+    case 'content':
+      return (
+        <Slot
+          name="content"
+          load={loadContentEditor}
+          fallback={<span role="status">{t('gate.loading')}</span>}
+          given={{ id, value: props.value, label: props.label, onChange } satisfies ContentEditorProps}
+        />
+      );
     case 'textarea':
       return <Input.TextArea {...identity} rows={4} value={text} onChange={typed} />;
     case 'number':

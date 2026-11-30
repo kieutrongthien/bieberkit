@@ -82,6 +82,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0047](0047-access-through-relations.md) | Access through a relation is the access of a direct call | Proposed |
 | [0048](0048-conditions-on-tenant-relations.md) | Conditions on a relation whose foreign key holds the tenant | Proposed |
 | [0049](0049-public-site-node-runtime.md) | Node.js runtime for the public site | Proposed |
+| [0050](0050-content-editor-integration.md) | Lazy Tiptap admin field and shared content preview | Proposed |
 
 ## Needed for the Phase 0 gate
 

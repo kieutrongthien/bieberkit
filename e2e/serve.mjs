@@ -50,6 +50,7 @@ const PACKAGES = [
   'storage',
   'admin-core',
   'admin-antd',
+  'content',
   'transfer',
 ];
 // What the admin of the project is built with, linked from where the library of the admin has it, so that there is one copy.
