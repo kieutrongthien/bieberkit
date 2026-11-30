@@ -105,6 +105,56 @@ describe('API-10 a page and the layout in one call', () => {
     expect(answer.headers['cache-tag']).toBe('menu');
   });
 
+  it('SEO-05 lists sitemap types and serves only the listing requested', async () => {
+    const pages = defineFragment({
+      name: 'pages.sitemap',
+      on: 'sitemap',
+      tags: () => [],
+      load: async () => [{ path: '/vi/gioi-thieu', lastmod: '2026-11-30' }, { path: '/en/about' }],
+    });
+    const posts = defineFragment({
+      name: 'posts.sitemap',
+      on: 'sitemap',
+      tags: () => [],
+      load: async () => {
+        loads.push('posts');
+        return [{ path: '/en/news' }];
+      },
+    });
+    const { get } = site([menu, posts, pages]);
+    expect((await get('/api/v1/site/sitemap')).body).toEqual({ data: { types: ['pages', 'posts'] } });
+    const listing = await get('/api/v1/site/sitemap/pages');
+    expect(listing.status).toBe(200);
+    expect(listing.body).toEqual({ data: [{ path: '/vi/gioi-thieu', lastmod: '2026-11-30' }, { path: '/en/about' }] });
+    expect(listing.headers['cache-tag']).toBe('site:sitemap');
+    expect(loads).toEqual([]);
+    expect((await get('/api/v1/site/sitemap/unknown')).status).toBe(404);
+    expect((await get('/api/v1/site/layout')).body).toEqual({ data: { 'menus.main': [{ label: 'Home' }] } });
+  });
+
+  it.each([
+    { path: '//other.example/about' },
+    { path: '/en/about', lastmod: 'yesterday' },
+    { path: '/en/about?preview=draft' },
+  ])('SEO-05 rejects a malformed sitemap entry %j', async (entry) => {
+    const { get } = site([
+      defineFragment({
+        name: 'pages.sitemap',
+        on: 'sitemap',
+        tags: () => [],
+        load: async () => [
+          {
+            path: entry.path,
+            ...(entry.lastmod === undefined ? {} : { lastmod: entry.lastmod }),
+          },
+        ],
+      }),
+    ]);
+    const answer = await get('/api/v1/site/sitemap/pages');
+    expect(answer.status).toBe(500);
+    expect(answer.headers['cache-control']).toBeUndefined();
+  });
+
   it('COMP-02 runs only the fragments that are asked for, and refuses an unknown one', async () => {
     const { get } = site();
     const answer = await get('/api/v1/site/pages/about?fragments=seo.fields');

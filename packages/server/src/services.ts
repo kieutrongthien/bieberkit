@@ -24,6 +24,7 @@
 
 import { SITE_PURGE_EVENT } from '@bieberkit/http';
 import { purgeDriverOf, purgeJob } from './site.ts';
+import type { SitemapRuntime } from './site.ts';
 import { buildPermissionRegistry, createAuth } from '@bieberkit/auth';
 import { createSettingReader } from '@bieberkit/core';
 import type { Container, CoreEnv, Logger, ModuleDef, SettingDef } from '@bieberkit/core';
@@ -69,7 +70,11 @@ interface RuntimePlatform {
 /** The platform shared by process boot and seeders, with one owner for its resources. */
 export async function createRuntimePlatform(
   env: CoreEnv,
-  options: QueueFromConfigOptions & { readonly logger: Logger; readonly subscriptions?: readonly QueueSubscription[] },
+  options: QueueFromConfigOptions & {
+    readonly logger: Logger;
+    readonly subscriptions?: readonly QueueSubscription[];
+    readonly sitemap?: SitemapRuntime;
+  },
 ): Promise<RuntimePlatform> {
   const acquired: (() => Promise<void>)[] = [];
   try {
@@ -77,7 +82,7 @@ export async function createRuntimePlatform(
     acquired.push(() => mailer.close());
     const cache = createCacheFromConfig(env, options);
     acquired.push(() => cache.close());
-    const purge = purgeJob(cache, await purgeDriverOf(env));
+    const purge = purgeJob(cache, await purgeDriverOf(env), options.sitemap);
     const queue = await createQueueFromConfig(env, { ...options, jobs: [...options.jobs, mailer.job, purge] });
     acquired.push(() => queue.close());
     queue.subscribe(MAIL_JOB, mailer.job);

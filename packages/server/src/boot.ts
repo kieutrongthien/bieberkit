@@ -229,6 +229,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       },
       ...transferLimits(createSettingReader(() => container.services)),
     });
+    const fragments = contributed<Fragment>(modules, 'fragments');
     const platform = await createRuntimePlatform(env, {
       jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job, ...transfers.jobs],
       subscriptions: contributed<QueueSubscription>(modules, 'subscriptions'),
@@ -237,6 +238,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       errorReporter: reporter,
       tracer,
       metrics,
+      sitemap: { fragments, services: () => container.services },
     });
     const { queue } = platform;
     lifecycle.onShutdown('platform', () => platform.close());
@@ -303,7 +305,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       }
       // The composition endpoints, when a module has a fragment for them (API-10).
       for (const route of compositionRoutes({
-        fragments: contributed<Fragment>(modules, 'fragments'),
+        fragments,
         cache: fragmentCacheOf(platform.cache),
       }))
         server.route(route);

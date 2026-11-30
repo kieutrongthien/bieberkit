@@ -647,11 +647,24 @@ describe('section 5.1 the choices', () => {
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
     const route = read(cwd, 'demo/apps/site/src/routes/robots[.]txt.ts');
     expect(route).toContain("createFileRoute('/robots.txt')");
-    expect(route).toContain('robotsTxt({ production: publicSiteSettings().indexable })');
+    expect(route).toContain("origin + '/sitemap.xml'");
     expect(route).toContain("'content-type': 'text/plain; charset=utf-8'");
     const start = read(cwd, 'demo/apps/site/src/start.ts');
     expect(start).toContain('publicSiteSettings().indexable');
     expect(start).toMatch(/await next\(\)[\s\S]*setResponseHeader\('x-robots-tag',/);
+  });
+
+  it('SEO-05 scaffolds an XML index and entity-type files backed by the generated client', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const site = 'demo/apps/site/src/';
+    const sitemap = read(cwd, site + 'sitemap.server.ts');
+    expect(sitemap).toContain('getSiteSitemap()');
+    expect(sitemap).toContain('getSiteSitemapByType(');
+    expect(sitemap).toContain('sitemapIndex(');
+    expect(sitemap).toContain('sitemap(entries');
+    expect(read(cwd, site + 'routes/sitemap[.]xml.ts')).toContain("createFileRoute('/sitemap.xml')");
+    expect(read(cwd, site + 'routes/sitemap.$file.ts')).toContain("createFileRoute('/sitemap/$file')");
   });
 
   it('SEO-04 scaffolds safe WebPage structured data for published localized content', async () => {

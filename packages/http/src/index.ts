@@ -80,7 +80,14 @@ export type {
   StageName,
 } from './server.ts';
 
-export { compositionRoutes, defineFragment, purgeSite, SITE_PURGE_EVENT } from './composition.ts';
+export {
+  compositionRoutes,
+  defineFragment,
+  purgeSite,
+  SITE_PURGE_EVENT,
+  SITE_SITEMAP_TAG,
+  warmSitemap,
+} from './composition.ts';
 export type { Fragment, FragmentCache, FragmentInput, FragmentValue } from './composition.ts';
 import type { Fragment as ModuleFragment } from './composition.ts';
 import type { RouteDef as ModuleRouteDef } from './route.ts';

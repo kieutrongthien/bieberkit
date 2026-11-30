@@ -65,3 +65,9 @@ This slice implements SITE-03 and the image and rollout topology in sections 19.
 - [x] Test the scaffold's cache protection at the final Start response and test the generated guard against a render that reads the visitor's session and declares shared caching.
 - [x] Keep the session-read flag in request scope. Check the finalized response for that flag and for every outgoing cookie. Freeze access before writing shared headers so a deferred component cannot personalize an already-shareable stream.
 - [x] Run the generated tests and probe the actual Start server with header-declaring, session-reading, cookie-setting and streaming routes. Run the four repository checks.
+
+## Published sitemaps (SEO-05)
+
+- [x] Test separate per-type listings, worker rebuilding after publish and the generated XML routes.
+- [x] Let modules contribute one sitemap fragment per entity type. Expose the available types and each cached listing through the generated client. Rebuild the listings after commit, before CDN invalidation.
+- [x] Serve the index and one XML file per type using the configured public origin. Link the index from production robots.txt and verify the generated project against a live API.

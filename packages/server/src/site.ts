@@ -24,9 +24,9 @@
 
 import type { Cache, PurgeDriver } from '@bieberkit/cache';
 import { noPurge } from '@bieberkit/cache';
-import type { CoreEnv } from '@bieberkit/core';
-import { createHttpFetch } from '@bieberkit/http';
-import type { FragmentCache } from '@bieberkit/http';
+import type { CoreEnv, ServiceRegistry } from '@bieberkit/core';
+import { createHttpFetch, SITE_SITEMAP_TAG, warmSitemap } from '@bieberkit/http';
+import type { Fragment, FragmentCache } from '@bieberkit/http';
 import { defineJob } from '@bieberkit/queue';
 import type { JobDef } from '@bieberkit/queue';
 import { z } from 'zod';
@@ -62,13 +62,28 @@ export async function purgeDriverOf(env: CoreEnv): Promise<PurgeDriver> {
 
 const input = z.object({ tags: z.array(z.string()) });
 
+export interface SitemapRuntime {
+  readonly fragments: readonly Fragment[];
+  services(): ServiceRegistry;
+}
+
 /** After a publish: the cached fragments first, so that what the CDN asks for next is new, then the CDN. */
-export const purgeJob = (cache: Cache, driver: PurgeDriver): JobDef<{ readonly tags: readonly string[] }> =>
-  defineJob({
+export function purgeJob(
+  cache: Cache,
+  driver: PurgeDriver,
+  sitemap?: SitemapRuntime,
+): JobDef<{ readonly tags: readonly string[] }> {
+  const rebuild = sitemap?.fragments.some((fragment) => fragment.on === 'sitemap') === true ? sitemap : undefined;
+  return defineJob({
     name: 'site.purge',
     input,
     async handler({ tags }) {
       await cache.tags(tags).flush();
-      await driver.purge(tags);
+      if (rebuild !== undefined) {
+        if (!tags.includes(SITE_SITEMAP_TAG)) await cache.tags([SITE_SITEMAP_TAG]).flush();
+        await warmSitemap(rebuild.fragments, fragmentCacheOf(cache), rebuild.services());
+      }
+      await driver.purge(rebuild === undefined ? tags : [...new Set([...tags, SITE_SITEMAP_TAG])]);
     },
   });
+}

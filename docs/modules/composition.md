@@ -75,6 +75,14 @@ The page route and composition endpoint accept Unicode letters and numbers in a 
 
 When the public origin and a published page are available, the generated site emits Schema.org `WebPage` JSON-LD in the document head. It uses the same title, excerpt, canonical URL and locale as the page. The shared `jsonLdText()` serializer escapes the script text.
 
+## Published sitemaps (SEO-05)
+
+A module may contribute one sitemap fragment per entity type. It uses `on: 'sitemap'`, the name `<type>.sitemap` and a loader returning at most 50,000 canonical path entries. Each entry has a root-relative `path` and may include an ISO `lastmod` date. The loader gets no slug, locale or principal. It supplies published translations for the current site. A project with no sitemap contributions has no sitemap API routes.
+
+The existing composition cache stores the validated listing per entity type and tenant. `GET /api/v1/site/sitemap` lists the types. `GET /api/v1/site/sitemap/:type` reads one listing, or returns 404 for an unknown type. A cold cache can load a current listing on demand. The publish outbox job invalidates the sitemap cache tag, preloads fresh listings and then purges the CDN. This uses the same worker and cache as the page-fragment purge.
+
+A generated site serves `/sitemap.xml` and `/sitemap/<type>.xml` when indexing is enabled. It reads the sitemap endpoints through the generated client and builds absolute URLs with `SITE_URL`. The XML responses carry the sitemap cache tag, and production robots.txt links to the index.
+
 ## Purging
 
 `purgeSite(em, tags)` writes an outbox event with the change that publishes. After commit, a job of the server drops the cached fragments of those tags, then tells the CDN. Nothing is called inside the transaction.

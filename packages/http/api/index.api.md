@@ -413,7 +413,7 @@ interface FragmentInput {
 }
 interface Fragment {
   readonly name: string;
-  readonly on: "page" | "layout";
+  readonly on: "page" | "layout" | "sitemap";
   readonly primary?: true;
   tags(input: FragmentInput): readonly string[];
   load(input: FragmentInput, services: ServiceRegistry): Promise<FragmentValue | undefined>;
@@ -423,8 +423,10 @@ interface FragmentCache {
   remember(key: string, tags: readonly string[], ttlMs: number, load: () => Promise<FragmentValue>): Promise<FragmentValue>;
 }
 export declare const SITE_PURGE_EVENT = "site.purge";
+export declare const SITE_SITEMAP_TAG = "site:sitemap";
 export declare function purgeSite(em: Parameters<typeof emitEvent>[0], tags: readonly string[]): void;
 export declare function defineFragment(fragment: Fragment): Fragment;
+export declare function warmSitemap(fragments: readonly Fragment[], cache: FragmentCache, services: ServiceRegistry): Promise<void>;
 export declare function compositionRoutes(options: {
   readonly fragments: readonly Fragment[];
   readonly cache: FragmentCache;
