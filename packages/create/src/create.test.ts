@@ -713,6 +713,22 @@ describe('section 5.1 the choices', () => {
     expect(server).toContain('preloads: []');
   });
 
+  it('SITE-17 applies the admin site policy to errors and maintenance responses', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const site = 'demo/apps/site/src/';
+    const start = read(cwd, site + 'start.ts');
+    expect(start).toContain('await loadSitePolicy(request)');
+    expect(start).toContain('return renderMaintenance(request, pathname, policy)');
+    const settings = read(cwd, site + 'site-policy.server.ts');
+    expect(settings).toContain('client.getSettingsSitePolicy()');
+    expect(read(cwd, site + 'error-page.tsx')).toContain('localizedSiteMessage(');
+    const maintenance = read(cwd, site + 'maintenance.server.tsx');
+    expect(maintenance).toContain('status: 503');
+    expect(maintenance).toContain("'retry-after': String(policy.retryAfter)");
+    expect(maintenance).toContain("'cache-control': 'private, no-store'");
+  });
+
   it('23.7 keeps populated dotenv files out of Git while allowing the examples', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);

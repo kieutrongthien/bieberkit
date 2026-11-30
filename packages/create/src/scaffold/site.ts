@@ -220,10 +220,18 @@ export function publicSiteSettings() {
 import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
 import { getResponseHeader, setResponseHeader, setResponseHeaders } from '@tanstack/react-start/server';
 import { publicSiteSettings } from './api.server.ts';
+import { renderMaintenance } from './maintenance.server.tsx';
+import { loadSitePolicy } from './site-policy.server.ts';
 
-const responsePolicy = createMiddleware().server(async ({ next }) => {
+const responsePolicy = createMiddleware().server(async ({ next, request, pathname, handlerType }) => {
   const indexable = publicSiteSettings().indexable;
   try {
+    const read = request.method === 'GET' || request.method === 'HEAD';
+    const infrastructure = pathname === '/health' || pathname === '/robots.txt' || pathname.startsWith('/api/');
+    if (handlerType === 'router' && read && !infrastructure) {
+      const policy = await loadSitePolicy(request);
+      if (policy?.maintenance === true) return renderMaintenance(request, pathname, policy);
+    }
     const result = await next();
     if (getResponseHeader('set-cookie') !== undefined) {
       const headers = new Headers(pageCacheHeaders({ sessionRead: false, setsCookie: true }));
@@ -241,6 +249,127 @@ const responsePolicy = createMiddleware().server(async ({ next }) => {
 const csrf = createCsrfMiddleware({ filter: ({ handlerType }) => handlerType === 'serverFn' });
 
 export const startInstance = createStart(() => ({ requestMiddleware: [responsePolicy, csrf] }));
+`,
+    ),
+    file(
+      'src/site-policy.ts',
+      'Share the public site policy between the server and browser.',
+      `import { createIsomorphicFn } from '@tanstack/react-start';
+import { currentSitePolicy } from './site-policy.server.ts';
+
+export interface SitePolicy {
+  readonly maintenance: boolean;
+  readonly retryAfter: number;
+  readonly notFound: object;
+  readonly serverError: object;
+  readonly maintenanceMessage: object;
+}
+
+export function localizedSiteMessage(messages: object | undefined, locale: string): string | undefined {
+  if (messages === undefined) return;
+  const exact: unknown = Reflect.get(messages, locale);
+  if (typeof exact === 'string') return exact;
+  const language = locale.split('-')[0];
+  const general: unknown = language === undefined ? undefined : Reflect.get(messages, language);
+  return typeof general === 'string' ? general : undefined;
+}
+
+export const publicSitePolicy = createIsomorphicFn().server(currentSitePolicy).client(() => {
+  const source = document.documentElement.dataset.sitePolicy;
+  return source === undefined ? undefined : JSON.parse(source) as SitePolicy;
+});
+`,
+    ),
+    file(
+      'src/site-policy.server.ts',
+      'Reads and snapshots the published site settings for a request.',
+      `import { getRequest } from '@tanstack/react-start/server';
+import { createClient } from '${GENERATED_CLIENT}';
+import { siteApiUrl } from './api.server.ts';
+import type { SitePolicy } from './site-policy.ts';
+
+const requestPolicy = new WeakMap<Request, SitePolicy>();
+let snapshot: SitePolicy | undefined;
+let nextRefresh = 0;
+let pending: Promise<SitePolicy | undefined> | undefined;
+
+function readSitePolicy(value: unknown): SitePolicy | undefined {
+  if (typeof value !== 'object' || value === null) return;
+  if (!('maintenance' in value) || typeof value.maintenance !== 'boolean') return;
+  if (!('retryAfter' in value) || typeof value.retryAfter !== 'number' ||
+    !Number.isInteger(value.retryAfter) || value.retryAfter < 1 || value.retryAfter > 86_400) return;
+  if (!('notFound' in value) || typeof value.notFound !== 'object' || value.notFound === null) return;
+  if (!('serverError' in value) || typeof value.serverError !== 'object' || value.serverError === null) return;
+  if (!('maintenanceMessage' in value) || typeof value.maintenanceMessage !== 'object' || value.maintenanceMessage === null) return;
+  return {
+    maintenance: value.maintenance,
+    retryAfter: value.retryAfter,
+    notFound: value.notFound,
+    serverError: value.serverError,
+    maintenanceMessage: value.maintenanceMessage,
+  };
+}
+
+async function refreshSitePolicy(): Promise<SitePolicy | undefined> {
+  const client = createClient({
+    baseUrl: siteApiUrl(),
+    credentials: 'omit',
+    fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(1500) }),
+  });
+  if (!('getSettingsSitePolicy' in client) || typeof client.getSettingsSitePolicy !== 'function') return;
+  const response: unknown = await client.getSettingsSitePolicy();
+  if (typeof response !== 'object' || response === null || !('data' in response)) return;
+  return readSitePolicy(response.data);
+}
+
+export async function loadSitePolicy(request: Request): Promise<SitePolicy | undefined> {
+  if (Date.now() >= nextRefresh) {
+    pending ??= refreshSitePolicy()
+      .then((policy) => (snapshot = policy ?? snapshot), () => snapshot)
+      .finally(() => {
+        nextRefresh = Date.now() + 1000;
+        pending = undefined;
+      });
+    await pending;
+  }
+  if (snapshot !== undefined) requestPolicy.set(request, snapshot);
+  return snapshot;
+}
+
+export function currentSitePolicy(): SitePolicy | undefined {
+  return requestPolicy.get(getRequest());
+}
+`,
+    ),
+    file(
+      'src/maintenance.server.tsx',
+      'Renders localized maintenance HTML with the retry delay.',
+      `import { renderToStaticMarkup } from 'react-dom/server';
+import { localeForPath } from './locales.ts';
+import { localizedSiteMessage } from './site-policy.ts';
+import type { SitePolicy } from './site-policy.ts';
+
+export function renderMaintenance(request: Request, pathname: string, policy: SitePolicy): Response {
+  const locale = localeForPath(pathname);
+  const language = locale.split('-')[0];
+  const fallback = language === 'vi' ? 'Trang đang bảo trì'
+    : language === 'zh' ? '站点正在维护' : 'The site is under maintenance';
+  const message = localizedSiteMessage(policy.maintenanceMessage, locale) ?? fallback;
+  const html = renderToStaticMarkup(
+    <html lang={locale}>
+      <head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{message}</title></head>
+      <body><main><h1>{message}</h1></main></body>
+    </html>,
+  );
+  return new Response(request.method === 'HEAD' ? null : '<!DOCTYPE html>' + html, {
+    status: 503,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'private, no-store',
+      'retry-after': String(policy.retryAfter),
+    },
+  });
+}
 `,
     ),
     file(
@@ -352,6 +481,7 @@ export function Page({ page }: { readonly page: SitePage }) {
       'Renders the public site error pages with a link to the locale home.',
       `import { useRouterState } from '@tanstack/react-router';
 import { localeForPath } from './locales.ts';
+import { localizedSiteMessage, publicSitePolicy } from './site-policy.ts';
 
 const messages = {
   en: { notFound: 'Page not found', failed: 'Something went wrong', home: 'Go to the homepage' },
@@ -364,10 +494,14 @@ function ErrorPage({ kind }: { readonly kind: 'notFound' | 'failed' }) {
   const base = locale.split('-')[0]?.toLowerCase();
   const language = base === 'vi' || base === 'zh' ? base : 'en';
   const message = messages[language];
+  const policy = publicSitePolicy();
+  const overrides = kind === 'notFound' ? policy?.notFound : policy?.serverError;
+  const customTitle = localizedSiteMessage(overrides, locale);
+  const title = customTitle ?? message[kind];
   return (
     <main lang={language}>
-      <title>{message[kind]}</title>
-      <h1>{message[kind]}</h1>
+      <title>{title}</title>
+      <h1 lang={customTitle === undefined || language === locale ? undefined : locale}>{title}</h1>
       <a href={'/' + locale + '/'}>{message.home}</a>
     </main>
   );
@@ -390,6 +524,7 @@ import type { ReactNode } from 'react';
 import { MissingPage } from '../error-page.tsx';
 import { localeForPath } from '../locales.ts';
 import { publicSite } from '../seo.ts';
+import { publicSitePolicy } from '../site-policy.ts';
 
 export const Route = createRootRoute({
   beforeLoad: () => ({ site: publicSite() }),
@@ -404,8 +539,9 @@ function Document({ children }: { readonly children: ReactNode }) {
   const site = publicSite();
   const locale = useRouterState({ select: ({ location }) => localeForPath(location.pathname) });
   const documentOnly = useRouterState({ select: ({ matches }) => matches.at(-1)?.staticData.documentOnly === true });
+  const policy = publicSitePolicy();
   return (
-    <html lang={locale} data-site-origin={site.origin} data-site-indexable={String(site.indexable)}>
+    <html lang={locale} data-site-origin={site.origin} data-site-indexable={String(site.indexable)} data-site-policy={JSON.stringify(policy)}>
       <head><HeadContent /></head>
       <body>{children}{!documentOnly && <Scripts />}</body>
     </html>
