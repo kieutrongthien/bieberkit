@@ -62,6 +62,7 @@ The generated site depends on `@bieberkit/site-kit` for canonical metadata and l
 - The content route renders the `pages.content` fragment defined in the composition module spec. Its isomorphic loader uses the generated client. The server branch reads the validated `SITE_API_URL` origin, and the browser branch reads the same-origin API through Vite in development and Caddy in production. Server functions are reserved for form submissions under SITE-04.
 - Production routing ships with the site image. The proxy routes `/api/*` to web and `/admin/*` to the admin, then routes public pages and their assets to site. Docker startup follows the migrate, web and worker, site order in section 19.7.
 - The first rendering slice reads public fragments. API-12 forwarding of the service token, visitor IP and session follows the separate maintainer review for authentication changes. Cacheable and personal responses follow SITE-18 and the CSP rules in SEC-01.
+- Request middleware checks the outgoing headers after the site handler runs. A response with `Set-Cookie` uses the private cache policy from `@bieberkit/site-kit`. The check covers cookies written through a response or a Start helper.
 - The first smoke test checks HTML before hydration, 404 and health on the built app. The release test checks secrets are absent from client assets, and checks proxy routing and SIGTERM draining with the image.
 
 ## Evidence

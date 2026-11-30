@@ -658,7 +658,15 @@ describe('section 5.1 the choices', () => {
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
     const start = read(cwd, 'demo/apps/site/src/start.ts');
     expect(start).toContain("createCsrfMiddleware({ filter: ({ handlerType }) => handlerType === 'serverFn' })");
-    expect(start).toContain('requestMiddleware: [crawlerPolicy, csrf]');
+    expect(start).toMatch(/requestMiddleware: \[[\w, ]*csrf\]/);
+  });
+
+  it('SITE-18 applies the private cache policy when the outgoing response sets a cookie', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const start = read(cwd, 'demo/apps/site/src/start.ts');
+    expect(start).toMatch(/await next\(\)[\s\S]*getResponseHeader\('set-cookie'\)/);
+    expect(start).toContain('new Headers(pageCacheHeaders({ sessionRead: false, setsCookie: true }))');
   });
 
   it('23.7 keeps populated dotenv files out of Git while allowing the examples', async () => {

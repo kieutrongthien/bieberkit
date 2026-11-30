@@ -149,18 +149,24 @@ export function publicSiteSettings() {
     file(
       'src/start.ts',
       'Configures the request middleware of the public site.',
-      `import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
-import { setResponseHeader } from '@tanstack/react-start/server';
+      `import { pageCacheHeaders } from '${SITE_KIT}';
+import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
+import { getResponseHeader, setResponseHeader, setResponseHeaders } from '@tanstack/react-start/server';
 import { publicSiteSettings } from './api.server.ts';
 
-const crawlerPolicy = createMiddleware().server(({ next }) => {
+const responsePolicy = createMiddleware().server(async ({ next }) => {
   if (!publicSiteSettings().indexable) setResponseHeader('x-robots-tag', 'noindex');
-  return next();
+  const result = await next();
+  if (getResponseHeader('set-cookie') !== undefined) {
+    const headers = new Headers(pageCacheHeaders({ sessionRead: false, setsCookie: true }));
+    setResponseHeaders(headers);
+  }
+  return result;
 });
 
 const csrf = createCsrfMiddleware({ filter: ({ handlerType }) => handlerType === 'serverFn' });
 
-export const startInstance = createStart(() => ({ requestMiddleware: [crawlerPolicy, csrf] }));
+export const startInstance = createStart(() => ({ requestMiddleware: [responsePolicy, csrf] }));
 `,
     ),
     file(
