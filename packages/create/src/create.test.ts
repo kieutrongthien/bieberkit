@@ -720,13 +720,16 @@ describe('section 5.1 the choices', () => {
     const start = read(cwd, site + 'start.ts');
     expect(start).toContain('await loadSitePolicy(request)');
     expect(start).toContain('return renderMaintenance(request, pathname, policy)');
-    const settings = read(cwd, site + 'site-policy.server.ts');
+    const settings = read(cwd, site + 'site-policy-client.ts');
     expect(settings).toContain('client.getSettingsSitePolicy()');
     expect(read(cwd, site + 'error-page.tsx')).toContain('localizedSiteMessage(');
     const maintenance = read(cwd, site + 'maintenance.server.tsx');
     expect(maintenance).toContain('status: 503');
     expect(maintenance).toContain("'retry-after': String(policy.retryAfter)");
-    expect(maintenance).toContain("'cache-control': 'private, no-store'");
+    expect(maintenance).toContain("headers.set('cache-control', 'private, no-store')");
+    expect(read(cwd, site + 'server.ts')).toContain('return renderFailedDocument(request, responseHeaders)');
+    expect(read(cwd, site + 'routes/__root.tsx')).toContain('reloadDocument: true');
+    expect(read(cwd, site + 'site-policy.ts')).toContain("fetchSitePolicy('')");
   });
 
   it('23.7 keeps populated dotenv files out of Git while allowing the examples', async () => {

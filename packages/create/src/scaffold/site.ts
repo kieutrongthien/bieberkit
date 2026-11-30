@@ -130,10 +130,11 @@ export function getRouter() {
       'Streams localized content without sending the Start client to the browser.',
       `import { createElement } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
-import { createSsrStreamResponse, getSsrStatus } from '@tanstack/react-router/ssr/server';
+import { createSsrStreamResponse, defineHandlerCallback, getSsrStatus } from '@tanstack/react-router/ssr/server';
 import { createServerEntry, createStartHandler, defaultStreamHandler, StartServer } from '@tanstack/react-start/server';
+import { renderFailedDocument } from './maintenance.server.tsx';
 
-const fetch = createStartHandler(async (context) => {
+const render = defineHandlerCallback(async (context) => {
   const { router, request, responseHeaders } = context;
   const matches = router.state.matches;
   if (matches.at(-1)?.staticData.documentOnly !== true) return defaultStreamHandler(context);
@@ -147,10 +148,18 @@ const fetch = createStartHandler(async (context) => {
     router.ssr = { manifest: { ...manifest, routes } };
   }
 
+  let failure: { cause: unknown } | undefined;
   const body = await renderToReadableStream(createElement(StartServer, { router }), {
     signal: request.signal,
     nonce: router.options.ssr?.nonce,
+    onError: (cause) => { failure = { cause }; },
   });
+  // Complete React boundaries before writing an HTML-only response.
+  await body.allReady;
+  if (failure !== undefined) {
+    await body.cancel();
+    throw failure.cause;
+  }
   const reader = body.getReader();
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -160,6 +169,7 @@ const fetch = createStartHandler(async (context) => {
           controller.enqueue(chunk.value);
           return;
         }
+        router.serverSsr?.setRenderFinished();
         controller.close();
       } catch (error) {
         controller.error(error);
@@ -175,6 +185,17 @@ const fetch = createStartHandler(async (context) => {
     headers: responseHeaders,
     status: getSsrStatus(router),
   }));
+});
+
+const fetch = createStartHandler(async (context) => {
+  try {
+    return await render(context);
+  } catch (error) {
+    const { request, responseHeaders } = context;
+    request.signal.throwIfAborted();
+    console.error('Error rendering site document:', error);
+    return renderFailedDocument(request, responseHeaders);
+  }
 });
 
 export default createServerEntry({ fetch });
@@ -256,15 +277,10 @@ export const startInstance = createStart(() => ({ requestMiddleware: [responsePo
       'Share the public site policy between the server and browser.',
       `import { createIsomorphicFn } from '@tanstack/react-start';
 import { currentSitePolicy } from './site-policy.server.ts';
+import { fetchSitePolicy } from './site-policy-client.ts';
+import type { SitePolicy } from './site-policy-client.ts';
 
-export interface SitePolicy {
-  readonly maintenance: boolean;
-  readonly retryAfter: number;
-  readonly notFound: object;
-  readonly serverError: object;
-  readonly maintenanceMessage: object;
-}
-
+let browserPolicy: SitePolicy | undefined;
 export function localizedSiteMessage(messages: object | undefined, locale: string): string | undefined {
   if (messages === undefined) return;
   const exact: unknown = Reflect.get(messages, locale);
@@ -275,23 +291,30 @@ export function localizedSiteMessage(messages: object | undefined, locale: strin
 }
 
 export const publicSitePolicy = createIsomorphicFn().server(currentSitePolicy).client(() => {
+  if (browserPolicy !== undefined) return browserPolicy;
   const source = document.documentElement.dataset.sitePolicy;
   return source === undefined ? undefined : JSON.parse(source) as SitePolicy;
+});
+
+export const siteIsUnderMaintenance = createIsomorphicFn().server(() => false).client(async () => {
+  const policy = await fetchSitePolicy('').catch(() => undefined);
+  browserPolicy = policy ?? browserPolicy;
+  return (browserPolicy ?? publicSitePolicy())?.maintenance === true;
 });
 `,
     ),
     file(
-      'src/site-policy.server.ts',
-      'Reads and snapshots the published site settings for a request.',
-      `import { getRequest } from '@tanstack/react-start/server';
-import { createClient } from '${GENERATED_CLIENT}';
-import { siteApiUrl } from './api.server.ts';
-import type { SitePolicy } from './site-policy.ts';
+      'src/site-policy-client.ts',
+      'Reads and validates the published site settings through the generated client.',
+      `import { createClient } from '${GENERATED_CLIENT}';
 
-const requestPolicy = new WeakMap<Request, SitePolicy>();
-let snapshot: SitePolicy | undefined;
-let nextRefresh = 0;
-let pending: Promise<SitePolicy | undefined> | undefined;
+export interface SitePolicy {
+  readonly maintenance: boolean;
+  readonly retryAfter: number;
+  readonly notFound: object;
+  readonly serverError: object;
+  readonly maintenanceMessage: object;
+}
 
 function readSitePolicy(value: unknown): SitePolicy | undefined {
   if (typeof value !== 'object' || value === null) return;
@@ -310,9 +333,9 @@ function readSitePolicy(value: unknown): SitePolicy | undefined {
   };
 }
 
-async function refreshSitePolicy(): Promise<SitePolicy | undefined> {
+export async function fetchSitePolicy(baseUrl: string): Promise<SitePolicy | undefined> {
   const client = createClient({
-    baseUrl: siteApiUrl(),
+    baseUrl,
     credentials: 'omit',
     fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(1500) }),
   });
@@ -321,10 +344,24 @@ async function refreshSitePolicy(): Promise<SitePolicy | undefined> {
   if (typeof response !== 'object' || response === null || !('data' in response)) return;
   return readSitePolicy(response.data);
 }
+`,
+    ),
+    file(
+      'src/site-policy.server.ts',
+      'Reads and snapshots the published site settings for a request.',
+      `import { getRequest } from '@tanstack/react-start/server';
+import { siteApiUrl } from './api.server.ts';
+import { fetchSitePolicy } from './site-policy-client.ts';
+import type { SitePolicy } from './site-policy-client.ts';
+
+const requestPolicy = new WeakMap<Request, SitePolicy>();
+let snapshot: SitePolicy | undefined;
+let nextRefresh = 0;
+let pending: Promise<SitePolicy | undefined> | undefined;
 
 export async function loadSitePolicy(request: Request): Promise<SitePolicy | undefined> {
   if (Date.now() >= nextRefresh) {
-    pending ??= refreshSitePolicy()
+    pending ??= fetchSitePolicy(siteApiUrl())
       .then((policy) => (snapshot = policy ?? snapshot), () => snapshot)
       .finally(() => {
         nextRefresh = Date.now() + 1000;
@@ -346,8 +383,9 @@ export function currentSitePolicy(): SitePolicy | undefined {
       'Renders localized maintenance HTML with the retry delay.',
       `import { renderToStaticMarkup } from 'react-dom/server';
 import { localeForPath } from './locales.ts';
+import { currentSitePolicy } from './site-policy.server.ts';
 import { localizedSiteMessage } from './site-policy.ts';
-import type { SitePolicy } from './site-policy.ts';
+import type { SitePolicy } from './site-policy-client.ts';
 
 export function renderMaintenance(request: Request, pathname: string, policy: SitePolicy): Response {
   const locale = localeForPath(pathname);
@@ -355,19 +393,34 @@ export function renderMaintenance(request: Request, pathname: string, policy: Si
   const fallback = language === 'vi' ? 'Trang đang bảo trì'
     : language === 'zh' ? '站点正在维护' : 'The site is under maintenance';
   const message = localizedSiteMessage(policy.maintenanceMessage, locale) ?? fallback;
+  return statusPage(request, locale, message, {
+    status: 503,
+    headers: { 'retry-after': String(policy.retryAfter) },
+  });
+}
+
+export function renderFailedDocument(request: Request, headers: Headers): Response {
+  const locale = localeForPath(new URL(request.url).pathname);
+  const language = locale.split('-')[0];
+  const fallback = language === 'vi' ? 'Đã xảy ra lỗi'
+    : language === 'zh' ? '发生错误' : 'Something went wrong';
+  const message = localizedSiteMessage(currentSitePolicy()?.serverError, locale) ?? fallback;
+  return statusPage(request, locale, message, { status: 500, headers });
+}
+
+function statusPage(request: Request, locale: string, message: string, init: ResponseInit): Response {
   const html = renderToStaticMarkup(
     <html lang={locale}>
       <head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{message}</title></head>
       <body><main><h1>{message}</h1></main></body>
     </html>,
   );
+  const headers = new Headers(init.headers);
+  headers.set('content-type', 'text/html; charset=utf-8');
+  headers.set('cache-control', 'private, no-store');
   return new Response(request.method === 'HEAD' ? null : '<!DOCTYPE html>' + html, {
-    status: 503,
-    headers: {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'private, no-store',
-      'retry-after': String(policy.retryAfter),
-    },
+    ...init,
+    headers,
   });
 }
 `,
@@ -519,15 +572,20 @@ export function FailedPage() {
     file(
       'src/routes/__root.tsx',
       'Defines the public document shell and its metadata.',
-      `import { createRootRoute, HeadContent, Scripts, useRouterState } from '@tanstack/react-router';
+      `import { createRootRoute, HeadContent, redirect, Scripts, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { MissingPage } from '../error-page.tsx';
 import { localeForPath } from '../locales.ts';
 import { publicSite } from '../seo.ts';
-import { publicSitePolicy } from '../site-policy.ts';
+import { publicSitePolicy, siteIsUnderMaintenance } from '../site-policy.ts';
 
 export const Route = createRootRoute({
-  beforeLoad: () => ({ site: publicSite() }),
+  beforeLoad: async ({ location, preload }) => {
+    if (!preload && await siteIsUnderMaintenance()) {
+      throw redirect({ href: location.href, reloadDocument: true });
+    }
+    return { site: publicSite() };
+  },
   head: () => ({
     meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }],
   }),
