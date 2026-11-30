@@ -54,12 +54,15 @@ async function rowsOf(page: Page, prefix: string, tiers: readonly string[]): Pro
 // One sign in for the file: the sign in route limits how often an address may try.
 test.describe.configure({ mode: 'serial' });
 let shared: Page;
+let closeShared: (() => Promise<void>) | undefined;
 test.beforeAll(async ({ browser }) => {
-  shared = await (await browser.newContext()).newPage();
+  const context = await browser.newContext();
+  closeShared = () => context.close();
+  shared = await context.newPage();
   await signIn(shared);
 });
 test.afterAll(async () => {
-  await shared.context().close();
+  await closeShared?.();
 });
 
 test('UI-03 a filter narrows the list, lives in the address, and a saved view brings it back', async () => {
