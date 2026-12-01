@@ -44,6 +44,8 @@ Keep the existing JSON document and content field contract. Built-in publication
 
 Use a sample plugin to build a generated project, save a publication with one custom block, and compare the admin preview with the published SSR and framework-free HTML output. Check refusal of malformed payloads, duplicate types, mismatched portable exports and names outside the plugin's namespace. Build client assets without the sample plugin's backend modules.
 
+In a freshly generated SQLite project, a registered sample plugin declared `review.note` and exported the same definition from `./content`. `createContent({ blocks })` accepted the sample payload and rendered its label in HTML. The publication API saved a control draft containing built-in paragraphs with HTTP 200. Adding `review.note` to that same draft returned HTTP 400 with `PUBLICATION_INVALID`. The regression should require the API to save the document and preserve the custom block through publish and render.
+
 ## Status
 
 The public `definePlugin` contribution is reserved for maintainer design by Workflow 6 in AGENTS.md. Implementation follows the maintainer's decision.

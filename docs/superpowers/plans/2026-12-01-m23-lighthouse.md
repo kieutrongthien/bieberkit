@@ -27,5 +27,6 @@
 - [x] Define the routes and thresholds using the published content contract and Lighthouse CI configuration.
 - [x] Scaffold and publish two real records in a disposable SQLite project. Build Nitro and wait for each route to serve its record.
 - [x] Run Lighthouse CI and exercise a real anchor interaction with Chrome Event Timing. Fail the local command when a budget is exceeded.
-- [x] Record local evidence and propose the protected release workflow step for maintainer review.
-- [ ] Integrate the runner with the approved release workflow and the full `cms` template.
+- [x] Record local evidence, run the fixture on Node 26 in CI mode and lint copies of the proposed release and pull request workflow steps.
+- [ ] Run the measurement against the seeded `cms` starter. The current scaffolder returns `BK_CREATE_TEMPLATE_UNKNOWN` for `--template cms`.
+- [ ] Integrate the runner into the two workflows after maintainer review.

@@ -52,6 +52,10 @@ Lighthouse CI 0.15.1 is a development dependency from the Google Chrome team, li
 
 The local run measured LCP p75 of 770 ms on the homepage and 765 ms on the article. Both recorded CLS of 0 and zero transferred JavaScript. The p75 of the three real link-click samples per route was at or below Chromium's 16 ms reporting threshold. The fixture is generated with `--site` and uses the pages plugin for its published records. The full `cms` template is tracked in M2.5.
 
+The same fixture passed on Node.js 26.13.1 with `CI=true` and `GITHUB_ACTIONS=true`. The homepage and article recorded LCP p75 of 764 ms and 765 ms, respectively. Both recorded CLS of 0, zero transferred JavaScript and lab interaction p75 at or below 16 ms. An attempt to generate the real starter with `--template cms` returned `BK_CREATE_TEMPLATE_UNKNOWN`.
+
+Copies of the proposed release and pull request workflows passed `tools/check-workflows.ts`, actionlint and the offline zizmor audit. The proposed jobs have `contents: read`. GitHub execution is pending.
+
 - [Lighthouse CI configuration](https://github.com/GoogleChrome/lighthouse-ci/blob/main/docs/configuration.md)
 - [Chrome interaction timing](https://developer.chrome.com/docs/modern-web-guidance/guides/performance/interaction-paint-timing)
 
@@ -65,9 +69,18 @@ SEO-09 and section 21 already describe the gate.
 
 ## Follow-ups
 
-The proposed release build job runs these steps after `pnpm build` and before packing. The maintainer owns that workflow.
+Section 16.3 requires the check on release candidates. Section 21 also runs it on pull requests into `main`. Enable both workflows with the seeded `cms` starter as the measurement target. The maintainer owns the workflow decisions under Workflow 6.
+
+The proposed release `build` job adds these steps after `pnpm test` and before packing.
 
 ```yaml
 - run: pnpm exec playwright install --with-deps chromium
 - run: pnpm test:seo
+```
+
+The pull request `acceptance` job already installs Chromium. Add this step after `pnpm test:acceptance`.
+
+```yaml
+- if: github.event_name == 'pull_request' && github.base_ref == 'main'
+  run: pnpm test:seo
 ```
