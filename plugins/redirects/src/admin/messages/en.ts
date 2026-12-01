@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/redirects/src/admin/messages/en.ts
- * @description Declares the redirects plugin and its consent endpoints.
+ * @description Labels for the redirects admin screen in en.
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0

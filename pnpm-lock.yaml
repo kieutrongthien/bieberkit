@@ -849,6 +849,52 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
 
+  plugins/pages:
+    dependencies:
+      '@bieberkit/content':
+        specifier: workspace:*
+        version: link:../../packages/content
+      '@bieberkit/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@bieberkit/data':
+        specifier: workspace:*
+        version: link:../../packages/data
+      '@bieberkit/http':
+        specifier: workspace:*
+        version: link:../../packages/http
+      '@bieberkit/plugin-redirects':
+        specifier: workspace:*
+        version: link:../redirects
+      '@bieberkit/site-kit':
+        specifier: workspace:*
+        version: link:../../packages/site-kit
+    devDependencies:
+      '@bieberkit/admin-antd':
+        specifier: workspace:*
+        version: link:../../packages/admin-antd
+      '@bieberkit/admin-core':
+        specifier: workspace:*
+        version: link:../../packages/admin-core
+      '@bieberkit/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      '@tanstack/react-query':
+        specifier: 5.108.0
+        version: 5.108.0(@types/react@19.3.0)(react@19.3.1)
+      '@types/react':
+        specifier: 19.3.0
+        version: 19.3.0
+      antd:
+        specifier: 6.7.1
+        version: 6.7.1(luxon@3.7.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: 19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: 19.3.1
+        version: 19.3.1(react@19.3.1)
+
   plugins/privacy:
     dependencies:
       '@bieberkit/core':

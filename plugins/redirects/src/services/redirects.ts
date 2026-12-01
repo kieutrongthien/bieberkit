@@ -23,7 +23,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import { runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
+import { BkError } from '@bieberkit/core';
+import { currentEntityManager, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import { HttpError, purgeSite } from '@bieberkit/http';
 import { Redirect } from '../entities/redirect.ts';
@@ -40,6 +41,11 @@ interface RedirectAction {
 
 interface RedirectRule extends RedirectAction {
   readonly source: string;
+}
+
+export interface PublicationRedirects {
+  isReserved(path: string): Promise<boolean>;
+  recordMove(previous: string, current: string): Promise<void>;
 }
 
 type EntityManager = Parameters<Parameters<typeof runInUnitOfWork>[1]>[0];
@@ -156,7 +162,7 @@ export async function listRedirects(
   });
 }
 
-export async function saveRedirect(db: Database, input: unknown): Promise<RedirectRule> {
+function normalizedRule(input: unknown): RedirectRule {
   if (typeof input !== 'object' || input === null) return invalid('Send a redirect rule.');
   const source = sourceOf(Reflect.get(input, 'source'));
   const status: unknown = Reflect.get(input, 'status');
@@ -167,25 +173,53 @@ export async function saveRedirect(db: Database, input: unknown): Promise<Redire
     return invalid('Choose a supported HTTP status.');
   if (status === 410 ? destination !== undefined : target === undefined)
     return invalid('Check the destination for this status.');
-  return runInTransaction(db, async (em) => {
-    if (await nextEditCreatesLoop(em, source, target)) return invalid('This rule would create a redirect loop.');
-    const entity = tableOf(em);
-    const sourceKey = keyOf(source);
-    const existing: unknown = await em.findOne(entity, { sourceKey });
-    const data = target === undefined ? { source, status } : { source, status, target };
-    if (typeof existing === 'object' && existing !== null) {
-      const previous = readRule(existing);
-      if (previous?.status === status && previous.target === target) return data;
-      Reflect.set(existing, 'status', status);
-      Reflect.set(existing, 'target', target ?? null);
-    } else {
-      em.create(entity, { ...data, sourceKey });
-    }
-    purgeSite(em, POLICY_TAG);
-    await em.flush();
-    return data;
-  });
+  return target === undefined ? { source, status } : { source, status, target };
 }
+
+async function storeRedirect(em: EntityManager, rule: RedirectRule): Promise<RedirectRule> {
+  const { source, status, target } = rule;
+  if (await nextEditCreatesLoop(em, source, target)) return invalid('This rule would create a redirect loop.');
+  const entity = tableOf(em);
+  const sourceKey = keyOf(source);
+  const existing: unknown = await em.findOne(entity, { sourceKey });
+  if (typeof existing === 'object' && existing !== null) {
+    const previous = readRule(existing);
+    if (previous?.status === status && previous.target === target) return rule;
+    Reflect.set(existing, 'status', status);
+    Reflect.set(existing, 'target', target ?? null);
+  } else {
+    em.create(entity, { ...rule, sourceKey });
+  }
+  purgeSite(em, POLICY_TAG);
+  await em.flush();
+  return rule;
+}
+
+export async function saveRedirect(db: Database, input: unknown): Promise<RedirectRule> {
+  const rule = normalizedRule(input);
+  return runInTransaction(db, (em) => storeRedirect(em, rule));
+}
+
+function publicationTransaction(): EntityManager {
+  const em = currentEntityManager();
+  if (em?.isInTransaction() !== true) {
+    throw new BkError('Update publication paths inside the publishing transaction.', { code: 'REDIRECT_TRANSACTION' });
+  }
+  return em;
+}
+
+export const publicationRedirects: PublicationRedirects = {
+  async isReserved(path) {
+    const source = sourceOf(path);
+    if (source === undefined) return invalid('The path must be a public site path.');
+    const em = publicationTransaction();
+    return (await em.count(tableOf(em), { sourceKey: keyOf(source) })) > 0;
+  },
+  async recordMove(previous, current) {
+    const em = publicationTransaction();
+    await storeRedirect(em, normalizedRule({ source: previous, status: 301, target: current }));
+  },
+};
 
 export async function deleteRedirect(db: Database, input: unknown): Promise<void> {
   const source = sourceOf(input);

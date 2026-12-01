@@ -1,0 +1,159 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/pages/src/index.test.ts
+ * @description Tests localized publishing, permalink generation and former paths.
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { DEFAULT_TENANT, OutboxEntry, runInUnitOfWork } from '@bieberkit/data/orm';
+import { createTestApp } from '@bieberkit/testing';
+import type { Client } from '@bieberkit/testing';
+import { expect, it } from 'vitest';
+import redirects from '@bieberkit/plugin-redirects';
+import { previewToken } from '@bieberkit/site-kit';
+import pages from './index.ts';
+import { issuePreview, readPreview } from './services/preview.ts';
+
+const publications = '/api/v1/pages/publications';
+const page = (slug: string, locale: string) => '/api/v1/site/pages/' + encodeURIComponent(slug) + '?locale=' + locale;
+const body = (text: string) => ({ version: 1, blocks: [{ type: 'paragraph', content: [{ text }] }] });
+
+async function create(editor: Client, kind = 'page'): Promise<string> {
+  const response = await editor.post(publications, { kind });
+  expect(response.status).toBe(201);
+  const data = response.body['data'];
+  if (typeof data !== 'object' || data === null || !('id' in data) || typeof data.id !== 'string') {
+    throw new Error('The publications endpoint must return a page ID.');
+  }
+  return publications + '/' + data.id;
+}
+
+it('SEO-03 publishes localized slugs and snapshots and creates a 301 for a moved publication', async () => {
+  const app = await createTestApp({
+    modules: [redirects.module, pages.module],
+    tenant: DEFAULT_TENANT,
+    roles: { editor: ['pages.read', 'pages.manage', 'pages.publish'] },
+  });
+  try {
+    const editor = await app.actingAs(app.newUser(), ['editor']);
+    const publicSite = app.anonymous();
+    const id = await create(editor, 'article');
+    const save = (locale: string, title: string, text: string) =>
+      editor.put(id + '/drafts/' + locale, { title, document: body(text) });
+    const publish = (locale: string) => editor.post(id + '/publish/' + locale);
+    const refresh = () => app.services.cache.tags(['pages:content']).flush();
+    expect((await save('vi', 'Đường phố', 'Nội dung công khai')).status).toBe(200);
+    expect((await save('en', 'City streets', 'City streets in English')).status).toBe(200);
+    expect((await editor.get(publications)).body).toMatchObject({
+      data: [{ kind: 'article', title: 'City streets' }],
+      total: 1,
+    });
+    expect((await publicSite.get(page('duong-pho', 'vi'))).status).toBe(404);
+    expect((await publish('vi')).status).toBe(200);
+    await refresh();
+    expect((await publicSite.get(page('duong-pho', 'vi'))).body).toMatchObject({
+      data: {
+        'pages.content': {
+          title: 'Đường phố',
+          document: body('Nội dung công khai'),
+          paths: { vi: 'duong-pho' },
+          seo: { type: 'article' },
+        },
+      },
+    });
+    expect((await publicSite.get(page('city-streets', 'en'))).status).toBe(404);
+
+    expect((await publish('en')).status).toBe(200);
+    await refresh();
+    const translated = await publicSite.get(page('duong-pho', 'vi'));
+    expect(translated.body).toMatchObject({
+      data: { 'pages.content': { paths: { vi: 'duong-pho', en: 'city-streets' } } },
+    });
+
+    const other = await create(editor);
+    expect(
+      (await editor.put(other + '/drafts/vi', { title: 'Đường phố', document: body('Second publication') })).status,
+    ).toBe(200);
+    expect((await editor.post(other + '/publish/vi')).body).toMatchObject({ data: { slug: 'duong-pho-2' } });
+    expect((await save('vi', 'Đường phố mới', 'Bản nháp sửa lại')).status).toBe(200);
+    await refresh();
+    expect((await publicSite.get(page('duong-pho', 'vi'))).body).toMatchObject({
+      data: { 'pages.content': { title: 'Đường phố', document: body('Nội dung công khai') } },
+    });
+    expect((await publish('vi')).body).toMatchObject({ data: { slug: 'duong-pho-moi' } });
+    await refresh();
+    expect((await publicSite.get(page('duong-pho', 'vi'))).status).toBe(404);
+    expect((await publicSite.get(page('duong-pho-moi', 'vi'))).status).toBe(200);
+
+    const alias = await publicSite.get('/api/v1/redirects/lookup?path=%2Fvi%2Fduong-pho');
+    expect(alias.body).toEqual({ data: { status: 301, target: '/vi/duong-pho-moi' } });
+    const xmlListing = await publicSite.get('/api/v1/site/sitemap/articles');
+    expect(xmlListing.body).toEqual({
+      data: [
+        { path: '/en/city-streets', lastmod: expect.any(String) },
+        { path: '/vi/duong-pho-moi', lastmod: expect.any(String) },
+      ],
+    });
+    const events = await runInUnitOfWork(app.db, (em) => em.find(OutboxEntry, { event: 'site.purge' }));
+    expect(events.map(({ payload }) => JSON.parse(payload))).toEqual(
+      expect.arrayContaining([{ tags: ['pages:content', 'site:sitemap'] }, { tags: ['site:policy'] }]),
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+it('SITE-05 only a signed, unexpired publication token opens the requested draft', async () => {
+  const app = await createTestApp({
+    modules: [redirects.module, pages.module],
+    tenant: DEFAULT_TENANT,
+    roles: { editor: ['pages.read', 'pages.manage', 'pages.publish'] },
+  });
+  try {
+    const editor = await app.actingAs(app.newUser(), ['editor']);
+    const publication = await create(editor);
+    const id = publication.split('/').at(-1) ?? '';
+    expect(
+      (await editor.put(publication + '/drafts/vi', { title: 'Chưa xuất bản', document: body('Bản nháp') })).status,
+    ).toBe(200);
+    const secret = 'a-local-preview-secret-used-only-by-tests';
+    const url = new URL(
+      await issuePreview(app.db, { SITE_URL: 'https://site.example', SITE_REVALIDATE_SECRET: secret }, id, 'vi'),
+    );
+    expect(url.pathname).toBe('/preview');
+    const token = url.searchParams.get('token') ?? '';
+    expect(await readPreview(app.db, secret, token)).toMatchObject({
+      title: 'Chưa xuất bản',
+      locale: 'vi',
+      document: body('Bản nháp'),
+    });
+    await expect(readPreview(app.db, secret, token + 'x')).rejects.toMatchObject({ status: 404 });
+    const expired = await previewToken({
+      secret,
+      subject: { entity: 'pages.Publication', id, locale: 'vi' },
+      now: () => Date.now() - 901_000,
+    });
+    await expect(readPreview(app.db, secret, expired)).rejects.toMatchObject({ status: 404 });
+    const visitor = await app.anonymous().post(publication + '/preview/vi');
+    expect(visitor.status).toBe(401);
+  } finally {
+    await app.close();
+  }
+});

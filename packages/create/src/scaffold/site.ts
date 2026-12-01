@@ -25,6 +25,7 @@
 import { ADMIN_VERSIONS } from './admin.ts';
 import type { AdminApp } from './admin.ts';
 import { siteConsentFiles } from './site-consent.ts';
+import { sitePreviewFile } from './site-preview.ts';
 import { siteRedirectsFile } from './site-redirects.ts';
 import { siteSeoFile } from './site-seo.ts';
 import type { ProjectFile } from './render.ts';
@@ -249,6 +250,7 @@ function publicRead(path: string, method: string): boolean {
   return method === 'GET' && (
     path === '/api/v1/settings/site-policy' ||
     path === '/api/v1/redirects/lookup' ||
+    path === '/api/v1/pages/preview' ||
     /^\\/api\\/v1\\/site\\/(?:layout|pages\\/[^/]+|sitemap(?:\\/[^/]+)?)$/.test(path)
   );
 }
@@ -300,7 +302,7 @@ const responsePolicy = createMiddleware().server(async ({ next, request, pathnam
   const indexable = publicSiteSettings().indexable;
   try {
     const read = request.method === 'GET' || request.method === 'HEAD';
-    const infrastructure = pathname === '/health' || pathname === '/robots.txt' || pathname === '/sitemap.xml' ||
+    const infrastructure = pathname === '/health' || pathname === '/preview' || pathname === '/robots.txt' || pathname === '/sitemap.xml' ||
       pathname.startsWith('/sitemap/') || pathname.startsWith('/api/');
     if (handlerType === 'router' && read && !infrastructure) {
       const [policy, rule] = await Promise.all([
@@ -457,6 +459,7 @@ function fixtureClient(): Plugin {
       '  }',
       '  return { getSettingsSitePolicy: () => get("/api/v1/settings/site-policy"),',
       '    getRedirectsLookup: ({ query }) => get("/api/v1/redirects/lookup?" + new URLSearchParams(query)),',
+      '    getPagesPreview: ({ query }) => get("/api/v1/pages/preview?" + new URLSearchParams(query)),',
       '    getSitePagesBySlug: ({ path }) => get("/api/v1/site/pages/" + encodeURIComponent(path.slug)) };',
       '}',
     ].join('\\n'),
@@ -499,6 +502,10 @@ describe('SITE-18 shared site caching', () => {
           return Response.json({ data: path?.endsWith('/old') === true ? {
             status: 301, target: '/' + defaultLocale + '/about',
           } : path?.endsWith('/retired') === true ? { status: 410 } : null });
+        }
+        if (url.pathname === '/api/v1/pages/preview') {
+          if (url.searchParams.get('token') !== 'signed-fixture') return Response.json({}, { status: 404 });
+          return Response.json({ data: { locale: defaultLocale, title: 'Private preview', document: { version: 1, blocks: [] } } });
         }
         const headers = { 'cache-control': 'public, s-maxage=60', 'cache-tag': 'page:about' };
         if (url.pathname === '/api/v1/site/pages/home' || url.pathname === '/api/v1/site/pages/product') {
@@ -558,6 +565,17 @@ describe('SITE-18 shared site caching', () => {
       const productHtml = await product.text();
       expect(productHtml).toContain('"@type":"Product"');
       expect(productHtml).toContain('"offers":{"@type":"Offer","price":"12.50","priceCurrency":"USD"}');
+
+      const preview = await entry.fetch(new Request('https://site.example/preview?token=signed-fixture'));
+      expect(preview.status).toBe(200);
+      expect(preview.headers.get('cache-control')).toBe('private, no-store');
+      expect(preview.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+      expect(preview.headers.get('referrer-policy')).toBe('no-referrer');
+      expect(await preview.text()).toContain('<h1>Private preview</h1>');
+      const invalid = await entry.fetch(new Request('https://site.example/preview?token=invalid'));
+      expect(invalid.status).toBe(404);
+      expect(invalid.headers.get('cache-control')).toBe('private, no-store');
+      await invalid.body?.cancel();
 
       const legacy = await load('', 'old');
       expect(legacy.status).toBe(301);
@@ -849,7 +867,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
       document: page.document,
       ...('excerpt' in page && typeof page.excerpt === 'string' ? { excerpt: page.excerpt } : {}),
       ...('paths' in page && typeof page.paths === 'object' && page.paths !== null ? { paths: page.paths } : {}),
-      ...('seo.fields' in data ? { seo: data['seo.fields'] } : {}),
+      ...('seo.fields' in data ? { seo: data['seo.fields'] } : 'seo' in page ? { seo: page.seo } : {}),
     };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return undefined;
@@ -860,6 +878,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
     ),
     siteSeoFile(file, SITE_KIT),
     siteRedirectsFile(file, GENERATED_CLIENT),
+    sitePreviewFile(file, GENERATED_CLIENT),
     file(
       'src/seo.ts',
       'Builds metadata, language links and structured data for published site routes.',

@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/redirects/src/admin/index.ts
- * @description Declares the redirects plugin and its consent endpoints.
+ * @description Publishes the redirect management screen to the admin shell.
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0

@@ -23,7 +23,8 @@
  */
 
 import { createTestApp } from '@bieberkit/testing';
-import { DEFAULT_TENANT, OutboxEntry, runInUnitOfWork } from '@bieberkit/data/orm';
+import { BkError } from '@bieberkit/core';
+import { DEFAULT_TENANT, OutboxEntry, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import { describe, expect, it } from 'vitest';
 import redirects from './index.ts';
 
@@ -111,6 +112,30 @@ describe('SEO-06 admin-managed redirects', () => {
       expect((await editor.get(RULES)).status).toBe(403);
       expect((await editor.put(RULES, { source: '/vi/old', status: 410 })).status).toBe(403);
       expect((await app.anonymous().get(lookup('/vi/old'))).body).toEqual({ data: null });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('SEO-03 preserves former published paths in the publication transaction', async () => {
+    const app = await createTestApp({ modules: [redirects.module] });
+    try {
+      const source = '/vi/duong-cu';
+      const target = '/vi/duong-moi';
+      const writer = app.services.publicationRedirects;
+      await expect(writer.recordMove(source, target)).rejects.toMatchObject({ code: 'REDIRECT_TRANSACTION' });
+      await expect(
+        runInTransaction(app.db, async () => {
+          await writer.recordMove(source, target);
+          expect(await writer.isReserved(source)).toBe(true);
+          throw new BkError('Roll back a failed publication.', { code: 'PUBLICATION_TEST_ROLLBACK' });
+        }),
+      ).rejects.toMatchObject({ code: 'PUBLICATION_TEST_ROLLBACK' });
+      expect((await app.anonymous().get(lookup(source))).body).toEqual({ data: null });
+      await runInTransaction(app.db, () => writer.recordMove(source, target));
+      expect((await app.anonymous().get(lookup(source))).body).toEqual({ data: { status: 301, target } });
+      const events = await runInUnitOfWork(app.db, (em) => em.find(OutboxEntry, { event: 'site.purge' }));
+      expect(events.map(({ payload }) => JSON.parse(payload))).toEqual([{ tags: ['site:policy'] }]);
     } finally {
       await app.close();
     }

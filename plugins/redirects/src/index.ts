@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/redirects/src/index.ts
- * @description Declares the redirects plugin and its consent endpoints.
+ * @description Declares the redirects plugin and its public lookup.
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -27,6 +27,16 @@ import type { PluginDef } from '@bieberkit/core';
 import pkg from '../package.json' with { type: 'json' };
 import { Redirect } from './entities/redirect.ts';
 import { routes } from './routes/index.ts';
+import { publicationRedirects } from './services/redirects.ts';
+import type { PublicationRedirects } from './services/redirects.ts';
+
+export type { PublicationRedirects } from './services/redirects.ts';
+
+declare module '@bieberkit/core' {
+  interface ServiceRegistry {
+    publicationRedirects: PublicationRedirects;
+  }
+}
 
 const plugin: PluginDef = definePlugin({
   name: '@bieberkit/plugin-redirects',
@@ -36,6 +46,9 @@ const plugin: PluginDef = definePlugin({
   permissions: ['redirects.read', 'redirects.manage'],
   entities: [Redirect],
   routes,
+  services: {
+    publicationRedirects: { scope: 'singleton', create: () => publicationRedirects },
+  },
 });
 
 export default plugin;

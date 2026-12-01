@@ -203,6 +203,30 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       },
     ],
   },
+  '@bieberkit/plugin-pages': {
+    version: '0.5.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {
+        '@bieberkit/plugin-redirects': '*',
+      },
+      conflicts: [],
+      env: [],
+      tables: ['bk_site_publication_locales', 'bk_site_publications'],
+      routes: [
+        'GET /api/v1/pages/preview',
+        'GET /api/v1/pages/publications',
+        'GET /api/v1/pages/publications/:id/drafts/:locale',
+        'POST /api/v1/pages/publications',
+        'POST /api/v1/pages/publications/:id/preview/:locale',
+        'POST /api/v1/pages/publications/:id/publish/:locale',
+        'PUT /api/v1/pages/publications/:id/drafts/:locale',
+      ],
+      permissions: ['pages.manage', 'pages.publish', 'pages.read'],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-privacy': {
     version: '0.5.0',
     manifest: {

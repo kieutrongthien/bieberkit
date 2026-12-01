@@ -29,6 +29,7 @@ import { COLLECTORS } from '../packages/server/src/index.ts';
 import audit from '../plugins/audit-log/src/index.ts';
 import media from '../plugins/media/src/index.ts';
 import notifications from '../plugins/notifications/src/index.ts';
+import pages from '../plugins/pages/src/index.ts';
 import privacy from '../plugins/privacy/src/index.ts';
 import redirects from '../plugins/redirects/src/index.ts';
 import roles from '../plugins/roles/src/index.ts';
@@ -37,7 +38,7 @@ import users from '../plugins/users/src/index.ts';
 import { expect, it } from 'vitest';
 
 const BASE_PLUGINS = [audit, media, notifications, roles, settings, users];
-const PLUGINS = [...BASE_PLUGINS, privacy, redirects];
+const PLUGINS = [...BASE_PLUGINS, pages, privacy, redirects];
 
 it('PLG-07 each plugin of the index has the version and the manifest that the plugin gives itself', () => {
   for (const plugin of PLUGINS) {
