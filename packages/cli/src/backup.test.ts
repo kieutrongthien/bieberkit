@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createCipheriv, pbkdf2Sync, randomBytes } from 'node:crypto';
+import { createCipheriv, pbkdf2Sync } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -46,7 +46,7 @@ const PASSPHRASE = 'correct horse battery staple';
 
 /** The format that `openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt` writes, which is what the backup scripts write. */
 function encrypt(bytes: Uint8Array, passphrase = PASSPHRASE): Buffer {
-  const salt = randomBytes(8);
+  const salt = Buffer.from('0001020304050607', 'hex');
   const material = pbkdf2Sync(passphrase, salt, 600_000, 48, 'sha256');
   const cipher = createCipheriv('aes-256-cbc', material.subarray(0, 32), material.subarray(32));
   return Buffer.concat([Buffer.from('Salted__'), salt, cipher.update(bytes), cipher.final()]);
@@ -123,6 +123,22 @@ describe('DEP-09 backup:verify on SQLite, with no container', { timeout: 30_000 
       '--json',
     ]);
     expect([wrong.code, wrong.error['code']]).toEqual([1, 'BK_BACKUP_DECRYPT']);
+
+    // These bytes decrypt with valid CBC padding under the wrong passphrase and still fail SQLite verification.
+    writeFileSync(
+      join(backups, 'sqlite-2026-01-02.dump.enc'),
+      encrypt(Buffer.from('0142', 'hex'), 'another passphrase'),
+    );
+    const padded = await run(root, {}, [
+      'backup:verify',
+      '--dir',
+      backups,
+      '--passphrase-file',
+      join(root, 'passphrase'),
+      '--json',
+    ]);
+    expect([padded.code, padded.error['code']]).toEqual([1, 'BK_BACKUP_RESTORE']);
+
     writeFileSync(join(backups, 'sqlite-2026-01-03.dump.enc'), encrypt(Buffer.from('not a database')));
     const broken = await run(root, {}, [
       'backup:verify',
