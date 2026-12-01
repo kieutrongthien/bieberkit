@@ -73,7 +73,9 @@ A published `pages.content` fragment may carry `excerpt` and a `paths` object ke
 
 The page route and composition endpoint accept Unicode letters and numbers in a slug. The site encodes each validated slug segment for canonical and alternate URLs, and composition gives its fragment loaders the decoded slug. Composition hashes non-ASCII slugs for its internal cache keys. A fragment uses an ASCII cache tag such as a stable entity identifier.
 
-When the public origin and a published page are available, the generated site emits Schema.org `WebPage` JSON-LD in the document head. It uses the same title, excerpt, canonical URL and locale as the page. The shared `jsonLdText()` serializer escapes the script text.
+The generated site reads the optional `seo.fields` fragment for title, description, canonical URL, image, type and robots. The default metadata uses the visible title, excerpt, localized URL and publication state. Canonical and image values may be HTTP URLs or root-relative paths on the site.
+
+Published pages render Schema.org JSON-LD with the shared helpers. The SEO `type` selects Article or Product, and other content emits WebPage. `structured.article` may include `datePublished`, `dateModified` and `author`. `structured.product` may include `price` and `currency`. A published homepage also emits WebSite. `structured.organization` and `structured.website` can supply `name`, `url` and an organization `logo`. `structured.breadcrumbs` accepts an array of name and URL pairs, and `structured.faq` accepts question and answer pairs. The site validates the fields for each supported helper and serializes them with `jsonLdText()`.
 
 ### Shared HTML (SITE-12, SITE-18)
 

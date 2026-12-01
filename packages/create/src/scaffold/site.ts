@@ -25,6 +25,7 @@
 import { ADMIN_VERSIONS } from './admin.ts';
 import type { AdminApp } from './admin.ts';
 import { siteConsentFiles } from './site-consent.ts';
+import { siteSeoFile } from './site-seo.ts';
 import type { ProjectFile } from './render.ts';
 import type { Template } from './templates.ts';
 
@@ -441,7 +442,7 @@ function fixtureClient(): Plugin {
 }
 
 describe('SITE-18 shared site caching', () => {
-  it('serves published HTML through Start without depending on a visitor cookie', async () => {
+  it('serves published HTML and head metadata through Start without depending on a visitor cookie', async () => {
     vi.stubEnv('APP_ENV', 'production');
     vi.stubEnv('SITE_URL', 'https://site.example');
     vi.stubEnv('SITE_API_URL', 'https://api.site.example');
@@ -469,19 +470,64 @@ describe('SITE-18 shared site caching', () => {
             data: { maintenance, retryAfter: 60, notFound: {}, serverError: {}, maintenanceMessage: {} },
           });
         }
+        const headers = { 'cache-control': 'public, s-maxage=60', 'cache-tag': 'page:about' };
+        if (url.pathname === '/api/v1/site/pages/home' || url.pathname === '/api/v1/site/pages/product') {
+          const home = url.pathname.endsWith('/home');
+          return Response.json({ data: {
+            'pages.content': { title: home ? 'Site home' : 'Ceramic cup', document: { version: 1, blocks: [] } },
+            'seo.fields': home ? {} : { type: 'product', structured: { product: { price: '12.50', currency: 'USD' } } },
+          } }, { headers });
+        }
         expect(url.pathname).toBe('/api/v1/site/pages/about');
         return Response.json({
-          data: { 'pages.content': { title: 'Shared page', document: { version: 1, blocks: [] } } },
-        }, { headers: { 'cache-control': 'public, s-maxage=60', 'cache-tag': 'page:about' } });
+          data: {
+            'pages.content': { title: 'Shared page', document: { version: 1, blocks: [] }, excerpt: 'Page summary' },
+            'seo.fields': {
+              title: 'Article SEO title',
+              canonical: '/' + defaultLocale + '/article',
+              image: 'javascript:unsafe()',
+              type: 'article',
+              robots: 'noindex',
+              structured: {
+                article: { datePublished: '2026-11-30', author: '</script><script>unsafe()</script>' },
+                organization: { name: 'Public publisher', url: '/about-us' },
+                breadcrumbs: [{ name: 'Home', url: '/' + defaultLocale + '/' }, { name: '', url: 'javascript:unsafe()' }],
+                faq: [{ question: 'When was it published?', answer: 'In November.' }],
+              },
+            },
+          },
+        }, { headers });
       });
-      const load = (cookie: string) => entry.fetch(new Request('https://site.example/' + defaultLocale + '/about', {
+      const load = (cookie: string, slug = 'about') => entry.fetch(new Request('https://site.example/' + defaultLocale + '/' + slug, {
         headers: { cookie },
       }));
       const published = await load('__Host-bk_session=visitor');
       expect(published.status).toBe(200);
       expectSharedPage(published);
       expect(published.headers.get('cache-tag')).toBe('page:about,site:policy');
-      expect(await published.text()).toContain('Shared page');
+      const html = await published.text();
+      expect(html).toContain('Shared page');
+      expect(html).toContain('<title>Article SEO title</title>');
+      expect(html).toContain('href="https://site.example/' + defaultLocale + '/article"');
+      expect(html).toContain('name="robots" content="noindex"');
+      expect(html).not.toContain('javascript:unsafe()');
+      expect(html).not.toContain('</script><script>unsafe()');
+      for (const type of ['Article', 'Organization', 'BreadcrumbList', 'FAQPage']) {
+        expect(html).toContain('"@type":"' + type + '"');
+      }
+      expect(html).toContain('"datePublished":"2026-11-30"');
+
+      const home = await load('', '');
+      expect(home.status).toBe(200);
+      const homeHtml = await home.text();
+      expect(homeHtml).toContain('"@type":"WebPage"');
+      expect(homeHtml).toContain('"@type":"WebSite"');
+
+      const product = await load('', 'product');
+      expect(product.status).toBe(200);
+      const productHtml = await product.text();
+      expect(productHtml).toContain('"@type":"Product"');
+      expect(productHtml).toContain('"offers":{"@type":"Offer","price":"12.50","priceCurrency":"USD"}');
 
       unavailable = true;
       const fallback = await load('__Host-bk_session=another');
@@ -729,6 +775,7 @@ export interface SitePage {
   readonly document: unknown;
   readonly excerpt?: string;
   readonly paths?: object;
+  readonly seo?: unknown;
 }
 
 export async function loadPage(locale: string, slug: string): Promise<SitePage | undefined> {
@@ -749,6 +796,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
       document: page.document,
       ...('excerpt' in page && typeof page.excerpt === 'string' ? { excerpt: page.excerpt } : {}),
       ...('paths' in page && typeof page.paths === 'object' && page.paths !== null ? { paths: page.paths } : {}),
+      ...('seo.fields' in data ? { seo: data['seo.fields'] } : {}),
     };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return undefined;
@@ -757,6 +805,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
 }
 `,
     ),
+    siteSeoFile(file, SITE_KIT),
     file(
       'src/seo.ts',
       'Builds metadata, language links and structured data for published site routes.',
@@ -764,6 +813,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
 import { alternates, jsonLdText, seoHead } from '${SITE_KIT}';
 import { publicSiteSettings } from './api.server.ts';
 import { defaultLocale, supportedLocales } from './locales.ts';
+import { pageJsonLd, seoFields } from './seo-fields.ts';
 import type { SitePage } from './composition.ts';
 
 export const publicSite = createIsomorphicFn().server(publicSiteSettings).client(() => ({
@@ -785,24 +835,20 @@ export function pageHead(site: ReturnType<typeof publicSiteSettings>, locale: st
   const encodedSlug = encodeURIComponent(slug);
   paths[locale] = encodedSlug;
   const url = site.origin + '/' + locale + '/' + encodedSlug;
-  const tags = seoHead({ title, url, ...(page?.excerpt === undefined ? {} : { excerpt: page.excerpt }) }, {}, {
+  const fields = seoFields(page?.seo, site.origin);
+  const tags = seoHead({ title, url, ...(page?.excerpt === undefined ? {} : { excerpt: page.excerpt }) }, fields, {
     indexable: site.indexable && page !== undefined,
   });
   const localized = alternates({ base: site.origin, locales: supportedLocales, defaultLocale, paths });
   const homes = new Set(supportedLocales.filter((language) => paths[language] === '')
     .map((language) => site.origin + '/' + language));
   const links = localized.map((link) => homes.has(link.href) ? { ...link, href: link.href + '/' } : link);
-  const scripts = page === undefined ? [] : [{
+  const scripts = page === undefined ? [] : pageJsonLd(page, fields, {
+    origin: site.origin, url, locale, home: slug === '',
+  }).map((entry) => ({
     type: 'application/ld+json',
-    children: jsonLdText({
-      '@context': 'https://schema.org',
-      '@type': 'WebPage',
-      name: title,
-      url,
-      inLanguage: locale,
-      description: page.excerpt,
-    }),
-  }];
+    children: jsonLdText(entry),
+  }));
   return { meta: [...tags.meta], links: [...tags.links, ...links], scripts };
 }
 `,

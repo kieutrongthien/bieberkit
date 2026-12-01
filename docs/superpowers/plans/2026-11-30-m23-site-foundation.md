@@ -95,3 +95,9 @@ This slice implements SITE-03 and the image and rollout topology in sections 19.
 - [x] Add a generated SSR test that requests a published route with a visitor cookie and validates its cache headers and purge tags. Add coverage for maintenance, private policy reads and a session-aware render.
 - [x] Accept cache metadata from the public composition read and apply it to successful HTML after the response guard. Serve public composition upstream without a visitor session.
 - [x] Use `site:policy` for site setting invalidation and document the CDN key and API bypass. Test the outbox and verify the generated SSR test.
+
+## Structured metadata (SEO-01, SEO-04)
+
+- [x] Exercise the SEO fragment through generated SSR and test its structured data with malformed metadata and script text.
+- [x] Pass the optional fragment into the generated head. Validate public URLs and feed the supported fields to the existing site-kit helpers.
+- [x] Build and typecheck a generated site, then run repository checks and record the evidence.

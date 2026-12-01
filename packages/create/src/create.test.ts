@@ -722,15 +722,17 @@ describe('section 5.1 the choices', () => {
     expect(read(cwd, site + 'routes/sitemap.$file.ts')).toContain("createFileRoute('/sitemap/$file')");
   });
 
-  it('SEO-04 scaffolds safe WebPage structured data for published localized content', async () => {
+  it('SEO-04 scaffolds validated structured data for published localized content', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
     const seo = read(cwd, 'demo/apps/site/src/seo.ts');
     expect(seo).toContain('page === undefined ? []');
     expect(seo).toContain("type: 'application/ld+json'");
     expect(seo).toContain('children: jsonLdText(');
-    expect(seo).toContain("'@type': 'WebPage'");
-    expect(seo).toContain('inLanguage: locale');
+    expect(seo).toContain('pageJsonLd(page, fields,');
+    const fields = read(cwd, 'demo/apps/site/src/seo-fields.ts');
+    expect(fields).toContain("'@type': 'WebPage'");
+    expect(fields).toContain('inLanguage: locale');
   });
 
   it('SEO-03 accepts Unicode slugs and encodes them in canonical and alternate URLs', async () => {
