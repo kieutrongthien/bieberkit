@@ -51,7 +51,7 @@ function decode(text: string): Uint8Array<ArrayBuffer> | undefined {
   }
 }
 
-const keyOf = (secret: string): Promise<CryptoKey> =>
+const keyOf = (secret: string) =>
   // The purpose is part of the key, so that nothing else that the secret signs is a preview token.
   crypto.subtle.importKey('raw', encoder.encode(`bk-preview:${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, [
     'sign',
