@@ -54,6 +54,8 @@ The local run measured LCP p75 of 770 ms on the homepage and 765 ms on the artic
 
 The same fixture passed on Node.js 26.13.1 with `CI=true` and `GITHUB_ACTIONS=true`. The homepage and article recorded LCP p75 of 764 ms and 765 ms, respectively. Both recorded CLS of 0, zero transferred JavaScript and lab interaction p75 at or below 16 ms. An attempt to generate the real starter with `--template cms` returned `BK_CREATE_TEMPLATE_UNKNOWN`.
 
+A separate generated project installed the release tarballs unpacked as local workspace packages with the generated supply-chain checks enabled. The packaged CLI completed `bieberkit build`, including the generated site's type check. After publishing the two records, LCP p75 was 765 ms on the homepage and 768 ms on the article. Both recorded CLS of 0, zero transferred JavaScript and lab interaction p75 at or below 16 ms.
+
 Copies of the proposed release and pull request workflows passed `tools/check-workflows.ts`, actionlint and the offline zizmor audit. The proposed jobs have `contents: read`. GitHub execution is pending.
 
 - [Lighthouse CI configuration](https://github.com/GoogleChrome/lighthouse-ci/blob/main/docs/configuration.md)

@@ -26,16 +26,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import {
-  accessSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { accessSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -252,7 +243,6 @@ try {
   assert(readFileSync(join(root, 'bieberkit.config.ts'), 'utf8').includes('@bieberkit/plugin-pages'));
   linkPackages(root);
   mkdirSync(join(root, 'data'), { recursive: true });
-  writeFileSync(join(root, 'apps/server/src/seed.ts'), 'export default async function seed() {}\n');
   for (const command of ['migrate:make', 'migrate', 'db:seed', 'client:generate']) {
     await run([cli, command], root, env);
   }
