@@ -569,7 +569,7 @@ describe('section 5.1 the choices', () => {
       private: true,
       scripts: { start: 'node .output/server/index.mjs' },
       dependencies: { '@tanstack/react-start': expect.any(String) },
-      devDependencies: { nitro: expect.any(String) },
+      devDependencies: { nitro: expect.any(String), srvx: '1.0.8' },
     });
     expect(Object.keys(site.dependencies).toSorted()).toEqual([
       '@bieberkit/content',
@@ -581,6 +581,7 @@ describe('section 5.1 the choices', () => {
       'react-dom',
     ]);
     expect(read(cwd, 'demo/apps/site/vite.config.ts')).toContain('nitro(');
+    expect(read(cwd, 'demo/apps/site/vite.config.ts')).toContain("entry: './src/node-runtime.ts'");
     expect(JSON.parse(read(cwd, 'demo/tsconfig.json')).exclude).toContain('apps/site');
     expect(read(cwd, 'demo/.env')).toContain('SITE_SERVICE_TOKEN=secret-');
     expect(read(cwd, 'demo/.gitignore')).toContain('.output');
@@ -590,6 +591,7 @@ describe('section 5.1 the choices', () => {
     expect(dockerfile).toContain('ENTRYPOINT ["node", "server/index.mjs"]');
     expect(dockerfile).toContain('RUN pnpm exec bieberkit client:generate');
     expect(read(cwd, 'demo/.dockerignore')).toContain('**/.output');
+    expect(read(cwd, 'demo/deploy/Caddyfile')).toContain('health_uri /health\n\t\t\thealth_interval 2s');
     const compose = read(cwd, 'demo/compose.prod.yaml');
     expect(compose).toContain('dockerfile: apps/site/Dockerfile');
     const siteService = compose.split('\n  site:\n')[1]?.split(/\n  [\w-]+:\n/)[0];

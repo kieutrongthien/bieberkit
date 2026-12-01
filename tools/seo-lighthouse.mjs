@@ -110,6 +110,7 @@ function linkPackages(root) {
   for (const name of [
     'vite',
     'nitro',
+    'srvx',
     'react',
     'react-dom',
     '@vitejs/plugin-react',

@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineEnv, env } from './env.ts';
-import { loadEnv, loadSiteEnv } from './load-env.ts';
+import { loadEnv, loadSiteEnv, loadSiteServerEnv } from './load-env.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -56,6 +56,40 @@ describe('CFG-02 loadEnv', () => {
     const file = envFile('LOADENV_PROBE_KEY=1\n');
     loadEnv({ source: {}, envFile: file });
     expect(process.env['LOADENV_PROBE_KEY']).toBeUndefined();
+  });
+});
+
+describe('§19.7 site server configuration', () => {
+  it('uses a 20-second timeout and keeps the Nitro listener aliases', () => {
+    expect(loadSiteServerEnv({})).toMatchObject({ NITRO_PORT: 3000, SERVER_SHUTDOWN_TIMEOUT: 20 });
+    expect(loadSiteServerEnv({ HOST: '127.0.0.1', PORT: '8080' })).toMatchObject({
+      NITRO_HOST: '127.0.0.1',
+      NITRO_PORT: 8080,
+    });
+    expect(
+      loadSiteServerEnv({
+        HOST: 'ignored.example',
+        PORT: '8080',
+        NITRO_HOST: '0.0.0.0',
+        NITRO_PORT: '0',
+        NITRO_UNIX_SOCKET: '/run/site.sock',
+        NITRO_SSL_CERT: 'cert',
+        NITRO_SSL_KEY: 'key',
+        SERVER_SHUTDOWN_TIMEOUT: '3',
+      }),
+    ).toEqual({
+      NITRO_HOST: '0.0.0.0',
+      NITRO_PORT: 0,
+      NITRO_UNIX_SOCKET: '/run/site.sock',
+      NITRO_SSL_CERT: 'cert',
+      NITRO_SSL_KEY: 'key',
+      SERVER_SHUTDOWN_TIMEOUT: 3,
+    });
+  });
+
+  it('refuses an invalid port or shutdown budget', () => {
+    expect(() => loadSiteServerEnv({ NITRO_PORT: '65536' })).toThrow('NITRO_PORT');
+    expect(() => loadSiteServerEnv({ SERVER_SHUTDOWN_TIMEOUT: '0' })).toThrow('SERVER_SHUTDOWN_TIMEOUT');
   });
 });
 

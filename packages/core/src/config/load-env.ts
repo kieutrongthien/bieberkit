@@ -89,3 +89,31 @@ export function loadSiteEnv(options: Pick<LoadEnvOptions, 'source' | 'envFile'> 
     APP_ENV: given['APP_ENV'] ?? file['APP_ENV'],
   });
 }
+
+const siteServerEnv = defineEnv({
+  NITRO_HOST: env.string().optional(),
+  NITRO_PORT: env.int({ min: 0, max: 65535 }).default(3000),
+  NITRO_UNIX_SOCKET: env.string().optional(),
+  NITRO_SSL_CERT: env.string().optional(),
+  NITRO_SSL_KEY: env.string().secret().optional(),
+  SERVER_SHUTDOWN_TIMEOUT: env.int({ min: 1, max: 2_147_483 }).default(20),
+});
+
+/** Validates the standalone site's listener and shutdown settings from the runtime environment. */
+export function loadSiteServerEnv(source: EnvSource = process.env): {
+  readonly NITRO_HOST: string | undefined;
+  readonly NITRO_PORT: number;
+  readonly NITRO_UNIX_SOCKET: string | undefined;
+  readonly NITRO_SSL_CERT: string | undefined;
+  readonly NITRO_SSL_KEY: string | undefined;
+  readonly SERVER_SHUTDOWN_TIMEOUT: number;
+} {
+  return readEnv(siteServerEnv, {
+    NITRO_HOST: source['NITRO_HOST'] || source['HOST'],
+    NITRO_PORT: source['NITRO_PORT'] ?? source['PORT'],
+    NITRO_UNIX_SOCKET: source['NITRO_UNIX_SOCKET'],
+    NITRO_SSL_CERT: source['NITRO_SSL_CERT'],
+    NITRO_SSL_KEY: source['NITRO_SSL_KEY'],
+    SERVER_SHUTDOWN_TIMEOUT: source['SERVER_SHUTDOWN_TIMEOUT'],
+  });
+}

@@ -66,7 +66,7 @@ export function siteFiles({ folder, header, locales, pins }: SiteApp): ProjectFi
             react: ADMIN_VERSIONS.dependencies['react'],
             'react-dom': ADMIN_VERSIONS.dependencies['react-dom'],
           },
-          devDependencies: { ...ADMIN_VERSIONS.devDependencies, nitro: '3.0.261103-rc' },
+          devDependencies: { ...ADMIN_VERSIONS.devDependencies, nitro: '3.0.261103-rc', srvx: '1.0.8' },
         },
         null,
         2,
@@ -108,13 +108,74 @@ const config = defineConfig(({ command }): UserConfig => ({
       ...(command === 'serve' ? { devProxy: { '/api/**': {
         target: loadSiteEnv({ envFile: '../../.env' }).SITE_API_URL,
         headers: { 'x-bk-site-token': '', 'x-bk-visitor-ip': '' },
-      } } } : {}),
+      } } } : { entry: './src/node-runtime.ts' }),
     }),
     react(),
   ],
 }));
 
 export default config;
+`,
+    ),
+    file(
+      'src/node-runtime.ts',
+      'Runs the built site and drains connections after making the health probe unready.',
+      `import { setTimeout as delay } from 'node:timers/promises';
+import { loadSiteServerEnv } from '@bieberkit/core';
+import { useNitroApp, useNitroHooks } from 'nitro/app';
+import { serve } from 'srvx/node';
+
+const env = loadSiteServerEnv();
+const app = useNitroApp();
+let draining = false;
+const server = serve({
+  gracefulShutdown: false,
+  port: env.NITRO_PORT,
+  ...(env.NITRO_HOST === undefined ? {} : { hostname: env.NITRO_HOST }),
+  ...(env.NITRO_UNIX_SOCKET === undefined ? {} : { node: { path: env.NITRO_UNIX_SOCKET } }),
+  ...(env.NITRO_SSL_CERT && env.NITRO_SSL_KEY
+    ? { tls: { cert: env.NITRO_SSL_CERT, key: env.NITRO_SSL_KEY } }
+    : {}),
+  fetch(request) {
+    if (draining && new URL(request.url).pathname === '/health') {
+      const headers = { 'cache-control': 'no-store' };
+      if (request.method === 'GET') return Response.json({ status: 'draining' }, { status: 503, headers });
+      if (request.method === 'HEAD') return new Response(null, { status: 503, headers });
+    }
+    return app.fetch(request);
+  },
+});
+
+async function shutdown(): Promise<void> {
+  if (draining) return;
+  draining = true;
+  await delay(5_000);
+  const deadline = new AbortController();
+  const listener = server.node?.server;
+  // Requests that finish after close() can leave newly idle keep-alive sockets behind.
+  const sweep = listener !== undefined && 'closeIdleConnections' in listener
+    ? setInterval(() => listener.closeIdleConnections(), 50).unref()
+    : undefined;
+  let finished = false;
+  try {
+    const close = server.close().then(() => useNitroHooks().callHook('close'));
+    finished = await Promise.race([
+      close.then(() => true),
+      delay(env.SERVER_SHUTDOWN_TIMEOUT * 1000, false, { signal: deadline.signal }),
+    ]);
+    if (!finished) console.error('Public site shutdown timed out.');
+  } catch (error) {
+    console.error('Public site shutdown failed.', error);
+  } finally {
+    clearInterval(sweep);
+    deadline.abort();
+  }
+  process.exit(finished ? 0 : 1);
+}
+
+process.on('SIGTERM', () => void shutdown());
+process.on('SIGINT', () => void shutdown());
+await server.ready();
 `,
     ),
     file(

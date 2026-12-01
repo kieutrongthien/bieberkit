@@ -87,6 +87,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0052](0052-admin-managed-site-redirects.md) | Store and apply admin-managed redirects and removals | Proposed |
 | [0053](0053-localized-publication.md) | Publish localized snapshots and preserve former paths | Proposed |
 | [0054](0054-lighthouse-site-release-gate.md) | Check real CMS pages with Lighthouse CI | Proposed |
+| [0055](0055-public-site-shutdown.md) | Drain the public site before closing its listener | Proposed |
 
 ## Needed for the Phase 0 gate
 

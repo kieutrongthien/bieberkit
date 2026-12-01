@@ -166,7 +166,7 @@ export function renderCaddyfile(head: Head, { site = false }: SiteDeploymentOpti
 			header_up -X-Bk-Site-Token
 			header_up X-Bk-Visitor-IP {client_ip}
 			health_uri /health
-			health_interval 10s
+			health_interval 2s
 		}
 	}
 }

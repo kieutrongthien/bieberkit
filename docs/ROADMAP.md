@@ -405,7 +405,7 @@ The identity, the frame and the account screens:
 - [x] Streaming and Suspense for slow content sections (SITE-11). Nitro streamed a real published article while both API requests were held, then flushed related articles before the independently released comments. A Chromium probe confirmed that the sections became visible, comments were rendered as text and the article fetched no external JavaScript. See `docs/modules/article-sections.md`.
 - [x] Stock content pages stay under the client JavaScript budget (SITE-13). Chromium downloaded zero JavaScript on the localized home and content routes and loaded the stylesheet and JSON-LD. An interactive route on the same Nitro server hydrated and responded to input.
 - [ ] Lighthouse CI on `cms` home and article pages (SEO-09). `pnpm test:seo` checks two published records in a freshly generated CMS reference site. The local run passed all three navigation runs per route, plus the link interaction budget. Wiring the release job and running against the full `cms` template remain open. See ADR 0054.
-- [x] Site Dockerfile and image (§19.7). Evidence: digest-pinned hardened runtime built from a generated site fixture and served through Caddy. Nitro drains in-flight requests on SIGTERM. Open under §19.4: the readiness delay before closing the listener and the exit code on a forced close.
+- [x] Site Dockerfile and image (§19.7). A generated site runs in the digest-pinned read-only runtime behind Caddy. A built Nitro site returned 503 on SIGTERM, waited five seconds before closing the listener, finished an active request with exit code 0 and exited with code 1 when a request exceeded the deadline. See ADR 0055.
 
 ### M2.4 Cross-cutting features
 

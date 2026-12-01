@@ -46,7 +46,7 @@ export type {
 export { parseEnvFile, readEnvFile, withEnvFile } from './config/env-file.ts';
 export { assertProductionSafe, coreEnv, readCoreEnv } from './config/core-env.ts';
 export type { AppEnv, CoreEnv, CoreEnvResult, CoreEnvValues, ReadCoreEnvOptions } from './config/core-env.ts';
-export { loadEnv, loadSiteEnv } from './config/load-env.ts';
+export { loadEnv, loadSiteEnv, loadSiteServerEnv } from './config/load-env.ts';
 export type { LoadEnvOptions } from './config/load-env.ts';
 export { isInternalSiteAddress } from './config/site-network.ts';
 export { LOG_LEVELS } from './logging/levels.ts';
