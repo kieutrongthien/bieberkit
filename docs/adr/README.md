@@ -86,6 +86,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0051](0051-public-site-consent.md) | Store and apply consent for optional site scripts | Proposed |
 | [0052](0052-admin-managed-site-redirects.md) | Store and apply admin-managed redirects and removals | Proposed |
 | [0053](0053-localized-publication.md) | Publish localized snapshots and preserve former paths | Proposed |
+| [0054](0054-lighthouse-site-release-gate.md) | Check real CMS pages with Lighthouse CI | Proposed |
 
 ## Needed for the Phase 0 gate
 

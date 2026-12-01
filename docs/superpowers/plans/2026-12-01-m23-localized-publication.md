@@ -31,4 +31,4 @@ The requirements and data model are described in ADR 0053.
 - [x] Connect the published records to composition and sitemap fragments and the draft records to an admin screen.
 - [x] Exercise edits, publication and signed preview in the generated site. Build the package and run the repository checks.
 - [x] Use real published articles to verify streaming for related content and comments.
-- [ ] Use the published homepage and article for the performance gate.
+- [x] Use the published homepage and article in the local performance runner.
