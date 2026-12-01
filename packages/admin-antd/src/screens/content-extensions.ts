@@ -23,8 +23,9 @@
  */
 
 import { Node } from '@tiptap/core';
-import type { Extensions } from '@tiptap/core';
-import { TableCell, TableHeader, TableKit } from '@tiptap/extension-table';
+import type { Editor, Extensions } from '@tiptap/core';
+import { createTable, TableCell, TableHeader, TableKit } from '@tiptap/extension-table';
+import { TextSelection } from '@tiptap/pm/state';
 import { StarterKit } from '@tiptap/starter-kit';
 
 export const contentBlock: Node = Node.create({
@@ -64,4 +65,20 @@ export function contentExtensions(block: Node = contentBlock): Extensions {
     TableHeader.extend({ content: 'paragraph' }),
     block,
   ];
+}
+
+export function insertContentTable(editor: Editor): void {
+  editor
+    .chain()
+    .command(({ tr }) => {
+      // The stored document only supports tables at its top level.
+      const { $to } = tr.selection;
+      const position = $to.depth === 0 ? $to.pos : $to.after(1);
+      tr.insert(position, createTable(editor.schema, 3, 2, true));
+      tr.setSelection(TextSelection.near(tr.doc.resolve(position + 1), 1));
+      return true;
+    })
+    .focus()
+    .scrollIntoView()
+    .run();
 }

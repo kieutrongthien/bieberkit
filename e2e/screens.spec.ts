@@ -112,6 +112,36 @@ test('CNT-04 saves Vietnamese text as block JSON and reopens the shared preview'
   expect(refused.body).toMatchObject({ errors: [{ path: 'body.document', code: 'custom' }] });
 });
 
+test('CNT-04 saves a table inserted from a list item without losing the list text', async () => {
+  const page = shared;
+  await page.goto('/admin/crm/articles/new');
+  await page.getByRole('textbox', { name: 'Title' }).fill('Article with a list and table');
+  const input = page.getByRole('textbox', { name: 'Content' });
+  await input.fill('thương mại');
+  await page.getByRole('button', { name: 'Bulleted list', exact: true }).click();
+  await input.press('Home');
+  await input.press('ArrowRight');
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await input.locator('table td p').first().fill('đường');
+  const saved = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/crm/articles') && response.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const response = await saved;
+  expect(response.status()).toBe(201);
+  expect((await response.json()).data.document.blocks).toMatchObject([
+    { type: 'list', items: [{ content: [{ text: 'thương mại' }] }] },
+    {
+      type: 'table',
+      rows: [
+        [[], []],
+        [[{ text: 'đường' }], []],
+        [[], []],
+      ],
+    },
+  ]);
+});
+
 test('UI-03 a filter narrows the list, lives in the address, and a saved view brings it back', async () => {
   const page = shared;
   await page.goto('/admin/');

@@ -58,7 +58,16 @@ Keep the Tiptap tree at the editor boundary. Conversion preserves readable block
 
 ADR 0004 records the dependency spike and the Vietnamese input cases. Tiptap documents its React integration, node API and table kit. [React](https://tiptap.dev/docs/editor/getting-started/install/react) · [Node API](https://tiptap.dev/docs/editor/extensions/custom-extensions/create-new/node) · [TableKit](https://tiptap.dev/docs/editor/extensions/functionality/table-kit)
 
-The maintainer indicated that the input concern was acceptable. A specific Telex and VNI test environment and per-case results are still needed for the release record.
+On 2026-12-01, both editors passed the Vietnamese input cases from ADR 0004 on Ubuntu 26.04.1 with IBus UniKey `0.7.0~beta1-3` and Chromium `159.0.8154.6`. Headful Chromium ran under X11 via Xvfb. X11 key events went through the operating-system input method and produced native `compositionstart`, `compositionupdate` and `compositionend` events.
+
+| Editor         | Input | Four phrases | Mid-word tone change | Table cell | List item |
+| -------------- | ----- | ------------ | -------------------- | ---------- | --------- |
+| Tiptap 3.35.0  | Telex | Pass         | Pass                 | Pass       | Pass      |
+| Tiptap 3.35.0  | VNI   | Pass         | Pass                 | Pass       | Pass      |
+| Lexical 0.53.0 | Telex | Pass         | Pass                 | Pass       | Pass      |
+| Lexical 0.53.0 | VNI   | Pass         | Pass                 | Pass       | Pass      |
+
+Each run typed `Tiếng Việt có dấu`, `đường`, `nguyễn` and `thương mại`. The IME changed the in-progress `tiề` to `tiế` before committing `tiếng`. It also typed `đường` in a table cell and `thương mại` in a list item. The Tiptap runs used the generated admin's publication form and verified all three blocks after saving and reopening the SQLite draft. That check caught a table inserted within a list item failing to save. The toolbar inserts the table after the enclosing block, and the Chromium regression checks the persisted document.
 
 ## Consequences
 
@@ -70,4 +79,4 @@ The storage, editor and shared preview are already specified by CNT-01 to CNT-04
 
 ## Follow-ups
 
-Verify the editor-to-document round trip and a saved admin edit against real SSR. Record the Telex and VNI gate before shipping the editor.
+The Chromium editor tests verify the editor-to-document round trip. The generated site integration in ADR 0053 verifies a saved admin edit against Nitro SSR.

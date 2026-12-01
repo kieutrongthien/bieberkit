@@ -34,7 +34,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { useT } from '../lib/language.tsx';
 import { fromEditor, toEditor } from './content-document.ts';
-import { contentBlock, contentExtensions } from './content-extensions.ts';
+import { contentBlock, contentExtensions, insertContentTable } from './content-extensions.ts';
 
 const standardContent = createContent();
 const emptyDocument: ContentDocument = { version: 1, blocks: [] };
@@ -430,7 +430,7 @@ export function ContentEditor({
             <Button htmlType="button" onClick={() => editor.chain().focus().toggleBlockquote().run()}>
               {t('content.quote')}
             </Button>
-            <Button htmlType="button" onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 2 }).run()}>
+            <Button htmlType="button" onClick={() => insertContentTable(editor)}>
               {t('content.table')}
             </Button>
             <Select
