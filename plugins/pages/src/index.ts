@@ -26,6 +26,7 @@ import { definePlugin } from '@bieberkit/core';
 import type { PluginDef } from '@bieberkit/core';
 import pkg from '../package.json' with { type: 'json' };
 import { Publication } from './entities/publication.ts';
+import { PublicComment } from './entities/public-comment.ts';
 import { Translation } from './entities/translation.ts';
 import { routes } from './routes/index.ts';
 import { fragments } from './services/composition.ts';
@@ -37,7 +38,7 @@ const plugin: PluginDef = definePlugin({
   dialects: ['postgres', 'mysql', 'sqlite'],
   requires: { '@bieberkit/plugin-redirects': '*' },
   permissions: ['pages.read', 'pages.manage', 'pages.publish'],
-  entities: [Publication, Translation],
+  entities: [Publication, Translation, PublicComment],
   routes,
   fragments,
 });

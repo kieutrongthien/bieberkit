@@ -38,7 +38,8 @@ export default function PublicationsPage(): JSX.Element {
   const { locale: language } = useLanguage();
   const canManage = useCan('pages.manage');
   const [page, setPage] = useState(1);
-  const [id, setId] = useState<string>();
+  const [selected, select] = useState<Summary>();
+  const id = selected?.id;
   const [locale, setLocale] = useState<string>(language);
   const list = useQuery({
     queryKey: [...publicationsKey, page],
@@ -46,8 +47,8 @@ export default function PublicationsPage(): JSX.Element {
   });
   const create = useMutation({
     mutationFn: (kind: Kind) => newPublication(client, kind),
-    onSuccess: async (selected) => {
-      if (selected !== undefined) setId(selected);
+    onSuccess: async (created, kind) => {
+      if (created !== undefined) select({ id: created, kind });
       await cache.invalidateQueries({ queryKey: publicationsKey });
     },
   });
@@ -105,7 +106,7 @@ export default function PublicationsPage(): JSX.Element {
           { key: 'kind', title: text('pages.content'), render: (_: unknown, row) => text('pages.' + row.kind) },
           {
             key: 'edit',
-            render: (_: unknown, row) => <Button onClick={() => setId(row.id)}>{text('pages.edit')}</Button>,
+            render: (_: unknown, row) => <Button onClick={() => select(row)}>{text('pages.edit')}</Button>,
           },
         ]}
       />
@@ -129,7 +130,13 @@ export default function PublicationsPage(): JSX.Element {
             <Skeleton active />
           ) : (
             draft.data !== undefined && (
-              <DraftForm key={id + '/' + locale} id={id} locale={locale} initial={draft.data} />
+              <DraftForm
+                key={id + '/' + locale}
+                id={id}
+                locale={locale}
+                initial={draft.data}
+                article={selected?.kind === 'article'}
+              />
             )
           )}
         </>

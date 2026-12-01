@@ -51,4 +51,11 @@ export const vi: Texts = {
   'pages.codes.permission.pages.read': 'Xem nội dung',
   'pages.codes.permission.pages.manage': 'Sửa nội dung',
   'pages.codes.permission.pages.publish': 'Xuất bản trang và bài viết',
+  'pages.comments': 'Bình luận công khai',
+  'pages.commentsAfterPublish': 'Xuất bản bài viết trước khi thêm bình luận công khai.',
+  'pages.commentName': 'Tên hiển thị',
+  'pages.commentBody': 'Bình luận',
+  'pages.commentAdd': 'Thêm bình luận công khai',
+  'pages.commentRemove': 'Xóa bình luận công khai',
+  'pages.commentConfirm': 'Xóa bình luận công khai này?',
 };

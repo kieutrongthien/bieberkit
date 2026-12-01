@@ -115,7 +115,7 @@ export const fragments: readonly Fragment[] = [
           paths,
           document: jsonValue(property(row, 'publishedDocument')),
           ...(excerpt === undefined ? {} : { excerpt }),
-          ...(seo === undefined ? {} : { seo }),
+          ...(seo === undefined ? {} : { seo, article: true }),
         };
       });
     },

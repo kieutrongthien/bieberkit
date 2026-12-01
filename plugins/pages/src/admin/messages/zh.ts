@@ -51,4 +51,11 @@ export const zh: Texts = {
   'pages.codes.permission.pages.read': '查看内容',
   'pages.codes.permission.pages.manage': '编辑内容',
   'pages.codes.permission.pages.publish': '发布页面和文章',
+  'pages.comments': '公开评论',
+  'pages.commentsAfterPublish': '请先发布文章，再添加公开评论。',
+  'pages.commentName': '显示名称',
+  'pages.commentBody': '评论',
+  'pages.commentAdd': '添加公开评论',
+  'pages.commentRemove': '删除公开评论',
+  'pages.commentConfirm': '是否删除此公开评论？',
 };

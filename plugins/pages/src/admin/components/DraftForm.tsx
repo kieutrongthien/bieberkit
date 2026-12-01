@@ -27,8 +27,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Input, Skeleton, Space } from 'antd';
 import { lazy, Suspense, useState } from 'react';
 import type { JSX } from 'react';
-import { draftsApi, publicationsKey } from '../lib/publications.ts';
+import { articleCommentsKey, draftsApi, publicationsKey } from '../lib/publications.ts';
 import type { Draft } from '../lib/publications.ts';
+import { PublicComments } from './PublicComments.tsx';
 
 const Editor = lazy(async () => ({
   default: (await import('@bieberkit/admin-antd/content-editor')).ContentEditor,
@@ -46,10 +47,12 @@ export function DraftForm({
   id,
   locale,
   initial,
+  article,
 }: {
   readonly id: string;
   readonly locale: string;
   readonly initial: Draft | null;
+  readonly article: boolean;
 }): JSX.Element {
   const text = useText();
   const client = useAdminClient();
@@ -91,7 +94,10 @@ export function DraftForm({
   });
   const publish = useMutation({
     mutationFn: () => api.publish(),
-    onSuccess: () => setMessage(text('pages.published')),
+    onSuccess: async () => {
+      setMessage(text('pages.published'));
+      if (article) await cache.invalidateQueries({ queryKey: articleCommentsKey(id, locale) });
+    },
   });
   const openPreview = useMutation({
     mutationFn: () => api.preview(),
@@ -166,6 +172,7 @@ export function DraftForm({
         )}
       </Space>
       {message !== undefined && <p role="status">{message}</p>}
+      {article && canPublish && <PublicComments id={id} locale={locale} />}
     </Space>
   );
 }

@@ -44,8 +44,10 @@ export interface Draft {
   readonly document: ContentDocument;
 }
 
-export const publicationOf = (em: EntityManager): EntityClass => em.getMetadata().getByClassName(Publication.name).class;
-export const translationsOf = (em: EntityManager): EntityClass => em.getMetadata().getByClassName(Translation.name).class;
+export const publicationOf = (em: EntityManager): EntityClass =>
+  em.getMetadata().getByClassName(Publication.name).class;
+export const translationsOf = (em: EntityManager): EntityClass =>
+  em.getMetadata().getByClassName(Translation.name).class;
 export const property = (row: unknown, key: string): unknown =>
   typeof row === 'object' && row !== null ? Reflect.get(row, key) : undefined;
 export const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);

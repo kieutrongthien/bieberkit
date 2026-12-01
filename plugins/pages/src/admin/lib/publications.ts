@@ -117,3 +117,49 @@ export function draftsApi(
     },
   };
 }
+
+interface CommentInput {
+  readonly body: string;
+  readonly name?: string;
+}
+
+interface EditorialComment extends CommentInput {
+  readonly id: string;
+}
+
+export function articleCommentsKey(id: string, locale: string): readonly string[] {
+  return [...publicationsKey, 'comments', id, locale];
+}
+
+export function articleCommentsApi(
+  client: AdminClient,
+  id: string,
+  locale: string,
+): {
+  readonly get: () => Promise<readonly EditorialComment[] | null>;
+  readonly save: (comment: CommentInput) => Promise<unknown>;
+  readonly remove: (comment: string) => Promise<unknown>;
+} {
+  const url = API + '/' + encodeURIComponent(id) + '/comments/' + encodeURIComponent(locale);
+  return {
+    async get() {
+      try {
+        const items = valueOf(await client.request('GET', url), 'data');
+        return Array.isArray(items)
+          ? items.flatMap((item: unknown) => {
+              const key = textOf(valueOf(item, 'id'));
+              const body = textOf(valueOf(item, 'body'));
+              const name = textOf(valueOf(item, 'name'));
+              if (key === undefined || body === undefined) return [];
+              return [name === undefined ? { id: key, body } : { id: key, body, name }];
+            })
+          : [];
+      } catch (error) {
+        if (error instanceof AdminApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
+    save: (body) => client.request('POST', url, { body }),
+    remove: (comment) => client.request('DELETE', url + '/' + encodeURIComponent(comment)),
+  };
+}

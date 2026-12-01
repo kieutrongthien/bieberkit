@@ -24,6 +24,7 @@
 
 import { ADMIN_VERSIONS } from './admin.ts';
 import type { AdminApp } from './admin.ts';
+import { siteArticlesFile } from './site-articles.ts';
 import { siteConsentFiles } from './site-consent.ts';
 import { sitePreviewFile } from './site-preview.ts';
 import { siteRedirectsFile } from './site-redirects.ts';
@@ -148,7 +149,8 @@ import { withSiteCache } from './site-cache.server.ts';
 const render = defineHandlerCallback(async (context) => {
   const { router, request, responseHeaders } = context;
   const matches = router.state.matches;
-  if (consentEnabled || matches.at(-1)?.staticData.documentOnly !== true) return defaultStreamHandler(context);
+  const leaf = matches.at(-1);
+  if (consentEnabled || leaf?.staticData.documentOnly !== true) return defaultStreamHandler(context);
 
   const manifest = router.ssr?.manifest;
   if (manifest !== undefined) {
@@ -165,8 +167,10 @@ const render = defineHandlerCallback(async (context) => {
     nonce: router.options.ssr?.nonce,
     onError: (cause) => { failure = { cause }; },
   });
-  // Complete React boundaries before writing an HTML-only response.
-  await body.allReady;
+  const data: unknown = leaf.loaderData;
+  const hasSections = typeof data === 'object' && data !== null && 'sections' in data && data.sections !== undefined;
+  // Static pages can finish before writing the response. An article sends the shell while its sections load.
+  if (!hasSections) await body.allReady;
   if (failure !== undefined) {
     await body.cancel();
     throw failure.cause;
@@ -251,6 +255,7 @@ function publicRead(path: string, method: string): boolean {
     path === '/api/v1/settings/site-policy' ||
     path === '/api/v1/redirects/lookup' ||
     path === '/api/v1/pages/preview' ||
+    /^\\/api\\/v1\\/pages\\/sections\\/[^/]+$/.test(path) ||
     /^\\/api\\/v1\\/site\\/(?:layout|pages\\/[^/]+|sitemap(?:\\/[^/]+)?)$/.test(path)
   );
 }
@@ -460,6 +465,7 @@ function fixtureClient(): Plugin {
       '  return { getSettingsSitePolicy: () => get("/api/v1/settings/site-policy"),',
       '    getRedirectsLookup: ({ query }) => get("/api/v1/redirects/lookup?" + new URLSearchParams(query)),',
       '    getPagesPreview: ({ query }) => get("/api/v1/pages/preview?" + new URLSearchParams(query)),',
+      '    getPagesSectionsBySlug: ({ path, query }) => get("/api/v1/pages/sections/" + path.slug + "?" + new URLSearchParams(query)),',
       '    getSitePagesBySlug: ({ path }) => get("/api/v1/site/pages/" + encodeURIComponent(path.slug)) };',
       '}',
     ].join('\\n'),
@@ -486,6 +492,8 @@ describe('SITE-18 shared site caching', () => {
       let maintenance = false;
       let unavailable = false;
       let redirectsUnavailable = false;
+      const related = Promise.withResolvers<void>();
+      const comments = Promise.withResolvers<void>();
       vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(input instanceof Request ? input.url : input);
         expect(url.origin).toBe('https://api.site.example');
@@ -507,7 +515,20 @@ describe('SITE-18 shared site caching', () => {
           if (url.searchParams.get('token') !== 'signed-fixture') return Response.json({}, { status: 404 });
           return Response.json({ data: { locale: defaultLocale, title: 'Private preview', document: { version: 1, blocks: [] } } });
         }
+        if (url.pathname === '/api/v1/pages/sections/streamed') {
+          if (url.searchParams.get('kind') === 'related') {
+            await related.promise;
+            return Response.json({ data: [{ title: 'Related article from API', path: '/' + defaultLocale + '/about' }] });
+          }
+          await comments.promise;
+          return Response.json({ data: [{ body: 'Comment from API', createdAt: '2026-12-01T00:00:00.000Z' }] });
+        }
         const headers = { 'cache-control': 'public, s-maxage=60', 'cache-tag': 'page:about' };
+        if (url.pathname === '/api/v1/site/pages/streamed') {
+          return Response.json({ data: {
+            'pages.content': { title: 'Streamed article', article: true, document: { version: 1, blocks: [] } },
+          } }, { headers });
+        }
         if (url.pathname === '/api/v1/site/pages/home' || url.pathname === '/api/v1/site/pages/product') {
           const home = url.pathname.endsWith('/home');
           return Response.json({ data: {
@@ -576,6 +597,35 @@ describe('SITE-18 shared site caching', () => {
       expect(invalid.status).toBe(404);
       expect(invalid.headers.get('cache-control')).toBe('private, no-store');
       await invalid.body?.cancel();
+
+      try {
+        const streamed = await load('', 'streamed');
+        const reader = streamed.body?.getReader();
+        if (reader === undefined) throw new Error('Expected the article stream.');
+        const decoder = new TextDecoder();
+        let partial = '';
+        async function readUntil(text: string): Promise<void> {
+          while (!partial.includes(text)) {
+            const chunk = await reader?.read();
+            if (chunk === undefined || chunk.done) throw new Error('The article stream ended before ' + text);
+            partial += decoder.decode(chunk.value, { stream: true });
+          }
+        }
+        await readUntil('Loading comments');
+        expect(partial).toContain('Streamed article');
+        expect(partial).toContain('Loading related articles');
+        expect(partial).not.toContain('Related article from API');
+        related.resolve();
+        await readUntil('Related article from API');
+        expect(partial).not.toContain('Comment from API');
+        comments.resolve();
+        await readUntil('Comment from API');
+        expect(partial).not.toMatch(/<script[^>]+src=/);
+        await reader.cancel();
+      } finally {
+        related.resolve();
+        comments.resolve();
+      }
 
       const legacy = await load('', 'old');
       expect(legacy.status).toBe(301);
@@ -847,6 +897,7 @@ export interface SitePage {
   readonly excerpt?: string;
   readonly paths?: object;
   readonly seo?: unknown;
+  readonly article?: true;
 }
 
 export async function loadPage(locale: string, slug: string): Promise<SitePage | undefined> {
@@ -868,6 +919,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
       ...('excerpt' in page && typeof page.excerpt === 'string' ? { excerpt: page.excerpt } : {}),
       ...('paths' in page && typeof page.paths === 'object' && page.paths !== null ? { paths: page.paths } : {}),
       ...('seo.fields' in data ? { seo: data['seo.fields'] } : 'seo' in page ? { seo: page.seo } : {}),
+      ...('article' in page && page.article === true ? { article: true as const } : {}),
     };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return undefined;
@@ -879,6 +931,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
     siteSeoFile(file, SITE_KIT),
     siteRedirectsFile(file, GENERATED_CLIENT),
     sitePreviewFile(file, GENERATED_CLIENT),
+    siteArticlesFile(file, GENERATED_CLIENT),
     file(
       'src/seo.ts',
       'Builds metadata, language links and structured data for published site routes.',
@@ -931,12 +984,13 @@ export function pageHead(site: ReturnType<typeof publicSiteSettings>, locale: st
       'Renders a page title and its stored block document.',
       `import { createContent } from '${CONTENT}';
 import { renderContent } from '${CONTENT}/react';
+import type { ReactNode } from 'react';
 import type { SitePage } from './composition.ts';
 
 const content = createContent();
 
-export function Page({ page }: { readonly page: SitePage }) {
-  return <main><h1>{page.title}</h1>{renderContent(content, page.document)}</main>;
+export function Page({ page, children }: { readonly page: SitePage; readonly children?: ReactNode }) {
+  return <main><h1>{page.title}</h1>{renderContent(content, page.document)}{children}</main>;
 }
 `,
     ),
@@ -1038,6 +1092,7 @@ export const Route = createFileRoute('/')({
       'src/routes/$locale.index.tsx',
       'Renders the home page when its locale is supported.',
       `import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
+import { ArticleSections, loadArticleSections } from '../article-sections.tsx';
 import { supportedLocales } from '../locales.ts';
 import { loadPage } from '../composition.ts';
 import { Page } from '../page.tsx';
@@ -1055,14 +1110,18 @@ export const Route = createFileRoute('/$locale/')({
   },
   loader: ({ params, context }) => loadPage(params.locale, 'home').then((page) => ({
     page, head: pageHead(context.site, params.locale, '', page?.title ?? name, page),
+    sections: loadArticleSections(page, params.locale, 'home'),
   })),
   head: ({ loaderData }) => loaderData?.head ?? {},
   component: Home,
 });
 
 function Home() {
-  const { page } = Route.useLoaderData();
-  return page === undefined ? <main><h1>{name}</h1></main> : <Page page={page} />;
+  const { locale } = Route.useParams();
+  const { page, sections } = Route.useLoaderData();
+  return page === undefined ? <main><h1>{name}</h1></main> : (
+    <Page page={page}><ArticleSections locale={locale} sections={sections} /></Page>
+  );
 }
 `,
     ),
@@ -1180,6 +1239,7 @@ export const Route = createFileRoute('/$locale/forms/$kind')({
       'src/routes/$locale.$slug.tsx',
       'Renders a localized public content page fetched through composition.',
       `import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
+import { ArticleSections, loadArticleSections } from '../article-sections.tsx';
 import { supportedLocales } from '../locales.ts';
 import { loadPage } from '../composition.ts';
 import { Page } from '../page.tsx';
@@ -1195,14 +1255,17 @@ export const Route = createFileRoute('/$locale/$slug')({
     }
     const page = await loadPage(params.locale, params.slug);
     if (page === undefined) throw notFound();
-    return { page, head: pageHead(context.site, params.locale, params.slug, page.title, page) };
+    return { page, head: pageHead(context.site, params.locale, params.slug, page.title, page),
+      sections: loadArticleSections(page, params.locale, params.slug) };
   },
   head: ({ loaderData }) => loaderData?.head ?? {},
   component: ContentPage,
 });
 
 function ContentPage() {
-  return <Page page={Route.useLoaderData().page} />;
+  const { locale } = Route.useParams();
+  const { page, sections } = Route.useLoaderData();
+  return <Page page={page}><ArticleSections locale={locale} sections={sections} /></Page>;
 }
 `,
     ),

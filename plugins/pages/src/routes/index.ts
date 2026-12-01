@@ -23,9 +23,8 @@
  */
 
 import { contentFieldOptions } from '@bieberkit/content';
-import { DEFAULT_TENANT } from '@bieberkit/data/orm';
-import { defineRoute, HttpError } from '@bieberkit/http';
-import type { RouteContext, RouteDef } from '@bieberkit/http';
+import { defineRoute } from '@bieberkit/http';
+import type { RouteDef } from '@bieberkit/http';
 import {
   createPublication,
   listPublications,
@@ -35,6 +34,8 @@ import {
   textOf,
 } from '../services/publication.ts';
 import { issuePreview, readPreview } from '../services/preview.ts';
+import { siteScope } from './shared.ts';
+import { sectionRoutes } from './sections.ts';
 
 const root = '/api/v1/pages/publications';
 const id = { type: 'string', format: 'uuid' };
@@ -54,19 +55,8 @@ function dataOf(data: object) {
   return { type: 'object', properties: { data }, required: ['data'] };
 }
 
-function siteScope(ctx: RouteContext): void {
-  if (ctx.tenantId !== undefined && ctx.tenantId !== DEFAULT_TENANT) {
-    throw new HttpError(
-      'PUBLICATION_SCOPE',
-      403,
-      'Publications belong to the whole public site.',
-      'Manage publications outside a tenant.',
-    );
-  }
-  ctx.header('cache-control', 'private, no-store');
-}
-
 export const routes: readonly RouteDef[] = [
+  ...sectionRoutes,
   defineRoute({
     method: 'GET',
     url: root,

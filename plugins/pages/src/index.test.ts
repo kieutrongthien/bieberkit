@@ -33,6 +33,8 @@ import { issuePreview, readPreview } from './services/preview.ts';
 
 const publications = '/api/v1/pages/publications';
 const page = (slug: string, locale: string) => '/api/v1/site/pages/' + encodeURIComponent(slug) + '?locale=' + locale;
+const sections = (kind: string, locale = 'vi') =>
+  '/api/v1/pages/sections/duong-pho?' + new URLSearchParams({ locale, kind });
 const body = (text: string) => ({ version: 1, blocks: [{ type: 'paragraph', content: [{ text }] }] });
 
 async function create(editor: Client, kind = 'page'): Promise<string> {
@@ -153,6 +155,52 @@ it('SITE-05 only a signed, unexpired publication token opens the requested draft
     await expect(readPreview(app.db, secret, expired)).rejects.toMatchObject({ status: 404 });
     const visitor = await app.anonymous().post(publication + '/preview/vi');
     expect(visitor.status).toBe(401);
+  } finally {
+    await app.close();
+  }
+});
+
+it('SITE-11 reads related publications and public comments for a published article locale', async () => {
+  const app = await createTestApp({
+    modules: [redirects.module, pages.module],
+    tenant: DEFAULT_TENANT,
+    roles: { editor: ['pages.read', 'pages.manage', 'pages.publish'] },
+  });
+  try {
+    const editor = await app.actingAs(app.newUser(), ['editor']);
+    const guest = app.anonymous();
+    const article = await create(editor, 'article');
+    const related = await create(editor, 'article');
+    const save = (id: string, locale: string, title: string) =>
+      editor.put(id + '/drafts/' + locale, { title, document: body(title) });
+
+    expect((await save(article, 'vi', 'Đường phố')).status).toBe(200);
+    expect((await save(related, 'vi', 'Bài liên quan')).status).toBe(200);
+    expect((await save(related, 'en', 'An English translation')).status).toBe(200);
+    expect((await guest.get(sections('related'))).status).toBe(404);
+    expect((await editor.post(article + '/publish/vi')).status).toBe(200);
+    expect((await guest.get(sections('related'))).body).toEqual({ data: [] });
+    expect((await editor.post(related + '/publish/vi')).status).toBe(200);
+    expect((await guest.get(sections('related'))).body).toEqual({
+      data: [{ title: 'Bài liên quan', path: '/vi/bai-lien-quan' }],
+    });
+    expect((await guest.get(sections('related', 'en'))).status).toBe(404);
+
+    const uri = article + '/comments/vi';
+    const comment = { body: '<script>Public text</script>', name: 'Nguyễn' };
+    expect((await guest.post(uri, comment)).status).toBe(401);
+    const added = await editor.post(uri, comment);
+    expect(added.status).toBe(201);
+    const data = added.body['data'];
+    if (typeof data !== 'object' || data === null || !('id' in data) || typeof data.id !== 'string') {
+      throw new Error('Expected the public comment identifier.');
+    }
+    expect((await guest.get(sections('comments'))).body).toEqual({
+      data: [{ ...comment, createdAt: expect.any(String) }],
+    });
+    expect((await guest.get(sections('comments', 'en'))).status).toBe(404);
+    expect((await editor.delete(uri + '/' + data.id, 1)).status).toBe(204);
+    expect((await guest.get(sections('comments'))).body).toEqual({ data: [] });
   } finally {
     await app.close();
   }

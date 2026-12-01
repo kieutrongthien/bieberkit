@@ -51,4 +51,11 @@ export const en: Texts = {
   'pages.codes.permission.pages.read': 'Read publications',
   'pages.codes.permission.pages.manage': 'Edit publications',
   'pages.codes.permission.pages.publish': 'Publish pages and articles',
+  'pages.comments': 'Public comments',
+  'pages.commentsAfterPublish': 'Publish the article before adding public comments.',
+  'pages.commentName': 'Display name',
+  'pages.commentBody': 'Comment',
+  'pages.commentAdd': 'Add public comment',
+  'pages.commentRemove': 'Remove public comment',
+  'pages.commentConfirm': 'Remove this public comment?',
 };

@@ -30,4 +30,5 @@ The requirements and data model are described in ADR 0053.
 - [x] Add the pages plugin using the shared content field and slug helpers. Add a transaction-scoped redirect writer to the existing redirects service.
 - [x] Connect the published records to composition and sitemap fragments and the draft records to an admin screen.
 - [x] Exercise edits, publication and signed preview in the generated site. Build the package and run the repository checks.
-- [ ] Use real published pages and articles for the remaining streaming and performance work.
+- [x] Use real published articles to verify streaming for related content and comments.
+- [ ] Use the published homepage and article for the performance gate.
