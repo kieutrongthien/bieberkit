@@ -88,6 +88,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0053](0053-localized-publication.md) | Publish localized snapshots and preserve former paths | Proposed |
 | [0054](0054-lighthouse-site-release-gate.md) | Check real CMS pages with Lighthouse CI | Proposed |
 | [0055](0055-public-site-shutdown.md) | Drain the public site before closing its listener | Proposed |
+| [0056](0056-plugin-content-blocks.md) | Register a plugin's content blocks in each application | Proposed |
 
 ## Needed for the Phase 0 gate
 
