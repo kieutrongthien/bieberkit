@@ -29,7 +29,7 @@ import { CliError } from '../kit/errors.ts';
 import type { Choices } from './choices.ts';
 import { renderProject } from './render.ts';
 import type { Plan, ProjectFile } from './render.ts';
-import { SITE_PRIVACY_PLUGIN } from './templates.ts';
+import { SITE_PLUGINS } from './templates.ts';
 import type { PluginIndex } from './templates.ts';
 
 export interface PlanDeps {
@@ -71,7 +71,7 @@ function checkTarget(cwd: string, folder: string): void {
 export function planProject(choices: Choices, cwd: string, deps: PlanDeps): Planned {
   const target = resolve(cwd, choices.project.folder);
   checkTarget(cwd, choices.project.folder);
-  const sitePlugins = choices.site ? [SITE_PRIVACY_PLUGIN] : [];
+  const sitePlugins = choices.site ? SITE_PLUGINS : [];
   const wanted = [...new Set([...choices.template.plugins, ...sitePlugins, ...choices.extraPlugins])];
   const unknown = wanted.filter((name) => deps.index[name] === undefined);
   if (unknown.length > 0) {

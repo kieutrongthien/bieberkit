@@ -25,6 +25,7 @@
 import { ADMIN_VERSIONS } from './admin.ts';
 import type { AdminApp } from './admin.ts';
 import { siteConsentFiles } from './site-consent.ts';
+import { siteRedirectsFile } from './site-redirects.ts';
 import { siteSeoFile } from './site-seo.ts';
 import type { ProjectFile } from './render.ts';
 import type { Template } from './templates.ts';
@@ -247,6 +248,7 @@ export function publicSiteSettings() {
 function publicRead(path: string, method: string): boolean {
   return method === 'GET' && (
     path === '/api/v1/settings/site-policy' ||
+    path === '/api/v1/redirects/lookup' ||
     /^\\/api\\/v1\\/site\\/(?:layout|pages\\/[^/]+|sitemap(?:\\/[^/]+)?)$/.test(path)
   );
 }
@@ -288,8 +290,10 @@ export function siteServerClient(timeout?: number, onResponse?: (response: Respo
       'Configures the request middleware of the public site.',
       `import { createCsrfMiddleware, createMiddleware, createStart } from '@tanstack/react-start';
 import { getResponseHeader, setResponseHeader } from '@tanstack/react-start/server';
-import { publicSiteSettings } from './api.server.ts';
-import { renderMaintenance } from './maintenance.server.tsx';
+import { publicSiteSettings, siteServerClient } from './api.server.ts';
+import { renderGone, renderMaintenance } from './maintenance.server.tsx';
+import { readSiteRedirect, redirectChangesPath } from './redirects.ts';
+import { disableSharedPageCaching } from './site-cache.server.ts';
 import { loadSitePolicy } from './site-policy.server.ts';
 
 const responsePolicy = createMiddleware().server(async ({ next, request, pathname, handlerType }) => {
@@ -299,8 +303,19 @@ const responsePolicy = createMiddleware().server(async ({ next, request, pathnam
     const infrastructure = pathname === '/health' || pathname === '/robots.txt' || pathname === '/sitemap.xml' ||
       pathname.startsWith('/sitemap/') || pathname.startsWith('/api/');
     if (handlerType === 'router' && read && !infrastructure) {
-      const policy = await loadSitePolicy(request, indexable);
+      const [policy, rule] = await Promise.all([
+        loadSitePolicy(request, indexable),
+        readSiteRedirect(siteServerClient(1500), pathname).catch(() => undefined),
+      ]);
       if (policy?.maintenance === true) return renderMaintenance(request, pathname, policy);
+      if (rule === undefined) disableSharedPageCaching();
+      if (rule?.status === 410) return renderGone(request, pathname);
+      if (rule != null && redirectChangesPath(rule.target, request.url)) {
+        return new Response(null, {
+          status: rule.status,
+          headers: { location: rule.target, 'cache-control': 'private, no-store' },
+        });
+      }
     }
     return await next();
   } finally {
@@ -336,6 +351,11 @@ const current = new AsyncLocalStorage<SiteRequest>();
 export function confirmSitePolicy(): void {
   const state = current.getStore();
   if (state !== undefined) state.policyIsCurrent = true;
+}
+
+export function disableSharedPageCaching(): void {
+  const state = current.getStore();
+  if (state !== undefined) state.policyIsCurrent = false;
 }
 
 export function sharePublishedPage(headers: Headers | undefined): void {
@@ -425,6 +445,7 @@ function fixtureClient(): Plugin {
   const module = '\\0site-cache-client';
   return {
     name: 'site-cache-test-client',
+    enforce: 'pre',
     resolveId: (source) => source.endsWith('/packages/client/src/index.ts') ? module : undefined,
     load: (id) => id !== module ? undefined : [
       'export class ApiError extends Error { constructor(status) { super(); this.status = status; } }',
@@ -435,6 +456,7 @@ function fixtureClient(): Plugin {
       '    return response.json();',
       '  }',
       '  return { getSettingsSitePolicy: () => get("/api/v1/settings/site-policy"),',
+      '    getRedirectsLookup: ({ query }) => get("/api/v1/redirects/lookup?" + new URLSearchParams(query)),',
       '    getSitePagesBySlug: ({ path }) => get("/api/v1/site/pages/" + encodeURIComponent(path.slug)) };',
       '}',
     ].join('\\n'),
@@ -460,6 +482,7 @@ describe('SITE-18 shared site caching', () => {
       const { default: entry } = await ssr.runner.import<typeof import('./server.ts')>('/src/server.ts');
       let maintenance = false;
       let unavailable = false;
+      let redirectsUnavailable = false;
       vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = new URL(input instanceof Request ? input.url : input);
         expect(url.origin).toBe('https://api.site.example');
@@ -469,6 +492,13 @@ describe('SITE-18 shared site caching', () => {
           return Response.json({
             data: { maintenance, retryAfter: 60, notFound: {}, serverError: {}, maintenanceMessage: {} },
           });
+        }
+        if (url.pathname === '/api/v1/redirects/lookup') {
+          if (redirectsUnavailable) return Response.json({}, { status: 503 });
+          const path = url.searchParams.get('path');
+          return Response.json({ data: path?.endsWith('/old') === true ? {
+            status: 301, target: '/' + defaultLocale + '/about',
+          } : path?.endsWith('/retired') === true ? { status: 410 } : null });
         }
         const headers = { 'cache-control': 'public, s-maxage=60', 'cache-tag': 'page:about' };
         if (url.pathname === '/api/v1/site/pages/home' || url.pathname === '/api/v1/site/pages/product') {
@@ -528,6 +558,21 @@ describe('SITE-18 shared site caching', () => {
       const productHtml = await product.text();
       expect(productHtml).toContain('"@type":"Product"');
       expect(productHtml).toContain('"offers":{"@type":"Offer","price":"12.50","priceCurrency":"USD"}');
+
+      const legacy = await load('', 'old');
+      expect(legacy.status).toBe(301);
+      expect(legacy.headers.get('location')).toBe('/' + defaultLocale + '/about');
+      expect(legacy.headers.get('cache-control')).toBe('private, no-store');
+      const retired = await load('', 'retired');
+      expect(retired.status).toBe(410);
+      expect(retired.headers.get('cache-control')).toBe('private, no-store');
+      expect(await retired.text()).toContain('<h1>');
+      redirectsUnavailable = true;
+      const redirectsFallback = await load('');
+      expect(redirectsFallback.status).toBe(200);
+      expect(redirectsFallback.headers.get('cache-control')).toBe('private, no-store');
+      await redirectsFallback.body?.cancel();
+      redirectsUnavailable = false;
 
       unavailable = true;
       const fallback = await load('__Host-bk_session=another');
@@ -730,6 +775,14 @@ export function renderMaintenance(request: Request, pathname: string, policy: Si
   });
 }
 
+export function renderGone(request: Request, pathname: string): Response {
+  const locale = localeForPath(pathname);
+  const language = locale.split('-')[0];
+  const message = language === 'vi' ? 'Trang này đã được gỡ bỏ'
+    : language === 'zh' ? '此页面已删除' : 'This page has been removed';
+  return statusPage(request, locale, message, { status: 410 });
+}
+
 export function renderFailedDocument(request: Request, headers: Headers): Response {
   const locale = localeForPath(new URL(request.url).pathname);
   const language = locale.split('-')[0];
@@ -806,6 +859,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
 `,
     ),
     siteSeoFile(file, SITE_KIT),
+    siteRedirectsFile(file, GENERATED_CLIENT),
     file(
       'src/seo.ts',
       'Builds metadata, language links and structured data for published site routes.',
@@ -916,12 +970,13 @@ import { ConsentBanner } from '../consent.tsx';
 import { MissingPage } from '../error-page.tsx';
 import { localeForPath } from '../locales.ts';
 import { consentEnabled } from '../optional-scripts.ts';
+import { browserHasSiteRedirect } from '../redirects.ts';
 import { publicSite } from '../seo.ts';
 import { publicSitePolicy, siteIsUnderMaintenance } from '../site-policy.ts';
 
 export const Route = createRootRoute({
   beforeLoad: async ({ location, preload }) => {
-    if (!preload && await siteIsUnderMaintenance()) {
+    if (!preload && (await siteIsUnderMaintenance() || await browserHasSiteRedirect(location.pathname))) {
       throw redirect({ href: location.href, reloadDocument: true });
     }
     return { site: publicSite() };

@@ -795,7 +795,7 @@ describe('section 5.1 the choices', () => {
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
     const site = 'demo/apps/site/src/';
     const start = read(cwd, site + 'start.ts');
-    expect(start).toContain('await loadSitePolicy(request, indexable)');
+    expect(start).toContain('loadSitePolicy(request, indexable)');
     expect(start).toContain('return renderMaintenance(request, pathname, policy)');
     const settings = read(cwd, site + 'site-policy-client.ts');
     expect(settings).toContain('client.getSettingsSitePolicy()');

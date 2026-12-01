@@ -84,6 +84,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0049](0049-public-site-node-runtime.md) | Node.js runtime for the public site | Proposed |
 | [0050](0050-content-editor-integration.md) | Lazy Tiptap admin field and shared content preview | Proposed |
 | [0051](0051-public-site-consent.md) | Store and apply consent for optional site scripts | Proposed |
+| [0052](0052-admin-managed-site-redirects.md) | Store and apply admin-managed redirects and removals | Proposed |
 
 ## Needed for the Phase 0 gate
 

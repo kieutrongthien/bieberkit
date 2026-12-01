@@ -217,6 +217,25 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       admin: [],
     },
   },
+  '@bieberkit/plugin-redirects': {
+    version: '0.5.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: ['bk_site_redirects'],
+      routes: [
+        'DELETE /api/v1/redirects/rules',
+        'GET /api/v1/redirects/lookup',
+        'GET /api/v1/redirects/rules',
+        'PUT /api/v1/redirects/rules',
+      ],
+      permissions: ['redirects.manage', 'redirects.read'],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-roles': {
     version: '0.5.0',
     manifest: {
