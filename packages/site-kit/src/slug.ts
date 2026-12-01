@@ -41,7 +41,10 @@ export function slugify(title: string, maxLength = 80): string {
   // Cut at the last whole word that fits.
   const cut = slug.slice(0, maxLength + 1);
   const dash = cut.lastIndexOf('-');
-  return dash > 0 ? cut.slice(0, dash) : slug.slice(0, maxLength);
+  if (dash > 0) return cut.slice(0, dash);
+  const prefix = slug.slice(0, maxLength);
+  // A cut through a surrogate pair would make encodeURIComponent throw.
+  return prefix.isWellFormed() ? prefix : prefix.slice(0, -1);
 }
 
 /** `slug`, or the first of `slug-2`, `slug-3` that nothing of `taken` has. */
