@@ -183,6 +183,14 @@ export declare function loadSiteEnv(options?: Pick<LoadEnvOptions, "source" | "e
   readonly SITE_SERVICE_TOKEN: string | undefined;
   readonly APP_ENV: AppEnv;
 };
+export declare function loadSiteServerEnv(source?: EnvSource): {
+  readonly NITRO_HOST: string | undefined;
+  readonly NITRO_PORT: number;
+  readonly NITRO_UNIX_SOCKET: string | undefined;
+  readonly NITRO_SSL_CERT: string | undefined;
+  readonly NITRO_SSL_KEY: string | undefined;
+  readonly SERVER_SHUTDOWN_TIMEOUT: number;
+};
 export declare function isInternalSiteAddress(address: string | undefined): boolean;
 type LogFields = Readonly<Record<string, unknown>>;
 interface Logger {
