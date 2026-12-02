@@ -26,4 +26,4 @@
 
 Templates for `pnpm create bieberkit`: `blank`, `cms`, `crm` and `saas` (spec section 12). A template is a preset of plugins plus project files, never a fork of the framework.
 
-`blank` arrives in Phase 1 with the pilot project. The others arrive in Phase 2.
+The template index lists the shipped presets. `blank` installs the base plugins and seeds the administrator. `cms` adds publications, taxonomy, menus, SEO, redirects and a public theme. Its seed publishes a homepage and sample article and installs the main menu. Use `--template cms` when creating the project. The roadmap tracks `crm` and `saas`.

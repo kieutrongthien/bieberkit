@@ -1,0 +1,108 @@
+{
+  "name": "@bieberkit/plugin-theme",
+  "version": "0.5.0",
+  "description": "Provides the default public site layout and content block renderers.",
+  "keywords": [
+    "bieberkit",
+    "bieberkit-plugin"
+  ],
+  "homepage": "https://github.com/kieutrongthien/bieberkit#readme",
+  "bugs": {
+    "url": "https://github.com/kieutrongthien/bieberkit/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Bieber Kieu <kieutrongthien@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kieutrongthien/bieberkit.git",
+    "directory": "plugins/theme"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "@bieberkit/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./site": {
+      "@bieberkit/source": "./site/index.tsx",
+      "types": "./dist/site.d.ts",
+      "default": "./dist/site.js"
+    },
+    "./site.css": {
+      "@bieberkit/source": {
+        "types": "./site/site.css.d.ts",
+        "default": "./site/site.css"
+      },
+      "types": "./dist/site.css.d.ts",
+      "default": "./dist/site.css"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./site": {
+        "types": "./dist/site.d.ts",
+        "default": "./dist/site.js"
+      },
+      "./site.css": {
+        "types": "./dist/site.css.d.ts",
+        "default": "./dist/site.css"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown && node --conditions=@bieberkit/source ../../tools/plugin-manifests.ts --write --plugin .",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@bieberkit/content": "workspace:*",
+    "@bieberkit/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "react": "^19.2.4"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24.12"
+  },
+  "bieberkit": {
+    "core": "*",
+    "dialects": [
+      "mysql",
+      "postgres",
+      "sqlite"
+    ],
+    "requires": {},
+    "conflicts": [],
+    "env": [],
+    "tables": [],
+    "routes": [],
+    "permissions": [],
+    "admin": []
+  }
+}

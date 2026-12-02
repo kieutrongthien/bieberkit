@@ -1,0 +1,137 @@
+/**
+ * BieberKit
+ *
+ * @file        plugins/theme/site/site.css
+ * @description Styles the CMS site and its content blocks with responsive layout and native controls.
+ * @author      Bieber Kieu <kieutrongthien@gmail.com>
+ * @copyright   Copyright (c) 2026 Bieber Kieu
+ * @license     Apache-2.0
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+body {
+  margin: 0;
+}
+
+.bk-theme {
+  --bk-site-text: #202b25;
+  --bk-site-muted: #46564d;
+  --bk-site-accent: #17543d;
+  --bk-site-paper: #faf8f4;
+  --bk-site-wash: #eaf2eb;
+  --bk-site-line: #c7d3c9;
+  min-block-size: 100vh;
+  color: var(--bk-site-text);
+  background: var(--bk-site-paper);
+  font-family: system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.bk-theme-header,
+.bk-theme > main {
+  box-sizing: border-box;
+  inline-size: min(100%, 70rem);
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 5vw, 3.5rem);
+}
+
+.bk-theme-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1.5rem;
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--bk-site-line);
+}
+
+.bk-theme-brand {
+  font-size: 1.125rem;
+  font-weight: 750;
+}
+
+.bk-theme-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+.bk-theme-header a,
+.bk-theme-callout a {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+}
+
+.bk-theme a {
+  color: var(--bk-site-accent);
+  text-underline-offset: 0.2em;
+}
+
+.bk-theme a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.bk-theme > main {
+  max-inline-size: 48rem;
+  padding-block: clamp(2.5rem, 7vw, 5rem);
+}
+
+.bk-theme h1,
+.bk-theme h2,
+.bk-theme h3 {
+  font-family: Georgia, serif;
+  line-height: 1.12;
+}
+
+.bk-theme h1 {
+  margin: 0 0 0.4em;
+  font-size: clamp(2.4rem, 7vw, 4.25rem);
+}
+
+.bk-theme :is(img, video, iframe) {
+  max-inline-size: 100%;
+}
+
+.bk-theme-callout,
+.bk-theme-quote {
+  margin-block: 1.5rem;
+  padding: 1rem 1.25rem;
+  border-inline-start: 0.25rem solid var(--bk-site-accent);
+  background: var(--bk-site-wash);
+}
+
+.bk-theme-callout p,
+.bk-theme-quote :is(figure, blockquote, p) {
+  margin: 0;
+}
+
+.bk-theme-callout a {
+  font-weight: 650;
+}
+
+.bk-theme-quote blockquote {
+  font-family: Georgia, serif;
+  font-size: 1.25rem;
+}
+
+.bk-theme-quote figcaption {
+  margin-block-start: 0.5rem;
+  color: var(--bk-site-muted);
+}

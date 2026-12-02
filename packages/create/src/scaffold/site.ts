@@ -32,14 +32,18 @@ import { siteSeoFile } from './site-seo.ts';
 import type { ProjectFile } from './render.ts';
 import type { Template } from './templates.ts';
 
-type SiteApp = Pick<AdminApp, 'folder' | 'header' | 'pins'> & { readonly locales: NonNullable<Template['locales']> };
+type SiteApp = Pick<AdminApp, 'folder' | 'header' | 'pins'> & {
+  readonly locales: NonNullable<Template['locales']>;
+  readonly theme?: string;
+};
 
 // These imports belong to the generated application rather than the scaffolder.
 const CONTENT = '@bieberkit/content';
+const CLI = 'bieberkit';
 const SITE_KIT = '@bieberkit/site-kit';
 const GENERATED_CLIENT = '../../../packages/client/src/index.ts';
 
-export function siteFiles({ folder, header, locales, pins }: SiteApp): ProjectFile[] {
+export function siteFiles({ folder, header, locales, pins, theme }: SiteApp): ProjectFile[] {
   const file = (name: string, description: string, source: string): ProjectFile => {
     const path = `apps/site/${name}`;
     return { path, content: header('block', path, description) + source };
@@ -61,12 +65,13 @@ export function siteFiles({ folder, header, locales, pins }: SiteApp): ProjectFi
           scripts: { start: 'node .output/server/index.mjs' },
           dependencies: {
             ...pins(['@bieberkit/core', CONTENT, SITE_KIT]),
+            ...(theme === undefined ? {} : pins([theme])),
             '@tanstack/react-router': '1.170.46',
             '@tanstack/react-start': '1.169.7',
             react: ADMIN_VERSIONS.dependencies['react'],
             'react-dom': ADMIN_VERSIONS.dependencies['react-dom'],
           },
-          devDependencies: { ...ADMIN_VERSIONS.devDependencies, nitro: '3.0.261103-rc', srvx: '1.0.8' },
+          devDependencies: { ...ADMIN_VERSIONS.devDependencies, ...pins([CLI]), nitro: '3.0.261103-rc', srvx: '1.0.8' },
         },
         null,
         2,
@@ -96,12 +101,15 @@ export function siteFiles({ folder, header, locales, pins }: SiteApp): ProjectFi
       `import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { loadSiteEnv } from '@bieberkit/core';
 import react from '@vitejs/plugin-react';
+import { bieberkitContent } from '${CLI}/content-vite';
 import { nitro } from 'nitro/vite';
 import { defineConfig } from 'vite';
 import type { UserConfig } from 'vite';
 
 const config = defineConfig(({ command }): UserConfig => ({
+  build: { assetsInlineLimit: 0 },
   plugins: [
+    bieberkitContent(),
     tanstackStart({ router: { routeTreeFileHeader: ${JSON.stringify([routeHeader, '// @generated TanStack Start'])} } }),
     nitro({
       preset: 'node_server',
@@ -600,20 +608,25 @@ describe('SITE-18 shared site caching', () => {
         expect(url.pathname).toBe('/api/v1/site/pages/about');
         return Response.json({
           data: {
-            'pages.content': { title: 'Shared page', document: { version: 1, blocks: [] }, excerpt: 'Page summary' },
-            'seo.fields': {
-              title: 'Article SEO title',
-              canonical: '/' + defaultLocale + '/article',
-              image: 'javascript:unsafe()',
-              type: 'article',
-              robots: 'noindex',
-              structured: {
-                article: { datePublished: '2026-11-30', author: '</script><script>unsafe()</script>' },
-                organization: { name: 'Public publisher', url: '/about-us' },
-                breadcrumbs: [{ name: 'Home', url: '/' + defaultLocale + '/' }, { name: '', url: 'javascript:unsafe()' }],
-                faq: [{ question: 'When was it published?', answer: 'In November.' }],
+            'pages.content': {
+              title: 'Shared page', document: { version: 1, blocks: [] }, excerpt: 'Page summary',
+              seo: {
+                type: 'article',
+                structured: {
+                  article: { datePublished: '2026-11-30', author: '</script><script>unsafe()</script>' },
+                  organization: { name: 'Public publisher', url: '/about-us' },
+                  breadcrumbs: [{ name: 'Home', url: '/' + defaultLocale + '/' }, { name: '', url: 'javascript:unsafe()' }],
+                  faq: [{ question: 'When was it published?', answer: 'In November.' }],
+                },
               },
             },
+            'seo.meta': {
+              title: 'Article SEO title', canonical: '/' + defaultLocale + '/article', image: 'javascript:unsafe()', robots: 'noindex',
+            },
+            'menus.main': [
+              { label: 'Menu home', href: '/' + defaultLocale + '/' },
+              { label: 'Unsafe menu item', href: '/a/..//other.example' },
+            ],
           },
         }, { headers });
       });
@@ -630,6 +643,8 @@ describe('SITE-18 shared site caching', () => {
       expect(html).toContain('href="https://site.example/' + defaultLocale + '/article"');
       expect(html).toContain('name="robots" content="noindex"');
       expect(html).not.toContain('javascript:unsafe()');
+      expect(html).toContain('Menu home');
+      expect(html).not.toContain('Unsafe menu item');
       expect(html).not.toContain('</script><script>unsafe()');
       for (const type of ['Article', 'Organization', 'BreadcrumbList', 'FAQPage']) {
         expect(html).toContain('"@type":"' + type + '"');
@@ -959,6 +974,21 @@ export interface SitePage {
   readonly paths?: object;
   readonly seo?: unknown;
   readonly article?: true;
+  readonly menu?: readonly { readonly label: string; readonly href: string }[];
+}
+
+function menuItems(input: unknown): NonNullable<SitePage['menu']> {
+  if (!Array.isArray(input)) return [];
+  return input.flatMap((item) => {
+    if (typeof item !== 'object' || item === null) return [];
+    const label: unknown = Reflect.get(item, 'label');
+    const href: unknown = Reflect.get(item, 'href');
+    if (typeof label !== 'string' || label.trim() === '' || typeof href !== 'string' || !href.startsWith('/')) return [];
+    const base = 'https://menu.invalid';
+    const url = URL.parse(href, base);
+    return url?.origin === base && !url.pathname.startsWith('//')
+      ? [{ label, href: url.pathname + url.search + url.hash }] : [];
+  });
 }
 
 export async function loadPage(locale: string, slug: string): Promise<SitePage | undefined> {
@@ -973,13 +1003,18 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
     const page = data['pages.content'];
     if (typeof page !== 'object' || page === null || !('title' in page) || typeof page.title !== 'string' ||
       !('document' in page)) return undefined;
+    const menu = menuItems('menus.main' in data ? data['menus.main'] : undefined);
+    const baseSeo = 'seo' in page && typeof page.seo === 'object' && page.seo !== null ? page.seo : undefined;
+    const overlay = 'seo.meta' in data ? data['seo.meta'] : 'seo.fields' in data ? data['seo.fields'] : undefined;
+    const seo = typeof overlay === 'object' && overlay !== null ? { ...baseSeo, ...overlay } : baseSeo;
     sharePage(headers);
     return {
       title: page.title,
       document: page.document,
       ...('excerpt' in page && typeof page.excerpt === 'string' ? { excerpt: page.excerpt } : {}),
       ...('paths' in page && typeof page.paths === 'object' && page.paths !== null ? { paths: page.paths } : {}),
-      ...('seo.fields' in data ? { seo: data['seo.fields'] } : 'seo' in page ? { seo: page.seo } : {}),
+      ...(seo === undefined ? {} : { seo }),
+      ...(menu.length === 0 ? {} : { menu }),
       ...('article' in page && page.article === true ? { article: true as const } : {}),
     };
   } catch (error) {
@@ -1047,11 +1082,52 @@ export function pageHead(site: ReturnType<typeof publicSiteSettings>, locale: st
 import { renderContent } from '${CONTENT}/react';
 import type { ReactNode } from 'react';
 import type { SitePage } from './composition.ts';
+import { blocks } from 'virtual:bieberkit/content-blocks';
+import { SiteLayout, blockComponents } from './theme.tsx';
 
-const content = createContent();
+const content = createContent({ blocks });
 
 export function Page({ page, children }: { readonly page: SitePage; readonly children?: ReactNode }) {
-  return <main><h1>{page.title}</h1>{renderContent(content, page.document)}{children}</main>;
+  return <SiteLayout title={${JSON.stringify(folder)}} items={page.menu ?? []}>
+    <h1>{page.title}</h1>{renderContent(content, page.document, { components: blockComponents })}{children}
+  </SiteLayout>;
+}
+`,
+    ),
+    file(
+      'src/theme.tsx',
+      'Selects the public site layout, stylesheet and block renderers.',
+      theme === undefined
+        ? `import type { ReactNode } from 'react';
+import type { BlockComponents } from '${CONTENT}/react';
+
+export const blockComponents: BlockComponents = {};
+export const themeStyles: string | undefined = undefined;
+
+export function SiteLayout({ items, children }: {
+  readonly title: string;
+  readonly items: readonly { readonly label: string; readonly href: string }[];
+  readonly children?: ReactNode;
+}) {
+  return <>
+    {items.length > 0 && <nav aria-label="Main navigation">{items.map(({ label, href }) => <a key={href + label} href={href}>{label}</a>)}</nav>}
+    <main id="top">{children}</main>
+  </>;
+}
+`
+        : `/// <reference types="vite/client" />
+
+export { SiteLayout, blockComponents } from '${theme}/site';
+export { default as themeStyles } from '${theme}/site.css?url';
+`,
+    ),
+    file(
+      'src/content-blocks.d.ts',
+      'Types the portable content definitions of the enabled plugins.',
+      `declare module 'virtual:bieberkit/content-blocks' {
+  import type { BlockDef } from '${CONTENT}';
+
+  export const blocks: readonly BlockDef[];
 }
 `,
     ),
@@ -1107,6 +1183,7 @@ import { consentEnabled } from '../optional-scripts.ts';
 import { browserHasSiteRedirect } from '../redirects.ts';
 import { publicSite } from '../seo.ts';
 import { publicSitePolicy, siteIsUnderMaintenance } from '../site-policy.ts';
+import { themeStyles } from '../theme.tsx';
 
 export const Route = createRootRoute({
   beforeLoad: async ({ location, preload }) => {
@@ -1117,6 +1194,7 @@ export const Route = createRootRoute({
   },
   head: () => ({
     meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }],
+    links: themeStyles === undefined ? [] : [{ rel: 'stylesheet', href: themeStyles }],
   }),
   shellComponent: Document,
   notFoundComponent: MissingPage,

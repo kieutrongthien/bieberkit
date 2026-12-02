@@ -156,6 +156,9 @@ jobs:
 
       - run: pnpm test:acceptance
 
+      - if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: pnpm test:seo
+
   integration:
     name: Integration tests
     runs-on: ubuntu-latest

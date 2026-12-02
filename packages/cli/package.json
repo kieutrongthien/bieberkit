@@ -37,6 +37,11 @@
       "types": "./dist/admin-vite.d.ts",
       "default": "./dist/admin-vite.js"
     },
+    "./content-vite": {
+      "@bieberkit/source": "./src/content-vite.ts",
+      "types": "./dist/content-vite.d.ts",
+      "default": "./dist/content-vite.js"
+    },
     "./oxlint": {
       "@bieberkit/source": "./src/oxlint.ts",
       "types": "./dist/oxlint.d.ts",
@@ -53,6 +58,10 @@
       "./admin-vite": {
         "types": "./dist/admin-vite.d.ts",
         "default": "./dist/admin-vite.js"
+      },
+      "./content-vite": {
+        "types": "./dist/content-vite.d.ts",
+        "default": "./dist/content-vite.js"
       },
       "./oxlint": {
         "types": "./dist/oxlint.d.ts",

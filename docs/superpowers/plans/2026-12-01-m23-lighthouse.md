@@ -28,5 +28,5 @@
 - [x] Scaffold and publish two real records in a disposable SQLite project. Build Nitro and wait for each route to serve its record.
 - [x] Run Lighthouse CI and exercise a real anchor interaction with Chrome Event Timing. Fail the local command when a budget is exceeded.
 - [x] Record local evidence, run the fixture on Node 26 in CI mode and lint copies of the proposed release and pull request workflow steps.
-- [ ] Run the measurement against the seeded `cms` starter. The current scaffolder returns `BK_CREATE_TEMPLATE_UNKNOWN` for `--template cms`.
-- [ ] Integrate the runner into the two workflows after maintainer review.
+- [x] Run the measurement against the seeded `cms` starter.
+- [x] Integrate the runner into the two workflows after maintainer review.

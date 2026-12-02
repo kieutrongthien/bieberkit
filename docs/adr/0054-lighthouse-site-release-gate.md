@@ -24,7 +24,7 @@
 
 # 0054. Lighthouse checks for the CMS reference site
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: Bieber Kieu
 - Requirements: SEO-09, SITE-13, §18.1, §21
@@ -42,7 +42,7 @@ Release candidates need repeatable checks on a published homepage and article. C
 
 ## Decision
 
-Provide `pnpm test:seo` for a fresh generated site with a published homepage and article in SQLite. The fixture builds the generated TanStack Start application with the repository's pinned dependencies and serves it through Nitro. Lighthouse CI performs three navigation runs per route. Its worst result is the nearest-rank 75th percentile with three samples. The checks use the 2.5 s LCP, 0.1 CLS and 100 KB client JavaScript budgets.
+`pnpm test:seo` creates a project with `--template cms`, migrates SQLite and runs the starter seed for the home page, article and main menu. It builds the generated TanStack Start application and serves it through Nitro. Lighthouse CI performs three navigation runs per route. Its worst result is the nearest-rank 75th percentile with three samples. The checks use the 2.5 s LCP, 0.1 CLS and 100 KB client JavaScript budgets. Chromium also follows the seeded menu, checks the theme stylesheet and verifies the article's canonical URL and JSON-LD.
 
 The runner also measures three real browser link clicks per route with Chrome Event Timing and checks their lab 75th percentile against the 200 ms INP budget. Production field percentiles still come from real visits.
 
@@ -50,13 +50,9 @@ Lighthouse CI 0.15.1 is a development dependency from the Google Chrome team, li
 
 ## Evidence
 
-The local run measured LCP p75 of 770 ms on the homepage and 765 ms on the article. Both recorded CLS of 0 and zero transferred JavaScript. The p75 of the three real link-click samples per route was at or below Chromium's 16 ms reporting threshold. The fixture is generated with `--site` and uses the pages plugin for its published records. The full `cms` template is tracked in M2.5.
+The shipped CMS starter passed under Node.js 26.14.0 with `CI=true` and `GITHUB_ACTIONS=true`. LCP p75 was 914 ms on `/en/` and 908 ms on `/en/sample-post`. Both routes recorded CLS 0, zero transferred JavaScript and lab interaction p75 at or below 16 ms. Chromium followed the menu with JavaScript disabled and confirmed the theme and article metadata.
 
-The same fixture passed on Node.js 26.13.1 with `CI=true` and `GITHUB_ACTIONS=true`. The homepage and article recorded LCP p75 of 764 ms and 765 ms, respectively. Both recorded CLS of 0, zero transferred JavaScript and lab interaction p75 at or below 16 ms. An attempt to generate the real starter with `--template cms` returned `BK_CREATE_TEMPLATE_UNKNOWN`.
-
-A separate generated project installed the release tarballs unpacked as local workspace packages with the generated supply-chain checks enabled. The packaged CLI completed `bieberkit build`, including the generated site's type check. After publishing the two records, LCP p75 was 765 ms on the homepage and 768 ms on the article. Both recorded CLS of 0, zero transferred JavaScript and lab interaction p75 at or below 16 ms.
-
-Copies of the proposed release and pull request workflows passed `tools/check-workflows.ts`, actionlint and the offline zizmor audit. The proposed jobs have `contents: read`. GitHub execution is pending.
+The workflow steps passed the repository's permission checker. Preflight copies received an actionlint and offline zizmor audit. Hosted GitHub execution awaits a matching PR or release candidate.
 
 - [Lighthouse CI configuration](https://github.com/GoogleChrome/lighthouse-ci/blob/main/docs/configuration.md)
 - [Chrome interaction timing](https://developer.chrome.com/docs/modern-web-guidance/guides/performance/interaction-paint-timing)
@@ -69,18 +65,18 @@ The local command and release job can run the same check without publishing resu
 
 SEO-09 and section 21 already describe the gate.
 
-## Follow-ups
+## Workflow placement
 
-Section 16.3 requires the check on release candidates. Section 21 also runs it on pull requests into `main`. Enable both workflows with the seeded `cms` starter as the measurement target. The maintainer owns the workflow decisions under Workflow 6.
+Section 16.3 requires the check on release candidates. Section 21 also runs it on pull requests into `main`. Both workflows use the seeded `cms` starter. The maintainer approved the two jobs under Workflow 6.
 
-The proposed release `build` job adds these steps after `pnpm test` and before packing.
+The release `build` job runs these steps after `pnpm test` and before packing.
 
 ```yaml
 - run: pnpm exec playwright install --with-deps chromium
 - run: pnpm test:seo
 ```
 
-The pull request `acceptance` job already installs Chromium. Add this step after `pnpm test:acceptance`.
+The pull request `acceptance` job installs Chromium before this step.
 
 ```yaml
 - if: github.event_name == 'pull_request' && github.base_ref == 'main'

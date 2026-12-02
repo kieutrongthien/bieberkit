@@ -30,9 +30,10 @@ import type { Editor, JSONContent } from '@tiptap/core';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor } from '@tiptap/react';
 import type { NodeViewProps } from '@tiptap/react';
 import { Alert, Button, Input, Modal, Select, Space } from 'antd';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { useT } from '../lib/language.tsx';
+import { AdminContentBlocks } from '../lib/content-blocks.ts';
 import { fromEditor, toEditor } from './content-document.ts';
 import { contentBlock, contentExtensions, insertContentTable } from './content-extensions.ts';
 
@@ -240,10 +241,15 @@ export function ContentEditor({
   id,
   label,
   onChange,
-  content = standardContent,
+  content: suppliedContent,
   renderOptions,
 }: ContentEditorProps): JSX.Element {
   const t = useT();
+  const blocks = useContext(AdminContentBlocks);
+  const content = useMemo(
+    () => suppliedContent ?? (blocks.length === 0 ? standardContent : createContent({ blocks })),
+    [suppliedContent, blocks],
+  );
   const [preview, setPreview] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const [dialog, setDialog] = useState<Dialog>();

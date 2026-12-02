@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { Content } from '@bieberkit/content';
 import type { CoreEnv } from '@bieberkit/core';
 import type { Database } from '@bieberkit/data/orm';
 import { HttpError } from '@bieberkit/http';
@@ -44,6 +45,7 @@ export async function issuePreview(
   config: Pick<CoreEnv, 'SITE_URL' | 'SITE_REVALIDATE_SECRET'>,
   id: string,
   language: unknown,
+  content: Content,
 ): Promise<string> {
   const origin = config.SITE_URL;
   const secret = config.SITE_REVALIDATE_SECRET;
@@ -57,7 +59,7 @@ export async function issuePreview(
   }
   const locale = localeOf(language);
   if (locale === undefined) return unavailable();
-  await readDraft(db, id, locale);
+  await readDraft(db, id, locale, content);
   const token = await previewToken({ secret, subject: { entity: Publication.name, id, locale } });
   const url = new URL('/preview', origin);
   url.searchParams.set('token', token);
@@ -68,10 +70,11 @@ export async function readPreview(
   db: Database,
   secret: string | undefined,
   token: unknown,
+  content: Content,
 ): Promise<Draft & { readonly locale: string }> {
   if (secret === undefined || typeof token !== 'string') return unavailable();
   const subject = await readPreviewToken({ secret, token });
   if (subject?.entity !== Publication.name || subject.locale === undefined) return unavailable();
-  const draft = await readDraft(db, subject.id, subject.locale);
+  const draft = await readDraft(db, subject.id, subject.locale, content);
   return { ...draft, locale: subject.locale };
 }

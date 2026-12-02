@@ -79,10 +79,11 @@ export function adminFiles(app: AdminApp): ProjectFile[] {
       path: 'apps/admin/vite.config.ts',
       content: `${header('block', 'apps/admin/vite.config.ts', 'Builds the admin of the project from the admin parts of the plugins of bieberkit.config.ts.')}import react from '@vitejs/plugin-react';
 import { bieberkitAdmin } from '${CLI}/admin-vite';
+import { bieberkitContent } from '${CLI}/content-vite';
 import { defineConfig } from 'vite';
 import type { UserConfig } from 'vite';
 
-const config: UserConfig = defineConfig({ plugins: [react(), bieberkitAdmin()] });
+const config: UserConfig = defineConfig({ plugins: [react(), bieberkitAdmin(), bieberkitContent()] });
 
 export default config;
 `,
@@ -107,10 +108,11 @@ export default config;
       path: 'apps/admin/src/main.tsx',
       content: `${header('block', 'apps/admin/src/main.tsx', 'Starts the admin with the admin parts of the plugins. Screens of your own go in src/part.ts.')}import { startAdmin } from '${ADAPTER}';
 import { parts } from 'virtual:bieberkit/admin';
+import { blocks } from 'virtual:bieberkit/content-blocks';
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('The page has no #root.');
-startAdmin(root, { parts });
+startAdmin(root, { parts, contentBlocks: blocks });
 `,
     },
     {
@@ -119,6 +121,12 @@ startAdmin(root, { parts });
   import type { AdminPart } from '${ADAPTER}';
 
   export const parts: readonly AdminPart[];
+}
+
+declare module 'virtual:bieberkit/content-blocks' {
+  import type { StartOptions } from '${ADAPTER}';
+
+  export const blocks: NonNullable<StartOptions['contentBlocks']>;
 }
 `,
     },

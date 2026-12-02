@@ -137,7 +137,7 @@ export function localFilesOf(env: CoreEnv): (() => LocalFiles) | undefined {
 export function registerRuntimeServices(
   container: Container,
   input: {
-    project: Pick<Project, 'root' | 'config'>;
+    project: Pick<Project, 'root' | 'config' | 'content'>;
     env: CoreEnv;
     extra: Readonly<Record<string, unknown>>;
     db: Database;
@@ -153,6 +153,7 @@ export function registerRuntimeServices(
   container.register('mail', { scope: 'singleton', create: () => mail });
   container.register('queue', { scope: 'singleton', create: () => queue });
   container.register('cache', { scope: 'singleton', create: () => cache });
+  container.register('content', { scope: 'singleton', create: () => project.content });
   container.register('config', { scope: 'singleton', create: () => env });
   container.register('pluginEnv', { scope: 'singleton', create: () => extra });
   const local = localFilesOf(env);

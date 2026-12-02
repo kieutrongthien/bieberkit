@@ -22,8 +22,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ContentError, createContent } from '@bieberkit/content';
+import { ContentError } from '@bieberkit/content';
 import type { ContentDocument } from '@bieberkit/content';
+import type { Content } from '@bieberkit/content/plugin';
+import type { ServiceRegistry } from '@bieberkit/core';
 import { runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import { HttpError, purgeSite, SITE_SITEMAP_TAG } from '@bieberkit/http';
@@ -33,7 +35,6 @@ import { Publication } from '../entities/publication.ts';
 import { Translation } from '../entities/translation.ts';
 
 export const PAGES_TAG = 'pages:content';
-const content = createContent();
 type EntityManager = Parameters<Parameters<typeof runInUnitOfWork>[1]>[0];
 type EntityClass = abstract new () => Record<string, unknown>;
 
@@ -42,6 +43,11 @@ export interface Draft {
   readonly slug: string;
   readonly excerpt?: string;
   readonly document: ContentDocument;
+}
+
+export interface PublicationSeed extends Draft {
+  readonly kind: 'page' | 'article';
+  readonly locale: string;
 }
 
 export const publicationOf = (em: EntityManager): EntityClass =>
@@ -77,7 +83,7 @@ function absent(): never {
   );
 }
 
-function readDocument(input: unknown): ContentDocument {
+function readDocument(content: Content, input: unknown): ContentDocument {
   try {
     return content.parse(input);
   } catch (error) {
@@ -86,7 +92,7 @@ function readDocument(input: unknown): ContentDocument {
   }
 }
 
-function draftOf(input: unknown): Draft {
+function draftOf(content: Content, input: unknown): Draft {
   const title = textOf(property(input, 'title'))?.trim();
   if (title === undefined || title === '' || title.length > 240) return invalid('Enter a title.');
   const wanted = textOf(property(input, 'slug'));
@@ -96,7 +102,7 @@ function draftOf(input: unknown): Draft {
   return {
     title,
     slug,
-    document: readDocument(property(input, 'document')),
+    document: readDocument(content, property(input, 'document')),
     ...(excerpt === undefined || excerpt === '' ? {} : { excerpt }),
   };
 }
@@ -133,37 +139,49 @@ export async function listPublications(
         limit: 50,
       },
     );
-    const base = rows.flatMap((row) => {
-      const id = textOf(property(row, 'id'));
-      const kind = property(row, 'kind');
-      return id === undefined || (kind !== 'page' && kind !== 'article') ? [] : [{ id, kind } as const];
-    });
-    const translations = await em.find(
-      translationsOf(em),
-      { publication: { $in: base.map(({ id }) => id) } },
-      {
-        orderBy: { updatedAt: 'desc', id: 'desc' },
-      },
-    );
-    const titles = new Map<string, string>();
-    for (const row of translations) {
-      const publication = property(row, 'publication');
-      const id = textOf(publication) ?? textOf(property(publication, 'id'));
-      const title = textOf(property(row, 'draftTitle'));
-      if (id !== undefined && title !== undefined && !titles.has(id)) titles.set(id, title);
-    }
-    const data = base.map((row) => {
-      const title = titles.get(row.id);
-      return title === undefined ? row : { ...row, title };
-    });
-    return { data, total };
+    return { data: await summarizePublications(em, rows), total };
   });
 }
 
-export async function saveDraft(db: Database, id: string, language: unknown, value: unknown): Promise<Draft> {
+export async function summarizePublications(
+  em: EntityManager,
+  rows: readonly Record<string, unknown>[],
+): Promise<readonly PublicationSummary[]> {
+  const base = rows.flatMap((row) => {
+    const id = textOf(property(row, 'id'));
+    const kind = property(row, 'kind');
+    return id === undefined || (kind !== 'page' && kind !== 'article') ? [] : [{ id, kind } as const];
+  });
+  const translations = await em.find(
+    translationsOf(em),
+    { publication: { $in: base.map(({ id }) => id) } },
+    {
+      orderBy: { updatedAt: 'desc', id: 'desc' },
+    },
+  );
+  const titles = new Map<string, string>();
+  for (const row of translations) {
+    const publication = property(row, 'publication');
+    const id = textOf(publication) ?? textOf(property(publication, 'id'));
+    const title = textOf(property(row, 'draftTitle'));
+    if (id !== undefined && title !== undefined && !titles.has(id)) titles.set(id, title);
+  }
+  return base.map((row) => {
+    const title = titles.get(row.id);
+    return title === undefined ? row : { ...row, title };
+  });
+}
+
+export async function saveDraft(
+  db: Database,
+  id: string,
+  language: unknown,
+  value: unknown,
+  content: Content,
+): Promise<Draft> {
   const locale = localeOf(language);
   if (locale === undefined) return invalid('Enter a supported language tag.');
-  const draft = draftOf(value);
+  const draft = draftOf(content, value);
   return runInTransaction(db, async (em) => {
     const publication: unknown = await em.findOne(publicationOf(em), { id });
     if (typeof publication !== 'object' || publication === null) return absent();
@@ -185,22 +203,22 @@ export async function saveDraft(db: Database, id: string, language: unknown, val
   });
 }
 
-export async function readDraft(db: Database, id: string, language: unknown): Promise<Draft> {
+export async function readDraft(db: Database, id: string, language: unknown, content: Content): Promise<Draft> {
   const locale = localeOf(language);
   if (locale === undefined) return invalid('Enter a supported language tag.');
   return runInUnitOfWork(db, async (em) => {
     const row: unknown = await em.findOne(translationsOf(em), { publication: id, locale });
     if (row == null) return absent();
-    return storedDraft(row);
+    return storedDraft(content, row);
   });
 }
 
-function storedDraft(row: unknown): Draft {
+function storedDraft(content: Content, row: unknown): Draft {
   const excerpt = textOf(property(row, 'draftExcerpt'));
   return {
     title: textOf(property(row, 'draftTitle')) ?? absent(),
     slug: textOf(property(row, 'draftSlug')) ?? absent(),
-    document: readDocument(property(row, 'draftDocument')),
+    document: readDocument(content, property(row, 'draftDocument')),
     ...(excerpt === undefined ? {} : { excerpt }),
   };
 }
@@ -232,13 +250,14 @@ export async function publishDraft(
   redirects: PublicationRedirects,
   id: string,
   language: unknown,
+  content: Content,
 ): Promise<{ readonly slug: string }> {
   const locale = localeOf(language);
   if (locale === undefined) return invalid('Enter a supported language tag.');
   return runInTransaction(db, async (em) => {
     const row: unknown = await em.findOne(translationsOf(em), { publication: id, locale });
     if (typeof row !== 'object' || row === null) return absent();
-    const draft = storedDraft(row);
+    const draft = storedDraft(content, row);
     const old = textOf(property(row, 'publishedSlug'));
     const slug = await freeSlug(em, redirects, locale, draft.slug, old);
     const now = new Date();
@@ -256,5 +275,41 @@ export async function publishDraft(
     purgeSite(em, [PAGES_TAG, SITE_SITEMAP_TAG]);
     await em.flush();
     return { slug };
+  });
+}
+
+/** Installs a starter publication without overwriting a draft, published page or reserved path. */
+export async function seedPublication(
+  services: Pick<ServiceRegistry, 'database' | 'content' | 'publicationRedirects'>,
+  input: PublicationSeed,
+): Promise<void> {
+  const locale = localeOf(input.locale);
+  if (locale === undefined) return invalid('Enter a supported language tag.');
+  const draft = draftOf(services.content, input);
+  await runInTransaction(services.database, async (em) => {
+    const translations = translationsOf(em);
+    const existing = await em.findOne(translations, {
+      locale,
+      $or: [{ publishedSlug: draft.slug }, { draftSlug: draft.slug }],
+    });
+    if (existing != null || (await services.publicationRedirects.isReserved(publishedPath(locale, draft.slug)))) return;
+    const publication = em.create(publicationOf(em), { kind: input.kind });
+    const now = new Date();
+    em.create(translations, {
+      publication,
+      locale,
+      draftTitle: draft.title,
+      draftSlug: draft.slug,
+      draftExcerpt: draft.excerpt ?? null,
+      draftDocument: draft.document,
+      publishedTitle: draft.title,
+      publishedSlug: draft.slug,
+      publishedExcerpt: draft.excerpt ?? null,
+      publishedDocument: draft.document,
+      publishedAt: now,
+      firstPublishedAt: now,
+    });
+    purgeSite(em, [PAGES_TAG, SITE_SITEMAP_TAG]);
+    await em.flush();
   });
 }

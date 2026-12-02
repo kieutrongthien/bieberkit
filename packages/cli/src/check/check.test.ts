@@ -275,11 +275,16 @@ describe('MOD-01 the boundaries rule', () => {
 
   it('UI-37 only the vite.config of an application imports the Vite plugin of the CLI, and nothing else of a tool', async () => {
     const uses = "import { bieberkitAdmin } from 'bieberkit/admin-vite';";
-    const built = await check(entries(source('apps/admin/vite.config.ts', uses)), ['boundaries']);
+    const content = "import { bieberkitContent } from 'bieberkit/content-vite';";
+    const built = await check(
+      entries(source('apps/admin/vite.config.ts', uses), source('apps/site/vite.config.ts', content)),
+      ['boundaries'],
+    );
     expect(built.codes).toEqual([]);
     const { violations } = await check(
       entries(
         source('apps/admin/src/main.ts', uses),
+        source('apps/site/src/page.ts', content),
         source('apps/admin/vite.config.ts', "import { runCli } from 'bieberkit';"),
       ),
       ['boundaries'],
@@ -287,6 +292,7 @@ describe('MOD-01 the boundaries rule', () => {
     expect(violations.map((found) => `${found.file} ${found.code}`).toSorted((a, b) => a.localeCompare(b))).toEqual([
       'apps/admin/src/main.ts BK_BOUNDARY_TOOLS',
       'apps/admin/vite.config.ts BK_BOUNDARY_TOOLS',
+      'apps/site/src/page.ts BK_BOUNDARY_TOOLS',
     ]);
   });
 

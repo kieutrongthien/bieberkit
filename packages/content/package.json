@@ -34,6 +34,11 @@
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
     },
+    "./plugin": {
+      "@bieberkit/source": "./src/module-blocks.ts",
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -45,6 +50,10 @@
       "./react": {
         "types": "./dist/react.d.ts",
         "default": "./dist/react.js"
+      },
+      "./plugin": {
+        "types": "./dist/plugin.d.ts",
+        "default": "./dist/plugin.js"
       },
       "./package.json": "./package.json"
     },

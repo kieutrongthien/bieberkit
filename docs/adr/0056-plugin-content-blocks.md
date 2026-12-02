@@ -24,7 +24,7 @@
 
 # 0056. Register a plugin's content blocks in each application
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Requirements: CNT-01, CNT-02, CNT-03, CNT-05, P1, PKG-01
 
@@ -32,9 +32,9 @@
 
 `createContent({ blocks })` already validates custom blocks and uses their checked tree for React and HTML. A generated application's API, admin and site need the same definitions from its enabled plugins. The browser must import portable definitions without importing the plugin's backend.
 
-## Proposal
+## Decision
 
-Extend `ModuleContributions` from `@bieberkit/content` with `blocks?: readonly BlockDef[]`. A plugin declares the array in `definePlugin` and exports the same array as `blocks` from `./content`. The definitions live in a module that contains the schemas and tree renderers. The backend and the portable export both import that module. Core keeps its existing contribution mechanism and dependency direction.
+Extend `ModuleContributions` from `@bieberkit/content/plugin` with `blocks?: readonly BlockDef[]`. A plugin declares the array in `definePlugin` and exports the same array as `blocks` from `./content`. Use a package export with a default condition, as with the backend entry. The definitions live in a portable module that contains the schemas and tree renderers. Core keeps its existing contribution mechanism and dependency direction.
 
 Collect the definitions from the resolved plugin graph when the server boots. Reject a duplicate type, a type outside its owning plugin's namespace, and a portable export whose block types differ from the backend declaration. Reuse the content registry for API validation and HTML rendering. The generator imports the portable exports from enabled plugins into the registry used by admin preview and SSR. Projects with no contributing plugin continue to use the built-in content registry.
 
@@ -44,8 +44,8 @@ Keep the existing JSON document and content field contract. Built-in publication
 
 Use a sample plugin to build a generated project, save a publication with one custom block, and compare the admin preview with the published SSR and framework-free HTML output. Check refusal of malformed payloads, duplicate types, mismatched portable exports and names outside the plugin's namespace. Build client assets without the sample plugin's backend modules.
 
-In a freshly generated SQLite project, a registered sample plugin declared `review.note` and exported the same definition from `./content`. `createContent({ blocks })` accepted the sample payload and rendered its label in HTML. The publication API saved a control draft containing built-in paragraphs with HTTP 200. Adding `review.note` to that same draft returned HTTP 400 with `PUBLICATION_INVALID`. The regression should require the API to save the document and preserve the custom block through publish and render.
+Before the change, the publication API saved a control draft with HTTP 200 and returned `PUBLICATION_INVALID` for a draft containing a valid `review.note` block. After the change, both valid drafts saved, and the API still rejected a malformed `review.note` payload. Chromium showed the block in the editor and admin preview. The signed draft preview and the public Nitro page contained the escaped markup returned by the framework-free serializer. The built admin and site client assets excluded the sample plugin's backend.
 
-## Status
+## Dependencies
 
-The public `definePlugin` contribution is reserved for maintainer design by Workflow 6 in AGENTS.md. Implementation follows the maintainer's decision.
+The server and test app depend on the workspace's `@bieberkit/content` registry, maintained by BieberKit under Apache-2.0. The portable content entry stays independent of the server package.

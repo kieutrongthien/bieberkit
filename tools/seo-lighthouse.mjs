@@ -41,8 +41,8 @@ const lhci = join(nodeModules, '@lhci/cli/src/cli.js');
 const config = join(repository, 'tools/seo-lighthouse.cjs');
 const email = 'seo-fixture@example.test';
 const password = 'Fixture1!' + randomBytes(18).toString('base64url');
-const home = { kind: 'page', title: 'Welcome to the reference site', slug: 'home', path: '/en/' };
-const article = { kind: 'article', title: 'A guide to public content', path: '/en/a-guide-to-public-content' };
+const home = { title: 'Welcome to your CMS', path: '/en/' };
+const article = { title: 'Your first article', path: '/en/sample-post' };
 const pages = [home, article];
 const anchor = 'Back to top';
 
@@ -112,57 +112,23 @@ function linkPackages(root) {
   }
 }
 
-function documentFor(title) {
-  return {
-    version: 1,
-    blocks: [
-      {
-        type: 'paragraph',
-        content: [{ text: title + ' is published from the same locale records and block renderer a project uses.' }],
-      },
-      {
-        type: 'paragraph',
-        content: [{ text: 'Each article has its own canonical URL, summaries and structured metadata.' }],
-      },
-      { type: 'cta', label: anchor, href: '#top' },
-    ],
-  };
-}
-
-async function publish(api, fixture) {
-  const send = (path, { method = 'POST', data, cookie } = {}) =>
-    fetch(api + path, {
-      method,
-      headers: {
-        'sec-fetch-site': 'same-origin',
-        origin: api,
-        ...(data === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(cookie === undefined ? {} : { cookie }),
-      },
-      ...(data === undefined ? {} : { body: JSON.stringify(data) }),
-    });
-  const signedIn = await send('/api/auth/sign-in/email', { data: { email, password } });
-  assert.equal(signedIn.status, 200, 'Could not sign in as the fixture editor');
-  const cookie = signedIn.headers
-    .getSetCookie()
-    .map((value) => value.split(';', 1)[0])
-    .join('; ');
-  assert(cookie !== '');
-  for (const { kind, title, slug } of fixture) {
-    const created = await send('/api/v1/pages/publications', { data: { kind }, cookie });
-    assert.equal(created.status, 201, 'Could not create the ' + kind);
-    const {
-      data: { id },
-    } = await created.json();
-    const record = '/api/v1/pages/publications/' + encodeURIComponent(id);
-    const saved = await send(record + '/drafts/en', {
-      method: 'PUT',
-      cookie,
-      data: { title, document: documentFor(title), ...(slug === undefined ? {} : { slug }) },
-    });
-    assert.equal(saved.status, 200, 'Could not save the ' + kind);
-    const published = await send(record + '/publish/en', { cookie });
-    assert.equal(published.status, 200, 'Could not publish the ' + kind);
+async function verifyStarter(site, browser) {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    assert.equal((await page.goto(site + home.path))?.status(), 200);
+    await page.getByRole('heading', { name: home.title, level: 1 }).waitFor();
+    const menu = page.getByRole('navigation', { name: 'Main navigation' });
+    assert.equal(await menu.getByRole('link', { name: 'Home', exact: true }).getAttribute('href'), home.path);
+    await menu.getByRole('link', { name: 'Sample article', exact: true }).click();
+    await page.waitForURL(site + article.path);
+    await page.getByRole('heading', { name: article.title, level: 1 }).waitFor();
+    const theme = page.locator('.bk-theme');
+    assert(await theme.evaluate((element) => getComputedStyle(element).getPropertyValue('--bk-site-paper').trim()));
+    assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), site + article.path);
+    const metadata = await page.locator('script[type="application/ld+json"]').allTextContents();
+    assert(metadata.some((entry) => JSON.parse(entry)['@type'] === 'Article'));
+  } finally {
+    await page.close();
   }
 }
 
@@ -230,8 +196,8 @@ try {
       'create',
       'cms',
       '--yes',
-      '--site',
-      '--no-admin',
+      '--template',
+      'cms',
       '--no-install',
       '--no-git',
       '--author',
@@ -250,7 +216,6 @@ try {
   const web = launch(['apps/server/src/main.ts', 'dev'], root, env);
   children.push(web);
   await ready(api + '/health/ready', web.child);
-  await publish(api, pages);
   const nitro = launch(['.output/server/index.mjs'], siteDir, {
     ...env,
     APP_ENV: 'production',
@@ -265,6 +230,7 @@ try {
   await run([lhci, 'collect', '--config=' + config, ...urls.map((url) => '--url=' + url)], temp, chromeEnv);
   await run([lhci, 'assert', '--config=' + config, '--includePassedAssertions'], temp, chromeEnv);
   browser = await chromium.launch({ args: ['--no-sandbox'] });
+  await verifyStarter(site, browser);
   for (const url of urls) await measureInteraction(url, browser);
 } finally {
   await browser?.close();

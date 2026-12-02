@@ -419,11 +419,13 @@ describe('section 5.1 the choices', () => {
 
   it('6 a person at the terminal is asked in order, sees a summary, and gets the project', async () => {
     const cwd = workdir();
-    const prompts = scriptedPrompts(['mysql', true, 'MIT', true, true, true]);
+    const prompts = scriptedPrompts(['mysql', 'blank', [], true, 'MIT', true, true, true]);
     const { code, out } = await create(cwd, ['demo'], { prompts });
     expect(code).toBe(0);
     expect(prompts.asked).toEqual([
       'Which database?',
+      'Which template?',
+      'Extra plugins?',
       'Include the admin app?',
       'License?',
       'Run pnpm install?',
@@ -452,7 +454,7 @@ describe('section 5.1 the choices', () => {
 
   it('5.1 another license is typed as an SPDX identifier', async () => {
     const cwd = workdir();
-    const prompts = scriptedPrompts(['sqlite', true, 'other', 'BSD-3-Clause', false, false, true]);
+    const prompts = scriptedPrompts(['sqlite', 'blank', [], true, 'other', 'BSD-3-Clause', false, false, true]);
     await create(cwd, ['demo'], { prompts });
     expect(prompts.asked).toContain('SPDX identifier?');
     expect(read(cwd, 'demo/bieberkit.config.ts')).toContain("license: 'BSD-3-Clause'");
@@ -460,7 +462,7 @@ describe('section 5.1 the choices', () => {
 
   it('5.1 a missing name is asked, and a folder that is not empty is refused at the prompt', async () => {
     const cwd = workdir();
-    const fresh = scriptedPrompts(['fresh', 'sqlite', true, 'UNLICENSED', false, false, true]);
+    const fresh = scriptedPrompts(['fresh', 'sqlite', 'blank', [], true, 'UNLICENSED', false, false, true]);
     await create(cwd, [], { prompts: fresh });
     expect(fresh.asked[0]).toBe('Project name?');
     expect(existsSync(join(cwd, 'fresh/bieberkit.config.ts'))).toBe(true);
@@ -476,7 +478,7 @@ describe('section 5.1 the choices', () => {
 
   it('6 a cancel at the summary writes nothing, exit 1', async () => {
     const cwd = workdir();
-    const prompts = scriptedPrompts(['sqlite', true, 'UNLICENSED', true, true, CANCEL]);
+    const prompts = scriptedPrompts(['sqlite', 'blank', [], true, 'UNLICENSED', true, true, CANCEL]);
     const { code, err } = await create(cwd, ['demo'], { prompts });
     expect(code).toBe(1);
     expect(err).toContain('error[BK_CANCELLED]');
@@ -493,7 +495,7 @@ describe('section 5.1 the choices', () => {
     const exec: Exec = async (_file, _args, _cwd, signal) => {
       signals.push(signal);
     };
-    const prompts = scriptedPrompts(['sqlite', true, 'UNLICENSED', true, true, true]);
+    const prompts = scriptedPrompts(['sqlite', 'blank', [], true, 'UNLICENSED', true, true, true]);
     await create(workdir(), ['demo'], { prompts, deps: { exec } });
     expect(signals.length).toBeGreaterThan(1);
     expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
@@ -503,7 +505,7 @@ describe('section 5.1 the choices', () => {
     const cwd = workdir();
     mkdirSync(join(cwd, 'taken'));
     writeFileSync(join(cwd, 'taken/file'), 'x');
-    const prompts = scriptedPrompts(['fresh', 'sqlite', true, 'UNLICENSED', false, false, true]);
+    const prompts = scriptedPrompts(['fresh', 'sqlite', 'blank', [], true, 'UNLICENSED', false, false, true]);
     await create(cwd, ['taken'], { prompts });
     expect(prompts.asked[0]).toBe('Project name?');
     expect(existsSync(join(cwd, 'fresh/bieberkit.config.ts'))).toBe(true);
@@ -511,7 +513,7 @@ describe('section 5.1 the choices', () => {
 
   it('6 a failing install stops its spinner, and the problem is reported, exit 1', async () => {
     const cwd = workdir();
-    const prompts = scriptedPrompts(['sqlite', true, 'UNLICENSED', true, false, true]);
+    const prompts = scriptedPrompts(['sqlite', 'blank', [], true, 'UNLICENSED', true, false, true]);
     const { code } = await create(cwd, ['demo'], { prompts, deps: { exec: failingInstall } });
     expect(code).toBe(1);
     expect(prompts.notes['Problems']).toMatch(/^pnpm install failed: network is down\nRun it/);
@@ -529,7 +531,7 @@ describe('section 5.1 the choices', () => {
   it.each([
     ['a name that npm refuses', ['Demo App', '--yes'], 'BK_CREATE_NAME_INVALID'],
     ['a database that does not exist', ['demo', '--yes', '--db', 'oracle'], 'BK_CREATE_DB_INVALID'],
-    ['a template that does not exist', ['demo', '--yes', '--template', 'cms'], 'BK_CREATE_TEMPLATE_UNKNOWN'],
+    ['a template that does not exist', ['demo', '--yes', '--template', 'unknown'], 'BK_CREATE_TEMPLATE_UNKNOWN'],
     ['an author that is not Name <email>', ['demo', '--yes', '--author', 'Ada'], 'BK_CREATE_AUTHOR_INVALID'],
     ['a license that is not SPDX', ['demo', '--yes', '--license', 'my license'], 'BK_CREATE_LICENSE_INVALID'],
     [
@@ -557,6 +559,22 @@ describe('section 5.1 the choices', () => {
     const cwd = workdir();
     mkdirSync(join(cwd, 'demo'));
     expect((await create(cwd, ['demo', '--yes', '--no-install', '--no-git'])).code).toBe(0);
+  });
+
+  it('§12 creates the CMS starter with its default site, editorial plugins, menu and seed', async () => {
+    const cwd = workdir();
+    const { code, out } = await create(cwd, ['demo', '--template', 'cms', '--yes', '--no-install', '--no-git']);
+    expect(code).toBe(0);
+    expect(out).toContain('pnpm exec bieberkit db:seed');
+    const config = read(cwd, 'demo/bieberkit.config.ts');
+    for (const plugin of ['pages', 'categories', 'tags', 'menus', 'seo', 'theme', 'redirects']) {
+      expect(config).toContain(`@bieberkit/plugin-${plugin}`);
+    }
+    expect(config).toContain('admin: { menu:');
+    const seed = read(cwd, 'demo/apps/server/src/seed.ts');
+    expect(seed).toContain('seedPublication');
+    expect(seed).toContain('seedMainMenu');
+    expect(read(cwd, 'demo/apps/site/src/theme.tsx')).toContain('@bieberkit/plugin-theme/site');
   });
 
   it('SITE-01 --site scaffolds a standalone SSR app without data store dependencies', async () => {
@@ -842,7 +860,7 @@ describe('section 5.1 the choices', () => {
     expect(read(cwd, 'demo/apps/admin/vite.config.ts')).toContain(
       "import { bieberkitAdmin } from 'bieberkit/admin-vite';",
     );
-    expect(read(cwd, 'demo/apps/admin/src/main.tsx')).toContain('startAdmin(root, { parts });');
+    expect(read(cwd, 'demo/apps/admin/src/main.tsx')).toContain('startAdmin(root, { parts, contentBlocks: blocks });');
     expect(read(cwd, 'demo/apps/admin/src/admin.d.ts')).toContain("declare module 'virtual:bieberkit/admin'");
     expect(read(cwd, 'demo/apps/admin/index.html')).toContain('<script type="module" src="./src/main.tsx"></script>');
     expect(JSON.parse(read(cwd, 'demo/apps/admin/tsconfig.json')).compilerOptions.jsx).toBe('react-jsx');

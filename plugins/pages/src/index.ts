@@ -44,3 +44,8 @@ const plugin: PluginDef = definePlugin({
 });
 
 export default plugin;
+export { seedPublication } from './services/publication.ts';
+export type { PublicationSeed } from './services/publication.ts';
+export { Publication } from './entities/publication.ts';
+export { taxonomyRoutes } from './routes/taxonomy.ts';
+export type { TaxonomyRoutes } from './routes/taxonomy.ts';

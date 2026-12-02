@@ -24,6 +24,7 @@
 
 import { composeAdmin } from '@bieberkit/admin-core';
 import type { AdminPart as CorePart } from '@bieberkit/admin-core';
+import type { BlockDef } from '@bieberkit/content';
 import { createRoot } from 'react-dom/client';
 // The stylesheets are imported for their effect: the build of the project bundles them. The font comes with the admin and from no
 // other origin (UI-14, ADR 0039), and a browser reads only the files of the scripts that the page shows.
@@ -39,6 +40,7 @@ import '@fontsource/be-vietnam-pro/700.css';
 import './app.css';
 import { createApp } from './App.tsx';
 import { reloadForChunk } from '../lib/chunk.ts';
+import { AdminContentBlocks } from '../lib/content-blocks.ts';
 import { reportClientError, startReports } from '../lib/reports.ts';
 import type { AdminComponent } from '../slots/slots.tsx';
 
@@ -50,6 +52,7 @@ export type AdminPart = CorePart<AdminComponent>;
 export interface StartOptions {
   /** The admin parts of the project, in the boot order of its plugins. The build of the project makes the list (UI-37). */
   readonly parts: readonly AdminPart[];
+  readonly contentBlocks?: readonly BlockDef[];
 }
 
 /** Draws the admin in `root`. A project calls it once, from the entry of `apps/admin`. */
@@ -63,5 +66,9 @@ export function startAdmin(root: HTMLElement, options: StartOptions): void {
   const { admin, problems } = composeAdmin(options.parts);
   for (const problem of problems) reportClientError(new Error(`${problem.plugin}: ${problem.message}`));
   const App = createApp(admin);
-  createRoot(root).render(<App />);
+  createRoot(root).render(
+    <AdminContentBlocks.Provider value={options.contentBlocks ?? []}>
+      <App />
+    </AdminContentBlocks.Provider>,
+  );
 }

@@ -86,9 +86,10 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0051](0051-public-site-consent.md) | Store and apply consent for optional site scripts | Proposed |
 | [0052](0052-admin-managed-site-redirects.md) | Store and apply admin-managed redirects and removals | Proposed |
 | [0053](0053-localized-publication.md) | Publish localized snapshots and preserve former paths | Proposed |
-| [0054](0054-lighthouse-site-release-gate.md) | Check real CMS pages with Lighthouse CI | Proposed |
+| [0054](0054-lighthouse-site-release-gate.md) | Check real CMS pages with Lighthouse CI | Accepted |
 | [0055](0055-public-site-shutdown.md) | Drain the public site before closing its listener | Proposed |
-| [0056](0056-plugin-content-blocks.md) | Register a plugin's content blocks in each application | Proposed |
+| [0056](0056-plugin-content-blocks.md) | Register a plugin's content blocks in each application | Accepted |
+| [0057](0057-cms-starter.md) | Compose a CMS starter from editorial plugins | Accepted |
 
 ## Needed for the Phase 0 gate
 

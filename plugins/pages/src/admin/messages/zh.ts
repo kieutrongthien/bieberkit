@@ -58,4 +58,7 @@ export const zh: Texts = {
   'pages.commentAdd': '添加公开评论',
   'pages.commentRemove': '删除公开评论',
   'pages.commentConfirm': '是否删除此公开评论？',
+  'pages.taxonomyName': '名称',
+  'pages.taxonomyView': '查看',
+  'pages.taxonomyEmpty': '尚未关联任何内容。',
 };

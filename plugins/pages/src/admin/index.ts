@@ -44,3 +44,5 @@ const part: AdminPart<AdminView> = defineAdminPlugin({
 });
 
 export default part;
+export { taxonomyAdmin } from './lib/taxonomy-part.ts';
+export type { TaxonomyAdminPart } from './lib/taxonomy-part.ts';

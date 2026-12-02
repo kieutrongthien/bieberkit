@@ -28,6 +28,7 @@ import { BkError } from '../packages/core/src/index.ts';
 import { CliError } from '../packages/cli/src/errors.ts';
 import { inspectPluginPackage, syncPluginManifest } from '../packages/cli/src/plugin-manifest.ts';
 import { syncFirstPartyManifests } from './lib/plugin-manifests.ts';
+import { syncTemplateIndex } from './lib/template-index.ts';
 
 const args = process.argv.slice(2);
 try {
@@ -58,6 +59,7 @@ try {
       });
     const root = rootArg === undefined ? fileURLToPath(new URL('..', import.meta.url)) : resolve(rootArg);
     const count = await syncFirstPartyManifests(root, write);
+    if (rootArg === undefined) await syncTemplateIndex(root, write);
     console.log(`${write ? 'Generated' : 'Checked'} ${String(count)} plugin manifests and the bundled index.`);
   }
 } catch (error) {

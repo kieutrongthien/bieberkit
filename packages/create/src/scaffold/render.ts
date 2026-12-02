@@ -155,7 +155,7 @@ const config: ProjectConfigInput = defineConfig({
   database: { dialect: '${choices.dialect}' },
   tenancy: { mode: '${template.tenancy ?? 'single'}' },
   locales: { default: '${locales.default}', supported: [${locales.supported.map((tag) => `'${tag}'`).join(', ')}] },
-  plugins: [${plugins === '' ? '' : `\n${plugins}\n  `}],
+${template.adminMenu === undefined ? '' : `  admin: { menu: ${JSON.stringify(template.adminMenu)} },\n`}  plugins: [${plugins === '' ? '' : `\n${plugins}\n  `}],
 });
 
 export default config;
@@ -401,6 +401,13 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
       content: `${header('hash', choices, plan, '.gitignore', 'What git leaves out: installed packages, builds, the environment, and what is generated and not committed.')}node_modules\ndist\ncoverage\n.env\n.env.*\n!.env.example\n!.env.production.example\n.bieberkit\nstorage\ndata/*.db\ndata/admin-assets\n.turbo\n${choices.site ? '.output\n.tanstack\napps/site/src/routeTree.gen.ts\n' : ''}`,
     },
   ];
+  if (choices.template.seed !== undefined) {
+    const path = 'apps/server/src/seed.ts';
+    files.push({
+      path,
+      content: header('block', choices, plan, path, 'Seeds the starter data of the project.') + choices.template.seed,
+    });
+  }
   if (choices.admin) {
     files.push(
       ...adminFiles({
@@ -419,6 +426,7 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
         folder,
         pins,
         locales: choices.template.locales ?? { default: 'en', supported: ['en'] },
+        ...(choices.template.siteTheme === undefined ? {} : { theme: choices.template.siteTheme }),
         header: siteHeader,
       }),
       ...siteFormFiles(siteHeader),

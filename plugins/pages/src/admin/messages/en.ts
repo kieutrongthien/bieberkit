@@ -58,4 +58,7 @@ export const en: Texts = {
   'pages.commentAdd': 'Add public comment',
   'pages.commentRemove': 'Remove public comment',
   'pages.commentConfirm': 'Remove this public comment?',
+  'pages.taxonomyName': 'Name',
+  'pages.taxonomyView': 'View',
+  'pages.taxonomyEmpty': 'No publications assigned.',
 };

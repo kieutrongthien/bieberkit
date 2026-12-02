@@ -58,4 +58,7 @@ export const vi: Texts = {
   'pages.commentAdd': 'Thêm bình luận công khai',
   'pages.commentRemove': 'Xóa bình luận công khai',
   'pages.commentConfirm': 'Xóa bình luận công khai này?',
+  'pages.taxonomyName': 'Tên',
+  'pages.taxonomyView': 'Xem',
+  'pages.taxonomyEmpty': 'Chưa gắn nội dung nào.',
 };

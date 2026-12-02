@@ -392,7 +392,7 @@ The identity, the frame and the account screens:
 ### M2.3 Content and public site
 
 - [x] `@bieberkit/content`: versioned block schema, shared React renderers, sanitization and framework-free HTML serializer (CNT-01 to CNT-03, CNT-05). The generated site renders the block document from composition. The admin preview uses the same renderer and `f.custom(contentFieldOptions())` stores validated JSON. See `content/src/{parse,safety,html,react}.test.ts`, `docs/modules/content.md` and ADR 0038.
-- [ ] Register custom content blocks through `definePlugin` (remaining CNT-01). The existing `createContent({ blocks })` registry already validates and renders custom blocks. ADR 0056 proposes the contribution and shared export for admin and SSR. The public API requires a maintainer decision under Workflow 6.
+- [x] Register custom content blocks through `definePlugin` (CNT-01). The publication API validates against the configured registry, the admin and SSR load browser-safe exports, and the server exposes the same block renderer for HTML. A generated SQLite project verified a custom block through saving, admin preview and publishing. See ADR 0056.
 - [x] Editor integrated per the accepted ADR (CNT-04). Chromium verifies the lazy editor, saved formatting, table placement, the preview and rejection of raw HTML by the API. Both Telex and VNI passed through Linux IBus UniKey on Tiptap and Lexical, including a mid-word tone correction, table cell and list item. Tiptap retained the text across save and reopen. See ADR 0050.
 - [x] `apps/site` on TanStack Start with SSR on by default, same-origin routing, no data store credentials (SITE-01 to SITE-04, SITE-09). Evidence: Nitro and Caddy smoke tests, including SSR of a locale-prefixed page from a live composition API, ADR 0049 and `create/src/{create,deploy}.test.ts`.
 - [x] `@bieberkit/site-kit`: `seoHead()`, sitemap, preview tokens, cache helpers (SEO-01, SEO-05, SITE-05). The generated site serves `robots.txt` and sends `X-Robots-Tag: noindex` when indexing is disabled. The publish worker rebuilds independent page and article sitemap listings. Chromium and Nitro verified a signed admin preview with `private, no-store`, `noindex, nofollow`, and an article sitemap rebuilt from the published locale records. Evidence includes `site-kit/src/{seo,slug,sitemap,preview}.test.ts`, `plugins/pages/src/index.test.ts` and `server/src/site.test.ts`.
@@ -405,7 +405,7 @@ The identity, the frame and the account screens:
 - [x] Admin-editable localized 404, 500 and maintenance pages (SITE-17). The settings plugin stores the switch, retry delay and messages. The generated site serves 503 with `Retry-After` and `private, no-store` until the switch is cleared. Evidence: settings persistence tests and Nitro probes for 404, 500, 503, health and recovery.
 - [x] Streaming and Suspense for slow content sections (SITE-11). Nitro streamed a real published article while both API requests were held, then flushed related articles before the independently released comments. A Chromium probe confirmed that the sections became visible, comments were rendered as text and the article fetched no external JavaScript. See `docs/modules/article-sections.md`.
 - [x] Stock content pages stay under the client JavaScript budget (SITE-13). Chromium downloaded zero JavaScript on the localized home and content routes and loaded the stylesheet and JSON-LD. An interactive route on the same Nitro server hydrated and responded to input.
-- [ ] Lighthouse CI on `cms` home and article pages (SEO-09, §21). `pnpm test:seo` passed on Node 26 in CI mode against a freshly generated `--site` fixture with published records. Wiring the release and pull request workflows requires maintainer approval under Workflow 6. The scaffolder still refuses `--template cms`. See ADR 0054 and the M2.5 starter task.
+- [x] Lighthouse CI on `cms` home and article pages (SEO-09, §21). `pnpm test:seo` passed on Node 26 against the seeded `--template cms` starter. The release `build` and main-PR `acceptance` jobs invoke it. See ADR 0054.
 - [x] Site Dockerfile and image (§19.7). A generated site runs in the digest-pinned read-only runtime behind Caddy. A built Nitro site returned 503 on SIGTERM, waited five seconds before closing the listener, finished an active request with exit code 0 and exited with code 1 when a request exceeded the deadline. See ADR 0055.
 
 ### M2.4 Cross-cutting features
@@ -422,11 +422,11 @@ The identity, the frame and the account screens:
 
 ### M2.5 Template plugins
 
-- [ ] `cms`: pages, posts, categories, tags, menus, seo, theme, redirects, with the seeded home page, sample post and main menu
+- [x] `cms`: pages and posts, categories, tags, menus, SEO, theme and redirects, with the seeded home page, sample post and main menu. Pulled into M2.3. See ADR 0057.
 - [ ] `crm`: contacts, companies, deals, pipelines, activities, tasks, imports, with the default pipeline
 - [ ] `saas`: tenants, teams, invitations, plans, subscriptions, api-keys, usage, payment driver contract and manual-invoice driver, with demo tenant and plans
-- [ ] `template.ts` for each template; adding one needs no scaffolder change (§12)
-- [ ] One Playwright flow per template (§21)
+- [ ] `template.ts` for each template; adding one needs no scaffolder change (§12). The bundled index contains `blank` and `cms`.
+- [ ] One Playwright flow per template (§21). The CMS flow follows the seeded menu to the sample article and verifies the rendered theme and metadata.
 
 ### M2.6 Registry
 

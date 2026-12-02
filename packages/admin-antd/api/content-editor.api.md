@@ -39,5 +39,5 @@ export interface ContentEditorProps {
   readonly content?: Content;
   readonly renderOptions?: ReactRenderOptions;
 }
-export declare function ContentEditor({ value, id, label, onChange, content, renderOptions }: ContentEditorProps): JSX.Element;
+export declare function ContentEditor({ value, id, label, onChange, content: suppliedContent, renderOptions }: ContentEditorProps): JSX.Element;
 ```

@@ -33,7 +33,9 @@
 
 The stored form of rich content, the checks on it, and its two outputs: React elements and HTML text. It runs in the browser and on the server.
 
-Use `f.custom(contentFieldOptions())` on an entity to store the document in a JSON column and open the lazy content editor in the admin. The editor converts between the Tiptap tree and stored blocks. Its preview uses the shared React renderer. Pass a configured content instance to `contentFieldOptions(content)` when the project registers custom blocks. A plugin with a configured renderer can lazy-load `@bieberkit/admin-antd/content-editor` in its own field control and pass the same content instance, components and media resolver to its preview. Registration through `definePlugin` remains open.
+Use `f.custom(contentFieldOptions())` on an entity to store the document in a JSON column and open the lazy content editor in the admin. The editor converts between the Tiptap tree and stored blocks. Its preview uses the shared React renderer. Pass a configured content instance to `contentFieldOptions(content)` for a custom field schema. A plugin with a configured renderer can lazy-load `@bieberkit/admin-antd/content-editor` in its own field control and pass its content instance, components and media resolver to its preview.
+
+Declare plugin blocks with `definePlugin({ ..., blocks })` after importing the backend types from `@bieberkit/content/plugin`. Export the same definitions as `blocks` from the package's `./content` subpath with a default condition. Keep the shared definitions in a browser-safe module that imports `defineBlock` from `@bieberkit/content`. A block type takes the plugin's short name as its namespace. The server makes the validation and HTML registry available as `services.content`. The generated Vite applications use the portable export for public rendering and admin previews. See [ADR 0056](../adr/0056-plugin-content-blocks.md).
 
 ## Public API
 

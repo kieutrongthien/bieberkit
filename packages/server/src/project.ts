@@ -26,6 +26,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { ContentError, createContent } from '@bieberkit/content';
+import type { Content } from '@bieberkit/content';
+import { moduleContentBlocks } from '@bieberkit/content/plugin';
 import { envPrefixOf, resolvePlugins, toManifest, validateConfig } from '@bieberkit/core';
 import { themeSection } from '@bieberkit/tokens';
 import { adminSection } from '@bieberkit/admin-core';
@@ -52,6 +55,9 @@ export interface Project {
   readonly config: ProjectConfigInput;
   /** In boot order: each plugin after the ones that it requires. */
   readonly plugins: readonly LoadedPlugin[];
+  readonly content: Content;
+  /** Portable entries that the admin and site can bundle without their plugin runtime. */
+  readonly contentEntries: readonly string[];
   readonly coreVersion: string;
 }
 
@@ -194,5 +200,36 @@ export async function loadProject(cwd: string): Promise<Project> {
     { core: version, dialect: config.database.dialect },
   );
   const plugins = order.flatMap((name) => loaded.get(name) ?? []);
-  return { root, configPath, config, plugins, coreVersion: version };
+  const contributions = await Promise.all(
+    plugins.map(async ({ def }) => {
+      const blocks = moduleContentBlocks(def.module);
+      if (blocks.length === 0) return { blocks, entries: [] };
+      const specifier = `${def.name}/content`;
+      let entry: string;
+      let portable: unknown;
+      try {
+        entry = rooted.resolve(specifier);
+        const exported: unknown = await import(pathToFileURL(entry).href);
+        portable = Reflect.get(Object(exported), 'blocks');
+      } catch (cause) {
+        throw new ServerError(`${specifier} could not be loaded.`, {
+          code: 'BK_PLUGIN_CONTENT_EXPORT',
+          fix: 'Export the plugin block definitions as blocks from ./content.',
+          cause,
+        });
+      }
+      const browser = moduleContentBlocks({ ...def.module, contributions: { blocks: portable } });
+      const types = blocks.map(({ type }) => type).toSorted();
+      const browserTypes = browser.map(({ type }) => type).toSorted();
+      if (types.length !== browserTypes.length || types.some((type, index) => browserTypes[index] !== type)) {
+        throw new ContentError('CONTENT_BLOCK_INVALID', [
+          { path: specifier, message: 'Export the same block types as the plugin declares.' },
+        ]);
+      }
+      return { blocks, entries: [entry] };
+    }),
+  );
+  const content = createContent({ blocks: contributions.flatMap(({ blocks }) => blocks) });
+  const contentEntries = contributions.flatMap((contribution) => contribution.entries);
+  return { root, configPath, config, plugins, coreVersion: version, content, contentEntries };
 }

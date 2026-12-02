@@ -112,7 +112,14 @@ export const routes: readonly RouteDef[] = [
     schema: { params: idAndLocale, response: { 200: dataOf(draft) } },
     handler: async (ctx) => {
       siteScope(ctx);
-      return { data: await readDraft(ctx.services.database, textOf(ctx.params['id']) ?? '', ctx.params['locale']) };
+      return {
+        data: await readDraft(
+          ctx.services.database,
+          textOf(ctx.params['id']) ?? '',
+          ctx.params['locale'],
+          ctx.services.content,
+        ),
+      };
     },
   }),
   defineRoute({
@@ -123,7 +130,13 @@ export const routes: readonly RouteDef[] = [
     handler: async (ctx) => {
       siteScope(ctx);
       return {
-        data: await saveDraft(ctx.services.database, textOf(ctx.params['id']) ?? '', ctx.params['locale'], ctx.body),
+        data: await saveDraft(
+          ctx.services.database,
+          textOf(ctx.params['id']) ?? '',
+          ctx.params['locale'],
+          ctx.body,
+          ctx.services.content,
+        ),
       };
     },
   }),
@@ -143,6 +156,7 @@ export const routes: readonly RouteDef[] = [
           ctx.services.publicationRedirects,
           textOf(ctx.params['id']) ?? '',
           ctx.params['locale'],
+          ctx.services.content,
         ),
       };
     },
@@ -170,6 +184,7 @@ export const routes: readonly RouteDef[] = [
         ctx.services.config,
         textOf(ctx.params['id']) ?? '',
         ctx.params['locale'],
+        ctx.services.content,
       );
       return { data: { url } };
     },
@@ -196,7 +211,12 @@ export const routes: readonly RouteDef[] = [
       ctx.header('cache-control', 'private, no-store');
       ctx.header('x-robots-tag', 'noindex, nofollow');
       return {
-        data: await readPreview(ctx.services.database, ctx.services.config.SITE_REVALIDATE_SECRET, ctx.query['token']),
+        data: await readPreview(
+          ctx.services.database,
+          ctx.services.config.SITE_REVALIDATE_SECRET,
+          ctx.query['token'],
+          ctx.services.content,
+        ),
       };
     },
   }),

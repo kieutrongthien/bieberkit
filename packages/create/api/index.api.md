@@ -35,18 +35,25 @@ interface ProjectName {
   readonly folder: string;
 }
 export declare function checkProjectName(value: string): ProjectName;
+export declare const BUILTIN_TEMPLATES: Readonly<Record<string, Template>>;
 export declare const BUILTIN_PLUGIN_INDEX: PluginIndex;
 interface Template {
   readonly name: string;
   readonly description: string;
   readonly plugins: readonly string[];
   readonly site?: boolean;
+  readonly siteTheme?: string;
   readonly tenancy?: "single" | "shared-schema";
   readonly locales?: {
     readonly default: string;
     readonly supported: readonly string[];
   };
   readonly seeds?: string;
+  readonly seed?: string;
+  readonly adminMenu?: readonly {
+    readonly id: string;
+    readonly items: readonly string[];
+  }[];
 }
 interface PluginIndexEntry {
   readonly version: string;
@@ -54,7 +61,6 @@ interface PluginIndexEntry {
   readonly envRows?: readonly EnvDescription[];
 }
 type PluginIndex = Readonly<Record<string, PluginIndexEntry>>;
-export declare const BUILTIN_TEMPLATES: Readonly<Record<string, Template>>;
 interface Choices {
   readonly project: ProjectName;
   readonly dialect: Dialect;
