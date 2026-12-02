@@ -32,4 +32,6 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-Add the `cms` starter with publications, taxonomies, menus, SEO, redirects and a public theme. Seed a published homepage, article and main menu for the generated site.
+Add `--template cms` with localized pages and articles, categories, tags, menus, SEO, redirects and a public theme. The public site is enabled by default. Use `--no-site` for an API and admin project.
+
+After creating a CMS project, run `pnpm exec bieberkit migrate:make`, `pnpm exec bieberkit migrate` and `pnpm exec bieberkit db:seed` to publish the starter homepage and article and add the main menu. Rerunning the seed preserves existing editorial content.

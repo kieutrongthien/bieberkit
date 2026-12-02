@@ -32,4 +32,6 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-Register plugin content blocks through `definePlugin`. Export portable definitions at `./content`. The server validates saved publications using those definitions, and generated admin and site applications use them for previews and rendering.
+Register plugin content blocks through `definePlugin` using the types from `@bieberkit/content/plugin`. Use the plugin's short name as the block namespace and export the same `blocks` from a browser-safe `./content` package entry. The server validates publication writes and exposes framework-free HTML rendering through `services.content`.
+
+New projects wire the portable blocks into admin previews and server rendering. To use plugin blocks in an existing project, add `bieberkitContent()` from `bieberkit/content-vite` to its admin and site Vite configs. Copy the `virtual:bieberkit/content-blocks` type declaration from the new scaffold, then import `blocks` and pass it as `contentBlocks` to `startAdmin` and as `blocks` to the site's `createContent`.
