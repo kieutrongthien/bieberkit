@@ -825,7 +825,7 @@ A template is a preset of plugins, configuration and seed data. After creation t
 | Template | Plugins on top of `blank` | Seeded with |
 | --- | --- | --- |
 | `blank` | users, roles, settings, audit-log, notifications, media | Administrator account, base roles |
-| `cms` | pages, posts, categories, tags, menus, seo, theme, redirects | Home page, sample post, main menu |
+| `cms` | pages (pages and posts), categories, tags, menus, seo, theme, redirects | Home page, sample post, main menu |
 | `crm` | contacts, companies, deals, pipelines, activities, tasks, imports | Default pipeline and stages |
 | `saas` | tenants, teams, invitations, plans, subscriptions, api-keys, usage | Demo tenant and plans |
 
@@ -834,7 +834,7 @@ A template is a preset of plugins, configuration and seed data. After creation t
 - Billing in `saas` ships with a payment driver contract and a manual-invoice driver. Payment providers are separate plugins.
 - A template is a file `template.ts` in `templates/<name>/` that lists plugins, config defaults, seeders and the admin menu order. Adding a template needs no change to the scaffolder.
 
-The `cms` template includes the server-rendered public site (section 16.2) by default. Other templates add it with `--site`.
+The `cms` template includes the server-rendered public site (section 16.2) by default and selects its portable theme in the generated site. Its pages and posts share the publication lifecycle in ADR 0053. Other templates add the public site with `--site`.
 
 ### 12.1 Base-plugin platform (slice S0)
 
@@ -1287,7 +1287,7 @@ Alternatives considered:
 
 ### 16.5 Block content editor
 
-- **CNT-01** Rich content is stored as versioned block JSON, never as raw HTML: `{ version: 1, blocks }`, a flat list of blocks in which only lists nest (ADR 0038). Blocks include heading, paragraph, list, quote, image, gallery, video embed, table, call to action, and custom blocks declared by plugins.
+- **CNT-01** Rich content is stored as versioned block JSON, never as raw HTML: `{ version: 1, blocks }`, a flat list of blocks in which only lists nest (ADR 0038). Blocks include heading, paragraph, list, quote, image, gallery, video embed, table, call to action, and custom blocks declared by plugins. Plugins declare their block types through `definePlugin` and expose the portable definitions used by the admin and site (ADR 0056).
 - **CNT-02** `@bieberkit/content` defines the block schema and one set of React renderers used by both the admin preview and the site, so preview matches production.
 - **CNT-03** Rendered output is sanitized: links get safe `rel` values, embeds come only from an allowlist, and there is no raw HTML block.
 - **CNT-04** The editor engine is Tiptap 3 (MIT, ADR 0004). Before the editor ships in M2.3, a manual Vietnamese input test (Telex and VNI) MUST pass. If it fails where Lexical passes, a new ADR supersedes ADR 0004. The editor loads as a lazy chunk.

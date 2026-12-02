@@ -88,7 +88,14 @@ export function createCommand(deps: CreateDeps = {}): Command {
       if (prompts === undefined) context.log(`Making ${choices.project.name} in ${planned.target}`);
       const result = await scaffold(choices, planned, deps.exec ?? realExec, prompts);
       const failed = result.problems.length > 0;
-      const next = [`cd ${choices.project.folder}`, ...(result.installed ? [] : ['pnpm install']), 'pnpm dev'];
+      const next = [
+        `cd ${choices.project.folder}`,
+        ...(result.installed ? [] : ['pnpm install']),
+        ...(choices.template.seed === undefined
+          ? []
+          : ['pnpm exec bieberkit migrate:make', 'pnpm exec bieberkit migrate', 'pnpm exec bieberkit db:seed']),
+        'pnpm dev',
+      ];
       const urls = ['API    http://localhost:3000', ...(choices.admin ? ['Admin  http://localhost:3000/admin/'] : [])];
       const data = {
         root: result.root,

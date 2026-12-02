@@ -26,14 +26,16 @@
 
 - Package: `@bieberkit/content`
 - Layer: product
-- Spec sections: 16.5 (CNT-01, CNT-02, CNT-03, CNT-05)
-- Status: Implemented, slice 1 of milestone M2.3. Decision: ADR 0038
+- Spec sections: 16.5 (CNT-01 to CNT-05)
+- Status: Schema, storage field, shared rendering and admin editor implemented. Decisions: ADR 0004, ADR 0038 and ADR 0050.
 
 ## Purpose
 
 The stored form of rich content, the checks on it, and its two outputs: React elements and HTML text. It runs in the browser and on the server.
 
-It does not hold the editor (CNT-04), a field of an entity that stores a document, a way for a plugin to contribute blocks through `definePlugin`, image variants, or any style.
+Use `f.custom(contentFieldOptions())` on an entity to store the document in a JSON column and open the lazy content editor in the admin. The editor converts between the Tiptap tree and stored blocks. Its preview uses the shared React renderer. Pass a configured content instance to `contentFieldOptions(content)` for a custom field schema. A plugin with a configured renderer can lazy-load `@bieberkit/admin-antd/content-editor` in its own field control and pass its content instance, components and media resolver to its preview.
+
+Declare plugin blocks with `definePlugin({ ..., blocks })` after importing the backend types from `@bieberkit/content/plugin`. Export the same definitions as `blocks` from the package's `./content` subpath with a default condition. Keep the shared definitions in a browser-safe module that imports `defineBlock` from `@bieberkit/content`. A block type takes the plugin's short name as its namespace. The server makes the validation and HTML registry available as `services.content`. The generated Vite applications use the portable export for public rendering and admin previews. See [ADR 0056](../adr/0056-plugin-content-blocks.md).
 
 ## Public API
 
@@ -41,6 +43,7 @@ It does not hold the editor (CNT-04), a field of an entity that stores a documen
 // @bieberkit/content
 const CONTENT_VERSION: 1;
 
+contentFieldOptions(content?: Content): ContentFieldOptions;    // pass to f.custom()
 createContent(options?: { blocks?: readonly BlockDef[]; embeds?: readonly EmbedProvider[] }): Content;
 defineBlock(input: { type: string; schema: SchemaValue; render(data: unknown, tools: BlockTools): ContentNode }): BlockDef;
 

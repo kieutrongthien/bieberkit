@@ -29,6 +29,7 @@ import { CliError } from '../kit/errors.ts';
 import type { Choices } from './choices.ts';
 import { renderProject } from './render.ts';
 import type { Plan, ProjectFile } from './render.ts';
+import { SITE_PLUGINS } from './templates.ts';
 import type { PluginIndex } from './templates.ts';
 
 export interface PlanDeps {
@@ -70,7 +71,8 @@ function checkTarget(cwd: string, folder: string): void {
 export function planProject(choices: Choices, cwd: string, deps: PlanDeps): Planned {
   const target = resolve(cwd, choices.project.folder);
   checkTarget(cwd, choices.project.folder);
-  const wanted = [...new Set([...choices.template.plugins, ...choices.extraPlugins])];
+  const sitePlugins = choices.site ? SITE_PLUGINS : [];
+  const wanted = [...new Set([...choices.template.plugins, ...sitePlugins, ...choices.extraPlugins])];
   const unknown = wanted.filter((name) => deps.index[name] === undefined);
   if (unknown.length > 0) {
     throw new CliError(
@@ -109,7 +111,5 @@ export function planProject(choices: Choices, cwd: string, deps: PlanDeps): Plan
     framework: deps.framework,
     random: deps.random,
   };
-  const notes: string[] = [];
-  if (choices.site) notes.push('The site app comes with its own milestone: this project has the server and the admin.');
-  return { target, plan, files: renderProject(choices, plan), notes };
+  return { target, plan, files: renderProject(choices, plan), notes: [] };
 }

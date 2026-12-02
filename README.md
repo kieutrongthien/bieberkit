@@ -72,9 +72,11 @@ Every new back-office, CMS or CRM project rebuilds the same parts: login, roles,
 
 > **BieberKit is in beta.** The packages are on npm under the tag `beta`. The tag `latest` still points at an empty placeholder, which you should not use. Release notes are in [docs/releases/](docs/releases/), and [docs/releasing.md](docs/releasing.md) says how a release is made.
 
+The [0.6.0 beta release notes](docs/releases/0.6.0-beta.md) cover the CMS starter, the public site and the steps for upgrading projects with a site.
+
 How versions work:
 
-- **One number for everything.** All 27 packages and plugins share one version, so an upgrade moves one number.
+- **One number for everything.** Framework packages and first-party plugins share one version, so an upgrade moves one number.
 - **A beta may change.** Before 1.0, a minor release may break things, and a patch release only fixes them. 1.0 comes after the security review and a pilot in production (roadmap M3.5). Until then no release is published as `latest`.
 - **How a beta is published.** A version tag on `main` publishes the packages under the npm tag `beta`, with GitHub Actions and npm trusted publishing (ADR 0014).
 - **How to install one.** `pnpm add @bieberkit/core@beta`, or `pnpm create bieberkit@beta my-app`. Always ask for `@beta`: a plain name does not get a beta.
@@ -151,15 +153,18 @@ Driver libraries (BullMQ, BentoCache, FlyDrive, mail transports) are imported on
 | Content and public site  | `content`, `site-kit`, `tokens`                                                        | In progress (Phase 2)         |
 | Search and agents        | `search`, `mcp`                                                                        | Planned                       |
 
-| Plugin (`plugins/`) | What it gives a project                                       | State         |
-| ------------------- | ------------------------------------------------------------- | ------------- |
-| `users`, `roles`    | Accounts and role-based access, with the administrator seeded | Built (M1.11) |
-| `settings`          | Application settings                                          | Built (M1.11) |
-| `audit-log`         | Reading the append-only audit trail                           | Built (M1.11) |
-| `notifications`     | In-app notifications for a user                               | Built (M1.11) |
-| `media`             | Direct, signed uploads with content checks                    | Built (M1.11) |
+| Plugin (`plugins/`)     | What it gives a project                                       | State         |
+| ----------------------- | ------------------------------------------------------------- | ------------- |
+| `users`, `roles`        | Accounts and role-based access, with the administrator seeded | Built (M1.11) |
+| `settings`              | Application settings                                          | Built (M1.11) |
+| `audit-log`             | Reading the append-only audit trail                           | Built (M1.11) |
+| `notifications`         | In-app notifications for a user                               | Built (M1.11) |
+| `media`                 | Direct, signed uploads with content checks                    | Built (M1.11) |
+| `pages`, `redirects`    | Localized pages, articles, drafts and redirects               | Built (M2.3)  |
+| `categories`, `tags`    | Editorial taxonomies and publication assignments              | Built (CMS)   |
+| `menus`, `seo`, `theme` | Public navigation, localized metadata and site presentation   | Built (CMS)   |
 
-Starter templates are presets of plugins: `blank` (the base plugins and an administrator account) is in the scaffolder, and `cms`, `crm` and `saas` come in Phase 2. Other folders: `registry/` (copy-in UI blocks), `skills/` (Agent Skills shipped into generated projects), `examples/` and `tools/`.
+The scaffolder includes `blank` with the base plugins and `cms` with a public site and editable starter content. The `crm` and `saas` presets are tracked in Phase 2. Other folders include `registry/` for copy-in UI blocks, `skills/` for Agent Skills, `examples/` and `tools/`.
 
 ## Getting started
 

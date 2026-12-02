@@ -22,8 +22,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { Server } from 'node:http';
+import { AuthRateLimit } from '@bieberkit/auth';
+import { runInUnitOfWork } from '@bieberkit/data/orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { boot } from './boot.ts';
 import type { Running } from './boot.ts';
@@ -83,6 +86,75 @@ async function webhook(): Promise<{ url: string; received: string[] }> {
 }
 
 describe('API-10 the site of a booted project', () => {
+  it('API-12 limits site requests by the verified visitor address using the shared counters', async () => {
+    const fixture = makeProject({ 'apps/server/src/modules/menus/module.ts': MENUS });
+    fixtures.push(fixture);
+    const token = 's'.repeat(40);
+    const env = await testEnv(fixture.root, { SITE_URL: 'https://public.example', SITE_SERVICE_TOKEN: token });
+    const one = await boot({ role: 'dev', cwd: fixture.root, env });
+    running.push(one);
+    const visitor = '198.51.100.20';
+    await runInUnitOfWork(one.database, async (em) => {
+      const key = createHash('sha256').update(visitor).digest('hex');
+      em.create(AuthRateLimit, { id: randomUUID(), key: 'site:ip:' + key, count: 1200, lastRequest: Date.now() });
+      await em.flush();
+    });
+    const get = (forwardedToken: string): Promise<Response> =>
+      fetch(`http://127.0.0.1:${String(one.port)}/api/v1/site/layout`, {
+        headers: { 'x-bk-site-token': forwardedToken, 'x-bk-visitor-ip': visitor },
+      });
+    const limited = await get(token);
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+    expect((await get('wrong')).status).toBe(200);
+  });
+
+  it('SEO-05 the publish job rebuilds the sitemap before purging the CDN', async () => {
+    const cdn = await webhook();
+    const fixture = makeProject({
+      'apps/server/src/modules/menus/module.ts': MENUS.replace(
+        'export default defineModule',
+        `let sitemapLoads = 0;
+const sitemap = defineFragment({
+  name: 'pages.sitemap',
+  on: 'sitemap',
+  tags: () => [],
+  load: async () => [{ path: '/en/page-' + String(++sitemapLoads), lastmod: '2026-11-30' }],
+});
+export default defineModule`,
+      )
+        .replace('fragments: [menu]', 'fragments: [menu, sitemap]')
+        .replace(
+          'routes: [publish]',
+          `routes: [publish, {
+          method: 'GET',
+          url: '/api/v1/menus/sitemap-loads',
+          public: true,
+          schema: { response: { 200: { type: 'integer' } } },
+          handler: () => sitemapLoads,
+        }]`,
+        ),
+    });
+    fixtures.push(fixture);
+    const env = await testEnv(fixture.root, {
+      CDN_PURGE: 'webhook',
+      CDN_PURGE_URL: cdn.url,
+      SITE_REVALIDATE_SECRET: 'r'.repeat(32),
+    });
+    const one = await boot({ role: 'dev', cwd: fixture.root, env });
+    running.push(one);
+    const get = async (path: string): Promise<unknown> =>
+      (await fetch(`http://127.0.0.1:${String(one.port)}${path}`)).json();
+    const listing = '/api/v1/site/sitemap/pages';
+    expect(await get(listing)).toEqual({ data: [{ path: '/en/page-1', lastmod: '2026-11-30' }] });
+    await get('/api/v1/menus/publish');
+    await vi.waitFor(() => expect(cdn.received).toEqual([JSON.stringify({ tags: ['menu', 'site:sitemap'] })]), {
+      timeout: 15_000,
+    });
+    expect(await get('/api/v1/menus/sitemap-loads')).toBe(2);
+    expect(await get(listing)).toEqual({ data: [{ path: '/en/page-2', lastmod: '2026-11-30' }] });
+  }, 30_000);
+
   it('COMP-03 SEO-07 serves the layout from the cache until a publish purges it, then tells the webhook', async () => {
     const cdn = await webhook();
     const fixture = makeProject({ 'apps/server/src/modules/menus/module.ts': MENUS });

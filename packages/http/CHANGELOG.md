@@ -25,6 +25,36 @@
 
 # @bieberkit/http
 
+## 0.6.0
+
+### Minor Changes
+
+- 6bf1a53: Scaffold localized contact, newsletter and lead capture forms with honeypot checks, shared rate limits and protected storage. Custom HTTP handlers can read the resolved visitor address through `ctx.ip`. Existing sites can copy the generated forms module and site routes, regenerate their client, and create a migration for the submissions table.
+
+- f1811d7: Authenticate site-to-API requests with `SITE_SERVICE_TOKEN` on internal connections. Use the verified visitor IP for API rate limits and forward the visitor session without granting permissions to the service token.
+
+  Existing deployments should share the token between web and site and apply the generated proxy header rules and trusted proxy configuration. Set `SITE_URL` and `SITE_REVALIDATE_SECRET` in the web environment as shown in the production example.
+
+- a9ecbb2: Add generated XML sitemaps. A module can supply published URLs through a sitemap fragment, which the worker rebuilds after publish and before the CDN purge.
+
+### Patch Changes
+
+- b27ba2d: Enforce the Zod schema of custom fields on create, update, inline writes, bulk updates and import preparation. Invalid values return the standard validation error.
+
+- d69343e: Accept localized Unicode slugs through composition and encode canonical and alternate URLs in the generated site.
+
+- 9ee9a18: Pass the resolved visitor IP to route and handler authorizers for authenticated site requests, using the same address as authentication and rate limiting.
+
+- 8b309a4: Accept the full project locale tag grammar on the site composition endpoints.
+
+- Updated dependencies [4958f26]
+- Updated dependencies [594f5db]
+- Updated dependencies [ab624de]
+- Updated dependencies [f1811d7]
+  - @bieberkit/core@0.6.0
+  - @bieberkit/data@0.6.0
+  - @bieberkit/queue@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

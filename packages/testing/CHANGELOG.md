@@ -25,6 +25,39 @@
 
 # @bieberkit/testing
 
+## 0.6.0
+
+### Minor Changes
+
+- f8dcdec: Register plugin content blocks through `definePlugin` using the types from `@bieberkit/content/plugin`. Use the plugin's short name as the block namespace and export the same `blocks` from a browser-safe `./content` package entry. The server validates publication writes and exposes framework-free HTML rendering through `services.content`.
+
+  New projects wire the portable blocks into admin previews and server rendering. To use plugin blocks in an existing project, add `bieberkitContent()` from `bieberkit/content-vite` to its admin and site Vite configs. Copy the `virtual:bieberkit/content-blocks` type declaration from the new scaffold, then import `blocks` and pass it as `contentBlocks` to `startAdmin` and as `blocks` to the site's `createContent`.
+
+### Patch Changes
+
+- Updated dependencies [2b2bd1c]
+- Updated dependencies [b27ba2d]
+- Updated dependencies [d69343e]
+- Updated dependencies [f8dcdec]
+- Updated dependencies [4958f26]
+- Updated dependencies [6bf1a53]
+- Updated dependencies [594f5db]
+- Updated dependencies [ab624de]
+- Updated dependencies [f1811d7]
+- Updated dependencies [a9ecbb2]
+- Updated dependencies [9ee9a18]
+- Updated dependencies [8b309a4]
+  - @bieberkit/content@0.6.0
+  - @bieberkit/http@0.6.0
+  - @bieberkit/core@0.6.0
+  - @bieberkit/auth@0.6.0
+  - @bieberkit/cache@0.6.0
+  - @bieberkit/transfer@0.6.0
+  - @bieberkit/data@0.6.0
+  - @bieberkit/mail@0.6.0
+  - @bieberkit/queue@0.6.0
+  - @bieberkit/storage@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

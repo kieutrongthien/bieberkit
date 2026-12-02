@@ -34,7 +34,7 @@ import { BkError, CoreEnv, EnvSource, ModuleDef, Role } from "@bieberkit/core";
 import { ExtensionRef, PluginMigrationStep, ResolvedEntities } from "@bieberkit/data";
 import { HttpServer } from "@bieberkit/http";
 import { Theme } from "@bieberkit/tokens";
-import { a as envOwnersOf, c as loadConfig, i as ProjectConfig, l as loadProject, n as LoadedPlugin, o as findProjectRoot, r as Project, s as importFile, t as CONFIG_FILE, u as COLLECTORS } from "./project-B9gIz_K7.js";
+import { a as envOwnersOf, c as loadConfig, i as ProjectConfig, l as loadProject, n as LoadedPlugin, o as findProjectRoot, r as Project, s as importFile, t as CONFIG_FILE, u as COLLECTORS } from "./project-BxN1k3Bi.js";
 export declare const ADMIN_PREFIX = "/admin";
 interface AdminLocation {
   readonly origin: string;

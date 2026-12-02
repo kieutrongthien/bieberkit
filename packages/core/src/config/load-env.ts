@@ -24,7 +24,8 @@
 
 import { resolve } from 'node:path';
 import { assertProductionSafe, readCoreEnv } from './core-env.ts';
-import type { CoreEnvResult, ReadCoreEnvOptions } from './core-env.ts';
+import type { AppEnv, CoreEnvResult, ReadCoreEnvOptions } from './core-env.ts';
+import { defineEnv, env, readEnv } from './env.ts';
 import type { EnvSource } from './env.ts';
 import { readEnvFile, withEnvFile } from './env-file.ts';
 
@@ -45,4 +46,74 @@ export function loadEnv(options: LoadEnvOptions = {}): CoreEnvResult {
   const result = readCoreEnv(withEnvFile(real, file), options);
   assertProductionSafe(result.env);
   return result;
+}
+
+const httpOrigin = env.custom('an HTTP or HTTPS origin without credentials', (value) => {
+  if (!URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  if (
+    (url.protocol !== 'https:' && url.protocol !== 'http:') ||
+    url.username ||
+    url.password ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  )
+    return undefined;
+  return { value: url.origin };
+});
+
+const siteEnv = defineEnv({
+  SITE_API_URL: httpOrigin,
+  SITE_URL: httpOrigin.optional(),
+  SITE_SERVICE_TOKEN: env.string().secret().optional(),
+  APP_ENV: env.enum(['development', 'test', 'production']).default('development'),
+});
+
+/** Loads site origins and the indexing environment. An explicit production process uses its supplied environment. */
+export function loadSiteEnv(options: Pick<LoadEnvOptions, 'source' | 'envFile'> = {}): {
+  readonly SITE_API_URL: string;
+  readonly SITE_URL: string | undefined;
+  readonly SITE_SERVICE_TOKEN: string | undefined;
+  readonly APP_ENV: AppEnv;
+} {
+  const given = options.source ?? process.env;
+  const file =
+    given['APP_ENV'] === 'production' || options.envFile === false
+      ? {}
+      : readEnvFile(resolve(options.envFile ?? '.env'));
+  return readEnv(siteEnv, {
+    SITE_API_URL: given['SITE_API_URL'] ?? file['SITE_API_URL'],
+    SITE_URL: given['SITE_URL'] ?? file['SITE_URL'],
+    SITE_SERVICE_TOKEN: given['SITE_SERVICE_TOKEN'] ?? file['SITE_SERVICE_TOKEN'],
+    APP_ENV: given['APP_ENV'] ?? file['APP_ENV'],
+  });
+}
+
+const siteServerEnv = defineEnv({
+  NITRO_HOST: env.string().optional(),
+  NITRO_PORT: env.int({ min: 0, max: 65535 }).default(3000),
+  NITRO_UNIX_SOCKET: env.string().optional(),
+  NITRO_SSL_CERT: env.string().optional(),
+  NITRO_SSL_KEY: env.string().secret().optional(),
+  SERVER_SHUTDOWN_TIMEOUT: env.int({ min: 1, max: 2_147_483 }).default(20),
+});
+
+/** Validates the standalone site's listener and shutdown settings from the runtime environment. */
+export function loadSiteServerEnv(source: EnvSource = process.env): {
+  readonly NITRO_HOST: string | undefined;
+  readonly NITRO_PORT: number;
+  readonly NITRO_UNIX_SOCKET: string | undefined;
+  readonly NITRO_SSL_CERT: string | undefined;
+  readonly NITRO_SSL_KEY: string | undefined;
+  readonly SERVER_SHUTDOWN_TIMEOUT: number;
+} {
+  return readEnv(siteServerEnv, {
+    NITRO_HOST: source['NITRO_HOST'] || source['HOST'],
+    NITRO_PORT: source['NITRO_PORT'] ?? source['PORT'],
+    NITRO_UNIX_SOCKET: source['NITRO_UNIX_SOCKET'],
+    NITRO_SSL_CERT: source['NITRO_SSL_CERT'],
+    NITRO_SSL_KEY: source['NITRO_SSL_KEY'],
+    SERVER_SHUTDOWN_TIMEOUT: source['SERVER_SHUTDOWN_TIMEOUT'],
+  });
 }

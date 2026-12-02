@@ -33,10 +33,15 @@ export interface Template {
   readonly plugins: readonly string[];
   /** Includes the server-rendered public site unless the person says `--no-site`. */
   readonly site?: boolean;
+  /** A package with the site's portable layout, block renderers and stylesheet. */
+  readonly siteTheme?: string;
   readonly tenancy?: 'single' | 'shared-schema';
   readonly locales?: { readonly default: string; readonly supported: readonly string[] };
   /** Said when the project is made, for what the template seeds. */
   readonly seeds?: string;
+  /** Source for the project's optional seed module. */
+  readonly seed?: string;
+  readonly adminMenu?: readonly { readonly id: string; readonly items: readonly string[] }[];
 }
 
 /**
@@ -52,31 +57,18 @@ export interface PluginIndexEntry {
 
 export type PluginIndex = Readonly<Record<string, PluginIndexEntry>>;
 
-/**
- * The templates that ship. `blank` lists the base plugins (users, roles, settings, audit-log, notifications, media). `auth-ui` joins them
- * with the admin. The other three need plugins that Phase 2 builds, so they are not offered
- * until their plugins exist.
- */
-export const BUILTIN_TEMPLATES: Readonly<Record<string, Template>> = {
-  blank: {
-    name: 'blank',
-    description: 'The shared base of every management app.',
-    plugins: [
-      '@bieberkit/plugin-users',
-      '@bieberkit/plugin-roles',
-      '@bieberkit/plugin-settings',
-      '@bieberkit/plugin-audit-log',
-      '@bieberkit/plugin-notifications',
-      '@bieberkit/plugin-media',
-    ],
-    seeds: 'the administrator account (USERS_ADMIN_EMAIL and USERS_ADMIN_PASSWORD) and the base roles admin and staff',
-  },
-};
+export { BUILTIN_TEMPLATES } from './template-index.ts';
 
 /**
  * The bundled index is generated from first-party package manifests by pnpm manifests:write.
  * pnpm check:manifests rejects stale packages or index data without repairing them (PLG-07).
  */
 export { BUILTIN_PLUGIN_INDEX } from './plugin-index.ts';
+
+export const SITE_PLUGINS: readonly string[] = [
+  '@bieberkit/plugin-privacy',
+  '@bieberkit/plugin-redirects',
+  '@bieberkit/plugin-pages',
+];
 
 export const DIALECT_NAMES: readonly Dialect[] = ['postgres', 'mysql', 'sqlite'];

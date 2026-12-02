@@ -22,11 +22,13 @@
       "crm_accounts",
       "crm_tickets",
       "crm_ticket_notes",
-      "crm_labels"
+      "crm_labels",
+      "crm_articles"
     ],
     "routes": [
       "/api/v1/crm/accounts",
-      "/api/v1/crm/tickets"
+      "/api/v1/crm/tickets",
+      "/api/v1/crm/articles"
     ],
     "permissions": [
       "crm.account.read",

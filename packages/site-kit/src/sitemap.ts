@@ -57,5 +57,8 @@ export const sitemap = (entries: readonly SitemapEntry[]): string => file('urlse
 export const sitemapIndex = (files: readonly SitemapEntry[]): string => file('sitemapindex', 'sitemap', files);
 
 /** Only production is indexed. */
-export const robotsTxt = (input: { readonly production: boolean; readonly sitemap: string }): string =>
-  input.production ? `User-agent: *\nAllow: /\nSitemap: ${input.sitemap}\n` : 'User-agent: *\nDisallow: /\n';
+export function robotsTxt(input: { readonly production: boolean; readonly sitemap?: string }): string {
+  if (!input.production) return 'User-agent: *\nDisallow: /\n';
+  const sitemapDirective = input.sitemap === undefined ? '' : `Sitemap: ${input.sitemap}\n`;
+  return 'User-agent: *\nAllow: /\n' + sitemapDirective;
+}

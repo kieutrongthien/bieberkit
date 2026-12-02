@@ -50,8 +50,8 @@ const DRIVERS = new Set([
   '@sentry/node',
 ]);
 const TOOLS = new Set(['bieberkit', 'create-bieberkit', '@bieberkit/mcp']);
-/** The one entry of a tool that a project imports: the Vite plugin, which only the build of an application reads (UI-37). */
-const BUILD_ENTRY = 'bieberkit/admin-vite';
+/** The entries that only a Vite build config may import (UI-37, CNT-01). */
+const BUILD_ENTRIES: ReadonlySet<string> = new Set(['bieberkit/admin-vite', 'bieberkit/content-vite']);
 const BUILD_CONFIG = /(?:^|\/)vite\.config\.[cm]?[jt]s$/;
 const MODULES = /^(.*?\/modules\/)([^/]+)\//;
 
@@ -124,7 +124,7 @@ export const boundariesRule: Rule = {
           continue;
         }
         const { name, sub } = split(specifier);
-        if (specifier === BUILD_ENTRY && BUILD_CONFIG.test(file.path)) continue;
+        if (BUILD_ENTRIES.has(specifier) && BUILD_CONFIG.test(file.path)) continue;
         if (TOOLS.has(name)) {
           add(
             'BK_BOUNDARY_TOOLS',

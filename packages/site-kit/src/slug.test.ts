@@ -41,6 +41,13 @@ describe('SEO-03 slugs', () => {
     expect(slugify('aaaa bbbb cccc', 8)).toBe('aaaa');
   });
 
+  it('SEO-03 truncates at a complete Unicode character so the slug can be encoded in a URL', () => {
+    const prefix = 'a'.repeat(79);
+    const title = prefix + '𐐀z';
+    expect(slugify(title)).toBe(prefix);
+    expect(encodeURIComponent(slugify(title, 81))).toBe(prefix + '%F0%90%90%A8');
+  });
+
   it('SEO-03 keeps a slug unique with a number', () => {
     expect(uniqueSlug('about', [])).toBe('about');
     expect(uniqueSlug('about', ['about', 'about-2'])).toBe('about-3');

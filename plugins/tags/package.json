@@ -1,0 +1,99 @@
+{
+  "name": "@bieberkit/plugin-tags",
+  "version": "0.6.0",
+  "description": "Assigns reusable tags to publications.",
+  "keywords": [
+    "bieberkit",
+    "bieberkit-plugin"
+  ],
+  "homepage": "https://github.com/kieutrongthien/bieberkit#readme",
+  "bugs": {
+    "url": "https://github.com/kieutrongthien/bieberkit/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Bieber Kieu <kieutrongthien@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kieutrongthien/bieberkit.git",
+    "directory": "plugins/tags"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@bieberkit/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./admin": {
+      "@bieberkit/source": "./src/admin/index.ts",
+      "types": "./dist/admin/index.d.ts",
+      "default": "./dist/admin/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./admin": {
+        "types": "./dist/admin/index.d.ts",
+        "default": "./dist/admin/index.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown && tsdown -c tsdown.admin.config.ts && node --conditions=@bieberkit/source ../../tools/plugin-manifests.ts --write --plugin .",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/admin/tsconfig.json"
+  },
+  "dependencies": {
+    "@bieberkit/core": "workspace:*",
+    "@bieberkit/data": "workspace:*",
+    "@bieberkit/plugin-pages": "workspace:*"
+  },
+  "devDependencies": {
+    "@bieberkit/plugin-redirects": "workspace:*",
+    "@bieberkit/testing": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24.12"
+  },
+  "bieberkit": {
+    "core": "*",
+    "dialects": [
+      "mysql",
+      "postgres",
+      "sqlite"
+    ],
+    "requires": {
+      "@bieberkit/plugin-pages": "*"
+    },
+    "conflicts": [],
+    "env": [],
+    "tables": [
+      "bk_site_tag_publications",
+      "bk_site_tags"
+    ],
+    "routes": [
+      "DELETE /api/v1/tags/tags/:id",
+      "GET /api/v1/tags/tags",
+      "GET /api/v1/tags/tags/:id",
+      "PATCH /api/v1/tags/tags/:id",
+      "POST /api/v1/tags/tags"
+    ],
+    "permissions": [
+      "tags.manage",
+      "tags.read"
+    ],
+    "admin": []
+  }
+}

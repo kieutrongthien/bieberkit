@@ -25,7 +25,7 @@
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-  entry: ['src/index.ts'],
+  entry: { index: 'src/index.ts', 'content-editor': 'src/screens/ContentEditor.tsx' },
   // One file for each source file, in `dist`: the build of a project splits them into chunks and drops what it does not use.
   // The styles, the logo and the font stay imports, which that build resolves.
   unbundle: true,

@@ -105,6 +105,56 @@ describe('API-10 a page and the layout in one call', () => {
     expect(answer.headers['cache-tag']).toBe('menu');
   });
 
+  it('SEO-05 lists sitemap types and serves only the listing requested', async () => {
+    const pages = defineFragment({
+      name: 'pages.sitemap',
+      on: 'sitemap',
+      tags: () => [],
+      load: async () => [{ path: '/vi/gioi-thieu', lastmod: '2026-11-30' }, { path: '/en/about' }],
+    });
+    const posts = defineFragment({
+      name: 'posts.sitemap',
+      on: 'sitemap',
+      tags: () => [],
+      load: async () => {
+        loads.push('posts');
+        return [{ path: '/en/news' }];
+      },
+    });
+    const { get } = site([menu, posts, pages]);
+    expect((await get('/api/v1/site/sitemap')).body).toEqual({ data: { types: ['pages', 'posts'] } });
+    const listing = await get('/api/v1/site/sitemap/pages');
+    expect(listing.status).toBe(200);
+    expect(listing.body).toEqual({ data: [{ path: '/vi/gioi-thieu', lastmod: '2026-11-30' }, { path: '/en/about' }] });
+    expect(listing.headers['cache-tag']).toBe('site:sitemap');
+    expect(loads).toEqual([]);
+    expect((await get('/api/v1/site/sitemap/unknown')).status).toBe(404);
+    expect((await get('/api/v1/site/layout')).body).toEqual({ data: { 'menus.main': [{ label: 'Home' }] } });
+  });
+
+  it.each([
+    { path: '//other.example/about' },
+    { path: '/en/about', lastmod: 'yesterday' },
+    { path: '/en/about?preview=draft' },
+  ])('SEO-05 rejects a malformed sitemap entry %j', async (entry) => {
+    const { get } = site([
+      defineFragment({
+        name: 'pages.sitemap',
+        on: 'sitemap',
+        tags: () => [],
+        load: async () => [
+          {
+            path: entry.path,
+            ...(entry.lastmod === undefined ? {} : { lastmod: entry.lastmod }),
+          },
+        ],
+      }),
+    ]);
+    const answer = await get('/api/v1/site/sitemap/pages');
+    expect(answer.status).toBe(500);
+    expect(answer.headers['cache-control']).toBeUndefined();
+  });
+
   it('COMP-02 runs only the fragments that are asked for, and refuses an unknown one', async () => {
     const { get } = site();
     const answer = await get('/api/v1/site/pages/about?fragments=seo.fields');
@@ -126,6 +176,34 @@ describe('API-10 a page and the layout in one call', () => {
     expect((await get('/api/v1/site/pages/a%20b')).status).toBe(400);
     expect((await get('/api/v1/site/layout?locale=<x>')).status).toBe(400);
   });
+
+  it('SEO-02 accepts configured three-letter and script subtags on page and layout requests', async () => {
+    const { get } = site();
+    for (const locale of ['fil', 'zh-Hant-TW']) {
+      expect((await get('/api/v1/site/pages/about?locale=' + locale)).status).toBe(200);
+      expect((await get('/api/v1/site/layout?locale=' + locale)).status).toBe(200);
+    }
+  });
+
+  it('SEO-03 forwards a percent-encoded Unicode slug to the primary fragment', async () => {
+    const { get, cache } = site([{ ...content, tags: () => ['page:example'] }]);
+    const slug = '关于我们';
+    const answer = await get(`/api/v1/site/pages/${encodeURIComponent(slug)}?locale=zh`);
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual({ data: { 'pages.content': { title: slug, locale: 'zh' } } });
+    expect(cache.kept[0]?.key).toMatch(/^site:-:zh:pages\.content:hash:[A-Za-z0-9_-]{43}$/);
+  });
+
+  it.each(['%2E', '%2E%2E', 'a%2Fb', 'a%5Cb', '%252F', 'a'.repeat(121)])(
+    'SEO-03 keeps invalid path %s out of the fragment loader',
+    async (slug) => {
+      const { get } = site();
+      const answer = await get(`/api/v1/site/pages/${slug}`);
+      expect(answer.status).toBeGreaterThanOrEqual(400);
+      expect(answer.status).toBeLessThan(500);
+      expect(loads).toEqual([]);
+    },
+  );
 });
 
 describe('COMP-03 the cache of the fragments', () => {

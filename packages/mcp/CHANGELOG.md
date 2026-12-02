@@ -25,6 +25,16 @@
 
 # @bieberkit/mcp
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [4958f26]
+- Updated dependencies [594f5db]
+- Updated dependencies [ab624de]
+- Updated dependencies [f1811d7]
+  - @bieberkit/core@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

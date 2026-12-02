@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineEnv, env } from './env.ts';
-import { loadEnv } from './load-env.ts';
+import { loadEnv, loadSiteEnv, loadSiteServerEnv } from './load-env.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -59,7 +59,57 @@ describe('CFG-02 loadEnv', () => {
   });
 });
 
+describe('§19.7 site server configuration', () => {
+  it('uses a 20-second timeout and keeps the Nitro listener aliases', () => {
+    expect(loadSiteServerEnv({})).toMatchObject({ NITRO_PORT: 3000, SERVER_SHUTDOWN_TIMEOUT: 20 });
+    expect(loadSiteServerEnv({ HOST: '127.0.0.1', PORT: '8080' })).toMatchObject({
+      NITRO_HOST: '127.0.0.1',
+      NITRO_PORT: 8080,
+    });
+    expect(
+      loadSiteServerEnv({
+        HOST: 'ignored.example',
+        PORT: '8080',
+        NITRO_HOST: '0.0.0.0',
+        NITRO_PORT: '0',
+        NITRO_UNIX_SOCKET: '/run/site.sock',
+        NITRO_SSL_CERT: 'cert',
+        NITRO_SSL_KEY: 'key',
+        SERVER_SHUTDOWN_TIMEOUT: '3',
+      }),
+    ).toEqual({
+      NITRO_HOST: '0.0.0.0',
+      NITRO_PORT: 0,
+      NITRO_UNIX_SOCKET: '/run/site.sock',
+      NITRO_SSL_CERT: 'cert',
+      NITRO_SSL_KEY: 'key',
+      SERVER_SHUTDOWN_TIMEOUT: 3,
+    });
+  });
+
+  it('refuses an invalid port or shutdown budget', () => {
+    expect(() => loadSiteServerEnv({ NITRO_PORT: '65536' })).toThrow('NITRO_PORT');
+    expect(() => loadSiteServerEnv({ SERVER_SHUTDOWN_TIMEOUT: '0' })).toThrow('SERVER_SHUTDOWN_TIMEOUT');
+  });
+});
+
 describe('CFG-03 and CFG-04 .env file', () => {
+  it('SEO-01 preserves the file site address when only the API origin is overridden', () => {
+    const file = envFile('SITE_URL=https://public.example\nSITE_API_URL=http://old.example\n');
+    expect(loadSiteEnv({ source: { SITE_API_URL: 'http://web:3000' }, envFile: file })).toMatchObject({
+      SITE_API_URL: 'http://web:3000',
+      SITE_URL: 'https://public.example',
+    });
+  });
+
+  it('API-12 loads the server-side site service secret from the runtime environment in production', () => {
+    const file = envFile('SITE_SERVICE_TOKEN=development-only\n');
+    const source = { APP_ENV: 'production', SITE_API_URL: 'http://web:3000', SITE_SERVICE_TOKEN: 'runtime-token' };
+    expect(loadSiteEnv({ source, envFile: file }).SITE_SERVICE_TOKEN).toBe('runtime-token');
+    expect(
+      loadSiteEnv({ source: { ...source, SITE_SERVICE_TOKEN: undefined }, envFile: file }).SITE_SERVICE_TOKEN,
+    ).toBeUndefined();
+  });
   it('CFG-03 real variables win over the file, and the file fills the rest', () => {
     const file = envFile('APP_PORT=3000\nAPP_NAME=from-file\n');
     const { env: values } = loadEnv({ source: { APP_PORT: '9000' }, envFile: file });

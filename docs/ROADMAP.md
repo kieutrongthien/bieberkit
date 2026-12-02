@@ -391,19 +391,22 @@ The identity, the frame and the account screens:
 
 ### M2.3 Content and public site
 
-- [x] `@bieberkit/content`: block schema, shared React renderers, sanitization, framework-free HTML serializer (CNT-01 to CNT-03, CNT-05). Evidence: `content/src/{parse,safety,html,react}.test.ts`, the module spec `docs/modules/content.md` and ADR 0038. Open: the admin preview and the site do not use the renderers yet, no entity field stores a document, and a plugin cannot contribute a block through `definePlugin` (a project passes it to `createContent`)
-- [ ] Editor integrated per the accepted ADR (CNT-04)
-- [ ] `apps/site` on TanStack Start with SSR on by default, same-origin routing, no data store credentials (SITE-01 to SITE-04, SITE-09)
-- [x] `@bieberkit/site-kit`: `seoHead()`, sitemap, preview tokens, cache helpers (SEO-01, SEO-05, SITE-05). Evidence: `site-kit/src/{seo,slug,sitemap,preview}.test.ts`. Open: the job that rebuilds the sitemap on publish and the route that serves it come with `apps/site`
-- [ ] Composition endpoints and `site.fragment` with tag purging (API-10, API-12, COMP-01 to COMP-03). Done: fragments, the two endpoints, the cache per fragment and tenant, purge through the outbox (`http/src/composition.test.ts`, `server/src/site.test.ts`, `docs/modules/composition.md`). Open: the service token of the site (API-12)
-- [ ] Locale routing, hreflang, per-locale slugs, redirects, JSON-LD (SEO-02 to SEO-04, SEO-06). Done in `site-kit`: `alternates()` with `x-default`, `slugify()` with Vietnamese transliteration and `uniqueSlug()`, the JSON-LD helpers. Open: routing by prefix in `apps/site`, and redirects, which need the `redirects` plugin of M2.5
-- [ ] Private caching for session-rendered pages and the generated test for it (SITE-18)
+- [x] `@bieberkit/content`: versioned block schema, shared React renderers, sanitization and framework-free HTML serializer (CNT-01 to CNT-03, CNT-05). The generated site renders the block document from composition. The admin preview uses the same renderer and `f.custom(contentFieldOptions())` stores validated JSON. See `content/src/{parse,safety,html,react}.test.ts`, `docs/modules/content.md` and ADR 0038.
+- [x] Register custom content blocks through `definePlugin` (CNT-01). The publication API validates against the configured registry, the admin and SSR load browser-safe exports, and the server exposes the same block renderer for HTML. A generated SQLite project verified a custom block through saving, admin preview and publishing. See ADR 0056.
+- [x] Editor integrated per the accepted ADR (CNT-04). Chromium verifies the lazy editor, saved formatting, table placement, the preview and rejection of raw HTML by the API. Both Telex and VNI passed through Linux IBus UniKey on Tiptap and Lexical, including a mid-word tone correction, table cell and list item. Tiptap retained the text across save and reopen. See ADR 0050.
+- [x] `apps/site` on TanStack Start with SSR on by default, same-origin routing, no data store credentials (SITE-01 to SITE-04, SITE-09). Evidence: Nitro and Caddy smoke tests, including SSR of a locale-prefixed page from a live composition API, ADR 0049 and `create/src/{create,deploy}.test.ts`.
+- [x] `@bieberkit/site-kit`: `seoHead()`, sitemap, preview tokens, cache helpers (SEO-01, SEO-05, SITE-05). The generated site serves `robots.txt` and sends `X-Robots-Tag: noindex` when indexing is disabled. The publish worker rebuilds independent page and article sitemap listings. Chromium and Nitro verified a signed admin preview with `private, no-store`, `noindex, nofollow`, and an article sitemap rebuilt from the published locale records. Evidence includes `site-kit/src/{seo,slug,sitemap,preview}.test.ts`, `plugins/pages/src/index.test.ts` and `server/src/site.test.ts`.
+- [x] Composition endpoints and `site.fragment` with tag purging (API-10, API-12, COMP-01 to COMP-03). Tests cover fragment caching and purging, private-peer service token verification, session permissions, CSRF and rate limits by visitor IP. Nitro and Caddy probes cover credential forwarding, proxy header replacement and client assets.
+- [x] Locale routing, hreflang, per-locale slugs, redirects, JSON-LD (SEO-02 to SEO-04, SEO-06). Published snapshots have unique locale slugs. Publishing a change to a slug records a 301 in the same transaction. The generated site serves canonical locale routes, published alternate links and validated JSON-LD. Chromium verified real localized publication, a 301 after changing the slug, and an admin-managed Unicode redirect with localized 410 and 404 after deletion. ADRs 0052 and 0053 record the design.
+- [x] Private caching for session-rendered pages and the generated test for it (SITE-18). A generated SSR test exercises a cacheable content route with a visitor cookie. Nitro and Caddy probes cover tagged public HTML, `private, no-store` on API and session responses, and maintenance. The settings plugin enqueues a purge when site policy changes. The composition module documents the cookie-independent CDN key and route bypasses.
 - [x] CDN purge driver contract with webhook and Cloudflare drivers (SEO-07). Evidence: `cache/src/adapters/purge-{webhook,cloudflare}/index.test.ts`, `server/src/site.test.ts`. Not tested against Cloudflare itself
 - [x] Image variants in the worker, `srcset` (SEO-08). Evidence: `storage/src/adapters/sharp/index.test.ts`, the SEO-08 cases of `plugins/media/src/index.test.ts`, `site-kit/src/image.test.ts`, ADR 0043. `sharp` is installed by the project; a packed install was checked with and without it. Not done: copies for files uploaded before the widths were set
-- [ ] Forms with honeypot and rate limit; consent banner; 404, 500 and maintenance pages (SITE-15 to SITE-17)
-- [ ] Streaming and Suspense for slow sections; client JS under 100 KB on content pages (SITE-11, SITE-13)
-- [ ] Lighthouse CI on `cms` home and article pages (SEO-09)
-- [ ] Site Dockerfile and image (§19.7)
+- [x] Forms with honeypot and rate limit and a stored consent banner (SITE-15, SITE-16). Chromium and a live SQLite project verified the localized contact, newsletter and lead forms, private consent storage, independent script grants and withdrawal. The default site keeps optional scripts disabled. See ADR 0051 and `plugins/privacy/src/index.test.ts`.
+- [x] Admin-editable localized 404, 500 and maintenance pages (SITE-17). The settings plugin stores the switch, retry delay and messages. The generated site serves 503 with `Retry-After` and `private, no-store` until the switch is cleared. Evidence: settings persistence tests and Nitro probes for 404, 500, 503, health and recovery.
+- [x] Streaming and Suspense for slow content sections (SITE-11). Nitro streamed a real published article while both API requests were held, then flushed related articles before the independently released comments. A Chromium probe confirmed that the sections became visible, comments were rendered as text and the article fetched no external JavaScript. See `docs/modules/article-sections.md`.
+- [x] Stock content pages stay under the client JavaScript budget (SITE-13). Chromium downloaded zero JavaScript on the localized home and content routes and loaded the stylesheet and JSON-LD. An interactive route on the same Nitro server hydrated and responded to input.
+- [x] Lighthouse CI on `cms` home and article pages (SEO-09, §21). `pnpm test:seo` passed on Node 26 against the seeded `--template cms` starter. The release `build` and main-PR `acceptance` jobs invoke it. See ADR 0054.
+- [x] Site Dockerfile and image (§19.7). A generated site runs in the digest-pinned read-only runtime behind Caddy. A built Nitro site returned 503 on SIGTERM, waited five seconds before closing the listener, finished an active request with exit code 0 and exited with code 1 when a request exceeded the deadline. See ADR 0055.
 
 ### M2.4 Cross-cutting features
 
@@ -419,11 +422,11 @@ The identity, the frame and the account screens:
 
 ### M2.5 Template plugins
 
-- [ ] `cms`: pages, posts, categories, tags, menus, seo, theme, redirects, with the seeded home page, sample post and main menu
+- [x] `cms`: pages and posts, categories, tags, menus, SEO, theme and redirects, with the seeded home page, sample post and main menu. Pulled into M2.3. See ADR 0057.
 - [ ] `crm`: contacts, companies, deals, pipelines, activities, tasks, imports, with the default pipeline
 - [ ] `saas`: tenants, teams, invitations, plans, subscriptions, api-keys, usage, payment driver contract and manual-invoice driver, with demo tenant and plans
-- [ ] `template.ts` for each template; adding one needs no scaffolder change (§12)
-- [ ] One Playwright flow per template (§21)
+- [ ] `template.ts` for each template; adding one needs no scaffolder change (§12). The bundled index contains `blank` and `cms`.
+- [ ] One Playwright flow per template (§21). The CMS flow follows the seeded menu to the sample article and verifies the rendered theme and metadata.
 
 ### M2.6 Registry
 

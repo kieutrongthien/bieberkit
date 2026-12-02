@@ -141,6 +141,19 @@ describe('section 5.2 bieberkit check', () => {
 });
 
 describe('GEN-01 what the processes of a project write', () => {
+  it('SITE-01 ignores Nitro and TanStack output while checking the site source', async () => {
+    const { code, violations } = await check(
+      {
+        'apps/site/.output/server/index.mjs': 'export const port = 3001;',
+        'apps/site/.tanstack/cache/index.js': 'export const generated = true;',
+        'apps/site/src/router.tsx': 'export const source = true;',
+      },
+      ['headers'],
+    );
+    expect(code).toBe(3);
+    expect(violations.map(({ file }) => file)).toEqual(['apps/site/src/router.tsx']);
+  });
+
   it('UI-22 the data and the files of the project are not read: the web role keeps copies of the built admin there', async () => {
     const built = 'const v = process.env["A"];\n';
     const result = await check(
@@ -262,11 +275,16 @@ describe('MOD-01 the boundaries rule', () => {
 
   it('UI-37 only the vite.config of an application imports the Vite plugin of the CLI, and nothing else of a tool', async () => {
     const uses = "import { bieberkitAdmin } from 'bieberkit/admin-vite';";
-    const built = await check(entries(source('apps/admin/vite.config.ts', uses)), ['boundaries']);
+    const content = "import { bieberkitContent } from 'bieberkit/content-vite';";
+    const built = await check(
+      entries(source('apps/admin/vite.config.ts', uses), source('apps/site/vite.config.ts', content)),
+      ['boundaries'],
+    );
     expect(built.codes).toEqual([]);
     const { violations } = await check(
       entries(
         source('apps/admin/src/main.ts', uses),
+        source('apps/site/src/page.ts', content),
         source('apps/admin/vite.config.ts', "import { runCli } from 'bieberkit';"),
       ),
       ['boundaries'],
@@ -274,6 +292,7 @@ describe('MOD-01 the boundaries rule', () => {
     expect(violations.map((found) => `${found.file} ${found.code}`).toSorted((a, b) => a.localeCompare(b))).toEqual([
       'apps/admin/src/main.ts BK_BOUNDARY_TOOLS',
       'apps/admin/vite.config.ts BK_BOUNDARY_TOOLS',
+      'apps/site/src/page.ts BK_BOUNDARY_TOOLS',
     ]);
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-settings",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Settings stored in the database: a key and a value, read and changed through the API and the admin.",
   "keywords": [
     "bieberkit",
@@ -119,6 +119,7 @@
       "GET /api/v1/settings/public",
       "GET /api/v1/settings/settings",
       "GET /api/v1/settings/settings/:key",
+      "GET /api/v1/settings/site-policy",
       "GET /api/v1/settings/system",
       "POST /api/v1/settings/import",
       "POST /api/v1/settings/system/test-mail",

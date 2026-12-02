@@ -118,6 +118,7 @@ interface RouteContext {
   readonly query: Readonly<Record<string, unknown>>;
   readonly body: unknown;
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+  readonly ip?: string;
   readonly principal: Principal | undefined;
   readonly tenantId: string | undefined;
   readonly requestId: string;
@@ -155,6 +156,7 @@ interface HttpEnv {
   readonly APP_ENV: "development" | "test" | "production";
   readonly APP_PORT: number;
   readonly TRUST_PROXY: boolean | number;
+  readonly SITE_SERVICE_TOKEN?: string | undefined;
   readonly API_DOCS_PUBLIC: boolean;
 }
 export declare const STAGE_NAMES: readonly ["afterAuth", "beforeHandler", "afterHandler", "onResponse"];
@@ -204,6 +206,7 @@ interface InjectOptions {
   readonly url: string;
   readonly headers?: Record<string, string>;
   readonly payload?: string | object;
+  readonly remoteAddress?: string;
 }
 interface InjectResponse {
   readonly statusCode: number;
@@ -413,7 +416,7 @@ interface FragmentInput {
 }
 interface Fragment {
   readonly name: string;
-  readonly on: "page" | "layout";
+  readonly on: "page" | "layout" | "sitemap";
   readonly primary?: true;
   tags(input: FragmentInput): readonly string[];
   load(input: FragmentInput, services: ServiceRegistry): Promise<FragmentValue | undefined>;
@@ -423,8 +426,10 @@ interface FragmentCache {
   remember(key: string, tags: readonly string[], ttlMs: number, load: () => Promise<FragmentValue>): Promise<FragmentValue>;
 }
 export declare const SITE_PURGE_EVENT = "site.purge";
+export declare const SITE_SITEMAP_TAG = "site:sitemap";
 export declare function purgeSite(em: Parameters<typeof emitEvent>[0], tags: readonly string[]): void;
 export declare function defineFragment(fragment: Fragment): Fragment;
+export declare function warmSitemap(fragments: readonly Fragment[], cache: FragmentCache, services: ServiceRegistry): Promise<void>;
 export declare function compositionRoutes(options: {
   readonly fragments: readonly Fragment[];
   readonly cache: FragmentCache;

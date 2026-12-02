@@ -25,6 +25,48 @@
 
 # @bieberkit/server
 
+## 0.6.0
+
+### Minor Changes
+
+- f8dcdec: Register plugin content blocks through `definePlugin` using the types from `@bieberkit/content/plugin`. Use the plugin's short name as the block namespace and export the same `blocks` from a browser-safe `./content` package entry. The server validates publication writes and exposes framework-free HTML rendering through `services.content`.
+
+  New projects wire the portable blocks into admin previews and server rendering. To use plugin blocks in an existing project, add `bieberkitContent()` from `bieberkit/content-vite` to its admin and site Vite configs. Copy the `virtual:bieberkit/content-blocks` type declaration from the new scaffold, then import `blocks` and pass it as `contentBlocks` to `startAdmin` and as `blocks` to the site's `createContent`.
+
+- f1811d7: Authenticate site-to-API requests with `SITE_SERVICE_TOKEN` on internal connections. Use the verified visitor IP for API rate limits and forward the visitor session without granting permissions to the service token.
+
+  Existing deployments should share the token between web and site and apply the generated proxy header rules and trusted proxy configuration. Set `SITE_URL` and `SITE_REVALIDATE_SECRET` in the web environment as shown in the production example.
+
+- a9ecbb2: Add generated XML sitemaps. A module can supply published URLs through a sitemap fragment, which the worker rebuilds after publish and before the CDN purge.
+
+### Patch Changes
+
+- Updated dependencies [2b2bd1c]
+- Updated dependencies [b27ba2d]
+- Updated dependencies [d69343e]
+- Updated dependencies [f8dcdec]
+- Updated dependencies [4958f26]
+- Updated dependencies [6bf1a53]
+- Updated dependencies [594f5db]
+- Updated dependencies [ab624de]
+- Updated dependencies [f1811d7]
+- Updated dependencies [a9ecbb2]
+- Updated dependencies [9ee9a18]
+- Updated dependencies [8b309a4]
+  - @bieberkit/admin-core@0.6.0
+  - @bieberkit/content@0.6.0
+  - @bieberkit/http@0.6.0
+  - @bieberkit/core@0.6.0
+  - @bieberkit/auth@0.6.0
+  - @bieberkit/cache@0.6.0
+  - @bieberkit/transfer@0.6.0
+  - @bieberkit/data@0.6.0
+  - @bieberkit/log@0.6.0
+  - @bieberkit/mail@0.6.0
+  - @bieberkit/queue@0.6.0
+  - @bieberkit/storage@0.6.0
+  - @bieberkit/tokens@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

@@ -581,6 +581,8 @@ Tests: `bulk-job.test.ts` on a SQLite file with the `database` queue and a real 
 
 ## Entities with extensions (PLG-06, ADR 0033)
 
+Writable custom fields use their declared Zod schemas after the route JSON Schema check (SCH-07). Create, update, inline writes, bulk update and the import writer report failures at the supplied field path before beginning the write.
+
 The generated routes read the effective entity (`entityOfSchema`), so the fields that other modules add through `extends` are in the create and update schemas, the answers, the field masks, `_meta` and the OpenAPI document like the entity's own. A create or an update splits the body with `splitExtensionBody`, checks the permission and the condition over the whole state (`ctx.allows` sees the extension fields), writes the entity and its extension rows in the same flush, and answers with the record read again, so that the answer carries the extension fields (`writtenRow`). The bulk update does the same for each row. A field with a permission of its own in the extension is masked and refused like a field of the entity.
 
 ## Conditions of a field on a write (UI-11)

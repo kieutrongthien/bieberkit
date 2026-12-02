@@ -27,14 +27,23 @@ import { checkManifest, describeEnv, resolvePlugins, toManifest } from '../packa
 import { BUILTIN_PLUGIN_INDEX, BUILTIN_TEMPLATES } from '../packages/create/src/index.ts';
 import { COLLECTORS } from '../packages/server/src/index.ts';
 import audit from '../plugins/audit-log/src/index.ts';
+import categories from '../plugins/categories/src/index.ts';
 import media from '../plugins/media/src/index.ts';
+import menus from '../plugins/menus/src/index.ts';
 import notifications from '../plugins/notifications/src/index.ts';
+import pages from '../plugins/pages/src/index.ts';
+import privacy from '../plugins/privacy/src/index.ts';
+import redirects from '../plugins/redirects/src/index.ts';
 import roles from '../plugins/roles/src/index.ts';
+import seo from '../plugins/seo/src/index.ts';
 import settings from '../plugins/settings/src/index.ts';
+import tags from '../plugins/tags/src/index.ts';
+import theme from '../plugins/theme/src/index.ts';
 import users from '../plugins/users/src/index.ts';
 import { expect, it } from 'vitest';
 
-const PLUGINS = [audit, media, notifications, roles, settings, users];
+const BASE_PLUGINS = [audit, media, notifications, roles, settings, users];
+const PLUGINS = [...BASE_PLUGINS, categories, menus, pages, privacy, redirects, seo, tags, theme];
 
 it('PLG-07 each plugin of the index has the version and the manifest that the plugin gives itself', () => {
   for (const plugin of PLUGINS) {
@@ -56,7 +65,7 @@ it('PLG-07 each plugin of the index has the version and the manifest that the pl
 
 it('12 the blank template lists the base plugins, and the graph resolves on every dialect', () => {
   expect([...(BUILTIN_TEMPLATES['blank']?.plugins ?? [])].toSorted()).toEqual(
-    PLUGINS.map((plugin) => plugin.name).toSorted(),
+    BASE_PLUGINS.map((plugin) => plugin.name).toSorted(),
   );
   for (const dialect of ['postgres', 'mysql', 'sqlite'] as const) {
     const { order } = resolvePlugins(

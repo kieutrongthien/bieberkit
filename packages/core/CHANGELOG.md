@@ -25,6 +25,20 @@
 
 # @bieberkit/core
 
+## 0.6.0
+
+### Minor Changes
+
+- 4958f26: Render public site pages through the generated composition client and shared block renderer, with a dedicated API origin loader for the site.
+
+- 594f5db: Give generated production sites a readiness delay on shutdown and a failing exit status when requests exceed the shutdown deadline. The site's start command stays the same. Existing generated sites can adopt the updated Nitro entry, its pinned srvx dependency and the Caddy health check interval.
+
+- ab624de: Render canonical metadata and alternate links for published site translations using the validated public site origin.
+
+- f1811d7: Authenticate site-to-API requests with `SITE_SERVICE_TOKEN` on internal connections. Use the verified visitor IP for API rate limits and forward the visitor session without granting permissions to the service token.
+
+  Existing deployments should share the token between web and site and apply the generated proxy header rules and trusted proxy configuration. Set `SITE_URL` and `SITE_REVALIDATE_SECRET` in the web environment as shown in the production example.
+
 ## 0.5.0
 
 ### Minor Changes

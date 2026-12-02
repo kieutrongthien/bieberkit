@@ -28,6 +28,21 @@ import type { EnvSource } from './env.ts';
 import { describeEnv, redact } from './env.ts';
 import { assertProductionSafe, coreEnv, readCoreEnv } from './core-env.ts';
 import type { CoreEnv } from './core-env.ts';
+import { loadSiteEnv } from './load-env.ts';
+
+it('SITE-02 reads only the API origin without database credentials in production', () => {
+  const source = { APP_ENV: 'production', SITE_API_URL: 'http://web:3000/', DATABASE_URL: 'private' };
+  expect(loadSiteEnv({ source, envFile: false })).toMatchObject({ SITE_API_URL: 'http://web:3000' });
+  expect(loadSiteEnv({ source, envFile: process.cwd() })).toMatchObject({ SITE_API_URL: 'http://web:3000' });
+  expect(loadSiteEnv({ source: { ...source, SITE_URL: 'https://public.example/' }, envFile: false })).toEqual({
+    SITE_API_URL: 'http://web:3000',
+    SITE_URL: 'https://public.example',
+    APP_ENV: 'production',
+  });
+  expect(() => loadSiteEnv({ source: { SITE_API_URL: 'https://user:password@web/' }, envFile: false })).toThrow(
+    EnvValidationError,
+  );
+});
 
 const key = Buffer.alloc(32, 7).toString('base64');
 const secret = 'a'.repeat(40);

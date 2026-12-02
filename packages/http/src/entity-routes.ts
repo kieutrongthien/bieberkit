@@ -50,6 +50,7 @@ import type { BulkQueue } from './bulk.ts';
 import { createAjv, issuesOf } from '@bieberkit/data/build';
 import { apiFields, normalizeInput, toJsonSchema } from '@bieberkit/data/schema';
 import type { ApiField, EntityDef, JsonSchema } from '@bieberkit/data/schema';
+import * as z from 'zod/mini';
 import { enforceConditions } from './conditions.ts';
 import { checkFiles } from './files.ts';
 import { inlineLinksOf, readInline, takeInline, withInline, writeInline } from './inline.ts';
@@ -64,6 +65,23 @@ const asRow = (value: unknown): Row =>
   typeof value === 'object' && value !== null ? Object.fromEntries(Object.entries(value)) : {};
 const textOf = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 type EntityManager = Parameters<Parameters<typeof runInUnitOfWork>[1]>[0];
+
+async function validateCustomFields(entity: EntityDef<string>, body: Row, path: string): Promise<void> {
+  for (const [key, field] of Object.entries(entity.fields)) {
+    const value = body[key];
+    if (field.kind !== 'custom' || value == null || field.zod === undefined) continue;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- f.custom takes a Zod schema value
+    const checked = await z.safeParseAsync(field.zod as z.core.$ZodType, value);
+    if (!checked.success)
+      throw new ValidationFailed(
+        checked.error.issues.map((issue) => ({
+          path: [path, key, ...issue.path.map(String)].join('.'),
+          keyword: 'custom',
+          message: issue.message,
+        })),
+      );
+  }
+}
 
 export interface EntityRoutesContext {
   readonly db: Database;
@@ -588,6 +606,19 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
     );
   };
 
+  const checkWriteFields = async (ctx: RouteContext, body: Row): Promise<void> => {
+    await validateCustomFields(def, body, 'body');
+    for (const link of links) {
+      const given = body[link.name];
+      if (Array.isArray(given)) {
+        for (const [index, line] of given.entries()) {
+          await validateCustomFields(link.child, asRow(line), `body.${link.name}.${String(index)}`);
+        }
+      }
+    }
+    await checkFiles(def, ctx, body);
+  };
+
   const writer: EntityWriter = {
     async prepare(ctx, mode, input) {
       const permission = permissionOf(def, mode);
@@ -596,7 +627,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       }
       const body = asRow(normalizeInput(input));
       checkBody(mode, body);
-      await checkFiles(def, ctx, body);
+      await checkWriteFields(ctx, body);
       return body;
     },
     async find(ctx, em, field, value) {
@@ -819,7 +850,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       schema: { body: withInline(toJsonSchema(def, 'create'), links, 'write'), response: { 201: single } },
       handler: async (ctx) => {
         // The files that the body names are checked first: the media service opens a transaction of its own (UI-11).
-        await checkFiles(def, ctx, asRow(ctx.body));
+        await checkWriteFields(ctx, asRow(ctx.body));
         return runInUnitOfWork(db, async (em) => {
           const created = await createIn(ctx, em, asRow(ctx.body));
           const id = String(created['id']);
@@ -850,7 +881,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       handler: async (ctx) => {
         const id = String(ctx.params['id']);
         const expected = ifMatchOf(ctx);
-        await checkFiles(def, ctx, asRow(ctx.body));
+        await checkWriteFields(ctx, asRow(ctx.body));
         return withCurrent(db, schema, id, () =>
           runInUnitOfWork(db, async (em) => {
             const found = await updateIn(ctx, em, id, expected, asRow(ctx.body));
@@ -1054,7 +1085,11 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           ? 'delete'
           : 'update';
     const write = await need(ctx, action);
-    if (operation === 'update') checkWritable(write, asRow(body['data']), 'update');
+    if (operation === 'update') {
+      const data = asRow(body['data']);
+      checkWritable(write, data, 'update');
+      await validateCustomFields(def, data, 'body.data');
+    }
     if (requested.length > MAX_BULK_INLINE && context.background !== true) {
       if (context.bulk === undefined) {
         throw new HttpError(

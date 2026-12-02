@@ -29,6 +29,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { AdminSettings } from "@bieberkit/admin-core";
+import { Content } from "@bieberkit/content";
 import { EnvOwner, KeyCollector, PluginDef, ProjectConfigInput } from "@bieberkit/core";
 import { ThemeInput } from "@bieberkit/tokens";
 declare const COLLECTORS: readonly KeyCollector[];
@@ -43,6 +44,8 @@ interface Project {
   readonly configPath: string;
   readonly config: ProjectConfigInput;
   readonly plugins: readonly LoadedPlugin[];
+  readonly content: Content;
+  readonly contentEntries: readonly string[];
   readonly coreVersion: string;
 }
 declare module "@bieberkit/core" {

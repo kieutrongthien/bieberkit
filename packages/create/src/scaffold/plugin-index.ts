@@ -27,7 +27,7 @@ import type { PluginIndex } from './templates.ts';
 
 export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
   '@bieberkit/plugin-audit-log': {
-    version: '0.5.0',
+    version: '0.6.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -68,8 +68,30 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       },
     ],
   },
+  '@bieberkit/plugin-categories': {
+    version: '0.6.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {
+        '@bieberkit/plugin-pages': '*',
+      },
+      conflicts: [],
+      env: [],
+      tables: ['bk_site_categories', 'bk_site_category_publications'],
+      routes: [
+        'DELETE /api/v1/categories/categories/:id',
+        'GET /api/v1/categories/categories',
+        'GET /api/v1/categories/categories/:id',
+        'PATCH /api/v1/categories/categories/:id',
+        'POST /api/v1/categories/categories',
+      ],
+      permissions: ['categories.manage', 'categories.read'],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-media': {
-    version: '0.5.0',
+    version: '0.6.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -170,8 +192,22 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       },
     ],
   },
+  '@bieberkit/plugin-menus': {
+    version: '0.6.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: ['bk_site_menus'],
+      routes: ['GET /api/v1/menus/main/:locale', 'PUT /api/v1/menus/main/:locale'],
+      permissions: ['menus.manage', 'menus.read'],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-notifications': {
-    version: '0.5.0',
+    version: '0.6.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -203,8 +239,69 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       },
     ],
   },
+  '@bieberkit/plugin-pages': {
+    version: '0.6.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {
+        '@bieberkit/plugin-redirects': '*',
+      },
+      conflicts: [],
+      env: [],
+      tables: ['bk_site_public_comments', 'bk_site_publication_locales', 'bk_site_publications'],
+      routes: [
+        'DELETE /api/v1/pages/publications/:id/comments/:locale/:comment',
+        'GET /api/v1/pages/preview',
+        'GET /api/v1/pages/publications',
+        'GET /api/v1/pages/publications/:id/comments/:locale',
+        'GET /api/v1/pages/publications/:id/drafts/:locale',
+        'GET /api/v1/pages/sections/:slug',
+        'POST /api/v1/pages/publications',
+        'POST /api/v1/pages/publications/:id/comments/:locale',
+        'POST /api/v1/pages/publications/:id/preview/:locale',
+        'POST /api/v1/pages/publications/:id/publish/:locale',
+        'PUT /api/v1/pages/publications/:id/drafts/:locale',
+      ],
+      permissions: ['pages.manage', 'pages.publish', 'pages.read'],
+      admin: [],
+    },
+  },
+  '@bieberkit/plugin-privacy': {
+    version: '0.6.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: ['bk_privacy_consents'],
+      routes: ['GET /api/v1/privacy/consent', 'POST /api/v1/privacy/consent'],
+      permissions: [],
+      admin: [],
+    },
+  },
+  '@bieberkit/plugin-redirects': {
+    version: '0.6.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: ['bk_site_redirects'],
+      routes: [
+        'DELETE /api/v1/redirects/rules',
+        'GET /api/v1/redirects/lookup',
+        'GET /api/v1/redirects/rules',
+        'PUT /api/v1/redirects/rules',
+      ],
+      permissions: ['redirects.manage', 'redirects.read'],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-roles': {
-    version: '0.5.0',
+    version: '0.6.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -228,8 +325,24 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       admin: [],
     },
   },
+  '@bieberkit/plugin-seo': {
+    version: '0.6.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {
+        '@bieberkit/plugin-pages': '*',
+      },
+      conflicts: [],
+      env: [],
+      tables: ['bk_site_seo_metadata'],
+      routes: ['GET /api/v1/seo/meta/:locale/:slug', 'PUT /api/v1/seo/meta/:locale/:slug'],
+      permissions: ['seo.manage', 'seo.read'],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-settings': {
-    version: '0.5.0',
+    version: '0.6.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -244,6 +357,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         'GET /api/v1/settings/public',
         'GET /api/v1/settings/settings',
         'GET /api/v1/settings/settings/:key',
+        'GET /api/v1/settings/site-policy',
         'GET /api/v1/settings/system',
         'POST /api/v1/settings/import',
         'POST /api/v1/settings/system/test-mail',
@@ -253,8 +367,44 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       admin: [],
     },
   },
+  '@bieberkit/plugin-tags': {
+    version: '0.6.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {
+        '@bieberkit/plugin-pages': '*',
+      },
+      conflicts: [],
+      env: [],
+      tables: ['bk_site_tag_publications', 'bk_site_tags'],
+      routes: [
+        'DELETE /api/v1/tags/tags/:id',
+        'GET /api/v1/tags/tags',
+        'GET /api/v1/tags/tags/:id',
+        'PATCH /api/v1/tags/tags/:id',
+        'POST /api/v1/tags/tags',
+      ],
+      permissions: ['tags.manage', 'tags.read'],
+      admin: [],
+    },
+  },
+  '@bieberkit/plugin-theme': {
+    version: '0.6.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: [],
+      routes: [],
+      permissions: [],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-users': {
-    version: '0.5.0',
+    version: '0.6.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],

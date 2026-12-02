@@ -1,0 +1,140 @@
+{
+  "name": "@bieberkit/plugin-pages",
+  "version": "0.6.0",
+  "description": "Publishes localized block content and its canonical site paths.",
+  "keywords": [
+    "bieberkit",
+    "bieberkit-plugin"
+  ],
+  "homepage": "https://github.com/kieutrongthien/bieberkit#readme",
+  "bugs": {
+    "url": "https://github.com/kieutrongthien/bieberkit/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Bieber Kieu <kieutrongthien@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kieutrongthien/bieberkit.git",
+    "directory": "plugins/pages"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@bieberkit/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./admin": {
+      "@bieberkit/source": "./src/admin/index.ts",
+      "types": "./dist/admin/index.d.ts",
+      "default": "./dist/admin/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./admin": {
+        "types": "./dist/admin/index.d.ts",
+        "default": "./dist/admin/index.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown && tsdown -c tsdown.admin.config.ts && node --conditions=@bieberkit/source ../../tools/plugin-manifests.ts --write --plugin .",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/admin/tsconfig.json"
+  },
+  "dependencies": {
+    "@bieberkit/content": "workspace:*",
+    "@bieberkit/core": "workspace:*",
+    "@bieberkit/data": "workspace:*",
+    "@bieberkit/http": "workspace:*",
+    "@bieberkit/plugin-redirects": "workspace:*",
+    "@bieberkit/site-kit": "workspace:*"
+  },
+  "devDependencies": {
+    "@bieberkit/admin-antd": "workspace:*",
+    "@bieberkit/admin-core": "workspace:*",
+    "@bieberkit/testing": "workspace:*",
+    "@tanstack/react-query": "5.108.0",
+    "@types/react": "19.3.0",
+    "antd": "6.7.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "@bieberkit/admin-antd": "workspace:^",
+    "@bieberkit/admin-core": "workspace:^",
+    "@tanstack/react-query": "^5.108.0",
+    "antd": "^6.0.0",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@bieberkit/admin-antd": {
+      "optional": true
+    },
+    "@bieberkit/admin-core": {
+      "optional": true
+    },
+    "@tanstack/react-query": {
+      "optional": true
+    },
+    "antd": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24.12"
+  },
+  "bieberkit": {
+    "core": "*",
+    "dialects": [
+      "mysql",
+      "postgres",
+      "sqlite"
+    ],
+    "requires": {
+      "@bieberkit/plugin-redirects": "*"
+    },
+    "conflicts": [],
+    "env": [],
+    "tables": [
+      "bk_site_public_comments",
+      "bk_site_publication_locales",
+      "bk_site_publications"
+    ],
+    "routes": [
+      "DELETE /api/v1/pages/publications/:id/comments/:locale/:comment",
+      "GET /api/v1/pages/preview",
+      "GET /api/v1/pages/publications",
+      "GET /api/v1/pages/publications/:id/comments/:locale",
+      "GET /api/v1/pages/publications/:id/drafts/:locale",
+      "GET /api/v1/pages/sections/:slug",
+      "POST /api/v1/pages/publications",
+      "POST /api/v1/pages/publications/:id/comments/:locale",
+      "POST /api/v1/pages/publications/:id/preview/:locale",
+      "POST /api/v1/pages/publications/:id/publish/:locale",
+      "PUT /api/v1/pages/publications/:id/drafts/:locale"
+    ],
+    "permissions": [
+      "pages.manage",
+      "pages.publish",
+      "pages.read"
+    ],
+    "admin": []
+  }
+}

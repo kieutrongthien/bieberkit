@@ -31,6 +31,8 @@ import {
   createRole,
 } from '@bieberkit/auth';
 import type { AccessAuthorizer, ScopedPermission } from '@bieberkit/auth';
+import { createContent } from '@bieberkit/content';
+import { moduleContentBlocks } from '@bieberkit/content/plugin';
 import { createContainer, createSettingReader, loadEnv, registerModule } from '@bieberkit/core';
 import type { ModuleDef, ServiceRegistry, SettingDef, SettingReader, SystemService } from '@bieberkit/core';
 import { isUuid, resolveExtensions, uuid7 } from '@bieberkit/data';
@@ -177,6 +179,7 @@ async function accountOpen(db: Database, id: string): Promise<boolean> {
 /** Boots the modules over a fresh database, so a test calls the API as a user would (TST-02). */
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const modules = options.modules ?? [];
+  const content = createContent({ blocks: modules.flatMap(moduleContentBlocks) });
   const byName = new Map<string, EntityDef<string>>();
   for (const entity of [...contributed<EntityDef<string>>(modules, 'entities'), ...(options.entities ?? [])])
     byName.set(entity.name, entity);
@@ -256,6 +259,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     container.register('mail', { scope: 'singleton', create: () => mail });
     container.register('queue', { scope: 'singleton', create: () => queue });
     container.register('cache', { scope: 'singleton', create: () => cache });
+    container.register('content', { scope: 'singleton', create: () => content });
     container.register('config', { scope: 'singleton', create: () => env });
     container.register('pluginEnv', { scope: 'singleton', create: () => options.pluginEnv ?? {} });
     const disk = createMemoryDisk({ signing: true, ...options.disk });

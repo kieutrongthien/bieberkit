@@ -25,7 +25,7 @@
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', react: 'src/react.ts' },
+  entry: { index: 'src/index.ts', react: 'src/react.ts', plugin: 'src/module-blocks.ts' },
   format: 'esm',
   platform: 'neutral',
   target: 'es2024',

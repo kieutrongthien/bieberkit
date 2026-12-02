@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/settings/src/settings/site.ts
- * @description The declared settings of the site: its name, language and logo.
+ * @description The declared settings for site appearance, error messages and maintenance.
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -23,7 +23,7 @@
  */
 
 import { defineSetting } from '@bieberkit/core';
-import type { SettingDef } from '@bieberkit/core';
+import type { LocalizedText, SettingDef } from '@bieberkit/core';
 import { contrastRatio } from '@bieberkit/tokens';
 
 export const siteName: SettingDef<string> = defineSetting({
@@ -101,4 +101,90 @@ export const siteAppearance: SettingDef<'project' | 'light' | 'dark' | 'system'>
   public: true,
 });
 
-export const declarations: readonly SettingDef[] = [siteName, siteLocale, siteLogo, siteColor, siteAppearance];
+export const siteMaintenance: SettingDef<boolean> = defineSetting({
+  key: 'settings.site.maintenance',
+  type: 'boolean',
+  default: false,
+  label: { en: 'Public site maintenance', vi: 'Bảo trì trang công khai', zh: '公开站点维护' },
+  group: 'general',
+});
+
+export const siteRetryAfter: SettingDef<number> = defineSetting({
+  key: 'settings.site.retry-after',
+  type: 'number',
+  default: 300,
+  min: 1,
+  max: 86_400,
+  label: {
+    en: 'Maintenance retry delay (seconds)',
+    vi: 'Thời gian chờ khi bảo trì (giây)',
+    zh: '维护重试等待时间（秒）',
+  },
+  group: 'general',
+});
+
+type SiteMessages = Readonly<Record<string, string>>;
+
+const LANGUAGE_TAG = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+
+function localizedMessages(input: unknown): SiteMessages {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    throw new Error('use an object with a language tag for each message');
+  }
+  const entries: [string, string][] = [];
+  for (const locale of Object.keys(input)) {
+    const message: unknown = Reflect.get(input, locale);
+    if (!LANGUAGE_TAG.test(locale) || typeof message !== 'string' || message.trim() === '') {
+      throw new Error('each entry must use a language tag and non-empty text');
+    }
+    entries.push([locale, message]);
+  }
+  return Object.fromEntries(entries);
+}
+
+function siteMessages(key: string, label: LocalizedText): SettingDef<SiteMessages> {
+  return defineSetting<SiteMessages>({
+    key: `settings.site.${key}`,
+    type: 'json',
+    default: {},
+    parser: { parse: localizedMessages },
+    label,
+    description: {
+      en: 'Plain text by language tag, for example {"en":"Try again later"}. An empty object uses the built-in messages.',
+      vi: 'Văn bản theo mã ngôn ngữ, ví dụ {"vi":"Hãy thử lại sau"}. Đối tượng rỗng dùng thông báo mặc định.',
+      zh: '按语言标签填写纯文本，例如 {"zh":"请稍后再试"}。空对象使用内置消息。',
+    },
+    group: 'general',
+  });
+}
+
+export const siteNotFound: SettingDef<SiteMessages> = siteMessages('not-found', {
+  en: 'Page not found message',
+  vi: 'Thông báo không tìm thấy trang',
+  zh: '页面未找到提示',
+});
+
+export const siteServerError: SettingDef<SiteMessages> = siteMessages('server-error', {
+  en: 'Server error message',
+  vi: 'Thông báo lỗi máy chủ',
+  zh: '服务器错误提示',
+});
+
+export const siteMaintenanceMessage: SettingDef<SiteMessages> = siteMessages('maintenance-message', {
+  en: 'Maintenance page message',
+  vi: 'Thông báo bảo trì',
+  zh: '维护页面提示',
+});
+
+export const declarations: readonly SettingDef[] = [
+  siteName,
+  siteLocale,
+  siteLogo,
+  siteColor,
+  siteAppearance,
+  siteMaintenance,
+  siteRetryAfter,
+  siteNotFound,
+  siteServerError,
+  siteMaintenanceMessage,
+];

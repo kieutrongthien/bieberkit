@@ -29,6 +29,8 @@ export { createContent, defineBlock } from './content.ts';
 export type { Content, ContentOptions } from './content.ts';
 export { ContentError } from './errors.ts';
 export type { ContentErrorCode } from './errors.ts';
+export { contentFieldOptions } from './field.ts';
+export type { ContentFieldOptions } from './field.ts';
 export { CONTENT_VERSION } from './types.ts';
 export type {
   Block,

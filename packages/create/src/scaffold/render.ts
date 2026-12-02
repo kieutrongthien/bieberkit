@@ -23,6 +23,8 @@
  */
 
 import { adminFiles } from './admin.ts';
+import { siteFiles } from './site.ts';
+import { siteFormFiles } from './site-forms.ts';
 import { coreEnv, describeEnv } from '@bieberkit/core';
 import type { Dialect, EnvDescription } from '@bieberkit/core';
 import type { Choices } from './choices.ts';
@@ -34,6 +36,7 @@ import {
   renderDockerignore,
   renderImageScript,
   renderProductionEnv,
+  renderSiteDockerfile,
   renderSqliteBackupScript,
   renderUploadScript,
 } from './deploy.ts';
@@ -152,7 +155,7 @@ const config: ProjectConfigInput = defineConfig({
   database: { dialect: '${choices.dialect}' },
   tenancy: { mode: '${template.tenancy ?? 'single'}' },
   locales: { default: '${locales.default}', supported: [${locales.supported.map((tag) => `'${tag}'`).join(', ')}] },
-  plugins: [${plugins === '' ? '' : `\n${plugins}\n  `}],
+${template.adminMenu === undefined ? '' : `  admin: { menu: ${JSON.stringify(template.adminMenu)} },\n`}  plugins: [${plugins === '' ? '' : `\n${plugins}\n  `}],
 });
 
 export default config;
@@ -340,6 +343,7 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
         type: 'module',
         dependencies: {
           ...pins(['@bieberkit/core', '@bieberkit/data', '@bieberkit/http', '@bieberkit/queue', '@bieberkit/server']),
+          ...(choices.site ? pins(['@bieberkit/auth']) : {}),
           ...pluginPins,
           // Reads the XLSX files of an import. An optional peer of `@bieberkit/transfer`: without it, CSV alone (ADR 0045).
           'read-excel-file': '9.3.20',
@@ -376,7 +380,11 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
           '.bieberkit/types/*.d.ts',
         ],
         // The admin and the screens of a plugin have a tsconfig of their own: they need the DOM and JSX, which the server must not see.
-        exclude: [...(choices.admin ? ['apps/admin'] : []), 'plugins/*/src/admin'],
+        exclude: [
+          ...(choices.admin ? ['apps/admin'] : []),
+          ...(choices.site ? ['apps/site'] : []),
+          'plugins/*/src/admin',
+        ],
       }),
     },
     { path: 'bieberkit.config.ts', content: renderConfig(choices, plan) },
@@ -390,9 +398,16 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
     },
     {
       path: '.gitignore',
-      content: `${header('hash', choices, plan, '.gitignore', 'What git leaves out: installed packages, builds, the environment, and what is generated and not committed.')}node_modules\ndist\ncoverage\n.env\n.bieberkit\nstorage\ndata/*.db\ndata/admin-assets\n.turbo\n`,
+      content: `${header('hash', choices, plan, '.gitignore', 'What git leaves out: installed packages, builds, the environment, and what is generated and not committed.')}node_modules\ndist\ncoverage\n.env\n.env.*\n!.env.example\n!.env.production.example\n.bieberkit\nstorage\ndata/*.db\ndata/admin-assets\n.turbo\n${choices.site ? '.output\n.tanstack\napps/site/src/routeTree.gen.ts\n' : ''}`,
     },
   ];
+  if (choices.template.seed !== undefined) {
+    const path = 'apps/server/src/seed.ts';
+    files.push({
+      path,
+      content: header('block', choices, plan, path, 'Seeds the starter data of the project.') + choices.template.seed,
+    });
+  }
   if (choices.admin) {
     files.push(
       ...adminFiles({
@@ -403,21 +418,36 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
       }),
     );
   }
+  if (choices.site) {
+    const siteHeader: Parameters<typeof siteFormFiles>[0] = (style, path, description) =>
+      header(style, choices, plan, path, description);
+    files.push(
+      ...siteFiles({
+        folder,
+        pins,
+        locales: choices.template.locales ?? { default: 'en', supported: ['en'] },
+        ...(choices.template.siteTheme === undefined ? {} : { theme: choices.template.siteTheme }),
+        header: siteHeader,
+      }),
+      ...siteFormFiles(siteHeader),
+    );
+  }
   const head = (path: string, description: string): string => header('hash', choices, plan, path, description);
   // A JavaScript file cannot begin with a `#` comment.
   const blockHead = (path: string, description: string): string => header('block', choices, plan, path, description);
   files.push(
     { path: 'Dockerfile', content: renderDockerfile(folder, head, { admin: choices.admin }) },
-    { path: '.dockerignore', content: renderDockerignore(head) },
-    { path: 'compose.prod.yaml', content: renderComposeProduction(choices.dialect, folder, head) },
-    { path: '.env.production.example', content: renderProductionEnv(choices.dialect, folder, head) },
-    { path: 'deploy/Caddyfile', content: renderCaddyfile(head) },
+    { path: '.dockerignore', content: renderDockerignore(head, choices) },
+    { path: 'compose.prod.yaml', content: renderComposeProduction(choices.dialect, folder, head, choices) },
+    { path: '.env.production.example', content: renderProductionEnv(choices.dialect, folder, head, choices) },
+    { path: 'deploy/Caddyfile', content: renderCaddyfile(head, choices) },
     { path: 'deploy/upload.sh', content: renderUploadScript(head) },
     { path: 'deploy/image.mjs', content: renderImageScript(blockHead) },
     choices.dialect === 'sqlite'
       ? { path: 'deploy/backup.mjs', content: renderSqliteBackupScript(blockHead) }
       : { path: 'deploy/backup.sh', content: renderBackupScript(choices.dialect, head) },
   );
+  if (choices.site) files.push({ path: 'apps/site/Dockerfile', content: renderSiteDockerfile(head) });
   if (choices.dialect === 'sqlite') files.push({ path: 'data/.gitkeep', content: '' });
   const text = LICENSES[choices.license];
   if (text !== undefined) {

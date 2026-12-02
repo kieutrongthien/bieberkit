@@ -25,6 +25,26 @@
 
 # @bieberkit/admin-antd
 
+## 0.6.0
+
+### Minor Changes
+
+- 2b2bd1c: Add a lazy Tiptap editor to the Ant Design admin. Use `f.custom(contentFieldOptions())` for versioned block JSON in an entity. The admin preview uses the shared public content renderer.
+
+- f8dcdec: Register plugin content blocks through `definePlugin` using the types from `@bieberkit/content/plugin`. Use the plugin's short name as the block namespace and export the same `blocks` from a browser-safe `./content` package entry. The server validates publication writes and exposes framework-free HTML rendering through `services.content`.
+
+  New projects wire the portable blocks into admin previews and server rendering. To use plugin blocks in an existing project, add `bieberkitContent()` from `bieberkit/content-vite` to its admin and site Vite configs. Copy the `virtual:bieberkit/content-blocks` type declaration from the new scaffold, then import `blocks` and pass it as `contentBlocks` to `startAdmin` and as `blocks` to the site's `createContent`.
+
+### Patch Changes
+
+- b87af44: Insert a table after the current content block, so adding a table while editing a list item preserves both the table and the list when the document is saved.
+
+- Updated dependencies [2b2bd1c]
+- Updated dependencies [f8dcdec]
+  - @bieberkit/admin-core@0.6.0
+  - @bieberkit/content@0.6.0
+  - @bieberkit/tokens@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

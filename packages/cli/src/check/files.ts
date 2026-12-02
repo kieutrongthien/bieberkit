@@ -35,6 +35,8 @@ const SKIPPED = new Set([
   '.bieberkit',
   '.turbo',
   '.next',
+  '.output',
+  '.tanstack',
   '.vite',
 ]);
 /**

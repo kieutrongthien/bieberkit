@@ -27,6 +27,10 @@ import type { Dialect } from '@bieberkit/core';
 /** Writes the header of a file in the style of its kind: the project, the path, what the file is. */
 export type Head = (path: string, description: string) => string;
 
+interface SiteDeploymentOptions {
+  readonly site?: boolean;
+}
+
 /** The base images, by digest (DEP-04, SEC-18). A digest is changed on purpose, with the version of the tag it came from. */
 export const IMAGES = {
   node: 'node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5',
@@ -38,6 +42,8 @@ export const IMAGES = {
 } as const;
 
 const PNPM = '12.21.0';
+const PNPM_IMAGE = 'ghcr.io/pnpm/pnpm:12.21.0@sha256:168feba88e6a1684c99a62cbf4fe361d4e683e2a6c920d3b0acde7e15a28b62d';
+const SITE_NODE = 'dhi.io/node:26@sha256:5ce0671dae0571eba5a62d5ef0c6c81d15c3b33ea11673c6852edb14f9f46f5e';
 
 /** The memory of a container, and 75 percent of it for the heap of Node (PERF-03). */
 export const MEMORY_MB = 1024;
@@ -88,17 +94,41 @@ CMD ["web"]
 `;
 }
 
-export function renderDockerignore(head: Head): string {
+export function renderSiteDockerfile(head: Head): string {
+  return `# syntax=docker/dockerfile:1
+${head('apps/site/Dockerfile', 'Builds the public site as a standalone Nitro Node image (spec section 19.7).')}FROM ${PNPM_IMAGE} AS package-manager
+FROM ${IMAGES.node} AS build
+COPY --from=package-manager /usr/local/bin/pnpm /usr/local/bin/pnpm
+ENV PNPM_HOME=/pnpm
+WORKDIR /app
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch
+COPY . .
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --offline --frozen-lockfile
+RUN pnpm exec bieberkit client:generate
+RUN pnpm --filter ./apps/site exec vite build
+
+FROM ${SITE_NODE} AS runtime
+ENV NODE_ENV=production APP_ENV=production NITRO_HOST=0.0.0.0 NITRO_PORT=3000 SERVER_SHUTDOWN_TIMEOUT=20
+WORKDIR /app
+COPY --from=build /app/apps/site/.output/ ./
+USER 1000
+EXPOSE 3000
+ENTRYPOINT ["node", "server/index.mjs"]
+`;
+}
+
+export function renderDockerignore(head: Head, { site = false }: SiteDeploymentOptions = {}): string {
   return `${head('.dockerignore', 'What the image does not need: installed packages, builds, the environment, git and the local data.')}node_modules
 **/node_modules
 dist
 **/dist
-coverage
+${site ? '**/.output\n**/.tanstack\napps/site/src/routeTree.gen.ts\n' : ''}coverage
 .git
-.env
-.env.*
-!.env.example
-!.env.production.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.production.example
 data
 storage
 .bieberkit
@@ -108,7 +138,40 @@ compose.prod.yaml
 `;
 }
 
-export function renderCaddyfile(head: Head): string {
+export function renderCaddyfile(head: Head, { site = false }: SiteDeploymentOptions = {}): string {
+  if (site) {
+    return `${head('deploy/Caddyfile', 'Routes the API and admin to web and public pages to the site on the same origin (SITE-03).')}(bieberkit-web) {
+	reverse_proxy web:3000 {
+		header_up -X-Bk-Site-Token
+		header_up -X-Bk-Visitor-IP
+		health_uri /health/ready
+		health_interval 10s
+	}
+}
+
+{$SITE_ADDRESS:localhost}, {$ADMIN_ADDRESS:localhost} {
+	encode zstd gzip
+	@adminHost not host {$SITE_ADDRESS:localhost}
+	handle @adminHost {
+		import bieberkit-web
+	}
+	@siteApi path /api /api/*
+	header @siteApi >Cache-Control "private, no-store"
+	@web path /api /api/* /health/* {$ADMIN_PATH:/admin} {$ADMIN_PATH:/admin}/*
+	handle @web {
+		import bieberkit-web
+	}
+	handle {
+		reverse_proxy site:3000 {
+			header_up -X-Bk-Site-Token
+			header_up X-Bk-Visitor-IP {client_ip}
+			health_uri /health
+			health_interval 2s
+		}
+	}
+}
+`;
+  }
   return `${head('deploy/Caddyfile', 'The proxy of the single server setup: TLS, compression, and everything to the web role. The metrics port is never routed (OBS-04). The admin may have a host of its own, which is routed to the same web role.')}# SITE_ADDRESS is the host of the application. ADMIN_ADDRESS is the host of the admin when it has one of its own (ADMIN_URL), and localhost when it has not.
 {$SITE_ADDRESS:localhost}, {$ADMIN_ADDRESS:localhost} {
 	encode zstd gzip
@@ -121,7 +184,12 @@ export function renderCaddyfile(head: Head): string {
 }
 
 /** The production environment: what the compose file reads, with a placeholder where a person must choose a value. */
-export function renderProductionEnv(dialect: Dialect, folder: string, head: Head): string {
+export function renderProductionEnv(
+  dialect: Dialect,
+  folder: string,
+  head: Head,
+  { site = false }: SiteDeploymentOptions = {},
+): string {
   const name = folder.replaceAll(/[^a-z0-9_]/g, '_');
   const database =
     dialect === 'sqlite'
@@ -138,11 +206,21 @@ export function renderProductionEnv(dialect: Dialect, folder: string, head: Head
   return `${head('.env.production.example', 'What production reads: copy it to .env.production and give every change-me a value. The file with the values is never committed.')}APP_ENV=production
 APP_URL=https://${folder}.example.com
 SITE_ADDRESS=${folder}.example.com
+${
+  site
+    ? `SITE_URL=https://${folder}.example.com
+SITE_SERVICE_TOKEN=change-me
+SITE_REVALIDATE_SECRET=change-me
+TRUST_PROXY=1
+`
+    : ''
+}
 
 # Where the admin is (UI-14). Leave ADMIN_URL out for /admin of APP_URL. A path of the application: APP_URL/panel. A host of its own:
 # https://admin.${folder}.example.com, and then ADMIN_ADDRESS is that host, so that the proxy answers for it and gets its certificate.
 # ADMIN_URL=https://admin.${folder}.example.com
 # ADMIN_ADDRESS=admin.${folder}.example.com
+${site ? '# For a custom admin path on the public host, give the proxy the same prefix without a trailing slash.\n# ADMIN_PATH=/panel\n' : ''}
 
 APP_KEY=change-me
 AUTH_SECRET=change-me
@@ -258,11 +336,43 @@ function backupServices(dialect: Dialect, name: string): string {
 `;
 }
 
-export function renderComposeProduction(dialect: Dialect, folder: string, head: Head): string {
+export function renderComposeProduction(
+  dialect: Dialect,
+  folder: string,
+  head: Head,
+  { site = false }: SiteDeploymentOptions = {},
+): string {
   const sqlite = dialect === 'sqlite';
   const waitForDatabase = sqlite ? '' : '    db: { condition: service_healthy }\n';
   const state = sqlite ? '      - data:/app/data\n' : '';
-  return `${head('compose.prod.yaml', 'Single server production: the proxy, the roles of the server, the database, the two Valkeys and the backup (spec section 19.2).')}# Start with: docker compose -f compose.prod.yaml up -d --build
+  const publicSite = site
+    ? `  site:
+    image: \${SITE_IMAGE:-${folder}-site:latest}
+    build:
+      context: .
+      dockerfile: apps/site/Dockerfile
+    environment:
+      SITE_URL: \${SITE_URL:-https://${folder}.example.com}
+      SITE_API_URL: http://web:3000
+      SITE_SERVICE_TOKEN: \${SITE_SERVICE_TOKEN:?Set SITE_SERVICE_TOKEN to the shared site API secret}
+      APP_ENV: \${APP_ENV:-production}
+      NODE_OPTIONS: --max-old-space-size=${String(HEAP_MB)}
+    mem_limit: ${String(MEMORY_MB)}m
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    stop_grace_period: ${STOP_GRACE}
+    depends_on:
+      web: { condition: service_healthy }
+      worker: { condition: service_started }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      retries: 6
+`
+    : '';
+  return `${head('compose.prod.yaml', 'Single server production: the proxy, the roles of the server, the database, the two Valkeys and the backup (spec section 19.2).')}# Start with: docker compose --env-file .env.production -f compose.prod.yaml up -d --build
 # The order of a rollout (section 19.5): the migrate role runs once and ends, then web and worker, and the scheduler is stopped before it is started.
 x-app: &app
   image: \${APP_IMAGE:-${folder}-server:latest}
@@ -271,7 +381,7 @@ x-app: &app
   environment:
     # About 75 percent of the memory of the container (PERF-03).
     NODE_OPTIONS: --max-old-space-size=\${APP_HEAP_MB:-${String(HEAP_MB)}}
-  mem_limit: \${APP_MEMORY:-${String(MEMORY_MB)}m}
+${site ? '    TRUST_PROXY: ${TRUST_PROXY:-1}\n' : ''}  mem_limit: \${APP_MEMORY:-${String(MEMORY_MB)}m}
   restart: unless-stopped
   # Longer than the drain (5 s) and the shutdown (20 s) of section 19.4.
   stop_grace_period: ${STOP_GRACE}
@@ -293,10 +403,11 @@ services:
     environment:
       SITE_ADDRESS: \${SITE_ADDRESS:-localhost}
       ADMIN_ADDRESS: \${ADMIN_ADDRESS:-localhost}
-    volumes:
+${site ? '      ADMIN_PATH: ${ADMIN_PATH:-/admin}\n' : ''}    volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
-    depends_on: [web]
+    depends_on: [web${site ? ', site' : ''}]
+${publicSite}
 ${service('migrate', 'migrate', "    restart: 'no'\n")}${service('web', 'web', "    depends_on:\n      migrate: { condition: service_completed_successfully }\n    healthcheck:\n      test: ['CMD', 'node', '-e', \"fetch('http://127.0.0.1:3000/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\"]\n      interval: 10s\n      retries: 6\n")}${service('worker', 'worker', '    depends_on:\n      migrate: { condition: service_completed_successfully }\n')}${service('scheduler', 'scheduler', '    depends_on:\n      migrate: { condition: service_completed_successfully }\n    # One scheduler, and never two at once: compose stops the old container before it starts the new one (section 19.5).\n')}${sqlite ? '' : databaseService(dialect, folder)}  valkey:
     image: ${IMAGES.valkey}
     restart: unless-stopped

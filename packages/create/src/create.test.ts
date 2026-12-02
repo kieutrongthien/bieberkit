@@ -419,11 +419,13 @@ describe('section 5.1 the choices', () => {
 
   it('6 a person at the terminal is asked in order, sees a summary, and gets the project', async () => {
     const cwd = workdir();
-    const prompts = scriptedPrompts(['mysql', true, 'MIT', true, true, true]);
+    const prompts = scriptedPrompts(['mysql', 'blank', [], true, 'MIT', true, true, true]);
     const { code, out } = await create(cwd, ['demo'], { prompts });
     expect(code).toBe(0);
     expect(prompts.asked).toEqual([
       'Which database?',
+      'Which template?',
+      'Extra plugins?',
       'Include the admin app?',
       'License?',
       'Run pnpm install?',
@@ -452,7 +454,7 @@ describe('section 5.1 the choices', () => {
 
   it('5.1 another license is typed as an SPDX identifier', async () => {
     const cwd = workdir();
-    const prompts = scriptedPrompts(['sqlite', true, 'other', 'BSD-3-Clause', false, false, true]);
+    const prompts = scriptedPrompts(['sqlite', 'blank', [], true, 'other', 'BSD-3-Clause', false, false, true]);
     await create(cwd, ['demo'], { prompts });
     expect(prompts.asked).toContain('SPDX identifier?');
     expect(read(cwd, 'demo/bieberkit.config.ts')).toContain("license: 'BSD-3-Clause'");
@@ -460,7 +462,7 @@ describe('section 5.1 the choices', () => {
 
   it('5.1 a missing name is asked, and a folder that is not empty is refused at the prompt', async () => {
     const cwd = workdir();
-    const fresh = scriptedPrompts(['fresh', 'sqlite', true, 'UNLICENSED', false, false, true]);
+    const fresh = scriptedPrompts(['fresh', 'sqlite', 'blank', [], true, 'UNLICENSED', false, false, true]);
     await create(cwd, [], { prompts: fresh });
     expect(fresh.asked[0]).toBe('Project name?');
     expect(existsSync(join(cwd, 'fresh/bieberkit.config.ts'))).toBe(true);
@@ -476,7 +478,7 @@ describe('section 5.1 the choices', () => {
 
   it('6 a cancel at the summary writes nothing, exit 1', async () => {
     const cwd = workdir();
-    const prompts = scriptedPrompts(['sqlite', true, 'UNLICENSED', true, true, CANCEL]);
+    const prompts = scriptedPrompts(['sqlite', 'blank', [], true, 'UNLICENSED', true, true, CANCEL]);
     const { code, err } = await create(cwd, ['demo'], { prompts });
     expect(code).toBe(1);
     expect(err).toContain('error[BK_CANCELLED]');
@@ -493,7 +495,7 @@ describe('section 5.1 the choices', () => {
     const exec: Exec = async (_file, _args, _cwd, signal) => {
       signals.push(signal);
     };
-    const prompts = scriptedPrompts(['sqlite', true, 'UNLICENSED', true, true, true]);
+    const prompts = scriptedPrompts(['sqlite', 'blank', [], true, 'UNLICENSED', true, true, true]);
     await create(workdir(), ['demo'], { prompts, deps: { exec } });
     expect(signals.length).toBeGreaterThan(1);
     expect(signals.every((signal) => signal instanceof AbortSignal)).toBe(true);
@@ -503,7 +505,7 @@ describe('section 5.1 the choices', () => {
     const cwd = workdir();
     mkdirSync(join(cwd, 'taken'));
     writeFileSync(join(cwd, 'taken/file'), 'x');
-    const prompts = scriptedPrompts(['fresh', 'sqlite', true, 'UNLICENSED', false, false, true]);
+    const prompts = scriptedPrompts(['fresh', 'sqlite', 'blank', [], true, 'UNLICENSED', false, false, true]);
     await create(cwd, ['taken'], { prompts });
     expect(prompts.asked[0]).toBe('Project name?');
     expect(existsSync(join(cwd, 'fresh/bieberkit.config.ts'))).toBe(true);
@@ -511,7 +513,7 @@ describe('section 5.1 the choices', () => {
 
   it('6 a failing install stops its spinner, and the problem is reported, exit 1', async () => {
     const cwd = workdir();
-    const prompts = scriptedPrompts(['sqlite', true, 'UNLICENSED', true, false, true]);
+    const prompts = scriptedPrompts(['sqlite', 'blank', [], true, 'UNLICENSED', true, false, true]);
     const { code } = await create(cwd, ['demo'], { prompts, deps: { exec: failingInstall } });
     expect(code).toBe(1);
     expect(prompts.notes['Problems']).toMatch(/^pnpm install failed: network is down\nRun it/);
@@ -529,7 +531,7 @@ describe('section 5.1 the choices', () => {
   it.each([
     ['a name that npm refuses', ['Demo App', '--yes'], 'BK_CREATE_NAME_INVALID'],
     ['a database that does not exist', ['demo', '--yes', '--db', 'oracle'], 'BK_CREATE_DB_INVALID'],
-    ['a template that does not exist', ['demo', '--yes', '--template', 'cms'], 'BK_CREATE_TEMPLATE_UNKNOWN'],
+    ['a template that does not exist', ['demo', '--yes', '--template', 'unknown'], 'BK_CREATE_TEMPLATE_UNKNOWN'],
     ['an author that is not Name <email>', ['demo', '--yes', '--author', 'Ada'], 'BK_CREATE_AUTHOR_INVALID'],
     ['a license that is not SPDX', ['demo', '--yes', '--license', 'my license'], 'BK_CREATE_LICENSE_INVALID'],
     [
@@ -559,11 +561,288 @@ describe('section 5.1 the choices', () => {
     expect((await create(cwd, ['demo', '--yes', '--no-install', '--no-git'])).code).toBe(0);
   });
 
-  it('5.1 --site is accepted and the result says that its app is not part of this version', async () => {
+  it('§12 creates the CMS starter with its default site, editorial plugins, menu and seed', async () => {
+    const cwd = workdir();
+    const { code, out } = await create(cwd, ['demo', '--template', 'cms', '--yes', '--no-install', '--no-git']);
+    expect(code).toBe(0);
+    expect(out).toContain('pnpm exec bieberkit db:seed');
+    const config = read(cwd, 'demo/bieberkit.config.ts');
+    for (const plugin of ['pages', 'categories', 'tags', 'menus', 'seo', 'theme', 'redirects']) {
+      expect(config).toContain(`@bieberkit/plugin-${plugin}`);
+    }
+    expect(config).toContain('admin: { menu:');
+    const seed = read(cwd, 'demo/apps/server/src/seed.ts');
+    expect(seed).toContain('seedPublication');
+    expect(seed).toContain('seedMainMenu');
+    expect(read(cwd, 'demo/apps/site/src/theme.tsx')).toContain('@bieberkit/plugin-theme/site');
+  });
+
+  it('SITE-01 --site scaffolds a standalone SSR app without data store dependencies', async () => {
     const cwd = workdir();
     const { data } = await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git', '--json']);
-    expect(data.notes).toEqual([expect.stringContaining('site app')]);
+    expect(data.notes).toEqual([]);
+    const site = JSON.parse(read(cwd, 'demo/apps/site/package.json'));
+    expect(site).toMatchObject({
+      name: 'demo-site',
+      private: true,
+      scripts: { start: 'node .output/server/index.mjs' },
+      dependencies: { '@tanstack/react-start': expect.any(String) },
+      devDependencies: { nitro: expect.any(String), srvx: '1.0.8' },
+    });
+    expect(Object.keys(site.dependencies).toSorted()).toEqual([
+      '@bieberkit/content',
+      '@bieberkit/core',
+      '@bieberkit/site-kit',
+      '@tanstack/react-router',
+      '@tanstack/react-start',
+      'react',
+      'react-dom',
+    ]);
+    expect(read(cwd, 'demo/apps/site/vite.config.ts')).toContain('nitro(');
+    expect(read(cwd, 'demo/apps/site/vite.config.ts')).toContain("entry: './src/node-runtime.ts'");
+    expect(JSON.parse(read(cwd, 'demo/tsconfig.json')).exclude).toContain('apps/site');
     expect(read(cwd, 'demo/.env')).toContain('SITE_SERVICE_TOKEN=secret-');
+    expect(read(cwd, 'demo/.gitignore')).toContain('.output');
+    const dockerfile = read(cwd, 'demo/apps/site/Dockerfile');
+    expect(dockerfile).toMatch(/FROM dhi\.io\/node:26@sha256:[a-f0-9]{64}/);
+    expect(dockerfile).toContain('COPY --from=build /app/apps/site/.output/ ./');
+    expect(dockerfile).toContain('ENTRYPOINT ["node", "server/index.mjs"]');
+    expect(dockerfile).toContain('RUN pnpm exec bieberkit client:generate');
+    expect(read(cwd, 'demo/.dockerignore')).toContain('**/.output');
+    expect(read(cwd, 'demo/deploy/Caddyfile')).toContain('health_uri /health\n\t\t\thealth_interval 2s');
+    const compose = read(cwd, 'demo/compose.prod.yaml');
+    expect(compose).toContain('dockerfile: apps/site/Dockerfile');
+    const siteService = compose.split('\n  site:\n')[1]?.split(/\n  [\w-]+:\n/)[0];
+    expect(siteService).toContain('web: { condition: service_healthy }');
+    expect(siteService).toContain('worker: { condition: service_started }');
+    expect(siteService).toContain('read_only: true');
+    expect(siteService).not.toMatch(/env_file:|ports:|volumes:|DATABASE_URL|REDIS_URL/);
+  });
+
+  it('SITE-02 wires localized content routes to the generated composition client', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const composition = read(cwd, 'demo/apps/site/src/composition.ts');
+    expect(composition).toContain('packages/client/src/index.ts');
+    expect(composition).toContain('getSitePagesBySlug');
+    expect(read(cwd, 'demo/apps/site/src/routes/$locale.$slug.tsx')).toContain('loadPage(');
+    expect(read(cwd, 'demo/apps/site/src/page.tsx')).toContain('renderContent(');
+  });
+
+  it('SITE-15 generates localized forms, an API route and a submission service only with a site', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const root = 'demo/apps/server/src/modules/forms/';
+    expect(read(cwd, root + 'routes/index.ts')).toContain("url: '/api/v1/site/forms/:kind'");
+    expect(read(cwd, root + 'services/submit.ts')).toContain('limitActor(');
+    expect(read(cwd, root + 'services/submit.ts')).toContain("if (website.trim() !== '') return");
+    expect(read(cwd, root + 'entities/submission.ts')).toContain('.pii()');
+    expect(read(cwd, 'demo/apps/site/src/forms.tsx')).toContain('postSiteFormsByKind(');
+    expect(read(cwd, 'demo/apps/site/src/forms.tsx')).toContain('name="website"');
+    expect(read(cwd, 'demo/apps/site/src/routes/$locale.forms.$kind.tsx')).toContain('PublicForm');
+    await create(cwd, ['no-site', '--yes', '--no-install', '--no-git']);
+    expect(existsSync(join(cwd, 'no-site/apps/server/src/modules/forms'))).toBe(false);
+  });
+
+  it('SITE-16 enables the privacy plugin and gates scripts behind stored choices', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const manifest = JSON.parse(read(cwd, 'demo/apps/server/package.json'));
+    expect(manifest.dependencies).toHaveProperty('@bieberkit/plugin-privacy');
+    const site = 'demo/apps/site/src/';
+    expect(read(cwd, site + 'optional-scripts.ts')).toContain('{ analytics: [], marketing: [] }');
+    const banner = read(cwd, site + 'consent.tsx');
+    expect(banner).toContain('getPrivacyConsent()');
+    expect(banner).toContain('postPrivacyConsent(');
+    expect(read(cwd, site + 'routes/__root.tsx')).toContain('{consentEnabled && <ConsentBanner locale={locale} />}');
+  });
+
+  it('API-12 uses the service token only on the generated site server and resets headers at the proxy', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const root = 'demo/apps/site/src/';
+    const api = read(cwd, root + 'api.server.ts');
+    expect(api).toContain('SITE_SERVICE_TOKEN');
+    expect(api).toContain("'x-bk-visitor-ip'");
+    expect(api).toContain("redirect: 'error'");
+    const config = read(cwd, 'demo/apps/site/vite.config.ts');
+    expect(config).toContain("devProxy: { '/api/**':");
+    expect(config).toContain("headers: { 'x-bk-site-token': '', 'x-bk-visitor-ip': '' }");
+    expect(read(cwd, root + 'composition.ts')).toContain('.server(siteServerClient)');
+    const caddy = read(cwd, 'demo/deploy/Caddyfile');
+    expect(caddy).toContain('header_up -X-Bk-Site-Token');
+    expect(caddy).toContain('header_up -X-Bk-Visitor-IP');
+    expect(caddy).toContain('header_up X-Bk-Visitor-IP {client_ip}');
+    expect(read(cwd, 'demo/compose.prod.yaml')).toContain('SITE_SERVICE_TOKEN: ${SITE_SERVICE_TOKEN:?');
+    expect(read(cwd, 'demo/compose.prod.yaml')).toContain('    TRUST_PROXY: ${TRUST_PROXY:-1}');
+    expect(read(cwd, 'demo/.env.production.example')).toContain('SITE_SERVICE_TOKEN=change-me');
+    expect(read(cwd, 'demo/.env.production.example')).toContain('SITE_REVALIDATE_SECRET=change-me');
+  });
+
+  it('SEO-02 scaffolds locale-prefixed routes using the template locales', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git'], {
+      deps: {
+        templates: {
+          blank: {
+            name: 'blank',
+            description: 'Localized',
+            plugins: [],
+            locales: { default: 'vi', supported: ['vi', 'en'] },
+          },
+        },
+      },
+    });
+    expect(read(cwd, 'demo/apps/site/src/locales.ts')).toContain('["vi","en"]');
+    expect(read(cwd, 'demo/apps/site/src/locales.ts')).toContain('defaultLocale = "vi"');
+    expect(read(cwd, 'demo/apps/site/src/routes/index.tsx')).toContain('throw redirect(');
+    expect(read(cwd, 'demo/apps/site/src/router.tsx')).toContain("trailingSlash: 'preserve'");
+    const home = read(cwd, 'demo/apps/site/src/routes/$locale.index.tsx');
+    expect(home).toContain('throw notFound()');
+    expect(home).toContain("href: '/' + params.locale + '/' + location.searchStr, statusCode: 308");
+    const seo = read(cwd, 'demo/apps/site/src/seo.ts');
+    expect(seo).toContain('seoHead(');
+    expect(seo).toContain('alternates(');
+    const page = read(cwd, 'demo/apps/site/src/routes/$locale.$slug.tsx');
+    expect(page).toContain('pageHead(');
+    expect(page).toContain('encodeURIComponent(params.slug) + location.searchStr, statusCode: 308');
+  });
+
+  it('SITE-09 leaves the site and its runtime dependencies out of a default project', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
+    expect(readdirSync(join(cwd, 'demo/apps')).toSorted()).toEqual(['admin', 'server']);
+    expect(read(cwd, 'demo/.env')).not.toContain('SITE_URL=');
+    expect(read(cwd, 'demo/compose.prod.yaml')).not.toContain('  site:');
+    expect(read(cwd, 'demo/deploy/Caddyfile')).not.toContain('site:3000');
+  });
+
+  it('SEO-05 scaffolds crawler policy from the validated site settings', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const route = read(cwd, 'demo/apps/site/src/routes/robots[.]txt.ts');
+    expect(route).toContain("createFileRoute('/robots.txt')");
+    expect(route).toContain("origin + '/sitemap.xml'");
+    expect(route).toContain("'content-type': 'text/plain; charset=utf-8'");
+    const start = read(cwd, 'demo/apps/site/src/start.ts');
+    expect(start).toContain('publicSiteSettings().indexable');
+    expect(start).toMatch(/await next\(\)[\s\S]*setResponseHeader\('x-robots-tag',/);
+  });
+
+  it('SEO-05 scaffolds an XML index and entity-type files backed by the generated client', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const site = 'demo/apps/site/src/';
+    const sitemap = read(cwd, site + 'sitemap.server.ts');
+    expect(sitemap).toContain('getSiteSitemap()');
+    expect(sitemap).toContain('getSiteSitemapByType(');
+    expect(sitemap).toContain('sitemapIndex(');
+    expect(sitemap).toContain('sitemap(entries');
+    expect(read(cwd, site + 'routes/sitemap[.]xml.ts')).toContain("createFileRoute('/sitemap.xml')");
+    expect(read(cwd, site + 'routes/sitemap.$file.ts')).toContain("createFileRoute('/sitemap/$file')");
+  });
+
+  it('SEO-04 scaffolds validated structured data for published localized content', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const seo = read(cwd, 'demo/apps/site/src/seo.ts');
+    expect(seo).toContain('page === undefined ? []');
+    expect(seo).toContain("type: 'application/ld+json'");
+    expect(seo).toContain('children: jsonLdText(');
+    expect(seo).toContain('pageJsonLd(page, fields,');
+    const fields = read(cwd, 'demo/apps/site/src/seo-fields.ts');
+    expect(fields).toContain("'@type': 'WebPage'");
+    expect(fields).toContain('inLanguage: locale');
+  });
+
+  it('SEO-03 accepts Unicode slugs and encodes them in canonical and alternate URLs', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const seo = read(cwd, 'demo/apps/site/src/seo.ts');
+    expect(seo).toContain(String.raw`[\p{L}\p{N}._-]{1,120}$/u`);
+    expect(seo).toContain('encodeURIComponent(slug)');
+    expect(seo).toContain('encodeURIComponent(path)');
+  });
+
+  it('SITE-04 preserves TanStack Start CSRF protection when installing site middleware', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const start = read(cwd, 'demo/apps/site/src/start.ts');
+    expect(start).toContain("createCsrfMiddleware({ filter: ({ handlerType }) => handlerType === 'serverFn' })");
+    expect(start).toMatch(/requestMiddleware: \[[\w, ]*csrf\]/);
+  });
+
+  it('SITE-18 checks the final Start response and generates a session cache regression test', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const site = 'demo/apps/site/src/';
+    const server = read(cwd, site + 'server.ts');
+    expect(server).toMatch(/withSiteCache\(request, \(\) => fetch\(request, options\)\)/);
+    const cache = read(cwd, site + 'site-cache.server.ts');
+    expect(cache).toContain('readVisitorSessionCookie');
+    expect(cache).toContain("response.headers.has('set-cookie')");
+    const test = read(cwd, site + 'site-cache.test.ts');
+    expect(test).toContain('readVisitorSessionCookie()');
+    expect(test).toContain('expectSharedPage');
+    expect(test).toContain("ssr.runner.import<typeof import('./server.ts')>('/src/server.ts')");
+  });
+
+  it('SITE-17 renders missing and failed pages inside the localized document shell', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const root = read(cwd, 'demo/apps/site/src/routes/__root.tsx');
+    expect(root).toContain('shellComponent: Document');
+    expect(root).toContain('notFoundComponent: MissingPage');
+    expect(read(cwd, 'demo/apps/site/src/router.tsx')).toContain('defaultErrorComponent: FailedPage');
+    expect(read(cwd, 'demo/apps/site/src/error-page.tsx')).toContain("href={'/' + locale + '/'}");
+  });
+
+  it('SITE-13 renders stock content routes without the Start client bundle', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const site = 'demo/apps/site/src/';
+    expect(read(cwd, site + 'routes/$locale.index.tsx')).toContain('staticData: { documentOnly: true }');
+    expect(read(cwd, site + 'routes/$locale.$slug.tsx')).toContain('staticData: { documentOnly: true }');
+    expect(read(cwd, site + 'routes/__root.tsx')).toContain('{(consentEnabled || !documentOnly) && <Scripts />}');
+    const server = read(cwd, site + 'server.ts');
+    expect(server).toContain('return defaultStreamHandler(context)');
+    expect(server).toContain('renderToReadableStream(createElement(StartServer, { router })');
+    expect(server).toContain('preloads: []');
+  });
+
+  it('SITE-17 applies the admin site policy to errors and maintenance responses', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const site = 'demo/apps/site/src/';
+    const start = read(cwd, site + 'start.ts');
+    expect(start).toContain('loadSitePolicy(request, indexable)');
+    expect(start).toContain('return renderMaintenance(request, pathname, policy)');
+    const settings = read(cwd, site + 'site-policy-client.ts');
+    expect(settings).toContain('client.getSettingsSitePolicy()');
+    expect(read(cwd, site + 'error-page.tsx')).toContain('localizedSiteMessage(');
+    const maintenance = read(cwd, site + 'maintenance.server.tsx');
+    expect(maintenance).toContain('status: 503');
+    expect(maintenance).toContain("'retry-after': String(policy.retryAfter)");
+    expect(maintenance).toContain("headers.set('cache-control', 'private, no-store')");
+    expect(read(cwd, site + 'server.ts')).toContain('return renderFailedDocument(request, responseHeaders)');
+    expect(read(cwd, site + 'routes/__root.tsx')).toContain('reloadDocument: true');
+    expect(read(cwd, site + 'site-policy.ts')).toContain('fetchSitePolicy(client)');
+  });
+
+  it('23.7 keeps populated dotenv files out of Git while allowing the examples', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);
+    const root = join(cwd, 'demo');
+    execFileSync('git', ['init', '--quiet'], { cwd: root });
+    expect(
+      execFileSync(
+        'git',
+        ['check-ignore', '.env', '.env.production', 'apps/site/.env.local', '.env.example', '.env.production.example'],
+        { cwd: root, encoding: 'utf8' },
+      )
+        .trim()
+        .split('\n'),
+    ).toEqual(['.env', '.env.production', 'apps/site/.env.local']);
   });
 
   it('UI-37 a project with an admin has apps/admin, which builds the admin from the plugins with Vite', async () => {
@@ -581,7 +860,7 @@ describe('section 5.1 the choices', () => {
     expect(read(cwd, 'demo/apps/admin/vite.config.ts')).toContain(
       "import { bieberkitAdmin } from 'bieberkit/admin-vite';",
     );
-    expect(read(cwd, 'demo/apps/admin/src/main.tsx')).toContain('startAdmin(root, { parts });');
+    expect(read(cwd, 'demo/apps/admin/src/main.tsx')).toContain('startAdmin(root, { parts, contentBlocks: blocks });');
     expect(read(cwd, 'demo/apps/admin/src/admin.d.ts')).toContain("declare module 'virtual:bieberkit/admin'");
     expect(read(cwd, 'demo/apps/admin/index.html')).toContain('<script type="module" src="./src/main.tsx"></script>');
     expect(JSON.parse(read(cwd, 'demo/apps/admin/tsconfig.json')).compilerOptions.jsx).toBe('react-jsx');

@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/server",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Boot of the process roles: web, worker, scheduler and migrate.",
   "keywords": [
     "bieberkit"
@@ -58,6 +58,7 @@
     "@bieberkit/admin-core": "workspace:*",
     "@bieberkit/auth": "workspace:*",
     "@bieberkit/cache": "workspace:*",
+    "@bieberkit/content": "workspace:*",
     "@bieberkit/core": "workspace:*",
     "@bieberkit/data": "workspace:*",
     "@bieberkit/http": "workspace:*",

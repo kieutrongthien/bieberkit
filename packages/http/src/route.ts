@@ -45,6 +45,8 @@ export interface RouteContext {
   readonly body: unknown;
   /** The headers of the request. */
   readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+  /** The visitor address resolved by the HTTP pipeline. */
+  readonly ip?: string;
   readonly principal: Principal | undefined;
   readonly tenantId: string | undefined;
   readonly requestId: string;

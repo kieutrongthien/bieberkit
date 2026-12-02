@@ -32,7 +32,7 @@ import type { Command } from '../command.ts';
 import { CliError, usageError } from '../errors.ts';
 import { generateFiles, writeFiles } from '../generate/files.ts';
 import { loadApp } from '../app.ts';
-import { localPlugins } from '../project.ts';
+import { localPlugins, SITE_APP } from '../project.ts';
 import { realSpawn, supervise } from '../processes.ts';
 import type { Child } from '../processes.ts';
 import type { Spawn } from '../processes.ts';
@@ -140,12 +140,31 @@ export function devCommand(deps: RuntimeDeps = {}): Command {
         admin = spawn('pnpm', ['exec', 'vite', '--port', port, '--strictPort'], { cwd: join(root, ADMIN_APP) });
         context.log(`The admin is at ${address}`);
       }
+      let site: Child | undefined;
       try {
-        const code = await supervise(
-          spawn(process.execPath, [...options, '--watch', entryOf(root), 'dev'], { cwd: root }),
-        );
+        const siteDir = join(root, SITE_APP);
+        if (existsSync(join(siteDir, 'package.json'))) {
+          site = spawn('pnpm', ['exec', 'vite', '--port', '3001', '--strictPort'], { cwd: siteDir });
+          context.log('The site is at http://localhost:3001/');
+        }
+        const server = spawn(process.execPath, [...options, '--watch', entryOf(root), 'dev'], { cwd: root });
+        const serverExit = supervise(server);
+        const ended = await Promise.race([
+          serverExit.then((code) => ({ code, site: false })),
+          ...(site === undefined ? [] : [site.exit.then((code) => ({ code, site: true }))]),
+        ]);
+        if (ended.site) {
+          server.kill('SIGTERM');
+          await serverExit;
+          throw new CliError(`The site dev server exited with ${String(ended.code)}.`, {
+            code: 'BK_DEV_SITE',
+            fix: `Fix the Vite diagnostics for ${SITE_APP}.`,
+          });
+        }
+        const { code } = ended;
         return { data: { exit: code }, text: `dev ended with ${code}.`, exit: code === 0 ? 0 : 1 };
       } finally {
+        site?.kill('SIGTERM');
         admin?.kill('SIGTERM');
         clearTimeout(timer);
         for (const stop of stops) stop();

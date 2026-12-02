@@ -111,10 +111,10 @@ interface SitemapEntry {
 }
 export declare const sitemap: (entries: readonly SitemapEntry[]) => string;
 export declare const sitemapIndex: (files: readonly SitemapEntry[]) => string;
-export declare const robotsTxt: (input: {
+export declare function robotsTxt(input: {
   readonly production: boolean;
-  readonly sitemap: string;
-}) => string;
+  readonly sitemap?: string;
+}): string;
 interface Picture {
   readonly src: string;
   readonly width: number;

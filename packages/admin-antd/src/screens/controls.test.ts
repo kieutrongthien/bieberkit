@@ -43,7 +43,7 @@ const field: MetaField = {
   sortable: false,
 };
 
-const draw = (registry: Registry): string =>
+const draw = (registry: Registry, currentField: MetaField = field): string =>
   renderToStaticMarkup(
     createElement(
       ClientContext.Provider,
@@ -51,13 +51,23 @@ const draw = (registry: Registry): string =>
       createElement(
         QueryClientProvider,
         { client: new QueryClient() },
-        createElement(RegistryContext.Provider, { value: registry }, createElement(Control, { field, value: 'm-17' })),
+        createElement(
+          RegistryContext.Provider,
+          { value: registry },
+          createElement(Control, { field: currentField, value: 'm-17' }),
+        ),
       ),
     ),
   );
 
 const SENTENCE = 'No plugin gives a control for files';
 const load = async (): Promise<{ default: AdminComponent }> => ({ default: () => null });
+
+it('CNT-04 the content field loads the editor behind Suspense', () => {
+  expect(draw(composeAdmin<AdminComponent>([]).admin, { ...field, kind: 'custom', widget: 'content' })).toContain(
+    'Loading…',
+  );
+});
 
 describe('UI-34 a file field of a project without a plugin for files', () => {
   it('UI-34 shows the id that it holds, which cannot be changed, and says why', () => {

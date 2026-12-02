@@ -28,8 +28,8 @@ import { join } from 'node:path';
 import type { ModuleDef } from '@bieberkit/core';
 import type { EntityDef } from '@bieberkit/data';
 import { compileEntities, createDatabase } from '@bieberkit/data/orm';
-import { entityRoutes } from '@bieberkit/http';
-import type { RouteDef } from '@bieberkit/http';
+import { compositionRoutes, entityRoutes } from '@bieberkit/http';
+import type { Fragment, RouteDef } from '@bieberkit/http';
 import { allModules, contributed, entitiesOf, loadProject } from '@bieberkit/server';
 import type { Project } from '@bieberkit/server';
 
@@ -40,7 +40,7 @@ export interface App {
   /** The modules of the plugins in boot order, then those of the project by name. */
   readonly modules: readonly ModuleDef[];
   readonly entities: readonly EntityDef<string>[];
-  /** The routes of the entities and of the modules, in the order that they are made. */
+  /** The entity, module and site composition routes, in the order that they are made. */
   readonly routes: readonly RouteDef[];
   /** The version of the project, from its `package.json`. */
   readonly version: string;
@@ -64,6 +64,11 @@ export async function loadApp(cwd: string): Promise<App> {
     const routes = [
       ...schemas.flatMap((schema) => entityRoutes(schema, { db, schemas })),
       ...contributed<RouteDef>(modules, 'routes'),
+      ...compositionRoutes({
+        fragments: contributed<Fragment>(modules, 'fragments'),
+        // Generation reads route definitions only and never invokes a fragment loader.
+        cache: { remember: (_key, _tags, _ttlMs, load) => load() },
+      }),
     ];
     return { project, modules, entities, routes, version: versionOf(project.root) };
   } finally {

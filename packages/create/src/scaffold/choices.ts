@@ -32,7 +32,7 @@ import { checkProjectName } from './names.ts';
 import { targetProblem } from './plan.ts';
 import type { ProjectName } from './names.ts';
 import { SPDX_ID } from './licenses.ts';
-import { DIALECT_NAMES } from './templates.ts';
+import { DIALECT_NAMES, SITE_PLUGINS } from './templates.ts';
 import type { PluginIndex, Template } from './templates.ts';
 
 export interface Choices {
@@ -193,7 +193,10 @@ export async function resolveChoices(args: ParsedArgs, deps: ChoiceDeps): Promis
   }
 
   const offered = Object.entries(deps.index)
-    .filter(([name, entry]) => !template.plugins.includes(name) && entry.manifest.dialects.includes(dialect))
+    .filter(
+      ([name, entry]) =>
+        !SITE_PLUGINS.includes(name) && !template.plugins.includes(name) && entry.manifest.dialects.includes(dialect),
+    )
     .map(([name]) => ({ value: name, label: name }));
   const flagged = text(args, 'plugins');
   const extraPlugins =
@@ -208,7 +211,6 @@ export async function resolveChoices(args: ParsedArgs, deps: ChoiceDeps): Promis
 
   const admin =
     on(args, 'admin') ?? (prompts === undefined ? true : await prompts.confirm('Include the admin app?', true));
-  // The site app is not part of this version (see planProject), so it is taken from its flag or the template, and not asked.
   const site = on(args, 'site') ?? template.site === true;
 
   let license = text(args, 'license');

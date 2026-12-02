@@ -1,13 +1,11 @@
 ---
-'@bieberkit/plugin-media': patch
-'@bieberkit/plugin-settings': patch
 ---
 
 <!--
   BieberKit
 
-  @file        .changeset/fix-vietnamese-settings-texts.md
-  @description Records consistent Vietnamese spelling and audit log terminology in settings.
+  @file        .changeset/silent-cycles-sniff.md
+  @description Records the completed versioning and changelog update for BieberKit 0.6.0.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -27,4 +25,4 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-Use consistent Vietnamese spelling for deletion and the standard audit log name in media settings and the settings reset message.
+Prepare BieberKit 0.6.0. The API changes on this branch are recorded in the generated 0.6.0 package changelogs.

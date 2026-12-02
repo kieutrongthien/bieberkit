@@ -23,6 +23,7 @@
  */
 
 import { definePlugin } from '@bieberkit/core';
+import { contentFieldOptions } from '@bieberkit/content';
 import { defineEntity, f } from '@bieberkit/data';
 import { z } from 'zod';
 
@@ -126,11 +127,29 @@ export const Label = defineEntity({
   label: { en: 'Label' },
 });
 
+export const Article = defineEntity({
+  name: 'crm.Article',
+  table: 'crm_articles',
+  fields: {
+    id: f.id(),
+    title: f.string({ min: 1, max: 120 }),
+    document: f.custom(contentFieldOptions()),
+  },
+  permissions: {
+    read: 'crm.account.read',
+    create: 'crm.account.write',
+    update: 'crm.account.write',
+  },
+  api: { list: true, get: true, create: true, update: true },
+  label: { en: 'Article', vi: 'Bài viết', zh: '文章' },
+  admin: { title: 'title', list: ['title'] },
+});
+
 export default definePlugin({
   name: '@bieberkit/plugin-crm',
   version: '0.0.0',
   core: '*',
   dialects: ['postgres', 'mysql', 'sqlite'],
   permissions: ['crm.account.read', 'crm.account.write', 'crm.ticket.read', 'crm.ticket.write', 'crm.ticket.close'],
-  entities: [Account, Ticket, TicketNote, Label],
+  entities: [Account, Ticket, TicketNote, Label, Article],
 });
