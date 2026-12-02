@@ -25,6 +25,65 @@
 
 # bieberkit
 
+## 0.6.0
+
+### Minor Changes
+
+- f8dcdec: Register plugin content blocks through `definePlugin` using the types from `@bieberkit/content/plugin`. Use the plugin's short name as the block namespace and export the same `blocks` from a browser-safe `./content` package entry. The server validates publication writes and exposes framework-free HTML rendering through `services.content`.
+
+  New projects wire the portable blocks into admin previews and server rendering. To use plugin blocks in an existing project, add `bieberkitContent()` from `bieberkit/content-vite` to its admin and site Vite configs. Copy the `virtual:bieberkit/content-blocks` type declaration from the new scaffold, then import `blocks` and pass it as `contentBlocks` to `startAdmin` and as `blocks` to the site's `createContent`.
+
+- 7539343: Generate an optional TanStack Start site with Nitro. The CLI starts it in dev and builds and checks its standalone Node app.
+
+### Patch Changes
+
+- 2d0c052: Include site composition endpoints in generated clients for projects that contribute fragments. Run `bieberkit client:generate` to update an existing client.
+
+- Updated dependencies [b92609c]
+- Updated dependencies [f8dcdec]
+- Updated dependencies [2b2bd1c]
+- Updated dependencies [b27ba2d]
+- Updated dependencies [eae7d79]
+- Updated dependencies [d69343e]
+- Updated dependencies [ae44ebf]
+- Updated dependencies [519d270]
+- Updated dependencies [0b6d441]
+- Updated dependencies [f8dcdec]
+- Updated dependencies [a50d92d]
+- Updated dependencies [4958f26]
+- Updated dependencies [302267c]
+- Updated dependencies [ee3ff5a]
+- Updated dependencies [6bf1a53]
+- Updated dependencies [7539343]
+- Updated dependencies [594f5db]
+- Updated dependencies [9b6af1f]
+- Updated dependencies [33f5949]
+- Updated dependencies [41d3311]
+- Updated dependencies [d45cc96]
+- Updated dependencies [ab624de]
+- Updated dependencies [f1811d7]
+- Updated dependencies [ddabaae]
+- Updated dependencies [a9ecbb2]
+- Updated dependencies [531fba5]
+- Updated dependencies [042cd3e]
+- Updated dependencies [c566e43]
+- Updated dependencies [fd7800b]
+- Updated dependencies [9ee9a18]
+- Updated dependencies [8b309a4]
+- Updated dependencies [e9b5468]
+- Updated dependencies [e2f1057]
+- Updated dependencies [d69343e]
+- Updated dependencies [4908b64]
+- Updated dependencies [eb7d293]
+  - create-bieberkit@0.6.0
+  - @bieberkit/admin-core@0.6.0
+  - @bieberkit/http@0.6.0
+  - @bieberkit/server@0.6.0
+  - @bieberkit/core@0.6.0
+  - @bieberkit/auth@0.6.0
+  - @bieberkit/data@0.6.0
+  - @bieberkit/queue@0.6.0
+
 ## 0.5.0
 
 ### Patch Changes

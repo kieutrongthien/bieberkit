@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-theme",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Provides the default public site layout and content block renderers.",
   "keywords": [
     "bieberkit",

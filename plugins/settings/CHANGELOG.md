@@ -25,6 +25,39 @@
 
 # @bieberkit/plugin-settings
 
+## 0.6.0
+
+### Minor Changes
+
+- 1e8e117: Add admin-editable localized public-site error and maintenance settings with a dedicated site-policy endpoint.
+
+### Patch Changes
+
+- edb4e4c: Use consistent Vietnamese spelling for deletion and the standard audit log name in media settings and the settings reset message.
+
+- 9b6af1f: Serve tagged published HTML with shared cache headers after a successful site policy read. Setting changes invalidate the policy tag through the outbox. Generated tests exercise the Start route with a visitor cookie, and the public proxy sends private cache headers on API responses.
+
+- Updated dependencies [b87af44]
+- Updated dependencies [2b2bd1c]
+- Updated dependencies [b27ba2d]
+- Updated dependencies [d69343e]
+- Updated dependencies [f8dcdec]
+- Updated dependencies [4958f26]
+- Updated dependencies [6bf1a53]
+- Updated dependencies [594f5db]
+- Updated dependencies [ab624de]
+- Updated dependencies [f1811d7]
+- Updated dependencies [a9ecbb2]
+- Updated dependencies [9ee9a18]
+- Updated dependencies [8b309a4]
+  - @bieberkit/admin-antd@0.6.0
+  - @bieberkit/admin-core@0.6.0
+  - @bieberkit/http@0.6.0
+  - @bieberkit/core@0.6.0
+  - @bieberkit/cache@0.6.0
+  - @bieberkit/data@0.6.0
+  - @bieberkit/tokens@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

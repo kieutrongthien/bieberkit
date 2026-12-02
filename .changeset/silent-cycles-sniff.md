@@ -1,12 +1,11 @@
 ---
-'create-bieberkit': patch
 ---
 
 <!--
   BieberKit
 
-  @file        .changeset/ignore-populated-dotenv.md
-  @description Records the Git and Docker ignore rules for populated dotenv files.
+  @file        .changeset/silent-cycles-sniff.md
+  @description Records the completed versioning and changelog update for BieberKit 0.6.0.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -26,4 +25,4 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-Ignore populated dotenv files in Git and Docker build contexts, including app-local files, and retain the example files.
+Prepare BieberKit 0.6.0. The API changes on this branch are recorded in the generated 0.6.0 package changelogs.

@@ -25,6 +25,20 @@
 
 # @bieberkit/site-kit
 
+## 0.6.0
+
+### Minor Changes
+
+- fd7800b: Serve robots.txt and send noindex when the generated public site disables indexing. Allow robotsTxt to omit a sitemap URL.
+
+### Patch Changes
+
+- dc55f67: Keep slugs valid when the length limit falls inside a Unicode character. This prevents a URL encoding error when publishing a page with a long title.
+
+- Updated dependencies [2b2bd1c]
+- Updated dependencies [f8dcdec]
+  - @bieberkit/content@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

@@ -25,6 +25,88 @@
 
 # create-bieberkit
 
+## 0.6.0
+
+### Minor Changes
+
+- f8dcdec: Add `--template cms` with localized pages and articles, categories, tags, menus, SEO, redirects and a public theme. The public site is enabled by default. Use `--no-site` for an API and admin project.
+
+  After creating a CMS project, run `pnpm exec bieberkit migrate:make`, `pnpm exec bieberkit migrate` and `pnpm exec bieberkit db:seed` to publish the starter homepage and article and add the main menu. Rerunning the seed preserves existing editorial content.
+
+- f8dcdec: Register plugin content blocks through `definePlugin` using the types from `@bieberkit/content/plugin`. Use the plugin's short name as the block namespace and export the same `blocks` from a browser-safe `./content` package entry. The server validates publication writes and exposes framework-free HTML rendering through `services.content`.
+
+  New projects wire the portable blocks into admin previews and server rendering. To use plugin blocks in an existing project, add `bieberkitContent()` from `bieberkit/content-vite` to its admin and site Vite configs. Copy the `virtual:bieberkit/content-blocks` type declaration from the new scaffold, then import `blocks` and pass it as `contentBlocks` to `startAdmin` and as `blocks` to the site's `createContent`.
+
+- 4958f26: Render public site pages through the generated composition client and shared block renderer, with a dedicated API origin loader for the site.
+
+- 6bf1a53: Scaffold localized contact, newsletter and lead capture forms with honeypot checks, shared rate limits and protected storage. Custom HTTP handlers can read the resolved visitor address through `ctx.ip`. Existing sites can copy the generated forms module and site routes, regenerate their client, and create a migration for the submissions table.
+
+- 7539343: Generate an optional TanStack Start site with Nitro. The CLI starts it in dev and builds and checks its standalone Node app.
+
+- ab624de: Render canonical metadata and alternate links for published site translations using the validated public site origin.
+
+- f1811d7: Authenticate site-to-API requests with `SITE_SERVICE_TOKEN` on internal connections. Use the verified visitor IP for API rate limits and forward the visitor session without granting permissions to the service token.
+
+  Existing deployments should share the token between web and site and apply the generated proxy header rules and trusted proxy configuration. Set `SITE_URL` and `SITE_REVALIDATE_SECRET` in the web environment as shown in the production example.
+
+- a9ecbb2: Add generated XML sitemaps. A module can supply published URLs through a sitemap fragment, which the worker rebuilds after publish and before the CDN purge.
+
+### Patch Changes
+
+- b92609c: Apply the generated site noindex policy after route handlers set response headers.
+
+- eae7d79: Keep TanStack Start server-function CSRF middleware active in sites with custom request middleware.
+
+- d69343e: Accept localized Unicode slugs through composition and encode canonical and alternate URLs in the generated site.
+
+- ae44ebf: Apply maintenance to navigation from an open tab and use the configured 500 page when React cannot render the shell.
+
+- 519d270: Render localized public fallback pages for 404 and 500 responses in the generated site.
+
+- 0b6d441: Ignore populated dotenv files in Git and Docker build contexts, including app-local files, and retain the example files.
+
+- a50d92d: Serve a generated locale homepage at its canonical trailing-slash URL. Redirect the slashless locale homepage and content paths with extra trailing slashes to their canonical paths while preserving the query string.
+
+- 302267c: Add optional-script consent to generated public sites and store decisions in the privacy plugin. Analytics and marketing choices are independent and can be withdrawn. Configure script URLs in `apps/site/src/optional-scripts.ts`.
+
+- ee3ff5a: Generate the standalone public site image and same-origin Caddy and Compose configuration when a project enables the site.
+
+- 594f5db: Give generated production sites a readiness delay on shutdown and a failing exit status when requests exceed the shutdown deadline. The site's start command stays the same. Existing generated sites can adopt the updated Nitro entry, its pinned srvx dependency and the Caddy health check interval.
+
+- 9b6af1f: Serve tagged published HTML with shared cache headers after a successful site policy read. Setting changes invalidate the policy tag through the outbox. Generated tests exercise the Start route with a visitor cookie, and the public proxy sends private cache headers on API responses.
+
+- 33f5949: Scaffold locale-prefixed site home routes and redirect the root to the default locale.
+
+- 41d3311: Publish localized pages and articles from the admin. Draft changes stay private until published, and a signed preview link can open a draft. New site projects include publication snapshots, distinct localized slugs, permanent redirects on renames and per-type sitemap listings.
+
+- d45cc96: Manage public redirects and retired paths from the admin. The generated site applies each rule before rendering, and rule changes invalidate shared HTML. New projects made with `--site` include the redirects plugin.
+
+- ddabaae: Keep generated site responses private when they read a visitor session or set a cookie. Use `readVisitorSessionCookie()` in server-only code before sending headers. Generated projects include a regression test for shared cache behavior.
+
+- 531fba5: Stream the article shell before related articles and public comments are ready. Publication editors can manage comments for an article locale, and generated articles load no Start client bundle when they have no interactive features.
+
+- 042cd3e: Use the optional `seo.fields` fragment for public page metadata. Generated sites validate canonical and image URLs and render Article, Product, WebSite, Organization, BreadcrumbList and FAQPage JSON-LD when the published values supply them.
+
+- c566e43: Clear stale body headers when the generated site replaces a failed render with its localized error document.
+
+- fd7800b: Serve robots.txt and send noindex when the generated public site disables indexing. Allow robotsTxt to omit a sitemap URL.
+
+- e9b5468: Use Nitro’s development proxy to forward browser API requests before the site renderer handles them. Existing sites should replace the Vite `server.proxy` entry with the generated Nitro `devProxy` rule and blank the two reserved forwarding headers.
+
+- e2f1057: Apply admin-edited public site error messages and serve localized maintenance responses with Retry-After.
+
+- d69343e: Serve stock localized content pages without the Start client bundle while keeping streaming SSR and interactive routes available.
+
+- 4908b64: Prevent shared caching of generated site responses that set a cookie.
+
+- eb7d293: Emit Schema.org WebPage JSON-LD for published localized pages in the generated public site.
+
+- Updated dependencies [4958f26]
+- Updated dependencies [594f5db]
+- Updated dependencies [ab624de]
+- Updated dependencies [f1811d7]
+  - @bieberkit/core@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

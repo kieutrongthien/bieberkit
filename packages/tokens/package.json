@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/tokens",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Design tokens for Ant Design and CSS variables.",
   "keywords": [
     "bieberkit"

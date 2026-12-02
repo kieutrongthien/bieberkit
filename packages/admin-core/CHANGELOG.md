@@ -25,6 +25,12 @@
 
 # @bieberkit/admin-core
 
+## 0.6.0
+
+### Minor Changes
+
+- 2b2bd1c: Add a lazy Tiptap editor to the Ant Design admin. Use `f.custom(contentFieldOptions())` for versioned block JSON in an entity. The admin preview uses the shared public content renderer.
+
 ## 0.5.0
 
 ### Minor Changes

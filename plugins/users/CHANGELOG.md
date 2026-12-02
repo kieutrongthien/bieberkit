@@ -25,6 +25,32 @@
 
 # @bieberkit/plugin-users
 
+## 0.6.0
+
+### Patch Changes
+
+- Updated dependencies [b87af44]
+- Updated dependencies [2b2bd1c]
+- Updated dependencies [b27ba2d]
+- Updated dependencies [d69343e]
+- Updated dependencies [f8dcdec]
+- Updated dependencies [4958f26]
+- Updated dependencies [6bf1a53]
+- Updated dependencies [594f5db]
+- Updated dependencies [ab624de]
+- Updated dependencies [f1811d7]
+- Updated dependencies [a9ecbb2]
+- Updated dependencies [9ee9a18]
+- Updated dependencies [8b309a4]
+  - @bieberkit/admin-antd@0.6.0
+  - @bieberkit/admin-core@0.6.0
+  - @bieberkit/http@0.6.0
+  - @bieberkit/core@0.6.0
+  - @bieberkit/auth@0.6.0
+  - @bieberkit/transfer@0.6.0
+  - @bieberkit/data@0.6.0
+  - @bieberkit/queue@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

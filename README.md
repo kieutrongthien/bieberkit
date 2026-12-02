@@ -72,6 +72,8 @@ Every new back-office, CMS or CRM project rebuilds the same parts: login, roles,
 
 > **BieberKit is in beta.** The packages are on npm under the tag `beta`. The tag `latest` still points at an empty placeholder, which you should not use. Release notes are in [docs/releases/](docs/releases/), and [docs/releasing.md](docs/releasing.md) says how a release is made.
 
+The [0.6.0 beta release notes](docs/releases/0.6.0-beta.md) cover the CMS starter, the public site and the steps for upgrading projects with a site.
+
 How versions work:
 
 - **One number for everything.** Framework packages and first-party plugins share one version, so an upgrade moves one number.
