@@ -56,7 +56,7 @@ The workflow files are in the repository. The settings below live on GitHub and 
 
 ## Publishing placeholders for new packages
 
-Run `pnpm publish:placeholders` to preview which public workspace packages need an npm entry. Pass package names to limit the preview, for example `pnpm publish:placeholders @bieberkit/plugin-pages`. The command skips names already on npm, so it can be rerun after a partial publish.
+Run `pnpm publish:placeholders` to preview which public workspace packages need an npm entry. Pass package names to limit the preview, for example `pnpm publish:placeholders @bieberkit/plugin-pages`. The command skips names already on npm, so it can be rerun after a partial publish. It retries transient registry checks twice, continues checking later names, and exits with a list of any names it could not verify.
 
 Log in with `pnpm login --registry https://registry.npmjs.org/` using a maintainer account with permission to publish the selected names. Run `pnpm publish:placeholders --publish` to publish all missing names, or add the names to publish that subset. Complete any interactive 2FA challenge from pnpm. Each new package gets `0.0.1` under the `placeholder` dist-tag with a README and the license files.
 

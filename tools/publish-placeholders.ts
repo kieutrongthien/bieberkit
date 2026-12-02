@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -43,6 +44,18 @@ interface WorkspacePackage {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function connectionDetail(error: unknown): string {
+  const cause = error instanceof Error ? error.cause : undefined;
+  const code = isRecord(cause) ? cause['code'] : undefined;
+  if (typeof code === 'string') return `${code}: ${errorMessage(cause)}`;
+  if (cause instanceof Error && cause.message) return cause.message;
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 }
 
 function publicPackages(root: string): Map<string, WorkspacePackage> {
@@ -65,6 +78,30 @@ function publicPackages(root: string): Map<string, WorkspacePackage> {
     }
   }
   return packages;
+}
+
+async function existsOnRegistry(name: string): Promise<boolean> {
+  const url = REGISTRY + encodeURIComponent(name);
+  let problem = '';
+  for (const wait of [0, 250, 500]) {
+    if (wait > 0) {
+      process.stderr.write(`${problem} Retrying the registry check.\n`);
+      await delay(wait);
+    }
+    let status: number;
+    try {
+      const response = await fetch(url, { method: 'HEAD', redirect: 'error', signal: AbortSignal.timeout(10_000) });
+      status = response.status;
+    } catch (error) {
+      problem = `${name}: could not reach the npm registry (${connectionDetail(error)}).`;
+      continue;
+    }
+    if (status === 200) return true;
+    if (status === 404) return false;
+    problem = `${name}: npm registry returned ${status}.`;
+    if (status !== 429 && (status < 500 || status >= 600)) break;
+  }
+  throw new Error(problem);
 }
 
 function publish(root: string, { name, directory, author, homepage, repository }: WorkspacePackage): void {
@@ -119,29 +156,29 @@ export async function publishPlaceholders(args: readonly string[], root = ROOT):
     if (!pkg) throw new Error(`${name} is not a public BieberKit workspace package.`);
     return pkg;
   });
+  const failures: string[] = [];
   for (const pkg of selected) {
-    const response = await fetch(REGISTRY + encodeURIComponent(pkg.name), {
-      method: 'HEAD',
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
-    }).catch((cause: unknown) => {
-      throw new Error(`${pkg.name}: could not reach the npm registry.`, { cause });
+    const exists = await existsOnRegistry(pkg.name).catch((error: unknown) => {
+      failures.push(errorMessage(error));
+      return undefined;
     });
-    if (response.status === 200) {
+    if (exists === undefined) continue;
+    if (exists) {
       process.stdout.write(`Skip ${pkg.name}: already on npm.\n`);
       continue;
     }
-    if (response.status !== 404) throw new Error(`${pkg.name}: npm registry returned ${response.status}.`);
     process.stdout.write(`${values.publish ? 'Publish' : 'Would publish'} ${pkg.name}@${VERSION} with tag ${TAG}.\n`);
     if (values.publish) publish(root, pkg);
   }
+  if (failures.length > 0)
+    throw new Error(`Could not verify ${failures.length} package name(s).\n${failures.join('\n')}`);
 }
 
 if (import.meta.main) {
   try {
     await publishPlaceholders(process.argv.slice(2));
   } catch (error) {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(`${errorMessage(error)}\n`);
     process.exitCode = 1;
   }
 }

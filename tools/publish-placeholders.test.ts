@@ -30,6 +30,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { publishPlaceholders } from './publish-placeholders.ts';
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn<typeof execFileSync>() }));
+vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn<() => Promise<void>>().mockResolvedValue(undefined) }));
 
 let root: string;
 const registry = 'https://registry.npmjs.org/';
@@ -134,5 +135,37 @@ it.each([401, 403, 429, 503])('fails closed on registry HTTP %i', async (status)
   await expect(publishPlaceholders(['--publish', fresh], root)).rejects.toThrow(
     `${fresh}: npm registry returned ${status}`,
   );
+  expect(fetchRegistry).toHaveBeenCalledTimes(status === 429 || status === 503 ? 3 : 1);
   expect(publish).not.toHaveBeenCalled();
+});
+
+it('retries a timeout and skips the package when the registry confirms it exists', async () => {
+  fetchRegistry.mockRejectedValueOnce(new DOMException('The operation was aborted due to timeout', 'TimeoutError'));
+  await publishPlaceholders(['--publish', existing], root);
+  expect(fetchRegistry).toHaveBeenCalledTimes(2);
+  expect(publish).not.toHaveBeenCalled();
+});
+
+it('retries HTTP 503 and publishes only after receiving a 404', async () => {
+  fetchRegistry.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await publishPlaceholders(['--publish', fresh], root);
+  expect(fetchRegistry).toHaveBeenCalledTimes(2);
+  expect(publish).toHaveBeenCalledOnce();
+});
+
+it('reports the exhausted connection error and still checks later names', async () => {
+  const connection = Object.assign(new Error('socket reset'), { code: 'ECONNRESET' });
+  const error = new TypeError('fetch failed', { cause: connection });
+  fetchRegistry.mockRejectedValueOnce(error).mockRejectedValueOnce(error).mockRejectedValueOnce(error);
+
+  await expect(publishPlaceholders(['--publish', existing, fresh], root)).rejects.toThrow(
+    `${existing}: could not reach the npm registry (ECONNRESET: socket reset)`,
+  );
+  expect(fetchRegistry.mock.calls.map(([url]) => url)).toEqual([
+    registry + encodeURIComponent(existing),
+    registry + encodeURIComponent(existing),
+    registry + encodeURIComponent(existing),
+    registry + encodeURIComponent(fresh),
+  ]);
+  expect(publish).toHaveBeenCalledOnce();
 });
