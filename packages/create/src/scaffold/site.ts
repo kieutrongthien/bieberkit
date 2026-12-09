@@ -496,6 +496,7 @@ export function withSiteCache(request: Request, render: () => Response | Promise
       `import { fileURLToPath } from 'node:url';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
+import { bieberkitContent } from '${CLI}/content-vite';
 import { createServer, isRunnableDevEnvironment } from 'vite';
 import type { Plugin } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
@@ -550,7 +551,7 @@ describe('SITE-18 shared site caching', () => {
       root: fileURLToPath(new URL('../', import.meta.url)),
       configFile: false,
       mode: 'test',
-      plugins: [fixtureClient(), tanstackStart(), react()],
+      plugins: [fixtureClient(), bieberkitContent(), tanstackStart(), react()],
       optimizeDeps: { noDiscovery: true, include: [] },
       server: { middlewareMode: true, ws: false, watch: null },
     });
