@@ -60,7 +60,7 @@ export function contentExtensions(block: Node = contentBlock): Extensions {
       underline: false,
     }),
     quote,
-    TableKit.configure({ tableCell: false, tableHeader: false }),
+    TableKit.configure({ table: { renderWrapper: true }, tableCell: false, tableHeader: false }),
     TableCell.extend({ content: 'paragraph' }),
     TableHeader.extend({ content: 'paragraph' }),
     block,

@@ -73,7 +73,8 @@ test('CNT-04 saves Vietnamese text as block JSON and reopens the shared preview'
       editorScripts.push(request.url());
   });
   await page.goto('/admin/crm/articles');
-  await expect(page.getByRole('table')).toBeVisible();
+  // An empty list has its own state instead of a table; both mean the list has loaded.
+  await expect(page.getByRole('table').or(page.getByText('Nothing here yet', { exact: true }))).toBeVisible();
   expect(editorScripts).toEqual([]);
   await page.goto('/admin/crm/articles/new');
   await page.getByRole('textbox', { name: 'Title' }).fill('Vietnamese article');

@@ -125,6 +125,12 @@ export const vi: Dictionary = {
   'content.cta': 'Nút kêu gọi hành động',
   'content.preview': 'Xem trước',
   'content.format': 'Định dạng',
+  'content.lists': 'Danh sách và trích dẫn',
+  'content.insert': 'Chèn nội dung',
+  'content.history': 'Lịch sử chỉnh sửa',
+  'content.undo': 'Hoàn tác',
+  'content.redo': 'Làm lại',
+  'content.documentInvalid': 'Sửa nội dung trước khi lưu. Hoàn tác thao tác cuối để trở lại nội dung hợp lệ.',
   'content.alt': 'Văn bản thay thế',
   'content.imageUrl': 'URL hình ảnh',
   'content.mediaId': 'ID tệp',
@@ -133,7 +139,13 @@ export const vi: Dictionary = {
   'content.ctaLabel': 'Nhãn nút',
   'content.ctaText': 'Văn bản bổ sung',
   'content.addImage': 'Thêm ảnh',
-  'content.invalid': 'Kiểm tra khối này trước khi áp dụng.',
+  'content.invalid': 'Kiểm tra các trường và dùng địa chỉ được hỗ trợ, chẳng hạn /about hoặc https://example.com.',
+  'content.invalidCta':
+    'Nhập nhãn nút và địa chỉ đích, chẳng hạn /about hoặc https://example.com. Mỗi trường có tối đa 2.000 ký tự.',
+  'content.invalidImage':
+    'Với mỗi hình ảnh, hãy nhập URL ảnh dùng HTTPS, đường dẫn bắt đầu bằng / hoặc UUID của mục trong thư viện. Văn bản thay thế và chú thích có tối đa 2.000 ký tự mỗi trường.',
+  'content.invalidVideo':
+    'Nhập địa chỉ HTTPS của video trên YouTube hoặc Vimeo và tiêu đề video. Mỗi trường có tối đa 2.000 ký tự.',
   'content.storedInvalid': 'Không mở được tài liệu. Giá trị đã lưu được giữ lại.',
   'relation.search': 'Gõ để tìm',
   'relation.pick': 'Chọn một',

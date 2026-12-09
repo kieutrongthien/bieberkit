@@ -22,11 +22,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import { ContentError } from '@bieberkit/content';
 import type { ContentDocument } from '@bieberkit/content';
 import type { Content } from '@bieberkit/content/plugin';
 import type { ServiceRegistry } from '@bieberkit/core';
-import { runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
+import { fold } from '@bieberkit/data';
+import { BieberEntityManager, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import { HttpError, purgeSite, SITE_SITEMAP_TAG } from '@bieberkit/http';
 import type { PublicationRedirects } from '@bieberkit/plugin-redirects';
@@ -119,56 +121,168 @@ export async function createPublication(db: Database, kind: unknown): Promise<{ 
   });
 }
 
+export interface PublicationListOptions {
+  readonly locale?: string;
+  readonly q?: string;
+  readonly kind?: 'page' | 'article';
+  readonly published?: boolean;
+}
+
 export interface PublicationSummary {
   readonly id: string;
   readonly kind: 'page' | 'article';
   readonly title?: string;
+  readonly locale?: string;
+  readonly slug?: string;
+  readonly publishedSlug?: string;
+  readonly updatedAt?: string;
+  readonly status?: 'missing' | 'draft' | 'published' | 'changed';
 }
 
 export async function listPublications(
   db: Database,
   page: number,
+  options: PublicationListOptions = {},
 ): Promise<{ readonly data: readonly PublicationSummary[]; readonly total: number }> {
+  const locale = localeOf(options.locale);
+  if (options.locale !== undefined && locale === undefined) return invalid('Enter a supported language tag.');
+  const q = fold('ci', options.q?.trim() ?? '');
   return runInUnitOfWork(db, async (em) => {
-    const [rows, total] = await em.findAndCount(
-      publicationOf(em),
-      {},
-      {
-        orderBy: { createdAt: 'desc', id: 'desc' },
-        offset: (page - 1) * 50,
-        limit: 50,
-      },
-    );
-    return { data: await summarizePublications(em, rows), total };
+    const translationQuery = () => {
+      if (!(em instanceof BieberEntityManager)) {
+        throw new HttpError(
+          'PUBLICATION_LIST_SQL',
+          500,
+          'Publication filters could not be loaded.',
+          'Check the application database.',
+        );
+      }
+      return em
+        .createQueryBuilder(translationsOf(em))
+        .select('publication')
+        .where(locale === undefined ? {} : { locale });
+    };
+    const conditions: Record<string, unknown>[] = [];
+    if (options.kind !== undefined) conditions.push({ kind: options.kind });
+    if (options.published !== undefined) {
+      const published = translationQuery().andWhere({ publishedSlug: { $ne: null } });
+      await published.applyFilters();
+      conditions.push({ id: options.published ? { $in: published } : { $nin: published } });
+    }
+    const where = conditions.length === 0 ? {} : { $and: conditions };
+    if (q !== '') return searchPublications(em, page, q, where, locale);
+    const [rows, total] = await em.findAndCount(publicationOf(em), where, {
+      orderBy: { createdAt: 'desc', id: 'desc' },
+      offset: (page - 1) * 50,
+      limit: 50,
+    });
+    return { data: await summarizePublications(em, rows, locale), total };
+  });
+}
+
+async function searchPublications(
+  em: EntityManager,
+  page: number,
+  query: string,
+  publicationFilter: Record<string, unknown>,
+  locale?: string,
+): Promise<{ data: readonly PublicationSummary[]; total: number }> {
+  const pageSize = 50;
+  const offset = (page - 1) * pageSize;
+  const rows: Record<string, unknown>[] = [];
+  let total = 0;
+  let lastMatchedId: string | undefined;
+  // Exact Unicode substring totals require scanning projected titles and slugs in the filtered set.
+  // Group translations by publication in list order so only a cursor and the requested page stay in memory.
+  const readBatch = (after: string | null) =>
+    em.findByCursor(translationsOf(em), {
+      where: { publication: publicationFilter, ...(locale === undefined ? {} : { locale }) },
+      fields: ['id', 'draftTitle', 'draftSlug', 'publication.id', 'publication.kind', 'publication.createdAt'],
+      populate: ['publication'],
+      orderBy: [{ publication: { createdAt: 'desc', id: 'desc' } }, { id: 'asc' }],
+      first: pageSize,
+      ...(after === null ? {} : { after }),
+      includeCount: false,
+      disableIdentityMap: true,
+    });
+  let after: string | null = null;
+  do {
+    const batch = await readBatch(after);
+    for (const translation of batch.items) {
+      const publication = translation['publication'];
+      const id = textOf(property(publication, 'id'));
+      if (id === undefined || id === lastMatchedId) continue;
+      const matches = [translation['draftTitle'], translation['draftSlug']].some(
+        (field) => typeof field === 'string' && fold('ci', field).includes(query),
+      );
+      if (!matches) continue;
+      lastMatchedId = id;
+      if (total >= offset && rows.length < pageSize) rows.push({ id, kind: property(publication, 'kind') });
+      total++;
+    }
+    after = batch.hasNextPage ? batch.endCursor : null;
+  } while (after !== null);
+  return { data: await summarizePublications(em, rows, locale), total };
+}
+
+export async function readPublication(db: Database, id: string, language: unknown): Promise<PublicationSummary> {
+  const locale = localeOf(language);
+  if (locale === undefined) return invalid('Enter a supported language tag.');
+  return runInUnitOfWork(db, async (em) => {
+    const publication = await em.findOne(publicationOf(em), { id });
+    if (publication === null) return absent();
+    const [summary] = await summarizePublications(em, [publication], locale);
+    return summary ?? absent();
   });
 }
 
 export async function summarizePublications(
   em: EntityManager,
   rows: readonly Record<string, unknown>[],
+  locale?: string,
 ): Promise<readonly PublicationSummary[]> {
   const base = rows.flatMap((row) => {
     const id = textOf(property(row, 'id'));
     const kind = property(row, 'kind');
     return id === undefined || (kind !== 'page' && kind !== 'article') ? [] : [{ id, kind } as const];
   });
+  if (base.length === 0) return [];
   const translations = await em.find(
     translationsOf(em),
-    { publication: { $in: base.map(({ id }) => id) } },
+    { publication: { $in: base.map(({ id }) => id) }, ...(locale === undefined ? {} : { locale }) },
     {
       orderBy: { updatedAt: 'desc', id: 'desc' },
+      ...(locale === undefined ? { fields: ['id', 'publication', 'draftTitle'] } : {}),
     },
   );
-  const titles = new Map<string, string>();
+  const latest = new Map<string, Record<string, unknown>>();
   for (const row of translations) {
     const publication = property(row, 'publication');
     const id = textOf(publication) ?? textOf(property(publication, 'id'));
-    const title = textOf(property(row, 'draftTitle'));
-    if (id !== undefined && title !== undefined && !titles.has(id)) titles.set(id, title);
+    if (id !== undefined && !latest.has(id)) latest.set(id, row);
   }
-  return base.map((row) => {
-    const title = titles.get(row.id);
-    return title === undefined ? row : { ...row, title };
+  return base.map((row): PublicationSummary => {
+    const translation = latest.get(row.id);
+    const title = textOf(translation?.['draftTitle']);
+    if (locale === undefined) return title === undefined ? row : { ...row, title };
+    if (translation === undefined) return { ...row, locale, status: 'missing' };
+    const slug = textOf(translation['draftSlug']);
+    const publishedSlug = textOf(translation['publishedSlug']);
+    const updatedAt = translation['updatedAt'];
+    const matches =
+      title === translation['publishedTitle'] &&
+      slug === publishedSlug &&
+      (translation['draftExcerpt'] ?? null) === (translation['publishedExcerpt'] ?? null) &&
+      isDeepStrictEqual(translation['draftDocument'], translation['publishedDocument']);
+    return {
+      ...row,
+      locale,
+      ...(title === undefined ? {} : { title }),
+      ...(slug === undefined ? {} : { slug }),
+      ...(publishedSlug === undefined ? {} : { publishedSlug }),
+      ...(updatedAt instanceof Date ? { updatedAt: updatedAt.toISOString() } : {}),
+      status: publishedSlug === undefined ? 'draft' : matches ? 'published' : 'changed',
+    };
   });
 }
 
@@ -242,6 +356,9 @@ async function freeSlug(
     taken.add(slug);
     slug = uniqueSlug(proposed, taken);
   }
+  // Keep the allocated public address valid when it is saved back into the draft.
+  const suffixLength = slug.length - proposed.length;
+  if (slug.length > 80) return freeSlug(em, redirects, locale, slugify(proposed, 80 - suffixLength), old);
   return slug;
 }
 
@@ -262,6 +379,7 @@ export async function publishDraft(
     const slug = await freeSlug(em, redirects, locale, draft.slug, old);
     const now = new Date();
     const snapshot = {
+      draftSlug: slug,
       publishedTitle: draft.title,
       publishedSlug: slug,
       publishedExcerpt: draft.excerpt ?? null,

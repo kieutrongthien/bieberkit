@@ -25,6 +25,25 @@
 
 # @bieberkit/plugin-seo
 
+## 0.6.1
+
+### Patch Changes
+
+- c0ffb20: Use the shared admin page, responsive list, form sections and unsaved-change protection throughout taxonomy, menus, search metadata, redirects and public comments. Choose SEO metadata from published content, keep menu languages separate, and show named confirmations and actionable errors.
+
+  Existing projects should rebuild their admin. No data migration is required.
+
+- Updated dependencies [cee6dab]
+- Updated dependencies [e108e37]
+- Updated dependencies [e108e37]
+- Updated dependencies [c0ffb20]
+  - @bieberkit/admin-antd@0.6.1
+  - @bieberkit/admin-core@0.6.1
+  - @bieberkit/plugin-pages@0.6.1
+  - @bieberkit/core@0.6.1
+  - @bieberkit/data@0.6.1
+  - @bieberkit/http@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

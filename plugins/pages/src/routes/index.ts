@@ -28,8 +28,11 @@ import type { RouteDef } from '@bieberkit/http';
 import {
   createPublication,
   listPublications,
+  localeOf,
+  publishedPath,
   publishDraft,
   readDraft,
+  readPublication,
   saveDraft,
   textOf,
 } from '../services/publication.ts';
@@ -51,6 +54,20 @@ const draft = {
   properties: { title, slug, excerpt: { type: 'string', maxLength: 1000 }, document },
   required: ['title', 'document'],
 };
+const summary = {
+  type: 'object',
+  properties: {
+    id,
+    kind,
+    title,
+    locale,
+    slug,
+    publishedSlug: slug,
+    updatedAt: { type: 'string', format: 'date-time' },
+    status: { type: 'string', enum: ['missing', 'draft', 'published', 'changed'] },
+  },
+  required: ['id', 'kind'],
+};
 function dataOf(data: object) {
   return { type: 'object', properties: { data }, required: ['data'] };
 }
@@ -62,14 +79,23 @@ export const routes: readonly RouteDef[] = [
     url: root,
     permission: 'pages.read',
     schema: {
-      query: { type: 'object', properties: { page: { type: 'integer', minimum: 1, maximum: 1_000_000 } } },
+      query: {
+        type: 'object',
+        properties: {
+          page: { type: 'integer', minimum: 1, maximum: 1_000_000 },
+          locale,
+          q: { type: 'string', maxLength: 240 },
+          kind,
+          published: { type: 'boolean' },
+        },
+      },
       response: {
         200: {
           type: 'object',
           properties: {
             data: {
               type: 'array',
-              items: { type: 'object', properties: { id, kind, title }, required: ['id', 'kind'] },
+              items: summary,
             },
             total: { type: 'integer' },
           },
@@ -80,7 +106,31 @@ export const routes: readonly RouteDef[] = [
     handler: (ctx) => {
       siteScope(ctx);
       const page = ctx.query['page'];
-      return listPublications(ctx.services.database, typeof page === 'number' ? page : 1);
+      const requestedLocale = textOf(ctx.query['locale']);
+      const q = textOf(ctx.query['q']);
+      const requestedKind = ctx.query['kind'];
+      const published = ctx.query['published'];
+      return listPublications(ctx.services.database, typeof page === 'number' ? page : 1, {
+        ...(requestedLocale === undefined ? {} : { locale: requestedLocale }),
+        ...(q === undefined ? {} : { q }),
+        ...(requestedKind === 'page' || requestedKind === 'article' ? { kind: requestedKind } : {}),
+        ...(typeof published === 'boolean' ? { published } : {}),
+      });
+    },
+  }),
+  defineRoute({
+    method: 'GET',
+    url: root + '/:id',
+    permission: 'pages.read',
+    schema: {
+      params: { type: 'object', properties: { id }, required: ['id'] },
+      query: { type: 'object', properties: { locale }, required: ['locale'] },
+      response: { 200: dataOf(summary) },
+    },
+    handler: async (ctx) => {
+      siteScope(ctx);
+      const data = await readPublication(ctx.services.database, textOf(ctx.params['id']) ?? '', ctx.query['locale']);
+      return { data };
     },
   }),
   defineRoute({
@@ -146,19 +196,27 @@ export const routes: readonly RouteDef[] = [
     permission: 'pages.publish',
     schema: {
       params: idAndLocale,
-      response: { 200: dataOf({ type: 'object', properties: { slug }, required: ['slug'] }) },
+      response: {
+        200: dataOf({
+          type: 'object',
+          properties: { slug, path: { type: 'string' }, url: { type: 'string', format: 'uri' } },
+          required: ['slug', 'path'],
+        }),
+      },
     },
     handler: async (ctx) => {
       siteScope(ctx);
-      return {
-        data: await publishDraft(
-          ctx.services.database,
-          ctx.services.publicationRedirects,
-          textOf(ctx.params['id']) ?? '',
-          ctx.params['locale'],
-          ctx.services.content,
-        ),
-      };
+      const { slug: publicSlug } = await publishDraft(
+        ctx.services.database,
+        ctx.services.publicationRedirects,
+        textOf(ctx.params['id']) ?? '',
+        ctx.params['locale'],
+        ctx.services.content,
+      );
+      const path = publishedPath(localeOf(ctx.params['locale']) ?? '', publicSlug);
+      const site = ctx.services.config.SITE_URL;
+      const url = site === undefined ? undefined : new URL(path, site).href;
+      return { data: { slug: publicSlug, path, ...(url === undefined ? {} : { url }) } };
     },
   }),
   defineRoute({

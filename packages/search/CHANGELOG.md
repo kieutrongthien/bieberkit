@@ -25,6 +25,12 @@
 
 # @bieberkit/search
 
+## 0.6.1
+
+### Patch Changes
+
+- @bieberkit/core@0.6.1
+
 ## 0.6.0
 
 ### Patch Changes

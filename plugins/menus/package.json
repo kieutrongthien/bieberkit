@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-menus",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Manages localized navigation for the public site.",
   "keywords": [
     "bieberkit",

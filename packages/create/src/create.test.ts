@@ -657,6 +657,44 @@ describe('section 5.1 the choices', () => {
     expect(read(cwd, site + 'routes/__root.tsx')).toContain('{consentEnabled && <ConsentBanner locale={locale} />}');
   });
 
+  it('CMS-UX-08 connects CMS content, forms and status documents to localized site chrome', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--template', 'cms', '--yes', '--no-install', '--no-git']);
+    const site = 'demo/apps/site/src/';
+
+    for (const file of ['page.tsx', 'forms.tsx', 'error-page.tsx', 'maintenance.server.tsx']) {
+      expect.soft(read(cwd, site + file), file).toMatch(/<SiteLayout\b[^>]*\blocale=\{locale\}/);
+    }
+    const formRoute = read(cwd, site + 'routes/$locale.forms.$kind.tsx');
+    expect(formRoute).toContain("'cache-control': 'private, no-store'");
+
+    const statusDocument = read(cwd, site + 'maintenance.server.tsx');
+    expect(statusDocument).toContain('status: 503');
+    expect(statusDocument).toContain('status: 500');
+    expect(statusDocument).toContain("'retry-after': String(policy.retryAfter)");
+    expect(statusDocument).toContain("headers.set('cache-control', 'private, no-store')");
+    expect(statusDocument).toMatch(/<link\b[^>]*rel="stylesheet"[^>]*href=\{themeStyles\}/);
+    expect(statusDocument).not.toContain('<Scripts');
+    const preview = read(cwd, site + 'routes/preview.tsx');
+    expect(preview).toMatch(/<Page\b[^>]*\blocale=\{locale\}/);
+    expect(preview).toContain('<link rel="stylesheet" href={siteStyles} />');
+    expect(preview).toContain('themeStyles !== undefined && <link rel="stylesheet" href={themeStyles} />');
+    expect(preview).toMatch(/<SiteLayout\b[^>]*\blocale=\{locale\}/);
+    expect(preview).not.toContain('<Scripts');
+  });
+
+  it('CMS-UX-08 generates a distinct consent surface with independent choices', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--template', 'cms', '--yes', '--no-install', '--no-git']);
+    const banner = read(cwd, 'demo/apps/site/src/consent.tsx');
+
+    expect(banner).toContain('requested.every((purpose) => consent[purpose])');
+    expect(banner).toContain('window.location.reload()');
+    expect(banner).toMatch(/<aside\b[^>]*className="[^"]*consent[^"]*"[^>]*>/);
+    expect(banner).toContain('<fieldset');
+    expect(banner).toContain('checked={choices[purpose]}');
+  });
+
   it('API-12 uses the service token only on the generated site server and resets headers at the proxy', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--site', '--no-install', '--no-git']);

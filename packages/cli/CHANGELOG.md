@@ -25,6 +25,22 @@
 
 # bieberkit
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [ad003c3]
+- Updated dependencies [e108e37]
+- Updated dependencies [06a3ff4]
+  - create-bieberkit@0.6.1
+  - @bieberkit/admin-core@0.6.1
+  - @bieberkit/server@0.6.1
+  - @bieberkit/auth@0.6.1
+  - @bieberkit/core@0.6.1
+  - @bieberkit/data@0.6.1
+  - @bieberkit/http@0.6.1
+  - @bieberkit/queue@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

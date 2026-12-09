@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-pages",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Publishes localized block content and its canonical site paths.",
   "keywords": [
     "bieberkit",
@@ -121,6 +121,7 @@
       "DELETE /api/v1/pages/publications/:id/comments/:locale/:comment",
       "GET /api/v1/pages/preview",
       "GET /api/v1/pages/publications",
+      "GET /api/v1/pages/publications/:id",
       "GET /api/v1/pages/publications/:id/comments/:locale",
       "GET /api/v1/pages/publications/:id/drafts/:locale",
       "GET /api/v1/pages/sections/:slug",

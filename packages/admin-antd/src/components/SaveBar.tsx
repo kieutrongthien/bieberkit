@@ -31,6 +31,10 @@ import { useLeaveGuard } from '../lib/useLeaveGuard.ts';
 export function SaveBar(props: {
   readonly dirty: boolean;
   readonly busy?: boolean;
+  readonly disabled?: boolean;
+  readonly saveLabel?: string;
+  /** Disable the document save shortcut when submission needs its own explicit action. */
+  readonly shortcut?: boolean;
   readonly onSave: () => void;
   readonly onDiscard: () => void;
   /** The screen asks before it is left and listens to the keys of save itself, so the bar only shows. */
@@ -41,11 +45,12 @@ export function SaveBar(props: {
   const { dirty, onSave } = props;
   const bare = props.bare === true;
   const t = useT();
+  const label = props.saveLabel ?? t('form.save');
   useLeaveGuard(dirty && !bare, undefined, props.keepsQuery === true);
   // The keys of save, as on every form of the admin (UI-17).
   useShortcuts((shortcut) => {
-    if (shortcut !== 'save' || !dirty || bare) return false;
-    onSave();
+    if (shortcut !== 'save' || !dirty || bare || props.shortcut === false) return false;
+    if (!props.disabled && !props.busy) onSave();
     return true;
   });
   if (!dirty) return null;
@@ -56,8 +61,14 @@ export function SaveBar(props: {
         <Button onClick={props.onDiscard} disabled={props.busy === true}>
           {t('savebar.discard')}
         </Button>
-        <Button type="primary" onClick={onSave} loading={props.busy === true}>
-          {t('form.save')}
+        <Button
+          type="primary"
+          aria-label={label}
+          onClick={onSave}
+          loading={props.busy === true}
+          disabled={props.busy === true || props.disabled === true}
+        >
+          {label}
         </Button>
       </div>
     </div>

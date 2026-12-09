@@ -22,9 +22,21 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useCan, useText } from '@bieberkit/admin-antd';
+import {
+  DataList,
+  EmptyState,
+  FormSection,
+  PageHeader,
+  Refusal,
+  SaveBar,
+  useAdminClient,
+  useCan,
+  useConfirm,
+  useText,
+} from '@bieberkit/admin-antd';
+import { AdminApiError } from '@bieberkit/admin-core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Modal, Popconfirm, Skeleton, Space, Table } from 'antd';
+import { App, Alert, Button, Form, Input, Modal, Pagination, Skeleton } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
 import { PublicationPicker } from '../components/PublicationPicker.tsx';
@@ -36,19 +48,39 @@ interface Fields {
   readonly slug: string;
   readonly publications?: string[];
 }
-
 function TermForm({
   row,
   api,
   onDone,
+  onDirty,
+  onBusy,
+  onReload,
+  onCancel,
+  busy,
 }: {
   readonly row?: Term | undefined;
   readonly api: string;
   readonly onDone: () => void;
+  readonly onDirty: (dirty: boolean) => void;
+  readonly onBusy: (busy: boolean) => void;
+  readonly onReload: () => void;
+  readonly onCancel: () => void;
+  readonly busy: boolean;
 }): JSX.Element {
   const client = useAdminClient();
   const text = useText();
   const canAssign = useCan('pages.read');
+  const [form] = Form.useForm<Fields>();
+  const [dirty, setDirty] = useState(false);
+  const initial = {
+    name: row?.name ?? '',
+    slug: row?.slug ?? '',
+    publications: row?.publications.map(({ id }) => id) ?? [],
+  };
+  const change = (next: boolean) => {
+    setDirty(next);
+    onDirty(next);
+  };
   const save = useMutation({
     mutationFn: ({ name, slug, publications }: Fields) => {
       const body = {
@@ -60,38 +92,76 @@ function TermForm({
         ? client.request('POST', api, { body })
         : client.request('PATCH', api + '/' + row.id, { body, headers: { 'if-match': String(row.version) } });
     },
-    onSuccess: onDone,
+    onMutate: () => onBusy(true),
+    onSettled: () => onBusy(false),
+    onSuccess: () => {
+      change(false);
+      onDone();
+    },
   });
+  const conflict = save.error instanceof AdminApiError && save.error.status === 412;
   return (
     <Form<Fields>
+      form={form}
       layout="vertical"
-      initialValues={{ name: row?.name, slug: row?.slug, publications: row?.publications.map(({ id }) => id) ?? [] }}
-      onFinish={(fields) => save.mutate(fields)}
+      initialValues={initial}
+      disabled={save.isPending || busy}
+      onValuesChange={() => change(true)}
+      onFinish={(fields) => {
+        if (!save.isPending) save.mutate(fields);
+      }}
     >
-      {save.error && <Alert type="error" title={save.error.message} showIcon />}
-      <Form.Item name="name" label={text('pages.taxonomyName')} rules={[{ required: true, whitespace: true }]}>
-        <Input maxLength={120} />
-      </Form.Item>
-      <Form.Item
-        name="slug"
-        label={text('pages.slug')}
-        rules={[{ required: true, pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/ }]}
-      >
-        <Input maxLength={80} />
-      </Form.Item>
-      {canAssign && (
-        <Form.Item name="publications" label={text('pages.title')}>
-          <PublicationPicker initial={row?.publications ?? []} />
-        </Form.Item>
+      {save.isError && <Refusal error={save.error} />}
+      {conflict && (
+        <Alert
+          type="warning"
+          showIcon
+          title={text('pages.organization.conflict')}
+          action={
+            <Button disabled={busy} onClick={onReload}>
+              {text('pages.organization.reload')}
+            </Button>
+          }
+        />
       )}
-      <Space>
-        <Button htmlType="submit" type="primary" loading={save.isPending}>
-          {text('form.save')}
-        </Button>
-        <Button disabled={save.isPending} onClick={onDone}>
-          {text('common.cancel')}
-        </Button>
-      </Space>
+      <FormSection title={text('pages.organization.identity')} description={text('pages.organization.identityHelp')}>
+        <Form.Item name="name" label={text('pages.taxonomyName')} rules={[{ required: true, whitespace: true }]}>
+          <Input maxLength={120} autoFocus />
+        </Form.Item>
+        <Form.Item
+          name="slug"
+          label={text('pages.slug')}
+          extra={text('pages.organization.slugHelp')}
+          rules={[
+            { required: true, pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/, message: text('pages.organization.identityHelp') },
+          ]}
+        >
+          <Input maxLength={80} />
+        </Form.Item>
+      </FormSection>
+      {canAssign && (
+        <FormSection
+          title={text('pages.organization.assignments')}
+          description={text('pages.organization.assignmentsHelp')}
+        >
+          <Form.Item name="publications" label={text('pages.organization.publications')}>
+            <PublicationPicker initial={row?.publications ?? []} />
+          </Form.Item>
+        </FormSection>
+      )}
+      <SaveBar
+        dirty={dirty}
+        busy={save.isPending || busy}
+        onSave={() => form.submit()}
+        onDiscard={() => {
+          form.setFieldsValue(initial);
+          change(false);
+          save.reset();
+        }}
+      />
+      <Button style={{ marginTop: 16 }} disabled={save.isPending || busy} onClick={onCancel}>
+        {text('pages.organization.cancel')}
+      </Button>
     </Form>
   );
 }
@@ -103,10 +173,15 @@ export function taxonomyPage(module: 'categories' | 'tags'): () => JSX.Element {
     const client = useAdminClient();
     const text = useText();
     const cache = useQueryClient();
+    const confirm = useConfirm();
+    const { message } = App.useApp();
     const canManage = useCan(module + '.manage');
-    const canReadPublications = useCan('pages.read');
+    const canRead = useCan('pages.read');
     const [page, setPage] = useState(1);
     const [editing, setEditing] = useState<string>();
+    const [dirty, setDirty] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const [revision, setRevision] = useState(0);
     const list = useQuery({
       queryKey: [...queryKey, page],
       queryFn: async () => readTerms(await client.request('GET', api + '?page=' + String(page))),
@@ -116,95 +191,189 @@ export function taxonomyPage(module: 'categories' | 'tags'): () => JSX.Element {
       queryFn: async () => readTerm(await client.request('GET', api + '/' + String(editing))),
       enabled: editing !== undefined && editing !== 'new',
     });
+    const close = () => {
+      if (busy || (dirty && !window.confirm(text('pages.organization.leave')))) return;
+      setEditing(undefined);
+      setDirty(false);
+    };
+    const saved = () => {
+      setEditing(undefined);
+      setDirty(false);
+      void message.success(text('pages.organization.saved'));
+      void cache.invalidateQueries({ queryKey });
+    };
     const remove = useMutation({
       mutationFn: ({ id, version }: Term) =>
         client.request('DELETE', api + '/' + id, { headers: { 'if-match': String(version) } }),
       onSuccess: async () => {
+        void message.success(text('pages.organization.removed'));
         if ((list.data?.data.length ?? 0) === 1 && page > 1) setPage(page - 1);
         await cache.invalidateQueries({ queryKey });
       },
     });
-    const close = () => setEditing(undefined);
-    const saved = () => {
-      close();
-      void cache.invalidateQueries({ queryKey });
-    };
-    const error = list.error ?? remove.error;
+    const create = (
+      <Button
+        type="primary"
+        onClick={() => {
+          setDirty(false);
+          setEditing('new');
+        }}
+      >
+        {text('pages.organization.new', { name: text(module + '.term') })}
+      </Button>
+    );
     return (
-      <Space orientation="vertical" style={{ width: '100%' }}>
-        {error && <Alert type="error" title={error.message} showIcon />}
-        {canManage && (
-          <Button type="primary" onClick={() => setEditing('new')}>
-            {text('form.new', { name: text(module + '.term') })}
-          </Button>
-        )}
-        <Table<Term>
-          rowKey="id"
+      <>
+        <PageHeader
+          title={text(module + '.title')}
+          description={text('pages.organization.description')}
+          {...(canManage ? { actions: create } : {})}
+        />
+        {remove.isError && <Refusal error={remove.error} />}
+        <DataList<Term>
+          label={text(module + '.title')}
+          rows={list.data?.data ?? []}
+          rowKey={(row) => row.id}
+          rowLabel={(row) => row.name}
           loading={list.isPending}
-          dataSource={list.data?.data ?? []}
-          pagination={{
-            current: page,
-            pageSize: 50,
-            total: list.data?.total ?? 0,
-            showSizeChanger: false,
-            onChange: setPage,
-          }}
+          {...(list.error ? { error: list.error } : {})}
+          onRetry={() => void list.refetch()}
+          empty={
+            <EmptyState
+              title={text('pages.organization.empty', { name: text(module + '.title') })}
+              text={text('pages.organization.emptyHelp')}
+            />
+          }
           columns={[
-            { dataIndex: 'name', title: text('pages.taxonomyName') },
-            { dataIndex: 'slug', title: text('pages.slug') },
             {
-              key: 'actions',
-              render: (_: unknown, row) => (
-                <Space>
-                  {(canManage || canReadPublications) && (
-                    <Button onClick={() => setEditing(row.id)}>
-                      {text(canManage ? 'pages.edit' : 'pages.taxonomyView')}
-                    </Button>
-                  )}
-                  {canManage && (
-                    <Popconfirm
-                      title={text('list.confirmDeleteNamed', { name: row.name })}
-                      onConfirm={() => remove.mutateAsync(row)}
-                    >
-                      <Button danger loading={remove.isPending}>
-                        {text('common.delete')}
-                      </Button>
-                    </Popconfirm>
-                  )}
-                </Space>
-              ),
+              key: 'name',
+              title: text('pages.taxonomyName'),
+              render: (row) =>
+                canManage || canRead ? (
+                  <Button type="link" onClick={() => setEditing(row.id)}>
+                    {row.name}
+                  </Button>
+                ) : (
+                  row.name
+                ),
             },
+            { key: 'slug', title: text('pages.slug'), render: (row) => row.slug },
           ]}
+          rowActions={(row) => [
+            ...(canManage || canRead
+              ? [
+                  {
+                    key: 'open',
+                    label: text(canManage ? 'pages.edit' : 'pages.organization.view'),
+                    onSelect: () => setEditing(row.id),
+                  },
+                ]
+              : []),
+            ...(canManage
+              ? [
+                  {
+                    key: 'delete',
+                    label: text('pages.organization.delete'),
+                    danger: true,
+                    onSelect: () => {
+                      if (remove.isPending) return;
+                      void confirm({
+                        title: text('pages.organization.confirm', { name: row.name }),
+                        text: text('pages.organization.deleteHelp'),
+                        confirm: text('pages.organization.delete'),
+                        danger: true,
+                      }).then((yes) => {
+                        if (yes) remove.mutate(row);
+                        return undefined;
+                      });
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+        <Pagination
+          style={{ marginTop: 16 }}
+          current={page}
+          pageSize={50}
+          total={list.data?.total ?? 0}
+          showSizeChanger={false}
+          hideOnSinglePage
+          onChange={setPage}
         />
         <Modal
           open={editing !== undefined}
           title={
             editing === 'new'
-              ? text('form.new', { name: text(module + '.term') })
+              ? text('pages.organization.new', { name: text(module + '.term') })
               : (detail.data?.name ?? text(module + '.term'))
           }
           onCancel={close}
           footer={null}
           destroyOnHidden
+          maskClosable={!busy}
+          keyboard={!busy}
+          closable={!busy}
+          width={760}
         >
-          {detail.error && editing !== 'new' && <Alert type="error" title={detail.error.message} showIcon />}
-          {editing === 'new' && <TermForm key="new" api={api} onDone={saved} />}
-          {editing !== undefined && editing !== 'new' && detail.isPending && <Skeleton active />}
-          {detail.data !== undefined &&
-            editing !== 'new' &&
+          {detail.isError && editing !== 'new' && (
+            <>
+              <Refusal error={detail.error} />
+              <Button onClick={() => void detail.refetch()}>{text('pages.organization.retry')}</Button>
+            </>
+          )}
+          {editing !== 'new' && detail.isPending && <Skeleton active />}
+          {editing === 'new' ? (
+            <TermForm
+              key="new"
+              api={api}
+              onDone={saved}
+              onDirty={setDirty}
+              onBusy={setBusy}
+              busy={busy}
+              onCancel={close}
+              onReload={close}
+            />
+          ) : (
+            detail.data !== undefined &&
             (canManage ? (
-              <TermForm key={detail.data.id} row={detail.data} api={api} onDone={saved} />
+              <TermForm
+                key={detail.data.id + String(revision)}
+                row={detail.data}
+                api={api}
+                onDone={saved}
+                onDirty={setDirty}
+                onBusy={setBusy}
+                busy={busy}
+                onCancel={close}
+                onReload={() => {
+                  if (busy) return;
+                  if (dirty && !window.confirm(text('pages.organization.leave'))) return;
+                  setBusy(true);
+                  void detail
+                    .refetch()
+                    .then((result) => {
+                      if (result.isSuccess && result.data !== undefined) {
+                        setDirty(false);
+                        setRevision((current) => current + 1);
+                      }
+                      return undefined;
+                    })
+                    .finally(() => setBusy(false));
+                }}
+              />
             ) : detail.data.publications.length > 0 ? (
-              <ul>
-                {detail.data.publications.map((publication) => (
-                  <li key={publication.id}>{publication.title ?? text('pages.untitled')}</li>
+              <ul className="bk-plain-list">
+                {detail.data.publications.map((row) => (
+                  <li key={row.id}>{row.title ?? text('pages.untitled')}</li>
                 ))}
               </ul>
             ) : (
-              <p>{text('pages.taxonomyEmpty')}</p>
-            ))}
+              <EmptyState title={text('pages.organization.missing')} />
+            ))
+          )}
         </Modal>
-      </Space>
+      </>
     );
   };
 }

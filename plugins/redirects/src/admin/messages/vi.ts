@@ -45,4 +45,18 @@ export const vi: Texts = {
   'redirects.308': 'Chuyển hướng vĩnh viễn (308)',
   'redirects.codes.permission.redirects.manage': 'Quản lý chuyển hướng công khai',
   'redirects.codes.permission.redirects.read': 'Xem chuyển hướng công khai',
+  'redirects.help': 'Giữ liên kết cũ hoạt động khi trang chuyển địa chỉ hoặc thông báo trang đã bị xóa.',
+  'redirects.new': 'Thêm chuyển hướng',
+  'redirects.emptyHelp': 'Thêm chuyển hướng khi địa chỉ trang thay đổi để người đọc vẫn tìm thấy nội dung.',
+  'redirects.saved': 'Đã lưu chuyển hướng',
+  'redirects.removed': 'Đã xóa chuyển hướng',
+  'redirects.leave': 'Bạn có thay đổi chưa lưu. Rời trang này?',
+  'redirects.confirmNamed': 'Xóa chuyển hướng từ {source}?',
+  'redirects.destinationTitle': 'Trang đích của người đọc',
+  'redirects.destinationHelp': 'Chọn điều xảy ra khi người đọc mở địa chỉ cũ.',
+  'redirects.sourceHelp': 'Đường dẫn cũ bắt đầu bằng /. Không thể đổi sau khi tạo.',
+  'redirects.statusHelp':
+    'Dùng vĩnh viễn cho thay đổi lâu dài, tạm thời cho thay đổi ngắn hạn, hoặc đã xóa nếu không có trang thay thế.',
+  'redirects.removedHelp': 'Người đọc nhận thông báo trang đã xóa. Không cần địa chỉ đích.',
+  'redirects.cancel': 'Hủy',
 };

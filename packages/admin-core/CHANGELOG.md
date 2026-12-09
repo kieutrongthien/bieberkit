@@ -25,6 +25,14 @@
 
 # @bieberkit/admin-core
 
+## 0.6.1
+
+### Patch Changes
+
+- e108e37: Improve the content editor with responsive editing and preview, format indicators, undo and redo, and predictable dialog focus. Add optional read-only and validity handling, and let forms disable Save while keeping Discard available.
+
+  Expose the configured block definitions through `useContentBlocks()` for consistent draft recovery. Let forms name their save action and opt out of its global shortcut without losing the leave guard.
+
 ## 0.6.0
 
 ### Minor Changes

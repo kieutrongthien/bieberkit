@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        plugins/pages/src/admin/pages/PublicationsPage.tsx
- * @description Lists editorial records and opens a locale-specific draft.
+ * @description Opens the editorial list or a publication using the admin URL.
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,125 +22,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useCan, useLanguage, useText } from '@bieberkit/admin-antd';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Skeleton, Space, Table } from 'antd';
-import { useState } from 'react';
+import { useAdminSearch, useLanguage } from '@bieberkit/admin-antd';
 import type { JSX } from 'react';
-import { DraftForm } from '../components/DraftForm.tsx';
-import { draftsApi, listPublications, newPublication, publicationsKey } from '../lib/publications.ts';
-import type { Kind, Summary } from '../lib/publications.ts';
+import { PublicationEditor } from '../components/PublicationEditor.tsx';
+import { PublicationList } from '../components/PublicationList.tsx';
+import { languageTag } from '../lib/publications.ts';
 
 export default function PublicationsPage(): JSX.Element {
-  const client = useAdminClient();
-  const cache = useQueryClient();
-  const text = useText();
-  const { locale: language } = useLanguage();
-  const canManage = useCan('pages.manage');
-  const [page, setPage] = useState(1);
-  const [selected, select] = useState<Summary>();
-  const id = selected?.id;
-  const [locale, setLocale] = useState<string>(language);
-  const list = useQuery({
-    queryKey: [...publicationsKey, page],
-    queryFn: () => listPublications(client, page),
-  });
-  const create = useMutation({
-    mutationFn: (kind: Kind) => newPublication(client, kind),
-    onSuccess: async (created, kind) => {
-      if (created !== undefined) select({ id: created, kind });
-      await cache.invalidateQueries({ queryKey: publicationsKey });
-    },
-  });
-  const draft = useQuery({
-    queryKey: [...publicationsKey, 'draft', id, locale],
-    queryFn: () => (id === undefined ? Promise.resolve(null) : draftsApi(client, id, locale).get()),
-    enabled: id !== undefined,
-  });
-  const error = create.error ?? draft.error ?? list.error;
-  return (
-    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-      {error && (
-        <Alert
-          title={error.message}
-          type="error"
-          showIcon
-          action={
-            <Button
-              type="link"
-              onClick={() => {
-                if (list.isError) void list.refetch();
-                if (draft.isError) void draft.refetch();
-                create.reset();
-              }}
-            >
-              {text('pages.retry')}
-            </Button>
-          }
-        />
-      )}
-      {canManage && (
-        <Space>
-          <Button loading={create.isPending} onClick={() => create.mutate('page')}>
-            {text('pages.createPage')}
-          </Button>
-          <Button loading={create.isPending} onClick={() => create.mutate('article')}>
-            {text('pages.createArticle')}
-          </Button>
-        </Space>
-      )}
-      <Table<Summary>
-        rowKey="id"
-        loading={list.isPending}
-        dataSource={list.data?.data ?? []}
-        locale={{ emptyText: text('pages.empty') }}
-        pagination={{
-          current: page,
-          total: list.data?.total ?? 0,
-          pageSize: 50,
-          showSizeChanger: false,
-          onChange: setPage,
-        }}
-        columns={[
-          { key: 'title', title: text('pages.name'), render: (_: unknown, row) => row.title ?? text('pages.untitled') },
-          { key: 'kind', title: text('pages.content'), render: (_: unknown, row) => text('pages.' + row.kind) },
-          {
-            key: 'edit',
-            render: (_: unknown, row) => <Button onClick={() => select(row)}>{text('pages.edit')}</Button>,
-          },
-        ]}
-      />
-      {id === undefined ? (
-        <p>{text('pages.choose')}</p>
-      ) : (
-        <>
-          <Form<{ locale: string }>
-            layout="inline"
-            initialValues={{ locale }}
-            onFinish={(value) => {
-              if (value.locale.trim() !== '') setLocale(value.locale.trim());
-            }}
-          >
-            <Form.Item name="locale" label={text('pages.locale')} rules={[{ required: true }]}>
-              <Input maxLength={32} />
-            </Form.Item>
-            <Button htmlType="submit">{text('pages.load')}</Button>
-          </Form>
-          {draft.isPending ? (
-            <Skeleton active />
-          ) : (
-            draft.data !== undefined && (
-              <DraftForm
-                key={id + '/' + locale}
-                id={id}
-                locale={locale}
-                initial={draft.data}
-                article={selected?.kind === 'article'}
-              />
-            )
-          )}
-        </>
-      )}
-    </Space>
-  );
+  const search = useAdminSearch();
+  const language = useLanguage();
+  const locale = languageTag(search['locale']) ?? language.locale;
+  const id = search['publication'];
+  if (id === undefined || id === '') return <PublicationList search={search} locale={locale} />;
+  return <PublicationEditor key={id + '/' + locale} id={id} locale={locale} search={search} />;
 }

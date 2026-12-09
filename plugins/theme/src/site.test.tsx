@@ -55,6 +55,23 @@ describe('SITE-14 default public theme', () => {
     expect(markup).not.toContain('<nav');
   });
 
+  it.each([
+    ['en', 'Skip to content', 'Home'],
+    ['vi', 'Đến nội dung chính', 'Trang chủ'],
+    ['zh', '跳至主要内容', '首页'],
+  ])('CMS-UX-08 renders localized keyboard and home navigation for %s', (locale, skip, home) => {
+    const markup = renderToStaticMarkup(
+      <SiteLayout title="The Journal" items={[]} {...{ locale }}>
+        <h1>Welcome</h1>
+      </SiteLayout>,
+    );
+
+    expect(markup).toMatch(new RegExp(`^<div[^>]*><a[^>]*href="#top"[^>]*>${skip}</a><header`));
+    expect(markup).toMatch(new RegExp(`<header[^>]*>.*<a[^>]*href="/${locale}/"[^>]*>.*The Journal.*</a>.*</header>`));
+    expect(markup).toMatch(/<main[^>]*id="top"[^>]*tabindex="-1"[^>]*><h1>Welcome<\/h1><\/main>/);
+    expect(markup).toMatch(new RegExp(`<footer[^>]*>.*<a[^>]*href="/${locale}/"[^>]*>${home}</a>.*</footer>`));
+  });
+
   it('styles a call to action around the original content renderer output', () => {
     const content = createContent();
     const document = {

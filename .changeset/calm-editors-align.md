@@ -4,8 +4,8 @@
 <!--
   BieberKit
 
-  @file        .changeset/silent-cycles-sniff.md
-  @description Records the completed versioning and changelog update for BieberKit 0.6.0.
+  @file        .changeset/calm-editors-align.md
+  @description Records the completed versioning and changelog update for BieberKit 0.6.1.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -25,4 +25,4 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-Prepare BieberKit 0.6.0. The API changes on this branch are recorded in the generated 0.6.0 package changelogs.
+Prepare BieberKit 0.6.1. The API changes on this branch are recorded in the generated 0.6.1 package changelogs.

@@ -367,6 +367,12 @@ declare const en: {
   readonly "content.cta": "Call to action";
   readonly "content.preview": "Preview";
   readonly "content.format": "Formatting";
+  readonly "content.lists": "Lists and quotes";
+  readonly "content.insert": "Insert content";
+  readonly "content.history": "Edit history";
+  readonly "content.undo": "Undo";
+  readonly "content.redo": "Redo";
+  readonly "content.documentInvalid": "Correct the content before saving. Undo your last edit to return to a valid document.";
   readonly "content.alt": "Alternative text";
   readonly "content.imageUrl": "Image URL";
   readonly "content.mediaId": "Media ID";
@@ -375,7 +381,10 @@ declare const en: {
   readonly "content.ctaLabel": "Button label";
   readonly "content.ctaText": "Supporting text";
   readonly "content.addImage": "Add image";
-  readonly "content.invalid": "Check this block before applying it.";
+  readonly "content.invalid": "Check the fields and use a supported address, such as /about or https://example.com.";
+  readonly "content.invalidCta": "Enter a button label and a destination such as /about or https://example.com. Keep each field within 2,000 characters.";
+  readonly "content.invalidImage": "For each image, enter an HTTPS image URL, a path starting with /, or a media record UUID. Keep alternative text and captions within 2,000 characters.";
+  readonly "content.invalidVideo": "Enter the HTTPS address of a YouTube or Vimeo video and a title. Keep each field within 2,000 characters.";
   readonly "content.storedInvalid": "This document could not be opened. Its saved value is preserved.";
   readonly "relation.search": "Type to search";
   readonly "relation.pick": "Pick one";

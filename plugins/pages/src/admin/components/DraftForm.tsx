@@ -22,12 +22,24 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useCan, useText } from '@bieberkit/admin-antd';
+import {
+  FormSection,
+  Refusal,
+  SaveBar,
+  useAdminClient,
+  useCan,
+  useContentBlocks,
+  useSession,
+  useText,
+} from '@bieberkit/admin-antd';
+import { clearDraft, draftKey, isDirty, loadDraft, saveDraft } from '@bieberkit/admin-core';
+import { contentFieldOptions, createContent } from '@bieberkit/content';
+import type { BlockDef } from '@bieberkit/content';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Skeleton, Space } from 'antd';
-import { lazy, Suspense, useState } from 'react';
+import { Alert, Button, Form, Input, Modal, Skeleton, Space } from 'antd';
+import { lazy, Suspense, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { articleCommentsKey, draftsApi, publicationsKey } from '../lib/publications.ts';
+import { articleCommentsKey, draftsApi, emptyDocument, languageTag, publicationsKey } from '../lib/publications.ts';
 import type { Draft } from '../lib/publications.ts';
 import { PublicComments } from './PublicComments.tsx';
 
@@ -35,144 +47,385 @@ const Editor = lazy(async () => ({
   default: (await import('@bieberkit/admin-antd/content-editor')).ContentEditor,
 }));
 
-const EMPTY = { version: 1, blocks: [] };
-
 interface Fields {
   readonly title: string;
   readonly slug?: string;
   readonly excerpt?: string;
 }
 
-export function DraftForm({
-  id,
-  locale,
-  initial,
-  article,
-}: {
+function readLocalDraft(key: string, blocks: readonly BlockDef[]): Draft | undefined {
+  const stored = loadDraft(window.localStorage, key, Date.now());
+  if (stored === undefined) return undefined;
+  const { title, slug, excerpt, document } = stored;
+  if (
+    typeof title !== 'string' ||
+    title.length > 240 ||
+    (slug !== undefined && (typeof slug !== 'string' || slug.length > 120)) ||
+    (excerpt !== undefined && (typeof excerpt !== 'string' || excerpt.length > 1000)) ||
+    !contentFieldOptions(createContent({ blocks })).zod.safeParse(document).success
+  ) {
+    clearDraft(window.localStorage, key);
+    return undefined;
+  }
+  return {
+    title,
+    document,
+    ...(slug === undefined ? {} : { slug }),
+    ...(excerpt === undefined ? {} : { excerpt }),
+  };
+}
+
+function valuesOf(draft: Draft | null): Record<string, unknown> {
+  return {
+    title: draft?.title ?? '',
+    slug: draft?.slug ?? '',
+    excerpt: draft?.excerpt ?? '',
+    document: draft?.document ?? emptyDocument,
+  };
+}
+
+export function DraftForm(props: {
   readonly id: string;
   readonly locale: string;
   readonly initial: Draft | null;
   readonly article: boolean;
+  readonly changeLocale: (locale: string) => void;
 }): JSX.Element {
+  const { id, locale, initial, article, changeLocale } = props;
   const text = useText();
   const client = useAdminClient();
   const cache = useQueryClient();
+  const user = useSession();
+  const blocks = useContentBlocks();
   const canSave = useCan('pages.manage');
   const canPublish = useCan('pages.publish');
   const api = draftsApi(client, id, locale);
+  const key = user == null || !canSave ? undefined : draftKey('pages.Publication.' + locale, id, user.id);
   const [form] = Form.useForm<Fields>();
   const [saved, setSaved] = useState(initial);
-  const [document, setDocument] = useState<unknown>(initial?.document ?? EMPTY);
+  const [document, setDocument] = useState<unknown>(initial?.document ?? emptyDocument);
+  const [valid, setValid] = useState(true);
+  const [editorVersion, setEditorVersion] = useState(0);
   const [dirty, setDirty] = useState(false);
+  const [offer, setOffer] = useState(() => (key === undefined ? undefined : readLocalDraft(key, blocks)));
   const [preview, setPreview] = useState<string>();
+  const [publicAddress, setPublicAddress] = useState<{ path?: string; url?: string }>();
   const [message, setMessage] = useState<string>();
-  const reset = (draft: Draft | null) => {
+  const [confirm, setConfirm] = useState(false);
+  const inFlight = useRef(false);
+
+  const update = (values: Draft | null): void => {
     form.setFieldsValue({
-      title: draft?.title ?? '',
-      slug: draft?.slug ?? '',
-      excerpt: draft?.excerpt ?? '',
+      title: values?.title ?? '',
+      slug: values?.slug ?? '',
+      excerpt: values?.excerpt ?? '',
     });
-    setDocument(draft?.document ?? EMPTY);
-    setDirty(false);
-    setPreview(undefined);
+    setDocument(values?.document ?? emptyDocument);
   };
+  const clear = (): void => {
+    if (key !== undefined) clearDraft(window.localStorage, key);
+    setOffer(undefined);
+  };
+  const remember = (values: Record<string, unknown>): void => {
+    const changed = isDirty(valuesOf(saved), values);
+    setDirty(changed);
+    setMessage(undefined);
+    setPreview(undefined);
+    if (key !== undefined) {
+      if (changed) saveDraft(window.localStorage, key, values, Date.now());
+      else clearDraft(window.localStorage, key);
+    }
+    setOffer(undefined);
+  };
+  const discard = (): void => {
+    update(saved);
+    setDirty(false);
+    setValid(true);
+    setEditorVersion((version) => version + 1);
+    setMessage(undefined);
+    clear();
+  };
+
   const save = useMutation({
-    mutationFn: (fields: Fields) =>
-      api.save({
-        title: fields.title,
+    mutationFn: async (fields: Fields) => {
+      const slug = fields.slug?.trim();
+      const excerpt = fields.excerpt?.trim();
+      const result = await api.save({
+        title: fields.title.trim(),
         document,
-        ...(fields.slug?.trim() ? { slug: fields.slug } : {}),
-        ...(fields.excerpt?.trim() ? { excerpt: fields.excerpt } : {}),
-      }),
+        ...(slug === undefined || slug === '' ? {} : { slug }),
+        ...(excerpt === undefined || excerpt === '' ? {} : { excerpt }),
+      });
+      if (result === undefined) throw new Error(text('pages.saveFailed'));
+      return result;
+    },
     onSuccess: async (draft) => {
-      if (draft === undefined) return;
       setSaved(draft);
-      reset(draft);
+      update(draft);
+      setDirty(false);
+      setPreview(undefined);
       setMessage(text('pages.saved'));
+      clear();
       await cache.invalidateQueries({ queryKey: publicationsKey });
+    },
+    onSettled: () => {
+      inFlight.current = false;
     },
   });
   const publish = useMutation({
-    mutationFn: () => api.publish(),
-    onSuccess: async () => {
+    mutationFn: async () => {
+      const result = await api.publish();
+      if (result === undefined) throw new Error(text('pages.publishFailed'));
+      return result;
+    },
+    onSuccess: async (result) => {
+      if (saved !== null) {
+        const next = { ...saved, slug: result.slug };
+        setSaved(next);
+        update(next);
+      }
+      setPublicAddress(result);
       setMessage(text('pages.published'));
+      setConfirm(false);
+      await cache.invalidateQueries({ queryKey: publicationsKey });
       if (article) await cache.invalidateQueries({ queryKey: articleCommentsKey(id, locale) });
+    },
+    onSettled: () => {
+      inFlight.current = false;
     },
   });
   const openPreview = useMutation({
-    mutationFn: () => api.preview(),
+    mutationFn: async () => {
+      const url = await api.preview();
+      if (url === undefined) throw new Error(text('pages.previewFailed'));
+      return url;
+    },
     onSuccess: setPreview,
+    onSettled: () => {
+      inFlight.current = false;
+    },
   });
-  const pending = save.isPending || publish.isPending || openPreview.isPending;
-  const error = save.error ?? publish.error ?? openPreview.error;
-  const changed = () => {
-    setDirty(true);
-    setMessage(undefined);
-    setPreview(undefined);
+  const run = (action: () => void): void => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    action();
   };
+
+  const pending = save.isPending || publish.isPending || openPreview.isPending;
+  const blocked = dirty || pending || saved === null || !valid;
+  const offerDraft = canSave && offer !== undefined && isDirty(valuesOf(saved), valuesOf(offer)) ? offer : undefined;
+  const resetErrors = (): void => {
+    save.reset();
+    publish.reset();
+    openPreview.reset();
+  };
+
   return (
-    <Space orientation="vertical" style={{ width: '100%' }}>
-      {error && <Alert title={error.message} type="error" showIcon />}
-      <Form<Fields>
-        layout="vertical"
-        form={form}
-        initialValues={initial ?? { title: '' }}
-        disabled={pending || !canSave}
-        onValuesChange={changed}
-        onFinish={(fields) => save.mutate(fields)}
-      >
-        <Form.Item name="title" label={text('pages.name')} rules={[{ required: true }]}>
-          <Input maxLength={240} />
-        </Form.Item>
-        <Form.Item name="slug" label={text('pages.slug')}>
-          <Input maxLength={120} />
-        </Form.Item>
-        <Form.Item name="excerpt" label={text('pages.excerpt')}>
-          <Input.TextArea maxLength={1000} rows={2} />
-        </Form.Item>
-        <Suspense fallback={<Skeleton active />}>
-          <Editor
-            value={document}
-            label={text('pages.content')}
-            id="site-publication-content"
-            onChange={
-              canSave && !pending
-                ? (value) => {
-                    setDocument(value);
-                    changed();
-                  }
-                : undefined
+    <>
+      <div className="bk-sheet bk-form-sheet">
+        <FormSection title={text('pages.translation')}>
+          <ContentLanguage locale={locale} disabled={pending} changeLocale={changeLocale} />
+        </FormSection>
+        {offerDraft === undefined ? null : (
+          <Alert
+            type="info"
+            showIcon
+            title={text('pages.localDraft')}
+            action={
+              <Space wrap>
+                <Button
+                  onClick={() => {
+                    update(offerDraft);
+                    setEditorVersion((version) => version + 1);
+                    remember(valuesOf(offerDraft));
+                  }}
+                >
+                  {text('pages.restoreDraft')}
+                </Button>
+                <Button onClick={clear}>{text('pages.discardDraft')}</Button>
+              </Space>
             }
           />
-        </Suspense>
-        {canSave && (
-          <Space>
-            <Button type="primary" htmlType="submit" loading={save.isPending}>
-              {text('pages.save')}
+        )}
+        {save.error === null ? null : <Refusal error={save.error} title={text('pages.saveFailed')} />}
+        <Form<Fields>
+          layout="vertical"
+          form={form}
+          initialValues={initial ?? { title: '' }}
+          disabled={pending || !canSave}
+          onValuesChange={(_, fields: Fields) => {
+            resetErrors();
+            remember({ ...fields, document });
+          }}
+          onFinish={(fields) => {
+            if (canSave && valid && dirty) run(() => save.mutate(fields));
+          }}
+        >
+          <FormSection title={text('pages.details')} description={text('pages.detailsHelp')}>
+            <Form.Item
+              name="title"
+              label={text('pages.name')}
+              rules={[{ required: true, whitespace: true, message: text('pages.titleRequired') }]}
+            >
+              <Input aria-label={text('pages.name')} maxLength={240} readOnly={!canSave} />
+            </Form.Item>
+            <Form.Item
+              name="slug"
+              dependencies={['title']}
+              label={text('pages.slug')}
+              extra={text('pages.slugHelp')}
+              rules={[
+                {
+                  validator: (_, value: unknown) => {
+                    const title: unknown = form.getFieldValue('title');
+                    const address = typeof value === 'string' && value.trim() !== '' ? value : title;
+                    return typeof address !== 'string' || address.trim() === '' || /[\p{L}\p{N}]/u.test(address)
+                      ? Promise.resolve()
+                      : Promise.reject(new Error(text('pages.invalidSlug')));
+                  },
+                },
+              ]}
+            >
+              <Input maxLength={120} readOnly={!canSave} />
+            </Form.Item>
+            <Form.Item name="excerpt" label={text('pages.excerpt')} extra={text('pages.excerptHelp')}>
+              <Input.TextArea maxLength={1000} rows={2} readOnly={!canSave} />
+            </Form.Item>
+          </FormSection>
+          <FormSection title={text('pages.content')} description={text('pages.contentHelp')}>
+            <Suspense fallback={<Skeleton active />}>
+              <Editor
+                key={editorVersion}
+                value={document}
+                label={text('pages.content')}
+                id="site-publication-content"
+                disabled={pending || !canSave}
+                onValidityChange={setValid}
+                onChange={
+                  canSave && !pending
+                    ? (value) => {
+                        setDocument(value);
+                        remember({ ...form.getFieldsValue(), document: value });
+                      }
+                    : undefined
+                }
+              />
+            </Suspense>
+          </FormSection>
+        </Form>
+        <FormSection
+          title={text('pages.delivery')}
+          description={
+            dirty || !valid ? text('pages.pendingSave') : saved === null ? text('pages.saveFirst') : undefined
+          }
+        >
+          {openPreview.error === null ? null : (
+            <Refusal error={openPreview.error} title={text('pages.previewFailed')} />
+          )}
+          <Space wrap>
+            {canPublish ? (
+              <Button
+                type="primary"
+                disabled={blocked}
+                onClick={() => {
+                  publish.reset();
+                  setConfirm(true);
+                }}
+              >
+                {text('pages.publish')}
+              </Button>
+            ) : null}
+            <Button disabled={blocked} loading={openPreview.isPending} onClick={() => run(() => openPreview.mutate())}>
+              {text('pages.preview')}
             </Button>
-            <Button disabled={!dirty} onClick={() => reset(saved)}>
-              {text('pages.discard')}
-            </Button>
+            {preview === undefined ? null : (
+              <a href={preview} target="_blank" rel="noreferrer">
+                {text('pages.openPreview')}
+              </a>
+            )}
           </Space>
-        )}
-      </Form>
-      <Space wrap>
-        {canPublish && (
-          <Button disabled={dirty || pending || saved === null} onClick={() => publish.mutate()}>
-            {text('pages.publish')}
-          </Button>
-        )}
-        <Button disabled={dirty || pending || saved === null} onClick={() => openPreview.mutate()}>
-          {text('pages.preview')}
-        </Button>
-        {preview !== undefined && (
-          <a href={preview} target="_blank" rel="noreferrer">
-            {text('pages.openPreview')}
-          </a>
-        )}
+          <div role="status">
+            {message === undefined ? null : <p>{message}</p>}
+            {publicAddress?.url !== undefined ? (
+              <p>
+                <a href={publicAddress.url} target="_blank" rel="noreferrer">
+                  {publicAddress.url}
+                </a>
+              </p>
+            ) : publicAddress?.path === undefined ? null : (
+              <p>{publicAddress.path}</p>
+            )}
+          </div>
+        </FormSection>
+      </div>
+      {article && canPublish ? <PublicComments id={id} locale={locale} /> : null}
+      <SaveBar
+        dirty={(dirty || !valid) && canSave}
+        busy={pending}
+        disabled={!valid}
+        onSave={() => {
+          if (valid && !inFlight.current) form.submit();
+        }}
+        onDiscard={discard}
+      />
+      <Modal
+        open={confirm}
+        title={text('pages.confirmPublish')}
+        okText={text('pages.publish')}
+        cancelText={text('pages.cancel')}
+        confirmLoading={publish.isPending}
+        closable={!publish.isPending}
+        keyboard={!publish.isPending}
+        onCancel={() => {
+          if (!inFlight.current) setConfirm(false);
+        }}
+        onOk={() => {
+          if (!blocked) run(() => publish.mutate());
+        }}
+      >
+        {publish.error === null ? null : <Refusal error={publish.error} title={text('pages.publishFailed')} />}
+        <p>{text('pages.publishTarget', { title: saved?.title ?? text('pages.untitled'), locale })}</p>
+      </Modal>
+    </>
+  );
+}
+
+function ContentLanguage(props: {
+  readonly locale: string;
+  readonly disabled: boolean;
+  readonly changeLocale: (locale: string) => void;
+}): JSX.Element {
+  const t = useText();
+  return (
+    <Form<{ locale: string }>
+      layout="vertical"
+      initialValues={{ locale: props.locale }}
+      disabled={props.disabled}
+      onFinish={(fields) => {
+        const locale = languageTag(fields.locale);
+        if (locale !== undefined) props.changeLocale(locale);
+      }}
+    >
+      <Space wrap align="start">
+        <Form.Item
+          name="locale"
+          label={t('pages.language')}
+          extra={t('pages.languageHelp')}
+          rules={[
+            {
+              validator: (_, value: unknown) =>
+                typeof value === 'string' && languageTag(value) !== undefined
+                  ? Promise.resolve()
+                  : Promise.reject(new Error(t('pages.invalidLanguage'))),
+            },
+          ]}
+        >
+          <Input maxLength={32} autoComplete="off" />
+        </Form.Item>
+        <Form.Item label=" " colon={false}>
+          <Button htmlType="submit">{t('pages.changeLanguage')}</Button>
+        </Form.Item>
       </Space>
-      {message !== undefined && <p role="status">{message}</p>}
-      {article && canPublish && <PublicComments id={id} locale={locale} />}
-    </Space>
+    </Form>
   );
 }

@@ -25,6 +25,28 @@
 
 # @bieberkit/plugin-pages
 
+## 0.6.1
+
+### Patch Changes
+
+- e108e37: Search and filter publications by content language and kind. Open an editor that preserves list filters, remembers local drafts, and confirms publishing with the selected title and language. The publication API now returns localized summaries and the server-provided public address after publishing.
+
+- c0ffb20: Use the shared admin page, responsive list, form sections and unsaved-change protection throughout taxonomy, menus, search metadata, redirects and public comments. Choose SEO metadata from published content, keep menu languages separate, and show named confirmations and actionable errors.
+
+  Existing projects should rebuild their admin. No data migration is required.
+
+- Updated dependencies [cee6dab]
+- Updated dependencies [e108e37]
+- Updated dependencies [c0ffb20]
+  - @bieberkit/admin-antd@0.6.1
+  - @bieberkit/admin-core@0.6.1
+  - @bieberkit/plugin-redirects@0.6.1
+  - @bieberkit/content@0.6.1
+  - @bieberkit/core@0.6.1
+  - @bieberkit/data@0.6.1
+  - @bieberkit/http@0.6.1
+  - @bieberkit/site-kit@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

@@ -45,4 +45,18 @@ export const en: Texts = {
   'redirects.308': 'Permanent redirect (308)',
   'redirects.codes.permission.redirects.manage': 'Manage public redirects',
   'redirects.codes.permission.redirects.read': 'Read public redirects',
+  'redirects.help': 'Keep existing links working when a page moves, or tell visitors that it has been removed.',
+  'redirects.new': 'New redirect',
+  'redirects.emptyHelp': 'Add a redirect when a page address changes so readers can still find it.',
+  'redirects.saved': 'Redirect saved',
+  'redirects.removed': 'Redirect removed',
+  'redirects.leave': 'You have unsaved changes. Leave this page?',
+  'redirects.confirmNamed': 'Remove the redirect from {source}?',
+  'redirects.destinationTitle': 'Where visitors go',
+  'redirects.destinationHelp': 'Choose what should happen when someone opens the old address.',
+  'redirects.sourceHelp': 'The old site path, beginning with /. It cannot be changed after creation.',
+  'redirects.statusHelp':
+    'Use permanent for a lasting move, temporary for a short change, or removed when there is no replacement.',
+  'redirects.removedHelp': 'Visitors see a page-removed response. No destination is needed.',
+  'redirects.cancel': 'Cancel',
 };

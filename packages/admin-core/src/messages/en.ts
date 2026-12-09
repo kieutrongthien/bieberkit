@@ -123,6 +123,12 @@ export const en = {
   'content.cta': 'Call to action',
   'content.preview': 'Preview',
   'content.format': 'Formatting',
+  'content.lists': 'Lists and quotes',
+  'content.insert': 'Insert content',
+  'content.history': 'Edit history',
+  'content.undo': 'Undo',
+  'content.redo': 'Redo',
+  'content.documentInvalid': 'Correct the content before saving. Undo your last edit to return to a valid document.',
   'content.alt': 'Alternative text',
   'content.imageUrl': 'Image URL',
   'content.mediaId': 'Media ID',
@@ -131,7 +137,13 @@ export const en = {
   'content.ctaLabel': 'Button label',
   'content.ctaText': 'Supporting text',
   'content.addImage': 'Add image',
-  'content.invalid': 'Check this block before applying it.',
+  'content.invalid': 'Check the fields and use a supported address, such as /about or https://example.com.',
+  'content.invalidCta':
+    'Enter a button label and a destination such as /about or https://example.com. Keep each field within 2,000 characters.',
+  'content.invalidImage':
+    'For each image, enter an HTTPS image URL, a path starting with /, or a media record UUID. Keep alternative text and captions within 2,000 characters.',
+  'content.invalidVideo':
+    'Enter the HTTPS address of a YouTube or Vimeo video and a title. Keep each field within 2,000 characters.',
   'content.storedInvalid': 'This document could not be opened. Its saved value is preserved.',
   'relation.search': 'Type to search',
   'relation.pick': 'Pick one',
