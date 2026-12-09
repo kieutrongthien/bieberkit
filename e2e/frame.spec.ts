@@ -24,6 +24,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { contrastRatio } from '../packages/tokens/src/contrast.ts';
 import { expectPalette, settle, signIn } from './support.ts';
 
 // One sign in for the file: the sign in route limits how often an address may try.
@@ -66,6 +67,41 @@ test('UI-06 UI-24 a person chooses Dark, System and Light in the menu of the acc
   await choose('Light');
   await page.reload();
   await expectPalette(page, 'light');
+});
+
+const rgbToHex = (rgb: string): string =>
+  (rgb.match(/\d+/g) ?? []).map((part) => Number(part).toString(16).padStart(2, '0')).join('');
+
+test('UI-07 the selected rail link keeps AA contrast while the appearance changes', async () => {
+  await page.goto('/admin/users');
+  const selected = page.getByRole('navigation', { name: 'Main menu' }).getByRole('link', { name: 'Users' });
+  await expect(selected).toHaveAttribute('aria-current', 'page');
+  for (const name of ['Dark', 'Light'] as const) {
+    await page.getByRole('button', { name: /Account menu/ }).click();
+    const choice = page.getByRole('menuitem', { name });
+    const palette = name === 'Dark' ? 'dark' : 'light';
+    const samples = await choice.evaluate(async (option, expectedTheme) => {
+      const link = document.querySelector('.bk-rail a[aria-current="page"]');
+      const row = link?.closest('[role="menuitem"]');
+      if (!(option instanceof HTMLElement) || !link || !row) throw new Error('The selected menu entry is missing.');
+      const colors: [string, string][] = [];
+      option.click();
+      do {
+        await new Promise(requestAnimationFrame);
+        colors.push([getComputedStyle(link).color, getComputedStyle(row).backgroundColor]);
+      } while (
+        document.documentElement.dataset.theme !== expectedTheme ||
+        row.getAnimations({ subtree: true }).length > 0
+      );
+      return colors;
+    }, palette);
+    for (const [text, background] of samples) {
+      expect(
+        contrastRatio(rgbToHex(text), rgbToHex(background)),
+        `${name}: ${text} on ${background}`,
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });
 
 test('UI-24 the header has no select of the language: it is in the menu of the account, with the appearance', async () => {

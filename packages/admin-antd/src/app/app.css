@@ -233,7 +233,12 @@ h1.bk-title.ant-typography {
   background: var(--bk-color-surface);
 }
 
-/* In the dark palette the ink of a tint reads on the surface too. */
+/* Keep the selected surface and its text readable on the same frame when switching palettes. */
+.bk-rail .ant-menu .ant-menu-item.ant-menu-item-selected,
+.bk-rail .ant-menu .ant-menu-item-selected :is(.ant-menu-title-content, a) {
+  transition: none;
+}
+
 .bk-rail .ant-menu .ant-menu-item.ant-menu-item-selected::before,
 .bk-rail .ant-menu .ant-menu-item.ant-menu-item-selected::after {
   position: absolute;
