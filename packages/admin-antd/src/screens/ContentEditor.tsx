@@ -27,24 +27,28 @@ import type { Block, Content, ContentDocument, ImageRef } from '@bieberkit/conte
 import { renderContent } from '@bieberkit/content/react';
 import type { ReactRenderOptions } from '@bieberkit/content/react';
 import type { Editor, JSONContent } from '@tiptap/core';
-import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor } from '@tiptap/react';
+import type { SelectionBookmark } from '@tiptap/pm/state';
+import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react';
 import type { NodeViewProps } from '@tiptap/react';
 import { Alert, Button, Input, Modal, Select, Space } from 'antd';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { useT } from '../lib/language.tsx';
-import { AdminContentBlocks } from '../lib/content-blocks.ts';
+import { useContentBlocks } from '../lib/content-blocks.ts';
 import { fromEditor, toEditor } from './content-document.ts';
 import { contentBlock, contentExtensions, insertContentTable } from './content-extensions.ts';
 
 const standardContent = createContent();
 const emptyDocument: ContentDocument = { version: 1, blocks: [] };
+const ContentReadOnly = createContext(false);
 
 export interface ContentEditorProps {
   readonly value?: unknown;
   readonly id?: string | undefined;
   readonly label?: string | undefined;
   readonly onChange?: ((value: ContentDocument) => void) | undefined;
+  readonly disabled?: boolean;
+  readonly onValidityChange?: (valid: boolean) => void;
   readonly content?: Content;
   readonly renderOptions?: ReactRenderOptions;
 }
@@ -70,7 +74,23 @@ const levels = [2, 3, 4, 5, 6] as const;
 const atomTypes = ['image', 'gallery', 'video', 'cta'] as const;
 type AtomType = (typeof atomTypes)[number];
 type AtomicDraft = Extract<Block, { readonly type: AtomType }>;
-type Dialog = { readonly kind: 'link' } | { readonly kind: AtomType; readonly position?: number };
+type Dialog = ({ readonly kind: 'link' } | { readonly kind: AtomType; readonly position?: number }) & {
+  readonly selection: SelectionBookmark;
+};
+
+const formatButtons = [
+  [
+    { mark: 'bold', label: 'content.bold', symbol: 'B' },
+    { mark: 'italic', label: 'content.italic', symbol: 'I' },
+    { mark: 'strike', label: 'content.strike', symbol: 'S' },
+    { mark: 'code', label: 'content.code', symbol: '</>' },
+  ],
+  [
+    { mark: 'bulletList', label: 'content.bullets', symbol: '•≡' },
+    { mark: 'orderedList', label: 'content.numbered', symbol: '1≡' },
+    { mark: 'blockquote', label: 'content.quote', symbol: '❝' },
+  ],
+] as const;
 
 function isEditableAtom(block: Block): block is AtomicDraft {
   return atomTypes.some((type) => type === block.type);
@@ -82,6 +102,14 @@ const atomTemplates = {
   video: { type: 'video', url: '', title: '' },
   cta: { type: 'cta', href: '', label: '' },
 } satisfies Record<AtomType, AtomicDraft>;
+
+const dialogError = {
+  link: 'content.invalid',
+  cta: 'content.invalidCta',
+  image: 'content.invalidImage',
+  gallery: 'content.invalidImage',
+  video: 'content.invalidVideo',
+} as const;
 
 function TextInput({
   label,
@@ -223,11 +251,12 @@ function AtomView({
   readonly edit: (() => void) | undefined;
 }): JSX.Element {
   const t = useT();
+  const disabled = useContext(ContentReadOnly);
   return (
     <NodeViewWrapper contentEditable={false}>
       {renderContent(content, { version: 1, blocks: [block] }, renderOptions)}
       {edit !== undefined && (
-        <Button htmlType="button" size="small" onClick={edit}>
+        <Button htmlType="button" size="small" disabled={disabled} onClick={edit}>
           {t('verb.update')}
         </Button>
       )}
@@ -241,11 +270,13 @@ export function ContentEditor({
   id,
   label,
   onChange,
+  disabled = false,
+  onValidityChange,
   content: suppliedContent,
   renderOptions,
 }: ContentEditorProps): JSX.Element {
   const t = useT();
-  const blocks = useContext(AdminContentBlocks);
+  const blocks = useContentBlocks();
   const content = useMemo(
     () => suppliedContent ?? (blocks.length === 0 ? standardContent : createContent({ blocks })),
     [suppliedContent, blocks],
@@ -267,10 +298,10 @@ export function ContentEditor({
   });
   const [storedInvalid, setStoredInvalid] = useState(false);
 
-  function openAtom(block: AtomicDraft, position?: number): void {
+  function openAtom(block: AtomicDraft, selection: SelectionBookmark, position?: number): void {
     setAtomDraft(block);
     setDialogInvalid(false);
-    setDialog(position === undefined ? { kind: block.type } : { kind: block.type, position });
+    setDialog(position === undefined ? { kind: block.type, selection } : { kind: block.type, selection, position });
   }
 
   const extensions = useMemo(
@@ -291,7 +322,8 @@ export function ContentEditor({
                     isEditableAtom(block)
                       ? () => {
                           const position = props.getPos();
-                          if (position !== undefined) openAtom(block, position);
+                          if (props.editor.isEditable && position !== undefined)
+                            openAtom(block, props.editor.state.selection.getBookmark(), position);
                         }
                       : undefined
                   }
@@ -321,6 +353,7 @@ export function ContentEditor({
   const editor = useEditor(
     {
       content: editorDocument(document),
+      editable: !disabled,
       extensions,
       immediatelyRender: false,
       shouldRerenderOnTransaction: false,
@@ -328,6 +361,29 @@ export function ContentEditor({
     },
     [extensions],
   );
+
+  const toolbar = useEditorState({
+    editor,
+    selector: ({ editor: instance }) =>
+      instance === null
+        ? null
+        : {
+            heading: levels.find((level) => instance.isActive('heading', { level })) ?? (0 as const),
+            active: formatButtons.map((group) => group.map(({ mark }) => instance.isActive(mark))),
+            undo: instance.can().undo(),
+            redo: instance.can().redo(),
+          },
+  });
+
+  useEffect(() => {
+    onValidityChange?.(!invalid && !storedInvalid);
+  }, [invalid, onValidityChange, storedInvalid]);
+
+  useEffect(() => {
+    if (editor === null) return;
+    editor.setEditable(!disabled, false);
+    if (disabled) setDialog(undefined);
+  }, [disabled, editor]);
 
   useEffect(() => {
     if (editor === null) return;
@@ -353,23 +409,29 @@ export function ContentEditor({
       editorProps: {
         attributes: {
           ...(id === undefined ? {} : { id, 'aria-labelledby': id + '-label' }),
+          class: 'bk-writing-surface bk-editor-content',
           role: 'textbox',
+          'aria-readonly': String(disabled),
           'aria-label': editorLabel,
           'aria-multiline': 'true',
         },
       },
     });
-  }, [editor, id, editorLabel]);
+  }, [disabled, editor, id, editorLabel]);
 
   function submitDialog(): void {
-    if (dialog === undefined || editor === null) return;
+    if (dialog === undefined || editor === null || disabled) return;
+    const insertion = editor.chain().command(({ tr }) => {
+      tr.setSelection(dialog.selection.resolve(tr.doc));
+      return true;
+    });
     if (dialog.kind === 'link') {
       const href = linkDraft.trim();
       if (href !== '' && parseAtom({ type: 'cta', label: 'Link', href }, content) === undefined) {
         setDialogInvalid(true);
         return;
       }
-      const link = editor.chain().focus().extendMarkRange('link');
+      const link = insertion.extendMarkRange('link');
       if (href === '') link.unsetLink().run();
       else link.setLink({ href }).run();
     } else {
@@ -378,9 +440,8 @@ export function ContentEditor({
         setDialogInvalid(true);
         return;
       }
-      if (dialog.position === undefined)
-        editor.chain().focus().insertContent({ type: 'bkBlock', attrs: { block } }).run();
-      else editor.chain().focus().setNodeSelection(dialog.position).updateAttributes('bkBlock', { block }).run();
+      if (dialog.position === undefined) insertion.insertContent({ type: 'bkBlock', attrs: { block } }).run();
+      else editor.chain().setNodeSelection(dialog.position).updateAttributes('bkBlock', { block }).run();
     }
     setDialog(undefined);
   }
@@ -388,98 +449,174 @@ export function ContentEditor({
   if (storedInvalid) return <Alert type="error" message={t('content.storedInvalid')} />;
   if (editor === null) return <span role="status">{t('gate.loading')}</span>;
   return (
-    <div>
-      <Space wrap role="group" aria-label={t('content.format')}>
+    <div
+      className="bk-content-editor"
+      onKeyDown={(event) => {
+        if (
+          dialog !== undefined &&
+          (event.ctrlKey || event.metaKey) &&
+          !event.altKey &&
+          event.key.toLowerCase() === 's'
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+    >
+      <div
+        className="bk-editor-toolbar"
+        role="group"
+        aria-label={t('content.editor')}
+        onMouseDown={(event) => {
+          if (event.target instanceof Element && event.target.closest('.bk-editor-controls button') !== null)
+            event.preventDefault();
+        }}
+      >
         {!preview && (
           <>
-            <Select
-              aria-label={t('content.heading')}
-              placeholder={t('content.heading')}
-              options={[
-                { value: 0, label: t('content.paragraph') },
-                ...levels.map((level) => ({ value: level, label: t('content.heading') + ' ' + String(level) })),
-              ]}
-              onChange={(level) => {
-                if (level === 0) editor.chain().focus().setParagraph().run();
-                else editor.chain().focus().toggleHeading({ level }).run();
-              }}
-            />
-            <Button htmlType="button" onClick={() => editor.chain().focus().toggleBold().run()}>
-              {t('content.bold')}
-            </Button>
-            <Button htmlType="button" onClick={() => editor.chain().focus().toggleItalic().run()}>
-              {t('content.italic')}
-            </Button>
-            <Button htmlType="button" onClick={() => editor.chain().focus().toggleStrike().run()}>
-              {t('content.strike')}
-            </Button>
-            <Button htmlType="button" onClick={() => editor.chain().focus().toggleCode().run()}>
-              {t('content.code')}
-            </Button>
-            <Button
-              htmlType="button"
-              onClick={() => {
-                const href: unknown = editor.getAttributes('link')['href'];
-                setLinkDraft(typeof href === 'string' ? href : '');
-                setDialogInvalid(false);
-                setDialog({ kind: 'link' });
-              }}
-            >
-              {t('content.link')}
-            </Button>
-            <Button htmlType="button" onClick={() => editor.chain().focus().toggleBulletList().run()}>
-              {t('content.bullets')}
-            </Button>
-            <Button htmlType="button" onClick={() => editor.chain().focus().toggleOrderedList().run()}>
-              {t('content.numbered')}
-            </Button>
-            <Button htmlType="button" onClick={() => editor.chain().focus().toggleBlockquote().run()}>
-              {t('content.quote')}
-            </Button>
-            <Button htmlType="button" onClick={() => insertContentTable(editor)}>
-              {t('content.table')}
-            </Button>
-            <Select
-              aria-label={t('content.add')}
-              placeholder={t('content.add')}
-              value={null}
-              options={atomTypes.map((type) => ({ value: type, label: t(`content.${type}`) }))}
-              onChange={(kind: AtomType) => openAtom(atomTemplates[kind])}
-            />
+            <div role="group" className="bk-editor-controls" aria-label={t('content.format')}>
+              <Select<0 | (typeof levels)[number]>
+                aria-label={t('content.heading')}
+                value={toolbar?.heading ?? 0}
+                disabled={disabled}
+                virtual={false}
+                options={[
+                  { value: 0, label: t('content.paragraph') },
+                  ...levels.map((level) => ({ value: level, label: t('content.heading') + ' ' + String(level) })),
+                ]}
+                onChange={(level) => {
+                  if (level === 0) editor.chain().focus().setParagraph().run();
+                  else editor.chain().focus().setHeading({ level }).run();
+                }}
+              />
+              {formatButtons[0].map(({ mark, label: message, symbol }, index) => (
+                <Button
+                  key={mark}
+                  htmlType="button"
+                  type="text"
+                  className="bk-editor-icon"
+                  disabled={disabled}
+                  aria-label={t(message)}
+                  title={t(message)}
+                  aria-pressed={toolbar?.active[0]?.[index] ?? false}
+                  onClick={() => editor.chain().focus().toggleMark(mark).run()}
+                >
+                  <span aria-hidden="true" className={'bk-editor-' + mark}>
+                    {symbol}
+                  </span>
+                </Button>
+              ))}
+            </div>
+            <div role="group" className="bk-editor-controls" aria-label={t('content.lists')}>
+              {formatButtons[1].map(({ mark, label: message, symbol }, index) => (
+                <Button
+                  key={mark}
+                  htmlType="button"
+                  type="text"
+                  className="bk-editor-icon"
+                  disabled={disabled}
+                  aria-label={t(message)}
+                  title={t(message)}
+                  aria-pressed={toolbar?.active[1]?.[index] ?? false}
+                  onClick={() => {
+                    const chain = editor.chain().focus();
+                    if (mark === 'bulletList') chain.toggleBulletList().run();
+                    else if (mark === 'orderedList') chain.toggleOrderedList().run();
+                    else chain.toggleBlockquote().run();
+                  }}
+                >
+                  <span aria-hidden="true">{symbol}</span>
+                </Button>
+              ))}
+            </div>
+            <div role="group" className="bk-editor-controls" aria-label={t('content.insert')}>
+              <Button
+                htmlType="button"
+                type="text"
+                disabled={disabled}
+                onClick={() => {
+                  const href: unknown = editor.getAttributes('link')['href'];
+                  setLinkDraft(typeof href === 'string' ? href : '');
+                  setDialogInvalid(false);
+                  setDialog({ kind: 'link', selection: editor.state.selection.getBookmark() });
+                }}
+              >
+                {t('content.link')}
+              </Button>
+              <Button htmlType="button" type="text" disabled={disabled} onClick={() => insertContentTable(editor)}>
+                {t('content.table')}
+              </Button>
+              <Select
+                aria-label={t('content.add')}
+                placeholder={t('content.add')}
+                value={null}
+                disabled={disabled}
+                options={atomTypes.map((type) => ({ value: type, label: t(`content.${type}`) }))}
+                onChange={(kind: AtomType) => openAtom(atomTemplates[kind], editor.state.selection.getBookmark())}
+              />
+            </div>
+            <div role="group" className="bk-editor-controls" aria-label={t('content.history')}>
+              <Button
+                htmlType="button"
+                type="text"
+                className="bk-editor-icon"
+                aria-label={t('content.undo')}
+                title={t('content.undo')}
+                disabled={disabled || toolbar?.undo !== true}
+                onClick={() => editor.chain().focus().undo().run()}
+              >
+                <span aria-hidden="true">↶</span>
+              </Button>
+              <Button
+                htmlType="button"
+                type="text"
+                className="bk-editor-icon"
+                aria-label={t('content.redo')}
+                title={t('content.redo')}
+                disabled={disabled || toolbar?.redo !== true}
+                onClick={() => editor.chain().focus().redo().run()}
+              >
+                <span aria-hidden="true">↷</span>
+              </Button>
+            </div>
           </>
         )}
-        <Button htmlType="button" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+        <Button htmlType="button" aria-pressed={preview} disabled={invalid} onClick={() => setPreview(!preview)}>
           {t('content.preview')}
         </Button>
-      </Space>
+      </div>
       <div hidden={preview} onCompositionEnd={() => requestAnimationFrame(() => emit(editor))}>
-        <EditorContent
-          editor={editor}
-          style={{ minHeight: 120, marginBlock: 8, padding: 8, border: '1px solid currentColor' }}
-        />
+        <ContentReadOnly.Provider value={disabled}>
+          <EditorContent editor={editor} />
+        </ContentReadOnly.Provider>
       </div>
       {preview && (
-        <div role="region" aria-label={t('content.preview')}>
+        <div className="bk-editor-content bk-writing-surface" role="region" aria-label={t('content.preview')}>
           {renderContent(content, document, renderOptions)}
         </div>
       )}
-      {invalid && <Alert type="error" message={t('content.invalid')} />}
+      {invalid && <Alert type="error" showIcon title={t('content.documentInvalid')} />}
       <Modal
         open={dialog !== undefined}
         title={dialog === undefined ? undefined : t(`content.${dialog.kind}`)}
-        onCancel={() => setDialog(undefined)}
+        focusTriggerAfterClose={false}
+        afterOpenChange={(open) => {
+          if (!open && !disabled && !editor.isDestroyed) editor.commands.focus();
+        }}
+        onCancel={() => {
+          setDialog(undefined);
+        }}
         onOk={submitDialog}
       >
         {dialog?.kind === 'link' ? (
-          <Input
-            aria-label={t('content.link')}
-            value={linkDraft}
-            onChange={(event) => setLinkDraft(event.target.value)}
-          />
+          <label>
+            {t('content.link')}
+            <Input value={linkDraft} onChange={(event) => setLinkDraft(event.target.value)} />
+          </label>
         ) : (
           atomDraft !== undefined && <AtomFields block={atomDraft} change={setAtomDraft} />
         )}
-        {dialogInvalid && <Alert type="error" message={t('content.invalid')} />}
+        {dialogInvalid && dialog !== undefined && <Alert type="error" showIcon title={t(dialogError[dialog.kind])} />}
       </Modal>
     </div>
   );

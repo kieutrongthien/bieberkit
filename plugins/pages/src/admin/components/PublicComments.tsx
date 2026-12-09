@@ -22,9 +22,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useText } from '@bieberkit/admin-antd';
+import { EmptyState, FormSection, Refusal, SaveBar, useAdminClient, useConfirm, useText } from '@bieberkit/admin-antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Popconfirm, Skeleton, Space, Typography } from 'antd';
+import { App, Button, Form, Input, Skeleton } from 'antd';
+import { useState } from 'react';
 import type { JSX } from 'react';
 import { articleCommentsApi, articleCommentsKey } from '../lib/publications.ts';
 
@@ -32,12 +33,14 @@ interface Fields {
   readonly name?: string;
   readonly body: string;
 }
-
 export function PublicComments({ id, locale }: { readonly id: string; readonly locale: string }): JSX.Element {
   const text = useText();
   const client = useAdminClient();
   const cache = useQueryClient();
+  const confirm = useConfirm();
+  const { message } = App.useApp();
   const [form] = Form.useForm<Fields>();
+  const [dirty, setDirty] = useState(false);
   const api = articleCommentsApi(client, id, locale);
   const queryKey = articleCommentsKey(id, locale);
   const list = useQuery({ queryKey, queryFn: api.get });
@@ -46,54 +49,94 @@ export function PublicComments({ id, locale }: { readonly id: string; readonly l
     mutationFn: api.save,
     onSuccess: async () => {
       form.resetFields();
+      setDirty(false);
+      void message.success(text('pages.organization.commentSaved'));
       await refresh();
     },
   });
-  const remove = useMutation({ mutationFn: api.remove, onSuccess: refresh });
-  const error = list.error ?? save.error ?? remove.error;
+  const remove = useMutation({
+    mutationFn: api.remove,
+    onSuccess: async () => {
+      void message.success(text('pages.organization.commentRemoved'));
+      await refresh();
+    },
+  });
   const busy = save.isPending || remove.isPending;
+  const error = list.error ?? save.error ?? remove.error;
   return (
-    <section>
-      <Typography.Title level={2}>{text('pages.comments')}</Typography.Title>
-      {error && <Alert type="error" title={error.message} showIcon />}
-      {list.isPending && <Skeleton active />}
-      {list.data === null && <p>{text('pages.commentsAfterPublish')}</p>}
-      {list.data != null && (
-        <>
-          <Form<Fields> layout="vertical" form={form} disabled={busy} onFinish={(values) => save.mutate(values)}>
-            <Form.Item name="name" label={text('pages.commentName')}>
-              <Input maxLength={80} />
-            </Form.Item>
-            <Form.Item name="body" label={text('pages.commentBody')} rules={[{ required: true }]}>
-              <Input.TextArea maxLength={2000} rows={2} />
-            </Form.Item>
-            <Button htmlType="submit" loading={save.isPending}>
-              {text('pages.commentAdd')}
-            </Button>
-          </Form>
-          {list.data.length > 0 && (
-            <ul>
-              {list.data.map((comment) => (
-                <li key={comment.id}>
-                  <Space>
-                    {comment.name !== undefined && <strong>{comment.name}</strong>}
-                    <span>{comment.body}</span>
-                    <Popconfirm
-                      title={text('pages.commentConfirm')}
+    <div className="bk-sheet bk-form-sheet">
+      <FormSection title={text('pages.comments')} description={text('pages.organization.commentsHelp')}>
+        {error && <Refusal error={error} />}
+        {list.isError && <Button onClick={() => void list.refetch()}>{text('pages.organization.retry')}</Button>}
+        {list.isPending && <Skeleton active />}
+        {list.data === null && <p>{text('pages.commentsAfterPublish')}</p>}
+        {list.data != null && (
+          <>
+            {list.data.length === 0 ? (
+              <EmptyState title={text('pages.organization.commentsEmpty')} />
+            ) : (
+              <ul className="bk-plain-list">
+                {list.data.map((comment) => (
+                  <li key={comment.id}>
+                    <strong>{comment.name || text('pages.organization.anonymous')}</strong>
+                    <p className="bk-feed-text">{comment.body}</p>
+                    <Button
+                      danger
                       disabled={busy}
-                      onConfirm={() => remove.mutate(comment.id)}
+                      onClick={() => {
+                        void confirm({
+                          title: text('pages.organization.commentConfirm', { name: comment.body.slice(0, 80) }),
+                          confirm: text('pages.commentRemove'),
+                          danger: true,
+                        }).then((yes) => {
+                          if (yes) remove.mutate(comment.id);
+                          return undefined;
+                        });
+                      }}
                     >
-                      <Button danger disabled={busy}>
-                        {text('pages.commentRemove')}
-                      </Button>
-                    </Popconfirm>
-                  </Space>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </section>
+                      {text('pages.commentRemove')}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Form<Fields>
+              form={form}
+              component="div"
+              layout="vertical"
+              disabled={busy}
+              onKeyDown={(event) => {
+                if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                }
+              }}
+              onValuesChange={() => setDirty(true)}
+              onFinish={(values) => {
+                if (!busy) save.mutate(values);
+              }}
+            >
+              <Form.Item name="name" label={text('pages.commentName')}>
+                <Input maxLength={80} />
+              </Form.Item>
+              <Form.Item name="body" label={text('pages.commentBody')} rules={[{ required: true, whitespace: true }]}>
+                <Input.TextArea maxLength={2000} rows={3} showCount />
+              </Form.Item>
+              <SaveBar
+                dirty={dirty}
+                busy={busy}
+                saveLabel={text('pages.commentAdd')}
+                shortcut={false}
+                onSave={() => form.submit()}
+                onDiscard={() => {
+                  form.resetFields();
+                  setDirty(false);
+                }}
+              />
+            </Form>
+          </>
+        )}
+      </FormSection>
+    </div>
   );
 }

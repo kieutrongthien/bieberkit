@@ -22,9 +22,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useText } from '@bieberkit/admin-antd';
+import { Refusal, useAdminClient, useLanguage, useText } from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Pagination, Select, Space } from 'antd';
+import { Button, Pagination, Select, Space } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
 import { listPublications, publicationsKey } from '../lib/publications.ts';
@@ -38,37 +38,54 @@ export function PublicationPicker(props: {
 }): JSX.Element {
   const client = useAdminClient();
   const text = useText();
+  const { locale } = useLanguage();
   const [page, setPage] = useState(1);
+  const [q, setQuery] = useState('');
   const [known, setKnown] = useState(props.initial);
-  const { value, onChange } = props;
   const query = useQuery({
-    queryKey: [...publicationsKey, page],
-    queryFn: () => listPublications(client, page),
+    queryKey: [...publicationsKey, 'picker', page, locale, q],
+    queryFn: () => listPublications(client, page, { locale, q }),
   });
   const rows = query.data?.data ?? [];
   const choices = new Map([...known, ...rows].map((item) => [item.id, item]));
-  const visible = new Set([...(value ?? []), ...rows.map(({ id }) => id)]);
+  const visible = new Set([...(props.value ?? []), ...rows.map(({ id }) => id)]);
   const options = [...visible].map((id) => {
     const row = choices.get(id);
-    const label = row === undefined ? id : text('pages.' + row.kind) + ' · ' + (row.title ?? text('pages.untitled'));
-    return { value: id, label };
+    return {
+      value: id,
+      label:
+        row === undefined
+          ? text('pages.organization.missing')
+          : text('pages.' + row.kind) + ' · ' + (row.title ?? text('pages.untitled')),
+    };
   });
-
   return (
     <Space orientation="vertical" style={{ width: '100%' }}>
-      {query.error && <Alert type="error" title={query.error.message} showIcon />}
+      {query.isError && (
+        <>
+          <Refusal error={query.error} />
+          <Button onClick={() => void query.refetch()}>{text('pages.organization.retry')}</Button>
+        </>
+      )}
       <Select<string[]>
         {...(props.id === undefined ? {} : { id: props.id })}
         style={{ width: '100%' }}
         mode="multiple"
         maxCount={200}
-        showSearch={{ optionFilterProp: 'label' }}
+        placeholder={text('pages.organization.search')}
+        showSearch={{
+          filterOption: false,
+          onSearch: (next: string) => {
+            setQuery(next);
+            setPage(1);
+          },
+        }}
         loading={query.isPending}
-        value={value ?? []}
+        value={props.value ?? []}
         options={options}
         onChange={(ids) => {
           setKnown(ids.flatMap((id) => choices.get(id) ?? []));
-          onChange?.(ids);
+          props.onChange?.(ids);
         }}
       />
       <Pagination

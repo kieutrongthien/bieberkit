@@ -43,6 +43,7 @@ export {
   usePluginText as useText,
 } from './lib/hooks.ts';
 export { useRefreshLook } from './lib/look.ts';
+export { useContentBlocks } from './lib/content-blocks.ts';
 export type { AdminLanguage, AdminNotice, NavigateOptions, Text } from './lib/hooks.ts';
 export { AdminLink } from './components/AdminLink.tsx';
 export { DataList } from './components/DataList.tsx';

@@ -22,8 +22,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createContext } from 'react';
+import { createContext, useContext } from 'react';
 import type { Context } from 'react';
 import type { BlockDef } from '@bieberkit/content';
 
 export const AdminContentBlocks: Context<readonly BlockDef[]> = createContext<readonly BlockDef[]>([]);
+
+/** The portable block definitions enabled in the project's admin. */
+export function useContentBlocks(): readonly BlockDef[] {
+  return useContext(AdminContentBlocks);
+}

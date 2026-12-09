@@ -29,11 +29,41 @@ const API = '/api/v1/pages/publications';
 export const publicationsKey: readonly string[] = ['site-publications'];
 
 export type Kind = 'page' | 'article';
+export type Status = 'missing' | 'draft' | 'published' | 'changed';
+
+interface ListOptions {
+  readonly locale?: string;
+  readonly q?: string;
+  readonly kind?: Kind;
+  readonly published?: boolean;
+}
+
+interface Published {
+  readonly slug: string;
+  readonly path?: string;
+  readonly url?: string;
+}
+
+export const emptyDocument: unknown = { version: 1, blocks: [] };
+
+export function languageTag(value: string | undefined): string | undefined {
+  if (value === undefined || value.length > 32) return undefined;
+  try {
+    return Intl.getCanonicalLocales(value.trim())[0];
+  } catch {
+    return undefined;
+  }
+}
 
 export interface Summary {
   readonly id: string;
   readonly kind: Kind;
   readonly title?: string;
+  readonly locale?: string;
+  readonly slug?: string;
+  readonly publishedSlug?: string;
+  readonly updatedAt?: string;
+  readonly status?: Status;
 }
 
 export interface Draft {
@@ -52,7 +82,21 @@ function readSummary(input: unknown): Summary | undefined {
   const kind = valueOf(input, 'kind');
   const title = textOf(valueOf(input, 'title'));
   if (id === undefined || (kind !== 'page' && kind !== 'article')) return undefined;
-  return title === undefined ? { id, kind } : { id, kind, title };
+  const locale = textOf(valueOf(input, 'locale'));
+  const slug = textOf(valueOf(input, 'slug'));
+  const publishedSlug = textOf(valueOf(input, 'publishedSlug'));
+  const updatedAt = textOf(valueOf(input, 'updatedAt'));
+  const status = valueOf(input, 'status');
+  return {
+    id,
+    kind,
+    ...(title === undefined ? {} : { title }),
+    ...(locale === undefined ? {} : { locale }),
+    ...(slug === undefined ? {} : { slug }),
+    ...(publishedSlug === undefined ? {} : { publishedSlug }),
+    ...(updatedAt === undefined || !Number.isFinite(Date.parse(updatedAt)) ? {} : { updatedAt }),
+    ...(status === 'missing' || status === 'draft' || status === 'published' || status === 'changed' ? { status } : {}),
+  };
 }
 
 function readDraft(input: unknown): Draft | undefined {
@@ -68,12 +112,26 @@ function readDraft(input: unknown): Draft | undefined {
   };
 }
 
-export async function listPublications(client: AdminClient, page: number): Promise<{ data: Summary[]; total: number }> {
-  const result = await client.request('GET', API + '?page=' + String(page));
+export async function listPublications(
+  client: AdminClient,
+  page: number,
+  options: ListOptions = {},
+): Promise<{ data: Summary[]; total: number }> {
+  const query = new URLSearchParams({ page: String(page) });
+  for (const [key, value] of Object.entries(options)) {
+    if (value !== undefined && value !== '') query.set(key, String(value));
+  }
+  const result = await client.request('GET', API + '?' + query);
   const items = valueOf(result, 'data');
   const total = valueOf(result, 'total');
   const data = Array.isArray(items) ? items.map(readSummary).filter((item) => item !== undefined) : [];
   return { data, total: typeof total === 'number' ? total : data.length };
+}
+
+export async function readPublication(client: AdminClient, id: string, locale: string): Promise<Summary | undefined> {
+  const query = new URLSearchParams({ locale });
+  const result = await client.request('GET', API + '/' + encodeURIComponent(id) + '?' + query);
+  return readSummary(valueOf(result, 'data'));
 }
 
 export async function newPublication(client: AdminClient, kind: Kind): Promise<string | undefined> {
@@ -87,7 +145,7 @@ export function draftsApi(
 ): {
   get(): Promise<Draft | null>;
   save(draft: Draft): Promise<Draft | undefined>;
-  publish(): Promise<string | undefined>;
+  publish(): Promise<Published | undefined>;
   preview(): Promise<string | undefined>;
 } {
   const root = API + '/' + encodeURIComponent(id);
@@ -106,16 +164,27 @@ export function draftsApi(
       return readDraft(valueOf(await client.request('PUT', draft, { body }), 'data'));
     },
     async publish() {
-      return textOf(valueOf(valueOf(await client.request('POST', root + '/publish/' + language), 'data'), 'slug'));
+      const data = valueOf(await client.request('POST', root + '/publish/' + language), 'data');
+      const slug = textOf(valueOf(data, 'slug'));
+      if (slug === undefined) return undefined;
+      const path = textOf(valueOf(data, 'path'));
+      const url = httpUrl(valueOf(data, 'url'));
+      return {
+        slug,
+        ...(path?.startsWith('/') === true && !path.startsWith('//') ? { path } : {}),
+        ...(url === undefined ? {} : { url }),
+      };
     },
     async preview() {
       const result = await client.request('POST', root + '/preview/' + language);
-      const address = textOf(valueOf(valueOf(result, 'data'), 'url'));
-      const url = address === undefined ? null : URL.parse(address);
-      if (url?.protocol === 'https:' || url?.protocol === 'http:') return url.href;
-      return undefined;
+      return httpUrl(valueOf(valueOf(result, 'data'), 'url'));
     },
   };
+}
+
+function httpUrl(input: unknown): string | undefined {
+  const url = typeof input === 'string' ? URL.parse(input) : null;
+  return url?.protocol === 'https:' || url?.protocol === 'http:' ? url.href : undefined;
 }
 
 interface CommentInput {

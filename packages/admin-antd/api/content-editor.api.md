@@ -36,8 +36,10 @@ export interface ContentEditorProps {
   readonly id?: string | undefined;
   readonly label?: string | undefined;
   readonly onChange?: ((value: ContentDocument) => void) | undefined;
+  readonly disabled?: boolean;
+  readonly onValidityChange?: (valid: boolean) => void;
   readonly content?: Content;
   readonly renderOptions?: ReactRenderOptions;
 }
-export declare function ContentEditor({ value, id, label, onChange, content: suppliedContent, renderOptions }: ContentEditorProps): JSX.Element;
+export declare function ContentEditor({ value, id, label, onChange, disabled, onValidityChange, content: suppliedContent, renderOptions }: ContentEditorProps): JSX.Element;
 ```

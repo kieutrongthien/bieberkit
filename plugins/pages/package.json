@@ -121,6 +121,7 @@
       "DELETE /api/v1/pages/publications/:id/comments/:locale/:comment",
       "GET /api/v1/pages/preview",
       "GET /api/v1/pages/publications",
+      "GET /api/v1/pages/publications/:id",
       "GET /api/v1/pages/publications/:id/comments/:locale",
       "GET /api/v1/pages/publications/:id/drafts/:locale",
       "GET /api/v1/pages/sections/:slug",
