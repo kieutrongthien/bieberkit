@@ -1012,7 +1012,7 @@ test.describe('UI-32 the audit log screen', () => {
       page.getByRole('button', { name: 'Administrator reset a setting to its default' }).first(),
     ).toBeVisible();
 
-    await pick(page, 'Kind of record', 'Setting');
+    await pick(page, 'Kind of record', 'Setting', true);
     // A long list draws only what is in view, so the choice is typed for.
     await pick(page, 'Kind of action', 'Changed a setting', true);
     const changed = page.getByRole('button', { name: 'Administrator changed a setting' });
