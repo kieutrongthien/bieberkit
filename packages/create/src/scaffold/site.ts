@@ -29,6 +29,7 @@ import { siteConsentFiles } from './site-consent.ts';
 import { sitePreviewFile } from './site-preview.ts';
 import { siteRedirectsFile } from './site-redirects.ts';
 import { siteSeoFile } from './site-seo.ts';
+import { siteStyles } from './site-styles.ts';
 import type { ProjectFile } from './render.ts';
 import type { Template } from './templates.ts';
 
@@ -599,6 +600,9 @@ describe('SITE-18 shared site caching', () => {
             'pages.content': { title: 'Streamed article', article: true, document: { version: 1, blocks: [] } },
           } }, { headers });
         }
+        if (url.pathname === '/api/v1/site/pages/failed') {
+          return Response.json({}, { status: 503 });
+        }
         if (url.pathname === '/api/v1/site/pages/home' || url.pathname === '/api/v1/site/pages/product') {
           const home = url.pathname.endsWith('/home');
           return Response.json({ data: {
@@ -719,6 +723,14 @@ describe('SITE-18 shared site caching', () => {
       await redirectsFallback.body?.cancel();
       redirectsUnavailable = false;
 
+      const error = await load('', 'failed');
+      expect(error.status).toBe(500);
+      expect(error.headers.get('cache-control')).toBe('private, no-store');
+      const errorHtml = await error.text();
+      expect(errorHtml).toContain('<header');
+      expect(errorHtml).toContain('<footer');
+      expect(errorHtml).toContain('<h1>Something went wrong</h1>');
+
       unavailable = true;
       const fallback = await load('__Host-bk_session=another');
       expect(fallback.status).toBe(200);
@@ -731,7 +743,10 @@ describe('SITE-18 shared site caching', () => {
       expect(paused.status).toBe(503);
       expect(paused.headers.get('retry-after')).toBe('60');
       expect(paused.headers.get('cache-control')).toBe('private, no-store');
-      await paused.body?.cancel();
+      const pausedHtml = await paused.text();
+      expect(pausedHtml).toContain('<link rel="stylesheet"');
+      expect(pausedHtml).toContain('<footer');
+      expect(pausedHtml).not.toContain('<script');
     } finally {
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
@@ -907,6 +922,7 @@ import { localeForPath } from './locales.ts';
 import { currentSitePolicy } from './site-policy.server.ts';
 import { localizedSiteMessage } from './site-policy.ts';
 import type { SitePolicy } from './site-policy-client.ts';
+import { SiteLayout, siteStyles, themeStyles } from './theme.tsx';
 
 export function renderMaintenance(request: Request, pathname: string, policy: SitePolicy): Response {
   const locale = localeForPath(pathname);
@@ -940,8 +956,12 @@ export function renderFailedDocument(request: Request, headers: Headers): Respon
 function statusPage(request: Request, locale: string, message: string, init: ResponseInit): Response {
   const html = renderToStaticMarkup(
     <html lang={locale}>
-      <head><meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{message}</title></head>
-      <body><main><h1>{message}</h1></main></body>
+      <head>
+        <meta charSet="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>{message}</title>
+        <link rel="stylesheet" href={siteStyles} />
+        {themeStyles !== undefined && <link rel="stylesheet" href={themeStyles} />}
+      </head>
+      <body><SiteLayout title={${JSON.stringify(folder)}} items={[]} locale={locale}><h1>{message}</h1></SiteLayout></body>
     </html>,
   );
   const headers = new Headers(init.headers);
@@ -1027,7 +1047,7 @@ export async function loadPage(locale: string, slug: string): Promise<SitePage |
     ),
     siteSeoFile(file, SITE_KIT),
     siteRedirectsFile(file, GENERATED_CLIENT),
-    sitePreviewFile(file, GENERATED_CLIENT),
+    sitePreviewFile(file, GENERATED_CLIENT, folder),
     siteArticlesFile(file, GENERATED_CLIENT),
     file(
       'src/seo.ts',
@@ -1088,8 +1108,12 @@ import { SiteLayout, blockComponents } from './theme.tsx';
 
 const content = createContent({ blocks });
 
-export function Page({ page, children }: { readonly page: SitePage; readonly children?: ReactNode }) {
-  return <SiteLayout title={${JSON.stringify(folder)}} items={page.menu ?? []}>
+export function Page({ page, locale, children }: {
+  readonly page: SitePage;
+  readonly locale?: string | undefined;
+  readonly children?: ReactNode;
+}) {
+  return <SiteLayout title={${JSON.stringify(folder)}} items={page.menu ?? []} locale={locale}>
     <h1>{page.title}</h1>{renderContent(content, page.document, { components: blockComponents })}{children}
   </SiteLayout>;
 }
@@ -1099,29 +1123,49 @@ export function Page({ page, children }: { readonly page: SitePage; readonly chi
       'src/theme.tsx',
       'Selects the public site layout, stylesheet and block renderers.',
       theme === undefined
-        ? `import type { ReactNode } from 'react';
+        ? `/// <reference types="vite/client" />
+
+import type { ReactNode } from 'react';
 import type { BlockComponents } from '${CONTENT}/react';
 
+export { default as siteStyles } from './site.css?url';
 export const blockComponents: BlockComponents = {};
 export const themeStyles: string | undefined = undefined;
 
-export function SiteLayout({ items, children }: {
+const messages = {
+  en: { skip: 'Skip to content', home: 'Home', navigation: 'Main navigation' },
+  vi: { skip: 'Đến nội dung chính', home: 'Trang chủ', navigation: 'Điều hướng chính' },
+  zh: { skip: '跳至主要内容', home: '首页', navigation: '主导航' },
+};
+
+export function SiteLayout({ title, items, locale, children }: {
   readonly title: string;
   readonly items: readonly { readonly label: string; readonly href: string }[];
+  readonly locale?: string | undefined;
   readonly children?: ReactNode;
 }) {
-  return <>
-    {items.length > 0 && <nav aria-label="Main navigation">{items.map(({ label, href }) => <a key={href + label} href={href}>{label}</a>)}</nav>}
-    <main id="top">{children}</main>
-  </>;
+  const language = locale?.split('-')[0]?.toLowerCase();
+  const words = messages[language === 'vi' || language === 'zh' ? language : 'en'];
+  const home = locale === undefined ? '/' : '/' + encodeURIComponent(locale) + '/';
+  return <div className="bk-site">
+    <a className="bk-site-skip" href="#top">{words.skip}</a>
+    <header>
+      <a href={home}>{title}</a>
+      {items.length > 0 && <nav aria-label={words.navigation}>{items.map(({ label, href }, index) => <a key={index} href={href}>{label}</a>)}</nav>}
+    </header>
+    <main id="top" tabIndex={-1}>{children}</main>
+    <footer><a href={home}>{words.home}</a></footer>
+  </div>;
 }
 `
         : `/// <reference types="vite/client" />
 
 export { SiteLayout, blockComponents } from '${theme}/site';
 export { default as themeStyles } from '${theme}/site.css?url';
+export { default as siteStyles } from './site.css?url';
 `,
     ),
+    file('src/site.css', 'Styles shared public controls and the site layout fallback.', siteStyles),
     file(
       'src/content-blocks.d.ts',
       'Types the portable content definitions of the enabled plugins.',
@@ -1138,6 +1182,7 @@ export { default as themeStyles } from '${theme}/site.css?url';
       `import { useRouterState } from '@tanstack/react-router';
 import { localeForPath } from './locales.ts';
 import { localizedSiteMessage, publicSitePolicy } from './site-policy.ts';
+import { SiteLayout } from './theme.tsx';
 
 const messages = {
   en: { notFound: 'Page not found', failed: 'Something went wrong', home: 'Go to the homepage' },
@@ -1155,11 +1200,11 @@ function ErrorPage({ kind }: { readonly kind: 'notFound' | 'failed' }) {
   const customTitle = localizedSiteMessage(overrides, locale);
   const title = customTitle ?? message[kind];
   return (
-    <main lang={language}>
+    <SiteLayout title={${JSON.stringify(folder)}} items={[]} locale={locale}>
       <title>{title}</title>
-      <h1 lang={customTitle === undefined || language === locale ? undefined : locale}>{title}</h1>
-      <a href={'/' + locale + '/'}>{message.home}</a>
-    </main>
+      <h1 lang={customTitle === undefined && language !== locale ? language : undefined}>{title}</h1>
+      <a className="bk-site-home" href={'/' + locale + '/'} lang={language}>{message.home}</a>
+    </SiteLayout>
   );
 }
 
@@ -1184,7 +1229,7 @@ import { consentEnabled } from '../optional-scripts.ts';
 import { browserHasSiteRedirect } from '../redirects.ts';
 import { publicSite } from '../seo.ts';
 import { publicSitePolicy, siteIsUnderMaintenance } from '../site-policy.ts';
-import { themeStyles } from '../theme.tsx';
+import { siteStyles, themeStyles } from '../theme.tsx';
 
 export const Route = createRootRoute({
   beforeLoad: async ({ location, preload }) => {
@@ -1195,7 +1240,7 @@ export const Route = createRootRoute({
   },
   head: () => ({
     meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }],
-    links: themeStyles === undefined ? [] : [{ rel: 'stylesheet', href: themeStyles }],
+    links: [siteStyles, themeStyles].flatMap((href) => href === undefined ? [] : [{ rel: 'stylesheet', href }]),
   }),
   shellComponent: Document,
   notFoundComponent: MissingPage,
@@ -1237,6 +1282,7 @@ import { supportedLocales } from '../locales.ts';
 import { loadPage } from '../composition.ts';
 import { Page } from '../page.tsx';
 import { pageHead } from '../seo.ts';
+import { SiteLayout } from '../theme.tsx';
 
 const name = ${JSON.stringify(folder)};
 
@@ -1259,8 +1305,8 @@ export const Route = createFileRoute('/$locale/')({
 function Home() {
   const { locale } = Route.useParams();
   const { page, sections } = Route.useLoaderData();
-  return page === undefined ? <main><h1>{name}</h1></main> : (
-    <Page page={page}><ArticleSections locale={locale} sections={sections} /></Page>
+  return page === undefined ? <SiteLayout title={name} items={[]} locale={locale}><h1>{name}</h1></SiteLayout> : (
+    <Page page={page} locale={locale}><ArticleSections locale={locale} sections={sections} /></Page>
   );
 }
 `,
@@ -1271,6 +1317,7 @@ function Home() {
       `import { useEffect, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { ApiError, createClient } from '${GENERATED_CLIENT}';
+import { SiteLayout } from './theme.tsx';
 
 export const formKinds = ['contact', 'newsletter', 'lead'] as const;
 type FormKind = (typeof formKinds)[number];
@@ -1341,17 +1388,19 @@ export function PublicForm({ locale, kind }: { readonly locale: string; readonly
     }
   }
   return (
-    <main>
+    <SiteLayout title={${JSON.stringify(folder)}} items={[]} locale={locale}>
       <h1>{text[kind]}</h1>
-      <form method="post" onSubmit={(event) => void submit(event)}>
-        {kind !== 'newsletter' && <p><label>{text.name}<br /><input name="name" autoComplete="name" maxLength={120} required /></label></p>}
-        <p><label>{text.email}<br /><input name="email" type="email" autoComplete="email" maxLength={254} required /></label></p>
-        {kind === 'contact' && <p><label>{text.message}<br /><textarea name="message" maxLength={4000} required /></label></p>}
-        <p hidden><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></p>
-        <button type="submit" disabled={!ready || sending}>{text.send}</button>
+      <form className="bk-site-form" method="post" onSubmit={(event) => void submit(event)}>
+        <fieldset disabled={sending}>
+          {kind !== 'newsletter' && <label>{text.name} <span aria-hidden="true">*</span><input name="name" autoComplete="name" maxLength={120} required /></label>}
+          <label>{text.email} <span aria-hidden="true">*</span><input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+          {kind === 'contact' && <label>{text.message} <span aria-hidden="true">*</span><textarea name="message" maxLength={4000} required /></label>}
+          <p hidden><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></p>
+          <button type="submit" disabled={!ready || sending}>{text.send}</button>
+        </fieldset>
         <p role="status" aria-live="polite">{feedback === undefined ? '' : text[feedback]}</p>
       </form>
-    </main>
+    </SiteLayout>
   );
 }
 `,
@@ -1405,7 +1454,7 @@ export const Route = createFileRoute('/$locale/$slug')({
 function ContentPage() {
   const { locale } = Route.useParams();
   const { page, sections } = Route.useLoaderData();
-  return <Page page={page}><ArticleSections locale={locale} sections={sections} /></Page>;
+  return <Page page={page} locale={locale}><ArticleSections locale={locale} sections={sections} /></Page>;
 }
 `,
     ),

@@ -118,6 +118,22 @@ export function ConsentBanner({ locale }: { readonly locale: string }) {
   const [ready, setReady] = useState(false);
   const [pending, setPending] = useState(false);
   const sending = useRef(false);
+  const moveFocus = useRef(false);
+  const preferences = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (moveFocus.current) {
+      (open ? heading : preferences).current?.focus();
+      moveFocus.current = false;
+    }
+  }, [open]);
+
+  function changePanel(next: boolean): void {
+    moveFocus.current = true;
+    setOpen(next);
+  }
+
   useEffect(() => {
     let active = true;
     async function restore(): Promise<void> {
@@ -166,7 +182,7 @@ export function ConsentBanner({ locale }: { readonly locale: string }) {
           }
           setState(saved);
           setChoices(saved);
-          setOpen(false);
+          changePanel(false);
           loadScripts(saved);
           return;
         }
@@ -181,31 +197,33 @@ export function ConsentBanner({ locale }: { readonly locale: string }) {
   }
 
   return (
-    <aside aria-label={words.title}>
-      {!open && <button type="button" disabled={!ready} onClick={() => setOpen(true)}>{words.title}</button>}
+    <aside className="bk-site-consent" data-open={open} aria-label={words.title}>
+      {!open && <button type="button" ref={preferences} disabled={!ready} onClick={() => changePanel(true)}>{words.title}</button>}
       {open && (
         <div>
-          <h2>{words.title}</h2>
-          <p>{words.description}</p>
-          {purposes.filter((purpose) => optionalScripts[purpose].length > 0).map((purpose) => (
-            <p key={purpose}>
-              <label>
+          <h2 ref={heading} tabIndex={-1}>{words.title}</h2>
+          <fieldset>
+            <legend>{words.description}</legend>
+            {purposes.filter((purpose) => optionalScripts[purpose].length > 0).map((purpose) => (
+              <label key={purpose}>
                 <input type="checkbox" checked={choices[purpose]} disabled={pending}
                   onChange={(event) => setChoices({ ...choices, [purpose]: event.target.checked })} />
                 {words[purpose]}
               </label>
-            </p>
-          ))}
-          <button type="button" disabled={pending} onClick={() => void save(choices)}>{words.save}</button>
-          <button type="button" disabled={pending} onClick={() => void save({
-            analytics: optionalScripts.analytics.length > 0,
-            marketing: optionalScripts.marketing.length > 0,
-          })}>{words.accept}</button>
-          <button type="button" disabled={pending} onClick={() => void save(denied)}>{words.reject}</button>
-          {state?.answered === true && <button type="button" disabled={pending} onClick={() => {
-            setChoices(state);
-            setOpen(false);
-          }}>{words.close}</button>}
+            ))}
+          </fieldset>
+          <div className="bk-site-consent-actions">
+            <button type="button" disabled={pending} onClick={() => void save({
+              analytics: optionalScripts.analytics.length > 0,
+              marketing: optionalScripts.marketing.length > 0,
+            })}>{words.accept}</button>
+            <button type="button" disabled={pending} onClick={() => void save(denied)}>{words.reject}</button>
+            <button type="button" disabled={pending} onClick={() => void save(choices)}>{words.save}</button>
+            {state?.answered === true && <button type="button" disabled={pending} onClick={() => {
+              setChoices(state);
+              changePanel(false);
+            }}>{words.close}</button>}
+          </div>
           {failed && <p role="alert">{words.failed}</p>}
         </div>
       )}

@@ -27,6 +27,7 @@ import type { ProjectFile } from './render.ts';
 export function sitePreviewFile(
   file: (path: string, description: string, source: string) => ProjectFile,
   clientModule: string,
+  folder: string,
 ): ProjectFile {
   return file(
     'src/routes/preview.tsx',
@@ -38,18 +39,31 @@ import { siteServerClient } from '../api.server.ts';
 import type { SitePage } from '../composition.ts';
 import { defaultLocale, supportedLocales } from '../locales.ts';
 import { Page } from '../page.tsx';
+import { SiteLayout, siteStyles, themeStyles } from '../theme.tsx';
+
+const messages = {
+  en: { unavailable: 'Preview unavailable', retry: 'Try the preview again' },
+  vi: { unavailable: 'Không thể xem bản xem trước', retry: 'Hãy mở lại bản xem trước' },
+  zh: { unavailable: '预览不可用', retry: '请重新打开预览' },
+};
 
 function previewDocument(request: Request, status: number, locale: string, page?: SitePage): Response {
-  const title = page?.title ?? (status === 404 ? 'Preview unavailable' : 'Try the preview again');
+  const language = locale.split('-')[0]?.toLowerCase();
+  const words = messages[language === 'vi' || language === 'zh' ? language : 'en'];
+  const title = page?.title ?? (status === 404 ? words.unavailable : words.retry);
   const body = request.method === 'HEAD' ? null : '<!DOCTYPE html>' + renderToStaticMarkup(
     <html lang={locale}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="robots" content="noindex, nofollow" />
+        <link rel="stylesheet" href={siteStyles} />
+        {themeStyles !== undefined && <link rel="stylesheet" href={themeStyles} />}
         <title>{title}</title>
       </head>
-      <body>{page === undefined ? <main><h1>{title}</h1></main> : <Page page={page} />}</body>
+      <body>{page === undefined
+        ? <SiteLayout title={${JSON.stringify(folder)}} items={[]} locale={locale}><h1>{title}</h1></SiteLayout>
+        : <Page page={page} locale={locale} />}</body>
     </html>,
   );
   return new Response(body, { status, headers: {
