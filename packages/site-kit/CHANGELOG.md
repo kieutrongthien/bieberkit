@@ -25,6 +25,12 @@
 
 # @bieberkit/site-kit
 
+## 0.6.1
+
+### Patch Changes
+
+- @bieberkit/content@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

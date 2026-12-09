@@ -25,6 +25,15 @@
 
 # @bieberkit/plugin-theme
 
+## 0.6.1
+
+### Patch Changes
+
+- ad003c3: Give public CMS content, forms and status pages a shared responsive layout, localized home navigation and keyboard access. Style the generated consent panel while preserving independent choices and script gating.
+
+- @bieberkit/content@0.6.1
+  - @bieberkit/core@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

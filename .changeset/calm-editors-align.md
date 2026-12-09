@@ -1,12 +1,11 @@
 ---
-'@bieberkit/admin-antd': patch
 ---
 
 <!--
   BieberKit
 
-  @file        .changeset/admin-rail-contrast.md
-  @description Records the selected navigation link contrast fix during palette changes.
+  @file        .changeset/calm-editors-align.md
+  @description Records the completed versioning and changelog update for BieberKit 0.6.1.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -26,4 +25,4 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-Keep the selected admin navigation link readable when switching between light and dark appearance.
+Prepare BieberKit 0.6.1. The API changes on this branch are recorded in the generated 0.6.1 package changelogs.

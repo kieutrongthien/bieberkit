@@ -2,7 +2,7 @@
   BieberKit
 
   @file        docs/modules/cms-ux.md
-  @description Defines the cohesive CMS authoring and public-site user experience for version 0.6.0.
+  @description Defines the cohesive CMS authoring and public-site user experience for version 0.6.1.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -25,6 +25,7 @@
 # CMS and public site UX
 
 - Packages: `@bieberkit/admin-antd`, `@bieberkit/plugin-pages`, `@bieberkit/plugin-categories`, `@bieberkit/plugin-tags`, `@bieberkit/plugin-menus`, `@bieberkit/plugin-seo`, `@bieberkit/plugin-redirects`, `@bieberkit/plugin-theme`, `create-bieberkit`
+- Release: 0.6.1
 - Roadmap: M2.3 Content and public site; the CMS starter pulled forward from M2.5
 - Requirements: UI-05, UI-07, UI-11, UI-14, UI-16, UI-17, UI-23, UI-36, UI-39, UI-40, CNT-01 to CNT-04, SITE-11, SITE-13 to SITE-17, SEO-01 to SEO-06
 - Status: Design, plan and initial regression tests approved by the maintainer on 2026-12-07; implemented and verified on 2026-12-09, retained on the feature branch for maintainer integration.
@@ -166,7 +167,7 @@ The browser checks cover Chromium, both admin palettes, 360/1440 px and en/vi/zh
 
 Skipped tests require optional external services; their driver behavior is not certified by this run. Operating-system IME input was not manually exercised. Unicode search preserves exact totals through a bounded projection scan, with the catalogue-size limit described in CMS-UX-02.
 
-Existing projects rebuild their admin and regenerate their client. Updating packages does not rewrite scaffold-owned public files; port those changes using the [0.6.0 upgrade steps](../releases/0.6.0-beta.md#upgrade). No content or consent data migration is required.
+Existing projects rebuild their admin and regenerate their client. Updating packages does not rewrite scaffold-owned public files; port those changes using the [0.6.1 upgrade steps](../releases/0.6.1-beta.md#upgrade). No content or consent data migration is required.
 
 ## Open questions
 

@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-tags",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Assigns reusable tags to publications.",
   "keywords": [
     "bieberkit",

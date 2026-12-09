@@ -25,6 +25,16 @@
 
 # @bieberkit/plugin-categories
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [e108e37]
+- Updated dependencies [c0ffb20]
+  - @bieberkit/plugin-pages@0.6.1
+  - @bieberkit/core@0.6.1
+  - @bieberkit/data@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

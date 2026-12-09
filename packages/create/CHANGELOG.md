@@ -25,6 +25,16 @@
 
 # create-bieberkit
 
+## 0.6.1
+
+### Patch Changes
+
+- ad003c3: Give public CMS content, forms and status pages a shared responsive layout, localized home navigation and keyboard access. Style the generated consent panel while preserving independent choices and script gating.
+
+- 06a3ff4: Load the portable content Vite plugin in the generated SSR cache regression test, matching the normal site build. Existing projects can add the same `bieberkitContent()` import and plugin to `apps/site/src/site-cache.test.ts`.
+
+- @bieberkit/core@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

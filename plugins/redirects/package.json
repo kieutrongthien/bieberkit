@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-redirects",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Manages public site redirects and retired routes.",
   "keywords": [
     "bieberkit",

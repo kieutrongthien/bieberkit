@@ -25,6 +25,21 @@
 
 # @bieberkit/admin-antd
 
+## 0.6.1
+
+### Patch Changes
+
+- cee6dab: Keep the selected admin navigation link readable when switching between light and dark appearance.
+
+- e108e37: Improve the content editor with responsive editing and preview, format indicators, undo and redo, and predictable dialog focus. Add optional read-only and validity handling, and let forms disable Save while keeping Discard available.
+
+  Expose the configured block definitions through `useContentBlocks()` for consistent draft recovery. Let forms name their save action and opt out of its global shortcut without losing the leave guard.
+
+- Updated dependencies [e108e37]
+  - @bieberkit/admin-core@0.6.1
+  - @bieberkit/content@0.6.1
+  - @bieberkit/tokens@0.6.1
+
 ## 0.6.0
 
 ### Minor Changes

@@ -25,6 +25,20 @@
 
 # @bieberkit/plugin-media
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [cee6dab]
+- Updated dependencies [e108e37]
+  - @bieberkit/admin-antd@0.6.1
+  - @bieberkit/admin-core@0.6.1
+  - @bieberkit/core@0.6.1
+  - @bieberkit/data@0.6.1
+  - @bieberkit/http@0.6.1
+  - @bieberkit/queue@0.6.1
+  - @bieberkit/storage@0.6.1
+
 ## 0.6.0
 
 ### Patch Changes
