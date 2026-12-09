@@ -22,30 +22,39 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useText } from '@bieberkit/admin-antd';
+import { FormSection, Refusal, SaveBar, useAdminClient, useText } from '@bieberkit/admin-antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Select, Space } from 'antd';
+import { App, Form, Input, Select } from 'antd';
+import { useState } from 'react';
 import type { JSX } from 'react';
 import { readMetadata } from '../lib/metadata.ts';
 import type { MetadataInput } from '../lib/metadata.ts';
-
 interface Props {
   readonly url: string;
   readonly initial: MetadataInput;
   readonly canManage: boolean;
+  readonly publicationTitle?: string;
 }
-
-export function MetadataForm({ url, initial, canManage }: Props): JSX.Element {
+export function MetadataForm({ url, initial, canManage, publicationTitle }: Props): JSX.Element {
   const text = useText();
   const client = useAdminClient();
   const query = useQueryClient();
+  const { message } = App.useApp();
   const [form] = Form.useForm<MetadataInput>();
+  const [saved, setSaved] = useState(initial);
+  const [dirty, setDirty] = useState(false);
+  const title: string | undefined = Form.useWatch('title', form);
+  const description: string | undefined = Form.useWatch('description', form);
+  const canonical: string | undefined = Form.useWatch('canonical', form);
   const save = useMutation({
     mutationFn: async ({ robots, ...fields }: MetadataInput) =>
       readMetadata(await client.request('PUT', url, { body: robots === '' ? fields : { ...fields, robots } })),
     onSuccess: (metadata) => {
       form.setFieldsValue(metadata);
+      setSaved(metadata);
+      setDirty(false);
       query.setQueryData([url], metadata);
+      void message.success(text('seo.saved'));
     },
   });
   return (
@@ -54,42 +63,66 @@ export function MetadataForm({ url, initial, canManage }: Props): JSX.Element {
       layout="vertical"
       initialValues={initial}
       disabled={!canManage || save.isPending}
-      onFinish={(value) => {
-        if (canManage) save.mutate(value);
+      onValuesChange={() => {
+        setDirty(true);
+        save.reset();
       }}
-      onValuesChange={() => save.reset()}
+      onFinish={(value) => {
+        if (canManage && !save.isPending) save.mutate(value);
+      }}
     >
-      <Form.Item name="title" label={text('seo.metaTitle')}>
-        <Input maxLength={240} />
-      </Form.Item>
-      <Form.Item name="description" label={text('seo.description')}>
-        <Input.TextArea maxLength={1000} />
-      </Form.Item>
-      <Form.Item name="canonical" label={text('seo.canonical')}>
-        <Input maxLength={2048} />
-      </Form.Item>
-      <Form.Item name="image" label={text('seo.image')}>
-        <Input maxLength={2048} />
-      </Form.Item>
-      <Form.Item name="robots" label={text('seo.robots')}>
-        <Select
-          virtual={false}
-          options={[
-            { value: '', label: text('seo.automatic') },
-            { value: 'index', label: text('seo.index') },
-            { value: 'noindex', label: text('seo.noindex') },
-          ]}
+      <FormSection title={text('seo.searchTitle')} description={text('seo.searchHelp')}>
+        <Form.Item name="title" label={text('seo.metaTitle')} extra={text('seo.titleHelp')}>
+          <Input maxLength={240} showCount />
+        </Form.Item>
+        <Form.Item name="description" label={text('seo.description')} extra={text('seo.descriptionHelp')}>
+          <Input.TextArea maxLength={1000} rows={3} showCount />
+        </Form.Item>
+        <figure className="bk-preview">
+          <figcaption>{text('seo.preview')}</figcaption>
+          <small>{canonical || text('seo.automatic')}</small>
+          <p>
+            <strong>{title || publicationTitle || text('seo.previewTitle')}</strong>
+          </p>
+          <p>{description || text('seo.previewDescription')}</p>
+        </figure>
+      </FormSection>
+      <FormSection title={text('seo.social')} description={text('seo.socialHelp')}>
+        <Form.Item name="image" label={text('seo.image')}>
+          <Input inputMode="url" maxLength={2048} placeholder="https://" />
+        </Form.Item>
+      </FormSection>
+      <details className="bk-technical">
+        <summary>{text('seo.advanced')}</summary>
+        <FormSection title={text('seo.advanced')} description={text('seo.advancedHelp')}>
+          <Form.Item name="canonical" label={text('seo.canonical')}>
+            <Input inputMode="url" maxLength={2048} placeholder="https://" />
+          </Form.Item>
+          <Form.Item name="robots" label={text('seo.robots')}>
+            <Select
+              virtual={false}
+              options={[
+                { value: '', label: text('seo.automatic') },
+                { value: 'index', label: text('seo.index') },
+                { value: 'noindex', label: text('seo.noindex') },
+              ]}
+            />
+          </Form.Item>
+        </FormSection>
+      </details>
+      {save.isError && <Refusal error={save.error} />}
+      {canManage && (
+        <SaveBar
+          dirty={dirty}
+          busy={save.isPending}
+          onSave={() => form.submit()}
+          onDiscard={() => {
+            form.setFieldsValue(saved);
+            setDirty(false);
+            save.reset();
+          }}
         />
-      </Form.Item>
-      <Space orientation="vertical" size="middle">
-        {save.isError && <Alert type="error" showIcon title={save.error.message} />}
-        {save.isSuccess && <Alert type="success" showIcon title={text('seo.saved')} />}
-        {canManage && (
-          <Button type="primary" htmlType="submit" loading={save.isPending}>
-            {text('seo.save')}
-          </Button>
-        )}
-      </Space>
+      )}
     </Form>
   );
 }

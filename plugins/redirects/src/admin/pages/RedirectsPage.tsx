@@ -22,16 +22,24 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useCan, useText } from '@bieberkit/admin-antd';
+import {
+  DataList,
+  EmptyState,
+  PageHeader,
+  Refusal,
+  StatusBadge,
+  useAdminClient,
+  useCan,
+  useConfirm,
+  useText,
+} from '@bieberkit/admin-antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Popconfirm, Select, Space, Table } from 'antd';
+import { App, Button, Modal, Pagination } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
-
+import { RedirectForm } from '../components/RedirectForm.tsx';
 const API = '/api/v1/redirects/rules';
 const KEY = ['site-redirects'] as const;
-const statuses = [301, 302, 307, 308, 410] as const;
-
 interface Draft {
   readonly status: number;
   readonly source: string;
@@ -62,142 +70,151 @@ function readList(input: unknown): { data: Draft[]; total: number } {
 export default function RedirectsPage(): JSX.Element {
   const text = useText();
   const client = useAdminClient();
-  const canManage = useCan('redirects.manage');
   const cache = useQueryClient();
+  const canManage = useCan('redirects.manage');
+  const confirm = useConfirm();
+  const { message } = App.useApp();
   const [page, setPage] = useState(1);
-  const [editing, setEditing] = useState(false);
-  const [form] = Form.useForm<Draft>();
-  const status: number | undefined = Form.useWatch('status', form);
+  const [editing, setEditing] = useState<Draft | 'new'>();
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
   const list = useQuery({
     queryKey: [...KEY, page],
     queryFn: async () => readList(await client.request('GET', API + '?page=' + String(page))),
   });
-  const clear = () => {
-    form.resetFields();
-    setEditing(false);
-  };
-  const save = useMutation({
-    mutationFn: (draft: Draft) =>
-      client.request('PUT', API, {
-        body: draft.status === 410 ? { source: draft.source, status: draft.status } : draft,
-      }),
-    onSuccess: async () => {
-      clear();
-      await cache.invalidateQueries({ queryKey: KEY });
-    },
-  });
   const remove = useMutation({
     mutationFn: (source: string) => client.request('DELETE', API + '?' + new URLSearchParams({ source })),
-    onSuccess: async (_response, source) => {
-      if (form.getFieldValue('source') === source) clear();
+    onSuccess: async () => {
+      void message.success(text('redirects.removed'));
       if ((list.data?.data.length ?? 0) === 1 && page > 1) setPage(page - 1);
       await cache.invalidateQueries({ queryKey: KEY });
     },
   });
-  const error = save.error ?? remove.error ?? list.error;
-  const pending = save.isPending || remove.isPending;
+  const close = () => {
+    if (busy || (dirty && !window.confirm(text('redirects.leave')))) return;
+    setEditing(undefined);
+    setDirty(false);
+  };
+  const saved = () => {
+    setEditing(undefined);
+    setDirty(false);
+    void message.success(text('redirects.saved'));
+    void cache.invalidateQueries({ queryKey: KEY });
+  };
   return (
-    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-      {error && (
-        <Alert
-          type="error"
-          showIcon
-          title={error.message}
-          action={
-            list.isError && (
-              <Button type="link" onClick={() => void list.refetch()}>
-                {text('redirects.retry')}
-              </Button>
-            )
-          }
-        />
-      )}
-      {canManage && (
-        <Form<Draft>
-          form={form}
-          layout="vertical"
-          initialValues={{ status: 301 }}
-          disabled={pending}
-          onFinish={(draft) => save.mutate(draft)}
-        >
-          <Form.Item name="source" label={text('redirects.source')} rules={[{ required: true }]}>
-            <Input readOnly={editing} maxLength={2048} />
-          </Form.Item>
-          <Form.Item name="status" label={text('redirects.status')} rules={[{ required: true }]}>
-            <Select
-              virtual={false}
-              options={statuses.map((value) => ({ value, label: text('redirects.' + String(value)) }))}
-            />
-          </Form.Item>
-          {status !== 410 && (
-            <Form.Item
-              name="target"
-              label={text('redirects.target')}
-              rules={[{ required: true, message: text('redirects.targetRequired') }]}
-            >
-              <Input maxLength={2048} />
-            </Form.Item>
-          )}
-          <Space>
-            <Button type="primary" htmlType="submit" loading={save.isPending}>
-              {text('redirects.save')}
-            </Button>
-            <Button onClick={clear}>{text('redirects.clear')}</Button>
-          </Space>
-        </Form>
-      )}
-      <Table<Draft>
-        rowKey="source"
+    <>
+      <PageHeader
+        title={text('redirects.title')}
+        description={text('redirects.help')}
+        {...(canManage
+          ? {
+              actions: (
+                <Button
+                  type="primary"
+                  onClick={() => {
+                    setDirty(false);
+                    setEditing('new');
+                  }}
+                >
+                  {text('redirects.new')}
+                </Button>
+              ),
+            }
+          : {})}
+      />
+      {remove.isError && <Refusal error={remove.error} />}
+      <DataList<Draft>
+        label={text('redirects.title')}
+        rows={list.data?.data ?? []}
+        rowKey={(row) => row.source}
+        rowLabel={(row) => row.source}
         loading={list.isPending}
-        dataSource={list.data?.data ?? []}
-        locale={{ emptyText: text('redirects.empty') }}
-        pagination={{
-          current: page,
-          total: list.data?.total ?? 0,
-          pageSize: 50,
-          showSizeChanger: false,
-          onChange: setPage,
-        }}
+        {...(list.error ? { error: list.error } : {})}
+        onRetry={() => void list.refetch()}
+        empty={<EmptyState title={text('redirects.empty')} text={text('redirects.emptyHelp')} />}
         columns={[
-          { key: 'source', dataIndex: 'source', title: text('redirects.source') },
-          { key: 'target', dataIndex: 'target', title: text('redirects.target') },
+          {
+            key: 'source',
+            title: text('redirects.source'),
+            render: (row) =>
+              canManage ? (
+                <Button
+                  type="link"
+                  style={{ height: 'auto', whiteSpace: 'normal', textAlign: 'start', overflowWrap: 'anywhere' }}
+                  onClick={() => setEditing(row)}
+                >
+                  {row.source}
+                </Button>
+              ) : (
+                row.source
+              ),
+          },
+          { key: 'target', title: text('redirects.target'), render: (row) => row.target ?? '' },
           {
             key: 'status',
             title: text('redirects.status'),
-            render: (_: unknown, rule) => text('redirects.' + String(rule.status)),
+            render: (row) => (
+              <StatusBadge tone={row.status === 410 ? 'warning' : 'info'}>
+                {text('redirects.' + String(row.status))}
+              </StatusBadge>
+            ),
           },
-          ...(canManage
-            ? [
-                {
-                  key: 'actions',
-                  title: text('redirects.actions'),
-                  render: (_: unknown, rule: Draft) => (
-                    <Space>
-                      <Button
-                        disabled={pending}
-                        onClick={() => {
-                          form.setFieldsValue({ ...rule, target: rule.target ?? '' });
-                          setEditing(true);
-                        }}
-                      >
-                        {text('redirects.edit')}
-                      </Button>
-                      <Popconfirm
-                        disabled={pending}
-                        title={text('redirects.confirm')}
-                        onConfirm={() => remove.mutate(rule.source)}
-                      >
-                        <Button danger disabled={pending}>
-                          {text('redirects.remove')}
-                        </Button>
-                      </Popconfirm>
-                    </Space>
-                  ),
-                },
-              ]
-            : []),
         ]}
+        {...(canManage
+          ? {
+              rowActions: (row: Draft) => [
+                { key: 'edit', label: text('redirects.edit'), onSelect: () => setEditing(row) },
+                {
+                  key: 'delete',
+                  label: text('redirects.remove'),
+                  danger: true,
+                  onSelect: () => {
+                    if (remove.isPending) return;
+                    void confirm({
+                      title: text('redirects.confirmNamed', { source: row.source }),
+                      confirm: text('redirects.remove'),
+                      danger: true,
+                    }).then((yes) => {
+                      if (yes) remove.mutate(row.source);
+                      return undefined;
+                    });
+                  },
+                },
+              ],
+            }
+          : {})}
       />
-    </Space>
+      <Pagination
+        style={{ marginTop: 16 }}
+        current={page}
+        pageSize={50}
+        total={list.data?.total ?? 0}
+        showSizeChanger={false}
+        hideOnSinglePage
+        onChange={setPage}
+      />
+      <Modal
+        open={editing !== undefined}
+        title={text(editing === 'new' ? 'redirects.new' : 'redirects.edit')}
+        onCancel={close}
+        destroyOnHidden
+        footer={null}
+        width={720}
+        closable={!busy}
+        keyboard={!busy}
+        maskClosable={!busy}
+      >
+        {editing !== undefined && (
+          <RedirectForm
+            key={editing === 'new' ? 'new' : editing.source}
+            {...(editing === 'new' ? {} : { initial: editing })}
+            onSaved={saved}
+            onCancel={close}
+            onDirty={setDirty}
+            onBusy={setBusy}
+          />
+        )}
+      </Modal>
+    </>
   );
 }

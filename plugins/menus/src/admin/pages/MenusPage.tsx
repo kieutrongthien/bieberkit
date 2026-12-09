@@ -22,10 +22,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient, useCan, useLanguage, useText } from '@bieberkit/admin-antd';
+import {
+  PageHeader,
+  FormSection,
+  Refusal,
+  useAdminClient,
+  useAdminNavigate,
+  useAdminSearch,
+  useCan,
+  useLanguage,
+  useText,
+} from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Skeleton, Space } from 'antd';
-import { useState } from 'react';
+import { Button, Form, Input, Skeleton } from 'antd';
 import type { JSX } from 'react';
 import { MenuForm } from '../components/MenuForm.tsx';
 import { readMenu } from '../lib/menu.ts';
@@ -33,43 +42,60 @@ import { readMenu } from '../lib/menu.ts';
 export default function MenusPage(): JSX.Element {
   const text = useText();
   const client = useAdminClient();
+  const navigate = useAdminNavigate();
+  const search = useAdminSearch();
   const canManage = useCan('menus.manage');
   const { locale: language } = useLanguage();
-  const [locale, setLocale] = useState<string>(language);
+  const locale = search['locale'] ?? language;
   const url = '/api/v1/menus/main/' + encodeURIComponent(locale);
-  const menu = useQuery({
-    queryKey: [url],
-    queryFn: async () => readMenu(await client.request('GET', url)),
-  });
+  const menu = useQuery({ queryKey: [url], queryFn: async () => readMenu(await client.request('GET', url)) });
   return (
-    <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-      <Form<{ locale: string }>
-        layout="inline"
-        initialValues={{ locale }}
-        onFinish={(value) => {
-          const selected = value.locale.trim();
-          if (selected !== '') setLocale(selected);
-        }}
-      >
-        <Form.Item name="locale" label={text('menus.locale')} rules={[{ required: true, whitespace: true }]}>
-          <Input maxLength={32} />
-        </Form.Item>
-        <Button htmlType="submit">{text('menus.load')}</Button>
-      </Form>
-      {menu.isPending && <Skeleton active />}
-      {menu.isError && (
-        <Alert
-          type="error"
-          showIcon
-          title={menu.error.message}
-          action={
-            <Button type="link" onClick={() => void menu.refetch()}>
-              {text('menus.retry')}
-            </Button>
-          }
-        />
-      )}
-      {menu.data !== undefined && <MenuForm key={url} url={url} initial={menu.data} canManage={canManage} />}
-    </Space>
+    <>
+      <PageHeader title={text('menus.title')} description={text('menus.description')} />
+      <div className="bk-sheet bk-form-sheet">
+        <FormSection title={text('menus.locale')} description={text('menus.localeHelp')}>
+          <Form<{ locale: string }>
+            key={locale}
+            layout="vertical"
+            initialValues={{ locale }}
+            onFinish={({ locale: next }) => {
+              if (next.trim() !== '' && next.trim() !== locale)
+                navigate('/site-menus', { search: { locale: next.trim() } });
+            }}
+          >
+            <Form.Item
+              name="locale"
+              label={text('menus.locale')}
+              rules={[
+                { required: true, whitespace: true },
+                {
+                  validator: (_rule, value: unknown) => {
+                    try {
+                      Intl.getCanonicalLocales(typeof value === 'string' ? value.trim() : '');
+                      return Promise.resolve();
+                    } catch {
+                      return Promise.reject(new Error(text('menus.localeInvalid')));
+                    }
+                  },
+                },
+              ]}
+            >
+              <Input maxLength={32} placeholder="en, vi, zh" />
+            </Form.Item>
+            <Button htmlType="submit">{text('menus.load')}</Button>
+          </Form>
+        </FormSection>
+        {menu.isPending ? (
+          <Skeleton active />
+        ) : menu.isError ? (
+          <>
+            <Refusal error={menu.error} />
+            <Button onClick={() => void menu.refetch()}>{text('menus.retry')}</Button>
+          </>
+        ) : (
+          <MenuForm key={url} url={url} initial={menu.data} canManage={canManage} />
+        )}
+      </div>
+    </>
   );
 }
