@@ -35,6 +35,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { hookFilePath } from './lib/claude-hook.ts';
 import {
   DOCS_LINK,
   PRIMARY_AUTHOR,
@@ -223,17 +224,13 @@ function readStdin(): string {
 
 function claudeHook(): void {
   // Claude Code PostToolUse: exit 2 sends stderr back to the agent so it fixes the header itself.
-  let filePath = '';
+  let filePath: string | undefined;
   try {
-    const payload: unknown = JSON.parse(readStdin());
-    const input =
-      typeof payload === 'object' && payload !== null && 'tool_input' in payload ? payload.tool_input : undefined;
-    const path = typeof input === 'object' && input !== null && 'file_path' in input ? input.file_path : undefined;
-    filePath = typeof path === 'string' ? path : '';
+    filePath = hookFilePath(JSON.parse(readStdin()));
   } catch {
     return;
   }
-  if (filePath === '') return;
+  if (filePath === undefined) return;
   const rel = toRel(filePath);
   if (rel.startsWith('..') || rel.split('/').some((part) => SKIP_DIRS.has(part))) return;
   const violations = checkFile(rel);

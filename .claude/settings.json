@@ -51,6 +51,10 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tools/check-headers.ts\" --claude-hook"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/format-hook.ts\""
           }
         ]
       }

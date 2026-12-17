@@ -38,6 +38,7 @@ Scripts for working on this repository. They are written in erasable TypeScript 
 | `pnpm check:packages`               | `check-packages.ts`   | Packs every package and runs publint and `attw --profile esm-only` on the tarballs. Run `pnpm build` first                                                                             |
 | `node tools/release-order.ts`       | `release-order.ts`    | Publish order of the packages (layer, then name), written next to the tarballs by the release build job                                                                                |
 | `pnpm spec MOD-16`, `pnpm spec 7.4` | `spec.ts`             | Prints a requirement with the docs and tests that cite it, one numbered section of the spec, or with `--roadmap [M2.4]` the open roadmap items. `--all` lists every citation           |
+| Claude Code hook                    | `format-hook.ts`      | Formats the one file an agent just wrote, with the `ignorePatterns` of `.oxfmtrc.json`. Always exits 0                                                                                 |
 | `sh tools/bootstrap.sh`             | `bootstrap.sh`        | First-time setup of a checkout                                                                                                                                                         |
 
 Every violation prints a stable code (for example `HDR003`, `LAY002`, `SKL001`) and a one-line fix (AI-02).
