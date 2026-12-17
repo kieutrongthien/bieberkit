@@ -367,7 +367,7 @@ META_SCHEMA: JsonSchema                                        // the JSON Schem
 
 ### `_meta` (META-01 to META-05, UI-02)
 
-`GET /api/v1/_meta` answers what the admin shell needs, for the caller and the tenant of the request. It is public in the sense of API-02, and the handler answers 401 when nobody is signed in.
+`GET /api/v1/_meta` answers what the admin shell needs, for the caller and the tenant of the request. It is public in the sense of API-02, and the handler answers 401 when nobody is signed in. The answer holds `realtime`, a boolean: `true` when the server sends signals on `/api/v1/events` (`registerMeta(server, entities, { realtime: true })`), `false` otherwise, and an answer without it is read as `false`. The admin listens when it is `true` and polls when it is not (RT-03).
 
 ```jsonc
 {

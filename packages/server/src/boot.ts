@@ -47,17 +47,12 @@ import {
   createSettingReader,
 } from '@bieberkit/core';
 import type { EnvSource, Role, SettingDef } from '@bieberkit/core';
-import {
-  compileEntities,
-  createDatabase,
-  createOutboxDispatcher,
-  runInUnitOfWork,
-  setDefaultTenant,
-} from '@bieberkit/data/orm';
+import { compileEntities, createDatabase, runInUnitOfWork, setDefaultTenant } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import {
   compositionRoutes,
   createHttpServer,
+  createRealtimeHub,
   registerEntityRoutes,
   registerJobRoutes,
   createBulkJob,
@@ -65,9 +60,10 @@ import {
   registerOpenApi,
 } from '@bieberkit/http';
 import type { Fragment, HttpServer, RouteDef } from '@bieberkit/http';
-import { createScheduler, createWorkerPool, schedulesOf } from '@bieberkit/queue';
+import { createScheduler, createWorkerPool, registerOutbox, schedulesOf } from '@bieberkit/queue';
 import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
+import { createValkeyRealtime } from '@bieberkit/queue/redis';
 import { registerClientReports } from './client-reports.ts';
 import {
   createTransfers,
@@ -244,6 +240,9 @@ export async function boot(options: BootOptions): Promise<Running> {
     });
     const { queue } = platform;
     lifecycle.onShutdown('platform', () => platform.close());
+    // With Valkey, the worker sends a signal for each event that has someone to tell and each web replica hears it (RT-02, ADR 0059).
+    // Without it there is no stream: the admin polls.
+    const realtime = env.REDIS_URL === undefined ? undefined : createValkeyRealtime({ url: env.REDIS_URL, logger });
     transfers.subscribe(queue);
     registerRuntimeServices(container, {
       project,
@@ -271,6 +270,11 @@ export async function boot(options: BootOptions): Promise<Running> {
       // Sign in with Better Auth under /api/auth, and the session cookie that gives a request its principal (AUTH-01, AUTH-09).
       const { auth } = container.services;
       const ipCounters = env.SITE_URL === undefined ? undefined : limiterOf(auth)?.storage;
+      const authenticator = createAuthenticator(auth, {
+        policy: settingsPolicyReader(settingsOf(container.services)),
+        restricted: restrictedRoleLookup(db),
+        onDenied: auditNetworkDenied(db),
+      });
       server = createHttpServer(env, {
         logger,
         tracer,
@@ -292,11 +296,7 @@ export async function boot(options: BootOptions): Promise<Running> {
                 },
               },
             }),
-        authenticator: createAuthenticator(auth, {
-          policy: settingsPolicyReader(settingsOf(container.services)),
-          restricted: restrictedRoleLookup(db),
-          onDenied: auditNetworkDenied(db),
-        }),
+        authenticator,
         tenantResolver: createTenantResolver({ db }),
       });
       authorizer.install(server);
@@ -305,7 +305,22 @@ export async function boot(options: BootOptions): Promise<Running> {
       registerJobRoutes(server, { queue });
       for (const route of transfers.routes) server.route(route);
       // What the admin reads to draw its menu, its lists and its forms (UI-02).
-      registerMeta(server, entities, { permissions: permissionCatalog(project, modules) });
+      registerMeta(server, entities, {
+        permissions: permissionCatalog(project, modules),
+        realtime: realtime !== undefined,
+      });
+      // The stream of signals: the same authorizer decides who is told what, and the session is asked again at each ping (RT-01, RT-03).
+      // Without Valkey it answers REALTIME_OFF, and the admin polls.
+      const hub = createRealtimeHub({
+        source: realtime?.source,
+        authorizer,
+        authenticator,
+        defaultTenant: () => defaultTenantOf(project),
+        logger,
+      });
+      hub.mount(server);
+      // Registered before the hook of the server: the hooks of a shutdown run last to first, so the hub closes after the server stopped.
+      lifecycle.onShutdown('realtime', () => hub.close());
       // What the admin tells about itself: its errors and its Core Web Vitals (UI-21).
       registerClientReports(server, { reporter, metrics });
       for (const route of contributed<RouteDef>(modules, 'routes')) server.route(route);
@@ -347,6 +362,8 @@ export async function boot(options: BootOptions): Promise<Running> {
       lifecycle.onShutdown('http', async () => {
         // Section 19.4: ready says 503 while the requests that run are finished, and a timeout is a failure of the hook.
         // Behind a load balancer the pause lets it see the 503. A developer's machine has none, so it does not wait (section 19.4).
+        // The streams are told to go first, with a retry hint, so that the server does not wait for them (RT-05).
+        hub.closeStreams();
         if ((await web.stop({ drainMs: env.APP_ENV === 'production' ? 5_000 : 0 })).timedOut) {
           throw new ServerError('Requests were still running when the shutdown timeout passed.', {
             code: 'BK_SHUTDOWN_TIMEOUT',
@@ -358,7 +375,13 @@ export async function boot(options: BootOptions): Promise<Running> {
 
     if (roles.includes('worker')) {
       const worker = queue.createWorker();
-      const dispatcher = createOutboxDispatcher(db, { publisher: queue.publisher, logger });
+      // After the queue took a row, a signal goes to the browsers that may see it (RT-02). It never fails the dispatch.
+      const dispatcher = registerOutbox(db, queue, {
+        logger,
+        ...(realtime === undefined ? {} : { signals: realtime.sender }),
+      });
+      // Registered before the hook of the worker, so that it closes after the dispatcher stopped.
+      if (realtime !== undefined) lifecycle.onShutdown('realtime-signals', () => realtime.sender.close());
       lifecycle.onBoot('worker', () => {
         worker.start();
         dispatcher.start();

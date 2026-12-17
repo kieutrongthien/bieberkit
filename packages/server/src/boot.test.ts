@@ -25,12 +25,19 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { emitEvent, runInUnitOfWork } from '@bieberkit/data/orm';
+import { afterEach, describe, expect, inject, it } from 'vitest';
 import { boot, roleOf } from './boot.ts';
 import type { Running } from './boot.ts';
 import { makeMigration } from './migrations.ts';
 import { freePort, makeProject, testEnv } from './testing/project.ts';
 import type { Fixture } from './testing/project.ts';
+
+declare module 'vitest' {
+  export interface ProvidedContext {
+    queueRedisUrl: string;
+  }
+}
 
 const fixtures: Fixture[] = [];
 const running: Running[] = [];
@@ -497,5 +504,103 @@ describe('section 7.2 a process that cannot start', () => {
     fixtures.push(fixture);
     const env = await testEnv(fixture.root, { APP_PORT: String(first.one.port) });
     await expect(boot({ role: 'web', cwd: fixture.root, env })).rejects.toMatchObject({ code: 'BK_BOOT_FAILED' });
+  });
+});
+
+/** Reads a field of a JSON answer without trusting its shape. */
+const pick = (value: unknown, ...path: string[]): unknown =>
+  path.reduce<unknown>(
+    (at, key) => (typeof at === 'object' && at !== null ? Object.getOwnPropertyDescriptor(at, key)?.value : undefined),
+    value,
+  );
+
+/** Signs a person up and in, and answers the cookie of the session and the id of the person. */
+async function signIn(port: number | undefined, env: Record<string, string>) {
+  const base = `http://127.0.0.1:${String(port)}`;
+  const headers = {
+    'content-type': 'application/json',
+    origin: env['APP_URL'] ?? `http://localhost:${String(port)}`,
+    'sec-fetch-site': 'same-origin',
+  };
+  const email = 'person@example.com';
+  const password = 'correct horse battery staple';
+  const up = await fetch(`${base}/api/auth/sign-up/email`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email, password, name: 'Person' }),
+  });
+  const userId = String(pick(await up.json(), 'user', 'id'));
+  const inn = await fetch(`${base}/api/auth/sign-in/email`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ email, password }),
+  });
+  const cookie = inn.headers
+    .getSetCookie()
+    .find((line) => line.startsWith('__Host-bk_session='))
+    ?.split(';')[0];
+  return { base, cookie: cookie ?? '', userId };
+}
+
+/** Reads a stream until the text has what `until` looks for, or fails after `ms`. */
+async function readUntil(response: Response, until: RegExp, ms = 5000): Promise<string> {
+  const reader = response.body?.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  const deadline = Date.now() + ms;
+  while (!until.test(text) && Date.now() < deadline) {
+    const chunk = await Promise.race([
+      reader?.read(),
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), Math.max(1, deadline - Date.now()))),
+    ]);
+    if (chunk === undefined || chunk.done) break;
+    text += decoder.decode(chunk.value, { stream: true });
+  }
+  reader?.releaseLock();
+  return text;
+}
+
+describe('RT-02 the realtime stream without Valkey', () => {
+  it('RT-02 without REDIS_URL the metadata says realtime is false and /api/v1/events is 404 REALTIME_OFF', async () => {
+    const { one, env } = await start('dev');
+    const { base, cookie } = await signIn(one.port, env);
+    const meta = await fetch(`${base}/api/v1/_meta`, { headers: { cookie } });
+    expect(pick(await meta.json(), 'realtime')).toBe(false);
+    const events = await fetch(`${base}/api/v1/events`, { headers: { cookie } });
+    expect(events.status).toBe(404);
+    expect(await events.json()).toMatchObject({ code: 'REALTIME_OFF' });
+  });
+});
+
+// These two need a Valkey (QUEUE_TEST_REDIS_URL), like the suites of the queue: without one they are skipped.
+const valkey = inject('queueRedisUrl');
+describe.skipIf(valkey === '')('RT-02 the realtime stream with Valkey', () => {
+  it('RT-02 a write through the worker role reaches a stream of the web role, and the metadata says realtime is true', async () => {
+    const { one, env } = await start('dev', { REDIS_URL: valkey });
+    const { base, cookie, userId } = await signIn(one.port, env);
+    const meta = await fetch(`${base}/api/v1/_meta`, { headers: { cookie } });
+    expect(pick(await meta.json(), 'realtime')).toBe(true);
+    const stream = await fetch(`${base}/api/v1/events`, { headers: { cookie } });
+    expect(stream.status).toBe(200);
+    await runInUnitOfWork(one.database, async (em) => {
+      emitEvent(em, { name: 'platform.ping', payload: {}, realtime: { toUser: userId } });
+    });
+    const text = await readUntil(stream, /event: signal/);
+    expect(text).toContain('event: ready');
+    expect(text).toContain('event: signal');
+    expect(text).toContain('platform.ping');
+  });
+
+  it('RT-05 a stream open during SIGTERM gets bye and a retry, and the process exits 0 inside the timeout', async () => {
+    const { one, env } = await start('dev', { REDIS_URL: valkey });
+    const { base, cookie } = await signIn(one.port, env);
+    const stream = await fetch(`${base}/api/v1/events`, { headers: { cookie } });
+    expect(stream.status).toBe(200);
+    const started = Date.now();
+    const [text, code] = await Promise.all([readUntil(stream, /event: bye[\s\S]*\n\n/), one.stop()]);
+    running.pop();
+    expect(code).toBe(0);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(text).toMatch(/event: bye\nretry: \d+/);
   });
 });

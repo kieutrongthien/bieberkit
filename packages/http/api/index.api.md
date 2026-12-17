@@ -386,6 +386,7 @@ export declare function createRealtimeHub(options: RealtimeHubOptions): Realtime
 export declare const META_SCHEMA: JsonSchema;
 export declare function registerMeta(server: HttpServer, entities: readonly EntityDef<string>[], options?: {
   readonly permissions?: readonly string[];
+  readonly realtime?: boolean;
 }): void;
 interface OpenApiInfo {
   readonly title: string;
