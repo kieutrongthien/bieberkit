@@ -71,6 +71,11 @@ function parse(chunks: readonly string[]): Frame[] {
     });
 }
 
+const dataOf = (frame: Frame | undefined): Record<string, unknown> => {
+  const data = frame?.data;
+  return typeof data === 'object' && data !== null ? Object.fromEntries(Object.entries(data)) : {};
+};
+
 interface Client {
   readonly chunks: string[];
   readonly writer: StreamWriter & { ended: boolean };
@@ -105,15 +110,14 @@ async function harness(
     throwing?: boolean;
   } = {},
 ): Promise<Harness> {
-  let onSignal: (signal: RealtimeSignal) => void = () => undefined;
-  let onLost: () => void = () => undefined;
+  const wired = { signal: (_signal: RealtimeSignal): void => undefined, lost: (): void => undefined };
   const source: RealtimeSource | undefined =
     'source' in options
       ? options.source
       : {
           subscribe: async (signal, lost) => {
-            onSignal = signal;
-            onLost = lost;
+            wired.signal = signal;
+            wired.lost = lost;
             return async () => undefined;
           },
         };
@@ -142,10 +146,10 @@ async function harness(
     ...(options.defaultTenant === undefined ? {} : { defaultTenant: () => options.defaultTenant }),
     ...(options.random === undefined ? {} : { random: options.random }),
   });
-  let handler: StreamDef['handler'] = () => undefined;
+  const route: { handler: StreamDef['handler'] } = { handler: () => undefined };
   hub.mount({
     stream: (def) => {
-      handler = def.handler;
+      route.handler = (context) => def.handler(context);
     },
   });
   await hub.ready;
@@ -175,8 +179,8 @@ async function harness(
 
   return {
     hub,
-    emit: (signal) => onSignal(signal),
-    lose: () => onLost(),
+    emit: (signal) => wired.signal(signal),
+    lose: () => wired.lost(),
     rights,
     checks,
     sessions,
@@ -188,7 +192,7 @@ async function harness(
         closed: new Promise<void>(() => undefined),
       };
       try {
-        await handler(context(principal, tenant, writer));
+        await route.handler(context(principal, tenant, writer));
         return undefined;
       } catch (error) {
         return error;
@@ -216,7 +220,7 @@ async function harness(
         },
       };
       const opened = context({ id: person, kind }, tenant, writer);
-      await handler({ ...opened, signal: controller.signal });
+      await route.handler({ ...opened, signal: controller.signal });
       return {
         chunks,
         writer,
@@ -239,7 +243,9 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const flush = (ms = 300): Promise<void> => vi.advanceTimersByTimeAsync(ms);
+const flush = async (ms = 300): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(ms);
+};
 
 describe('RT-01 who gets which signal', () => {
   it('RT-01 a stream starts with a ready frame', async () => {
@@ -271,12 +277,7 @@ describe('RT-01 who gets which signal', () => {
     const alice = await h.open(ALICE, T1);
     h.emit(record('d1', 2));
     await flush();
-    expect(Object.keys((alice.signals()[0]?.data as object) ?? {}).sort()).toEqual([
-      'entity',
-      'event',
-      'id',
-      'version',
-    ]);
+    expect(Object.keys(dataOf(alice.signals()[0])).toSorted()).toEqual(['entity', 'event', 'id', 'version']);
   });
 
   it('RT-01 an event with no tenant reaches only the streams of the default tenant', async () => {
@@ -364,7 +365,7 @@ describe('RT-01 who gets which signal', () => {
     h.rights.delete(keyOf(ALICE, T1, DEAL));
     h.emit(record('d2', 1));
     await flush();
-    expect(alice.signals().map((frame) => (frame.data as { id: string }).id)).toEqual(['d1']);
+    expect(alice.signals().map((frame) => dataOf(frame)['id'])).toEqual(['d1']);
     expect(alice.writer.ended).toBe(false);
   });
 

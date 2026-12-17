@@ -47,6 +47,8 @@ export {
 } from './entity-routes.ts';
 export type { EntityRoutesContext, EntityWriter } from './entity-routes.ts';
 export type { StreamContext, StreamDef, StreamWriter } from './stream.ts';
+export { createRealtimeHub } from './realtime.ts';
+export type { RealtimeHub, RealtimeHubOptions, RealtimeLimits, RealtimeSource } from './realtime.ts';
 export { META_SCHEMA, registerMeta } from './meta.ts';
 export { openApiDocument, registerOpenApi } from './openapi.ts';
 export type { OpenApiDocument, OpenApiInfo } from './openapi.ts';
