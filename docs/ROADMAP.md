@@ -41,12 +41,12 @@ Legend: **[M]** maintainer only, **[D]** maintainer-designed area, `ID` a spec r
 
 ## Status
 
-| Phase                    | Gate                     | State                      |
-| ------------------------ | ------------------------ | -------------------------- |
-| 0. Foundations           | ADRs accepted            | In progress, scaffold done |
-| 1. Core MVP              | Pilot live in production | Not started                |
-| 2. Plugins and templates | All three dialects green | Not started                |
-| 3. Hardening and 1.0     | 1.0 released             | Not started                |
+| Phase                    | Gate                     | State                                                                                   |
+| ------------------------ | ------------------------ | --------------------------------------------------------------------------------------- |
+| 0. Foundations           | ADRs accepted            | Done on 2026-12-17, confirmed by the maintainer                                         |
+| 1. Core MVP              | Pilot live in production | Built. Open: the pilot, deferred until after Phase 2                                    |
+| 2. Plugins and templates | All three dialects green | In progress: M2.1 and M2.3 done, M2.2 waits on realtime and a CI job; M2.4 to M2.7 open |
+| 3. Hardening and 1.0     | 1.0 released             | Not started                                                                             |
 
 Order inside Phase 1 follows the package layers (PKG-01): foundation, contracts, product, tools. Each milestone only depends on earlier ones.
 
