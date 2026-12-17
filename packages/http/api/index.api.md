@@ -152,6 +152,23 @@ interface RouteDef {
   handler(ctx: RouteContext): unknown;
 }
 export declare function defineRoute(route: RouteDef): RouteDef;
+interface StreamWriter {
+  write(chunk: string): boolean;
+  end(): void;
+  readonly closed: Promise<void>;
+}
+interface StreamContext {
+  readonly principal: Principal | undefined;
+  readonly tenantId: string | undefined;
+  readonly request: RequestInfo;
+  readonly requestId: string;
+  readonly signal: AbortSignal;
+  open(headers?: Readonly<Record<string, string>>): StreamWriter;
+}
+interface StreamDef {
+  readonly url: string;
+  handler(context: StreamContext): void | Promise<void>;
+}
 interface HttpEnv {
   readonly APP_ENV: "development" | "test" | "production";
   readonly APP_PORT: number;
@@ -216,6 +233,7 @@ interface InjectResponse {
 interface HttpServer {
   route(route: RouteDef): void;
   mount(mount: MountDef): void;
+  stream(def: StreamDef): void;
   fallback(handler: (request: Request) => Promise<Response | undefined>): void;
   stage(name: StageName, hook: StageHook): void;
   inject(request: InjectOptions): Promise<InjectResponse>;
@@ -441,5 +459,5 @@ declare module "@bieberkit/core" {
     fragments?: readonly Fragment[];
   }
 }
-export { type AccessAnswer, type Authenticator, type Authorization, type Authorizer, type BulkInput, type BulkJob, type BulkJobOptions, type BulkQueue, type CorsOptions, type CsrfProtection, type Described, type EntityRoutesContext, type EntityWriter, type Fragment, type FragmentCache, type FragmentInput, type FragmentValue, type HttpEnv, type HttpFetch, type HttpFetchInit, type HttpFetchOptions, type HttpServer, type HttpServerOptions, type IdempotencyBegin, type IdempotencyStore, type InjectOptions, type InjectResponse, type MemoryIdempotencyOptions, type Method, type MountDef, type OpenApiDocument, type OpenApiInfo, type Principal, type Problem, type ProblemContext, type RateLimitResult, type RateLimiter, type RegisterHttpOptions, type RequestInfo, type ResolvedAddress, type RouteContext, type RouteDef, type RouteSchema, type StageContext, type StageHook, type StageName, type StaticOptions, type StoredResponse, type TenantResolver, pathOf as entityPath };
+export { type AccessAnswer, type Authenticator, type Authorization, type Authorizer, type BulkInput, type BulkJob, type BulkJobOptions, type BulkQueue, type CorsOptions, type CsrfProtection, type Described, type EntityRoutesContext, type EntityWriter, type Fragment, type FragmentCache, type FragmentInput, type FragmentValue, type HttpEnv, type HttpFetch, type HttpFetchInit, type HttpFetchOptions, type HttpServer, type HttpServerOptions, type IdempotencyBegin, type IdempotencyStore, type InjectOptions, type InjectResponse, type MemoryIdempotencyOptions, type Method, type MountDef, type OpenApiDocument, type OpenApiInfo, type Principal, type Problem, type ProblemContext, type RateLimitResult, type RateLimiter, type RegisterHttpOptions, type RequestInfo, type ResolvedAddress, type RouteContext, type RouteDef, type RouteSchema, type StageContext, type StageHook, type StageName, type StaticOptions, type StoredResponse, type StreamContext, type StreamDef, type StreamWriter, type TenantResolver, pathOf as entityPath };
 ```
