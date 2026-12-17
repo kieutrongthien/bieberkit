@@ -31,7 +31,7 @@ import { uuid7 } from '../keys/uuid7.ts';
 import { describeDialects } from '../testing/dialects.ts';
 import { runInUnitOfWork } from './connect.ts';
 import type { Database } from './connect.ts';
-import { OutboxEntry, OutboxProcessed } from './framework.ts';
+import { dataMigrationSteps, OutboxEntry, OutboxProcessed } from './framework.ts';
 import { kyselyOf } from './internals.ts';
 import { createOutboxDispatcher, emitEvent, outboxLag, processOnce, purgeProcessed } from './outbox.ts';
 import type { OutboxMessage, OutboxPublisher } from './outbox.ts';
@@ -126,6 +126,37 @@ describeDialects('MOD-18 outbox dispatcher', ({ dialect, openFramework }) => {
     expect(message?.jobId).toBe(`ob-${message?.id}`);
     expect(message?.createdAt).toBeInstanceOf(Date);
     expect(await db.fork().count(OutboxEntry)).toBe(0);
+  });
+
+  it('RT-01 emitEvent stores realtime.toUser and the dispatcher hands it to the publisher', async () => {
+    const db = await openFramework();
+    await runInUnitOfWork(db, async (em) => {
+      emitEvent(em, { name: 'test.for-person', payload: {}, realtime: { toUser: USER } });
+      emitEvent(em, { name: 'test.for-nobody', payload: {} });
+      await em.flush();
+    });
+    const { messages, publisher } = collector();
+    await createOutboxDispatcher(db, { publisher }).dispatchOnce();
+    const byName = new Map(messages.map((message) => [message.name, message]));
+    expect(byName.get('test.for-person')?.realtimeUserId).toBe(USER);
+    // A row written with no target, as every row before the column, reads as no target.
+    expect(byName.get('test.for-nobody')).not.toHaveProperty('realtimeUserId');
+  });
+
+  it('RT-01 a realtime.toUser that is not the id of a person is DATA_OUTBOX_INVALID', async () => {
+    const db = await openFramework();
+    await runInUnitOfWork(db, async (em) => {
+      expect(() => emitEvent(em, { name: 'test.event', payload: {}, realtime: { toUser: 'not-an-id' } })).toThrow(
+        expect.objectContaining({ code: 'DATA_OUTBOX_INVALID' }),
+      );
+      await em.flush();
+    });
+    expect(await db.fork().count(OutboxEntry)).toBe(0);
+  });
+
+  it('DATA-08 the column of realtime.toUser is an expand step, so the worker of the version before keeps running', () => {
+    const found = dataMigrationSteps.find((step) => step.id === 'outbox-realtime-user');
+    expect(found?.kind).toBe('expand');
   });
 
   it('OBS-02 keeps the trace of the code that emitted the event, and none when there was none', async () => {

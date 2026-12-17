@@ -62,6 +62,8 @@ export interface OutboxEntryRow {
   /** The trace of the code that emitted the event (W3C `traceparent`), so the job that it becomes continues the trace (OBS-02). */
   traceparent?: string | null;
   userId?: string | null;
+  /** The person that a realtime signal is for (RT-01). A row with none is a signal for whoever may read its record, or for nobody. */
+  realtimeUserId?: string | null;
   createdAt: number | string;
   availableAt: number | string;
   attempts: number;
@@ -163,6 +165,7 @@ export const OutboxEntry: EntitySchema<OutboxEntryRow> = new EntitySchema<Outbox
     requestId: { type: 'string', length: 64, nullable: true },
     traceparent: { type: 'string', length: 64, nullable: true },
     userId: uuid({ nullable: true }),
+    realtimeUserId: uuid({ nullable: true }),
     createdAt: { type: 'bigint', onCreate: () => Date.now() },
     availableAt: { type: 'bigint', onCreate: () => 0 },
     attempts: { type: 'integer', onCreate: () => 0 },
@@ -533,6 +536,15 @@ export const dataMigrationSteps: readonly PluginMigrationStep[] = [
       await trx.schema.alterTable(OUTBOX_TABLE).addColumn('traceparent', 'varchar(64)').execute();
     },
     '0.4.0',
+  ),
+  // The person that a realtime signal is for (RT-01, ADR 0059). A row written before this step has none, so it is no person signal.
+  step(
+    'outbox-realtime-user',
+    'expand',
+    async (trx: Trx, dialect) => {
+      await trx.schema.alterTable(OUTBOX_TABLE).addColumn('realtime_user_id', uuidType(dialect)).execute();
+    },
+    '0.6.2',
   ),
   // The legal holds of the audit log (AUD-09, ADR 0032). A hold is released by a mark, so its row stays.
   step(

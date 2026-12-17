@@ -88,6 +88,8 @@ export type {
   OutboxPublisher,
   PurgeOptions,
 } from './outbox.ts';
+export { signalOf } from './realtime.ts';
+export type { RealtimeSignal } from './realtime.ts';
 export { bulkInsert, bulkUpdate } from './bulk.ts';
 export { compileEntities, entityOfSchema, extensionsOfSchema } from './compile.ts';
 export {
