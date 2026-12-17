@@ -33,17 +33,17 @@ This repository works with the Superpowers plugin. The generic process lives in 
 
 ## Steps
 
-1. Find the requirement IDs and the roadmap item. Open `docs/ROADMAP.md` for the item and `docs/spec/SPEC.md` for its IDs (for example MOD-16, DATA-19). If the task has no ID, ask which section it belongs to before going on.
-2. Design. Run `superpowers:brainstorming` for anything that adds behavior or changes a public API. Its design document is an ADR (`docs/adr/`, skill `bieberkit-write-adr`) or a module spec (`docs/modules/_template.md`). Do not create `docs/superpowers/specs/`. Skip this step for a fix or refactor whose requirement is already exact in the spec.
+1. Find the requirement IDs and the roadmap item. Both files are too large to read whole: `grep -n` the ID (for example MOD-16, DATA-19) in `docs/spec/SPEC.md` and `docs/ROADMAP.md`, then read only those sections. If the task has no ID, ask which section it belongs to before going on.
+2. Design. Run `superpowers:brainstorming` when the task changes a public API, adds a module or package, or needs a choice that the spec does not settle. Its design document is an ADR (`docs/adr/`, skill `bieberkit-write-adr`) or a module spec (`docs/modules/_template.md`). Do not create `docs/superpowers/specs/`. Skip this step when the requirement is already exact in the spec, which is the usual case for a fix, a refactor or a ticked-off roadmap item.
 3. Plan. Run `superpowers:writing-plans` for work of more than one task. Save the plan to `docs/superpowers/plans/YYYY-MM-DD-<name>.md` with a file header (skill `bieberkit-file-headers`). A roadmap milestone is split into plan tasks, and the milestone is ticked only when its items are.
-4. Isolate. Use `superpowers:using-git-worktrees` when the change is more than a few files. Worktrees live in `.worktrees/`, which is ignored.
-5. Tests first with `superpowers:test-driven-development`. Tests sit next to the code as `*.test.ts`, and each is named after the requirement it proves, for example `it('MOD-16 rejects a transaction opened outside a service')`.
+4. Isolate. Work in the current checkout, on a branch if you are on `main` or a release branch. No worktrees unless the maintainer asks (AGENTS.md, Workflow 8).
+5. Tests first with `superpowers:test-driven-development`. Tests sit next to the code as `*.test.ts`, and each is named after the requirement it proves, for example `it('MOD-16 rejects a transaction opened outside a service')`. Run only those files while you work: `pnpm test <file>`.
 6. Maintainer gate. When the task touches a maintainer-only area (AGENTS.md, Workflow) or an item tagged **[D]** in the roadmap, stop after the tests, show them and wait. Otherwise continue.
-7. Implement with `superpowers:subagent-driven-development`, or `superpowers:executing-plans` for a single-session run. Smallest change that passes the tests, following the nearest existing package pattern (P1). Put each new file in the folder of its kind (AGENTS.md, File layout); start a module or plugin with `make:module` or `make:plugin`. On any failure, run `superpowers:systematic-debugging` before changing code.
-8. Verify with `superpowers:verification-before-completion`. The commands are, in this order: `pnpm check`, `pnpm typecheck`, `pnpm lint`, `pnpm test`. Claim nothing until all four have run in this session and passed.
+7. Implement inline with `superpowers:executing-plans`. Use `superpowers:subagent-driven-development` only when the maintainer asks for it or the plan has many independent tasks: it starts fresh subagents for every task, which costs time and tokens. Smallest change that passes the tests, following the nearest existing package pattern (P1). Put each new file in the folder of its kind (AGENTS.md, File layout); start a module or plugin with `make:module` or `make:plugin`. On any failure, run `superpowers:systematic-debugging` before changing code.
+8. Verify with `superpowers:verification-before-completion`. Run the gate of AGENTS.md, Workflow 4, in this order: `pnpm check`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, then `pnpm build` and `pnpm check:api` when they apply. Claim nothing until every command has run in this session and passed.
 9. Review with `superpowers:requesting-code-review` before a pull request. Handle feedback with `superpowers:receiving-code-review`.
 10. Add a changeset with `pnpm changeset` when a published package changes behavior or API.
-11. Commit with `git commit -s` and a Conventional Commit message. No `Co-Authored-By` and no "Generated with" line, even if a Superpowers skill's template shows one.
+11. Stage your files by name and read `git diff --cached`. Commit with `git commit -s` and a Conventional Commit message. No `Co-Authored-By` and no "Generated with" line, even if a Superpowers skill's template shows one.
 12. Tick the roadmap items the commit completes, in the same commit.
 
 ## Overrides of Superpowers defaults
@@ -55,7 +55,7 @@ This repository works with the Superpowers plugin. The generic process lives in 
 
 ## Done when
 
-- All four commands pass, with output seen in this session.
+- Every command of the gate passes, with output seen in this session.
 - Every new file has a correct header.
 - The spec still describes what the code does. If not, the spec change is part of the same commit series.
 - The roadmap items this work completes are ticked.

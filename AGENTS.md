@@ -24,7 +24,7 @@
 
 # BieberKit
 
-Open-source TypeScript framework for management-style web apps and APIs (Apache 2.0). The project is before implementation. `docs/spec/SPEC.md` is the source of truth. When code and spec disagree, stop and ask, or change the spec in the same pull request.
+Open-source TypeScript framework for management-style web apps and APIs (Apache 2.0), released as 0.x betas. `docs/spec/SPEC.md` is the source of truth. When code and spec disagree, stop and ask, or change the spec in the same pull request.
 
 ## Commands
 
@@ -35,10 +35,17 @@ Open-source TypeScript framework for management-style web apps and APIs (Apache 
 - `pnpm check:headers --fix` inserts a missing header. You still write the `@description`.
 - Files in `tools/` run with plain `node tools/<file>.ts` (Node.js type stripping, no build).
 
+## Work fast
+
+- While you work, run only what you touched: `pnpm test <file or folder>`, `pnpm exec oxlint --type-aware <files>`, `pnpm exec oxfmt <files>`. The full `pnpm test` takes about a minute: run it once, at the gate (Workflow 4).
+- `docs/spec/SPEC.md` (220 KB), `docs/ROADMAP.md` and the large files in `docs/modules/` are too big to read whole. Find the requirement with `grep -n "MOD-16" docs/spec/SPEC.md` and read only its section.
+- Read the nearest existing file of the same kind before writing a new one, and copy its shape (P1).
+- Another person or agent may edit the same checkout. Stage files by name (`git add <path>`), never `git add -A`, and read `git diff --cached` before you commit.
+
 ## Layout
 
 - `packages/` framework packages, one folder each, published as `@bieberkit/*`, `bieberkit` and `create-bieberkit`.
-- `plugins/` first-party plugins. `templates/`, `registry/`, `examples/` are empty until Phase 2.
+- `plugins/` first-party plugins. `templates/` holds the scaffolder templates (`blank`, `cms`). `registry/` and `examples/` stay empty until their roadmap items land.
 - `skills/` holds skills shipped into generated projects. Skills for working on this repository are in `.agents/skills/`. Generic process skills come from the Superpowers plugin, which is not vendored here.
 - `docs/spec/SPEC.md` spec, `docs/adr/` decisions, `docs/modules/` module specs.
 
@@ -92,7 +99,7 @@ This repository uses the Superpowers plugin. Start every task with the skill `bi
 1. A non-trivial change starts with an ADR (`docs/adr/`) or a module spec (`docs/modules/`). This is the design document `superpowers:brainstorming` produces. Never write `docs/superpowers/specs/`.
 2. Write tests from the spec first (`superpowers:test-driven-development`). The maintainer reviews the tests, then you implement.
 3. Plans from `superpowers:writing-plans` go in `docs/superpowers/plans/` and carry the file header.
-4. Before saying work is done, run `pnpm check`, `pnpm typecheck`, `pnpm lint` and `pnpm test` and read the output (`superpowers:verification-before-completion`).
+4. Before saying work is done, run the gate and read the output (`superpowers:verification-before-completion`). The gate matches the `check` job of `ci.yml`: `pnpm check`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` when package source changed. When the public exports of a package change, also `pnpm check:api` after the build (`pnpm api:update` writes the new report).
 5. Keep pull requests small. A change to a public API needs a changeset (`pnpm changeset`).
 6. The maintainer designs these by hand. Use plan mode, propose, never merge: the public API of `defineEntity` and `definePlugin`, authentication, authorization, tenant isolation, the release pipeline.
 7. Agents never merge into `main` and never push to it. When a branch is finished, keep it or open a pull request (`superpowers:finishing-a-development-branch`, those two options only).
@@ -105,6 +112,7 @@ A small problem that you meet while working is yours to fix: a bug, a warning of
 
 - It is small when the fix is clear and needs none of these: an area of Workflow 6, a file under "Do not touch without being asked", a new runtime dependency, a breaking change of a public API or of stored data, or a choice between designs that the spec does not settle.
 - A problem that needs one of these is not small. Never leave it unsaid: report it with the fix that you recommend and why.
+- Fix at most two such problems in one task. Report the others with the fix that you recommend.
 - Reproduce it first. "Seen by reading the code" is not a result: show it with a test or a run, then fix it, or say what you saw and what you could not show.
 - Fix it test-first, in a commit of its own, with a changeset when a published package changes behavior. In the report, list what you found and fixed apart from the task that was asked, and say what a project that exists must change.
 - This changes nothing about merging, pushing, releasing or the other actions that are hard to take back. They stay with the maintainer.

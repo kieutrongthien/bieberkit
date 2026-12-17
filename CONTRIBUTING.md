@@ -40,6 +40,8 @@ sh tools/bootstrap.sh
 
 The script checks Node.js and pnpm versions, sets the git hooks path to `.githooks/`, installs dependencies and runs `pnpm check`.
 
+With an AI agent, install the Superpowers plugin (`superpowers@claude-plugins-official` in Claude Code). `AGENTS.md` and the skills in `.agents/skills/` assume it.
+
 ## Making a change
 
 - Write tests first, from the spec. Name tests after the requirement they prove.
