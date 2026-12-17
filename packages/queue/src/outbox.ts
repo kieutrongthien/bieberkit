@@ -26,6 +26,8 @@ import type { Logger } from '@bieberkit/core';
 import { createOutboxDispatcher } from '@bieberkit/data/orm';
 import type { Database, OutboxDispatcher, OutboxDispatcherOptions } from '@bieberkit/data/orm';
 import type { Queue } from './contract.ts';
+import { withSignals } from './realtime.ts';
+import type { SignalSender } from './realtime.ts';
 
 /**
  * Makes the dispatcher of the outbox that hands each event with a subscription (`queue.subscribe`) to the queue. With the `database`
@@ -36,7 +38,15 @@ import type { Queue } from './contract.ts';
 export function registerOutbox(
   db: Database,
   queue: Queue,
-  options: Omit<OutboxDispatcherOptions, 'publisher'> & { readonly logger?: Logger } = {},
+  options: Omit<OutboxDispatcherOptions, 'publisher'> & {
+    readonly logger?: Logger;
+    /** Sends a realtime signal for each row that makes one, after the queue took it (RT-02). */
+    readonly signals?: SignalSender;
+  } = {},
 ): OutboxDispatcher {
-  return createOutboxDispatcher(db, { ...options, publisher: queue.publisher });
+  const { signals, ...rest } = options;
+  return createOutboxDispatcher(db, {
+    ...rest,
+    publisher: signals === undefined ? queue.publisher : withSignals(queue.publisher, signals),
+  });
 }

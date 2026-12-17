@@ -32,12 +32,14 @@ import { Database, OutboxDispatcher, OutboxDispatcherOptions, OutboxMessage } fr
 import { ErrorReporter, Logger, Metrics, ModuleDef, Tracer } from "@bieberkit/core";
 import { PluginMigrationStep } from "@bieberkit/data";
 import { _ as WorkerOptions, a as JobContext, b as queueError, c as JobResult, d as Queue, f as QueueError, g as Worker, i as Dispatched, l as JobStatus, m as QueueStats, n as DeadLetterPage, o as JobDef, p as QueueName, r as DispatchOptions, s as JobInput, t as DeadJob, u as QUEUE_NAMES, v as defaultBackoffMs, y as defineJob } from "./contract-ZmIXfWEe.js";
+import { n as SignalSource, r as withSignals, t as SignalSender } from "./realtime-B_YUVhAx.js";
 interface Cron {
   matches(date: Date): boolean;
 }
 export declare function parseCron(expression: string): Cron;
 export declare function registerOutbox(db: Database, queue: Queue, options?: Omit<OutboxDispatcherOptions, "publisher"> & {
   readonly logger?: Logger;
+  readonly signals?: SignalSender;
 }): OutboxDispatcher;
 interface QueueSubscription<Input = unknown> {
   readonly event: string;
@@ -122,5 +124,5 @@ declare module "@bieberkit/core" {
     queue: Queue;
   }
 }
-export { type CreateQueueOptions, type Cron, type DeadJob, type DeadLetterPage, type DispatchOptions, type Dispatched, type JobContext, type JobDef, type JobInput, type JobResult, type JobStatus, type PoolStats, QUEUE_NAMES, type Queue, QueueError, type QueueName, type QueueStats, type QueueSubscription, type RunOptions, type Schedule, type ScheduleContribution, type Scheduler, type SchedulerOptions, type Worker, type WorkerOptions, type WorkerPool, type WorkerPoolOptions, defaultBackoffMs, defineJob, queueError };
+export { type CreateQueueOptions, type Cron, type DeadJob, type DeadLetterPage, type DispatchOptions, type Dispatched, type JobContext, type JobDef, type JobInput, type JobResult, type JobStatus, type PoolStats, QUEUE_NAMES, type Queue, QueueError, type QueueName, type QueueStats, type QueueSubscription, type RunOptions, type Schedule, type ScheduleContribution, type Scheduler, type SchedulerOptions, type SignalSender, type SignalSource, type Worker, type WorkerOptions, type WorkerPool, type WorkerPoolOptions, defaultBackoffMs, defineJob, queueError, withSignals };
 ```
