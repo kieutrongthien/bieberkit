@@ -177,7 +177,7 @@ Depends on: M1.1.
 - [x] Features `attachments`, `comments`, `timeline`, `tags` as generic tables (MOD-13). The storage of the files is M1.5, and the tabs of the admin are M1.8
 - [x] State machines: `f.state` transitions validated on the server, never through plain update (MOD-06, MOD-07). The routes `POST .../actions/<name>` wait for M1.3
 - [x] Document numbers: `f.sequence` numbered by the server in the saving transaction, gap free per tenant (MOD-12)
-- [ ] Upgrade MikroORM from 7.2.9 to 7.2.11 after 2026-11-27 (`minimumReleaseAge`) and rerun the dialect suites
+- [x] Upgrade MikroORM from 7.2.9 after 2026-11-27 (`minimumReleaseAge`) and rerun the dialect suites. Done on 2026-12-17 to 7.2.13, the newest release older than seven days (7.2.14 was five days old), with `kysely` 0.29.9 and `better-sqlite3` 13.2.0 that it depends on. The suites of data, auth, queue, transfer, media and audit-log passed on PostgreSQL, MySQL and SQLite
 - [x] Integration tests green on PostgreSQL, MySQL and SQLite (§9.1). Green on all three, and on Valkey and an S3 server, in every run of this work with `BK_REQUIRE_DIALECTS=all` (`sh tools/test-services.sh start`); CI runs them in the job `integration`
 
 Done when: one sample entity round-trips on all three dialects, generates a migration, enforces tenant isolation and a stale-version 412.
