@@ -48,8 +48,8 @@ Files written by Superpowers skills need it too: plans in `docs/superpowers/plan
 ## Steps
 
 1. Copy the header from an existing file with the same style.
-2. Set `@file` to the path from the repository root, for example `packages/core/src/kernel.ts`.
-3. Write `@description` as one sentence saying what the file does. Not "This file...", just the action: "Boots modules and plugins and manages the application lifecycle."
+2. Set `@file` to the path from the repository root, for example `packages/core/src/lifecycle/lifecycle.ts`.
+3. Write `@description` as one sentence saying what the file does. Not "This file...", just what it holds or does: "Boot and shutdown hooks with ordered phases and a shutdown timeout."
 4. Keep the year of creation in `@copyright`. Never bump it on edits.
 5. Keep Bieber Kieu as the first `@author`. Generated files add `@generated <command>` after the authors.
 6. Run `pnpm check:headers`. For a renamed or moved file, `pnpm check:headers --fix` corrects `@file`.

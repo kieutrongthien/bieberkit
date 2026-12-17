@@ -45,7 +45,7 @@ const SELF_TESTS = 'tools/lib/spec.test.ts';
 function load(patterns: readonly string[]): SpecDoc[] {
   return globSync([...patterns], { cwd: ROOT })
     .filter((path) => !path.includes('node_modules') && path !== SELF_TESTS)
-    .sort()
+    .toSorted()
     .map((path) => ({ path, text: readFileSync(resolve(ROOT, path), 'utf8') }));
 }
 
@@ -67,6 +67,11 @@ const tests = load([
   'tools/**/*.test.ts',
   'e2e/**/*.spec.ts',
 ]);
+
+// The name of a test is the evidence for a requirement, so `it` and `describe` lines come before comments.
+function named(item: Reference): number {
+  return /\b(?:it|test|describe\w*)\(/.test(item.text) ? 0 : 1;
+}
 
 function cut(text: string): string {
   return text.length > WIDTH ? `${text.slice(0, WIDTH - 1)}…` : text;
@@ -104,9 +109,7 @@ queries.forEach((input, index) => {
   }
   const definitions = findDefinitions(definers, query.id);
   const cited = findReferences(citers, query.id);
-  // The name of a test is the evidence for a requirement, so `it` and `describe` lines come before comments.
-  const named = (item: Reference): number => (/\b(?:it|test|describe\w*)\(/.test(item.text) ? 0 : 1);
-  const tested = findReferences(tests, query.id).sort((a, b) => named(a) - named(b));
+  const tested = findReferences(tests, query.id).toSorted((a, b) => named(a) - named(b));
   if (definitions.length === 0 && cited.length === 0 && tested.length === 0) {
     console.error(
       `SPC003 ${query.id} is not defined or cited anywhere. Fix: check the ID with grep -rn "${query.id}" docs.`,
