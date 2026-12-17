@@ -110,7 +110,7 @@ This is the first proposed implementation slice. It adds no runtime dependency a
 - `PLG-07 the scaffolder resolves bundled manifests on all dialects without importing plugin code`: exercise PostgreSQL, MySQL and SQLite graph resolution; these are pure resolver tests, not database integration tests.
 - `PLG-07 packed plugins and scaffolder retain static metadata`: build and pack fixtures, inspect their artifacts, and resolve the bundled graph from the packed scaffolder.
 
-Tests are written before the implementation and named after the requirement. The implementation plan is `docs/superpowers/plans/2026-11-24-plugin-manifests.md`. The maintainer reviewed the concrete tests before implementation (AGENTS.md Workflow 2).
+Tests are written before the implementation and named after the requirement. The implementation plan is `docs/superpowers/plans/2026-11-24-plugin-manifests.md`. The maintainer reviewed the concrete tests before implementation (the maintainer gate, step 6 of the skill `bieberkit-implement-task`).
 
 ## Remaining M2.1 slices
 
@@ -129,7 +129,7 @@ The guard of the runner already refused a contract step in the deploy of its exp
 
 ## Slice H2: entity extensions (implemented)
 
-The design is [ADR 0033](../adr/0033-entity-extensions.md): `extends: { 'crm.Account': defineExtension({ table, fields, permissions? }) }` stores the fields in a 1:1 table of the extending plugin (the id of the target row is its key, with a composite `(tenant_id, id)` foreign key for a tenant target) and merges them into the API, the metadata and the types of the target through an effective entity, with one batched read and a write in the transaction of the target. It changes the data layer, the generated routes and the plugin contract, so by AGENTS.md (Workflow 6) the tests below were shown to the maintainer before any code was written (ADR 0033 is accepted). One decision changed while building it, and is recorded in ADR 0034: the extension row is keyed by a unique `record`, as the table of translations is, and not by the id of the target. The tests:
+The design is [ADR 0033](../adr/0033-entity-extensions.md): `extends: { 'crm.Account': defineExtension({ table, fields, permissions? }) }` stores the fields in a 1:1 table of the extending plugin (the id of the target row is its key, with a composite `(tenant_id, id)` foreign key for a tenant target) and merges them into the API, the metadata and the types of the target through an effective entity, with one batched read and a write in the transaction of the target. It changes the data layer, the generated routes and the plugin contract, so by AGENTS.md (Workflow: the areas the maintainer designs) the tests below were shown to the maintainer before any code was written (ADR 0033 is accepted). One decision changed while building it, and is recorded in ADR 0034: the extension row is keyed by a unique `record`, as the table of translations is, and not by the id of the target. The tests:
 
 - `packages/data/src/schema/extend.test.ts`: `defineExtension` and `resolveExtensions` (the declaration, the effective entity, the three boot errors).
 - `packages/testing/src/extends.dialects.test.ts`: the table, the API (create, read, update, version, validation, field permissions, tenant, delete, two plugins, `_meta`, the audit entry) and the boot errors, on three dialects.

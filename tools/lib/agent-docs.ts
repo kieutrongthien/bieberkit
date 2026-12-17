@@ -236,3 +236,33 @@ export function checkPlanStatus(plans: readonly AgentDoc[]): DocProblem[] {
       fix: 'Add "- Status: <state>" under the title of the plan; a Done plan is history, the roadmap is the state of the work.',
     }));
 }
+
+/** How many numbered items the `## Workflow` section of AGENTS.md has. */
+export function workflowItems(agents: string): number {
+  let inside = false;
+  let count = 0;
+  for (const line of agents.split('\n')) {
+    if (line.startsWith('## ')) inside = line === '## Workflow';
+    else if (inside && /^\d+\. /.test(line)) count++;
+  }
+  return count;
+}
+
+/** ADC006: a `Workflow N` reference to an item that the Workflow section of AGENTS.md does not have. */
+export function checkWorkflowRefs(docs: readonly AgentDoc[], items: number): DocProblem[] {
+  const problems: DocProblem[] = [];
+  for (const doc of docs) {
+    for (const match of doc.text.matchAll(/\bWorkflow (\d+)\b/g)) {
+      const number = Number(match[1]);
+      if (number >= 1 && number <= items) continue;
+      problems.push({
+        path: doc.path,
+        line: lineAt(doc.text, match.index),
+        code: 'ADC006',
+        message: `Workflow ${number} does not exist; the Workflow of AGENTS.md has ${items} items`,
+        fix: 'Name the rule instead of its number, for example "AGENTS.md, Workflow: the areas the maintainer designs".',
+      });
+    }
+  }
+  return problems;
+}

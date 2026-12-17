@@ -27,7 +27,7 @@
 - Package: `@bieberkit/data`
 - Layer: contracts (imports `@bieberkit/core` only)
 - Spec sections: 9 (data layer), 10 (entities), ADR 0008, ADR 0009, ADR 0011, ADR 0010
-- Status: Slice 1 (Foundation) is implemented. Slices 2 and later are proposals. Everything marked **[D]** is a proposal for the maintainer to design (AGENTS.md, Workflow 6) and gets no code until you approve it.
+- Status: Slice 1 (Foundation) is implemented. Slices 2 and later are proposals. Everything marked **[D]** is a proposal for the maintainer to design (AGENTS.md, Workflow: the areas the maintainer designs) and gets no code until you approve it.
 
 ## Purpose
 

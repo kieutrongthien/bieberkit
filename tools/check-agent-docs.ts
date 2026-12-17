@@ -30,7 +30,15 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { checkGate, checkPaths, checkPlanStatus, checkScripts, checkSkills } from './lib/agent-docs.ts';
+import {
+  checkGate,
+  checkPaths,
+  checkPlanStatus,
+  checkScripts,
+  checkSkills,
+  checkWorkflowRefs,
+  workflowItems,
+} from './lib/agent-docs.ts';
 import type { AgentDoc, DocProblem } from './lib/agent-docs.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -85,11 +93,17 @@ const plans: AgentDoc[] = readdirSync(resolve(ROOT, PLANS))
   .filter((name) => name.endsWith('.md'))
   .map((name) => ({ path: `${PLANS}/${name}`, text: read(`${PLANS}/${name}`) }));
 
+// Module specs cite AGENTS.md by Workflow number too. ADRs are records of their time and are not checked.
+const moduleSpecs: AgentDoc[] = readdirSync(resolve(ROOT, 'docs/modules'))
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => ({ path: `docs/modules/${name}`, text: read(`docs/modules/${name}`) }));
+
 const problems: DocProblem[] = [
   ...checkScripts(docs, new Set(Object.keys(scripts))),
   ...checkPaths(docs, (path) => existsSync(resolve(ROOT, path))),
   ...checkSkills(docs, new Set(localSkills)),
   ...checkPlanStatus(plans),
+  ...checkWorkflowRefs([...docs, ...moduleSpecs], workflowItems(read('AGENTS.md'))),
   ...checkGate(typeof scripts['gate'] === 'string' ? scripts['gate'] : '', read('.github/workflows/ci.yml')),
 ];
 

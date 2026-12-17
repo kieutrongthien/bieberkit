@@ -23,7 +23,15 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { checkGate, checkPaths, checkPlanStatus, checkScripts, checkSkills } from './agent-docs.ts';
+import {
+  checkGate,
+  checkPaths,
+  checkPlanStatus,
+  checkScripts,
+  checkSkills,
+  checkWorkflowRefs,
+  workflowItems,
+} from './agent-docs.ts';
 
 describe('checkScripts', () => {
   it('ADC001 flags a pnpm script that package.json does not define', () => {
@@ -127,6 +135,21 @@ describe('checkPlanStatus', () => {
   it('ADC005 rejects a date that is not YYYY-MM-DD', () => {
     expect(checkPlanStatus([{ path: 'p.md', text: '- Status: Done on 17/12/2026\n' }]).map((p) => p.code)).toEqual([
       'ADC005',
+    ]);
+  });
+});
+
+describe('checkWorkflowRefs', () => {
+  const AGENTS = '# A\n\n## Workflow\n\n1. One.\n2. Two.\n\n## Commits\n\n1. Not a workflow item.\n';
+
+  it('counts the numbered items of the Workflow section of AGENTS.md', () => {
+    expect(workflowItems(AGENTS)).toBe(2);
+  });
+
+  it('ADC006 flags a Workflow number that AGENTS.md does not have', () => {
+    const docs = [{ path: 'docs/modules/data.md', text: 'A proposal (AGENTS.md, Workflow 6).\nSee Workflow 2.' }];
+    expect(checkWorkflowRefs(docs, 2)).toEqual([
+      expect.objectContaining({ path: 'docs/modules/data.md', line: 1, code: 'ADC006' }),
     ]);
   });
 });
