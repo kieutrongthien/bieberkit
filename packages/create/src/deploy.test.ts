@@ -51,6 +51,7 @@ import {
   renderDockerignore,
   renderImageScript,
   renderProductionEnv,
+  renderSiteDockerfile,
   renderSqliteBackupScript,
   renderUploadScript,
 } from './scaffold/deploy.ts';
@@ -87,12 +88,15 @@ describe('DEP-01 the image', () => {
     expect(order).toEqual(order.toSorted((a, b) => a - b));
   });
 
-  it('S-04 makes the folders of the volumes as the user of the process, so that a new volume can be written', () => {
+  it('S-04 makes the folders of the volumes in the build stage, owned by the user of the process, so that a new volume can be written', () => {
     const lines = dockerfile.split('\n');
-    // A volume that is mounted where the image has nothing belongs to root, and the process is not root.
-    const made = lines.indexOf('RUN mkdir -p storage data && chown node:node storage data');
-    expect(made).toBeGreaterThan(lines.findIndex((line) => line.endsWith(' AS runtime')));
-    expect(lines.indexOf('USER node')).toBeGreaterThan(made);
+    const runtime = lines.findIndex((line) => line.endsWith(' AS runtime'));
+    // A volume that is mounted where the image has nothing belongs to root, and the process is not root. The hardened image has no
+    // shell to make the folders in, so the build stage makes them and the copy gives them to the user (SEC-18).
+    const made = lines.findIndex((line) => line.startsWith('RUN mkdir -p /out/migrations /out/storage /out/data'));
+    expect(made).toBeGreaterThan(-1);
+    expect(made).toBeLessThan(runtime);
+    expect(lines).toContain('COPY --from=build --chown=1000:1000 /out ./');
     for (const mounted of ['/app/storage', '/app/data'])
       expect(renderComposeProduction('sqlite', 'shop', head)).toContain(`:${mounted}\n`);
   });
@@ -110,6 +114,44 @@ describe('DEP-01 the image', () => {
     }
   });
 
+  it('SEC-18 runs on the hardened image, pinned by digest, and the runtime stage has no step that needs a shell', () => {
+    const lines = dockerfile.split('\n');
+    const from = lines.filter((line) => line.startsWith('FROM '));
+    expect(from[0]).toMatch(/^FROM node:26-slim@sha256:[0-9a-f]{64} AS build$/);
+    expect(from[1]).toMatch(/^FROM dhi\.io\/node:26@sha256:[0-9a-f]{64} AS runtime$/);
+    // The hardened image has no /bin/sh: a RUN in its stage would fail the build.
+    const runtime = lines.slice(lines.findIndex((line) => line.endsWith(' AS runtime')));
+    expect(runtime.filter((line) => line.startsWith('RUN '))).toEqual([]);
+  });
+
+  it('SEC-18 the site and the server take the same hardened image, so that there is one digest to move', () => {
+    const digest = (text: string): string | undefined => /dhi\.io\/node:26@sha256:[0-9a-f]{64}/.exec(text)?.[0];
+    expect(digest(dockerfile)).toBeDefined();
+    expect(digest(renderSiteDockerfile(head))).toBe(digest(dockerfile));
+  });
+
+  it('DEP-01 a project that has no migrations yet still builds: the copy of the config does not need the folder', () => {
+    const line = dockerfile.split('\n').find((candidate) => candidate.startsWith('RUN mkdir -p /out/migrations'));
+    expect(line).toBeDefined();
+    const command = (line ?? '').slice('RUN '.length);
+    for (const withMigrations of [false, true]) {
+      const root = mkdtempSync(join(tmpdir(), 'bk-image-'));
+      folders.push(root);
+      writeFileSync(join(root, 'bieberkit.config.ts'), 'export default {};\n');
+      writeFileSync(join(root, 'package.json'), '{}\n');
+      if (withMigrations) {
+        mkdirSync(join(root, 'migrations'));
+        writeFileSync(join(root, 'migrations', 'Migration1.ts'), 'export {};\n');
+      }
+      // The line writes to /out, which the test points at a folder of its own.
+      execFileSync('sh', ['-c', command.replaceAll('/out', join(root, 'out'))], { cwd: root, stdio: 'pipe' });
+      expect(readdirSync(join(root, 'out')).toSorted()).toEqual(
+        ['bieberkit.config.ts', 'data', 'migrations', 'package.json', 'storage'].toSorted(),
+      );
+      expect(readdirSync(join(root, 'out', 'migrations'))).toEqual(withMigrations ? ['Migration1.ts'] : []);
+    }
+  });
+
   it('DEP-06 keeps the built admin in public/admin, where the web role serves it, and a project without an admin has none', () => {
     expect(renderDockerfile('shop', head, { admin: true })).toContain(
       'RUN mkdir -p /out/public/admin && cp -r apps/admin/dist/. /out/public/admin/',
@@ -119,8 +161,8 @@ describe('DEP-01 the image', () => {
 
   it('DEP-03 runs node and not a package manager, as a user that is not root, and the role is the command (DEP-05)', () => {
     expect(dockerfile).toContain('ENTRYPOINT ["node", "apps/server/src/main.ts"]');
-    expect(dockerfile).toContain('USER node');
-    expect(dockerfile.split('USER node')[0]).not.toMatch(/ENTRYPOINT/);
+    expect(dockerfile).toContain('USER 1000');
+    expect(dockerfile.split('USER 1000')[0]).not.toMatch(/ENTRYPOINT/);
     expect(dockerfile).toContain('CMD ["web"]');
     expect(dockerfile).not.toMatch(/ENTRYPOINT \[.*pnpm|npm start/);
   });

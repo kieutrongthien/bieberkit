@@ -159,6 +159,29 @@ jobs:
       - if: github.event_name == 'pull_request' && github.base_ref == 'main'
         run: pnpm test:seo
 
+  image:
+    name: Server image with SBOM, provenance and Trivy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The image of a new project (SEC-18, SEC-19): every package is packed, a project is made outside the repository, and its
+    # Dockerfile builds to the end on the hardened base image with an SBOM and a provenance attestation. The image runs as web and
+    # migrate do, and Trivy (a container pinned by digest, as the linters above are) fails the job on a fixable high or critical
+    # vulnerability. A new fix in the base image fails it too: move the digest of `nodeRuntime` in `packages/create/src/scaffold/deploy.ts`.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@26
+          cache: true
+          install: false
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test:image
+
   integration:
     name: Integration tests
     runs-on: ubuntu-latest

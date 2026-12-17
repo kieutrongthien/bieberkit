@@ -1450,7 +1450,7 @@ CMD ["web"]
 - **DEP-01** `pnpm fetch` runs before the source copy, so dependency layers stay cached until the lockfile changes.
 - **DEP-02** `pnpm deploy --prod` produces a self-contained folder without devDependencies or TypeScript sources. The server package lists dist in its files field, so a gitignored build output is still included.
 - **DEP-03** The entrypoint calls `node` directly, never `pnpm start` or `npm start`, so SIGTERM reaches the application.
-- **DEP-04** Build caches are shared only between trusted builds (SEC-16). Base images are pinned by digest (SEC-18). The generated Dockerfile uses `node:26-slim` by digest until the hardened `dhi.io/node:26` can be pulled without a login, and the layout of the image is `/app/apps/server` (the deployed server app) with `bieberkit.config.ts` and `migrations/` beside it (ADR 0026).
+- **DEP-04** Build caches are shared only between trusted builds (SEC-16). Base images are pinned by digest (SEC-18). The generated Dockerfile builds on `node:26-slim` and runs on `dhi.io/node:26`, both by digest, as user 1000. The runtime image has no shell, so its stage has no `RUN`: the folders of the volumes are made in the build stage and copied with their owner (ADR 0058). The layout of the image is `/app/apps/server` (the deployed server app) with `bieberkit.config.ts` and `migrations/` beside it (ADR 0026).
 - **DEP-05** The role is the container command: `web`, `worker --queues=critical,default`, `scheduler`, `migrate`.
 
 * **DEP-06** The admin build output (`apps/admin/dist`) is copied into the server image under `public/admin`, so the web role can serve it when no CDN is used.
@@ -1762,6 +1762,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.83 | 2026-12-17 | SEC-18, SEC-19, DEP-04: the server image runs on `dhi.io/node:26` by digest as user 1000, its SBOM and provenance come from BuildKit, and the job `image` of the CI scans it with Trivy (ADR 0058) |
 | 0.8.82 | 2026-12-17 | DATA-21: the rule `shadow-writes` of `bieberkit check` reports a native write that sets a compared field and leaves its shadow column out; the list of rules names `layout` and `shadow-writes` |
 | 0.8.81 | 2026-11-29 | SET-08 and UI-29: the system page, and the settings one group at a time with a search and where each value comes from |
 | 0.8.80 | 2026-11-29 | UI-05, UI-33, UI-35 and SET-07: the name, logo, color, language and appearance that an administrator sets, through the slot `look` |

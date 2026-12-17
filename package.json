@@ -31,6 +31,7 @@
     "spec": "node tools/spec.ts",
     "changeset": "changeset",
     "test:acceptance": "node tools/acceptance/plugin-author.mjs",
+    "test:image": "node tools/acceptance/image.mjs",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "bench": "node benchmarks/run.mjs",
     "manifests:write": "node --conditions=@bieberkit/source tools/plugin-manifests.ts --write",
