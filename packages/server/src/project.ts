@@ -22,7 +22,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -95,10 +96,11 @@ function isPluginDef(value: unknown): value is PluginDef<unknown> {
 }
 
 export async function importFile(path: string): Promise<unknown> {
-  // The time of the file is part of the address, so a file that was edited since it was first read is read again. Whole
-  // milliseconds only: a fraction puts a dot after the extension, and a tool that reads the extension of the address
-  // (Vite, in the tests) takes the digits for it, and reads a TypeScript file as plain JavaScript.
-  const url = `${pathToFileURL(path).href}?v=${String(Math.trunc(statSync(path).mtimeMs))}`;
+  // A hash of the content is part of the address, so a file that was edited since it was first read is read again, even
+  // when both writes fall in one millisecond and its time did not change. Hex only: a dot would look like an extension to a
+  // tool that reads the extension of the address (Vite, in the tests), which would read a TypeScript file as plain JavaScript.
+  const version = createHash('sha256').update(readFileSync(path)).digest('hex').slice(0, 16);
+  const url = `${pathToFileURL(path).href}?v=${version}`;
   const loaded: unknown = await import(url);
   return typeof loaded === 'object' && loaded !== null ? Reflect.get(loaded, 'default') : undefined;
 }

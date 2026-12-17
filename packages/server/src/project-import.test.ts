@@ -63,4 +63,16 @@ describe('section 7.2 importFile', () => {
     utimesSync(file, 1_700_000_200, 1_700_000_200);
     expect(await importFile(file)).toEqual({ name: 'second' });
   });
+
+  it('7.2 reads a file again after an edit in the same millisecond', async () => {
+    // `bieberkit plugin add` rewrites the config right after it was read; on a fast disk both writes share a millisecond.
+    const root = project();
+    const file = join(root, 'config.ts');
+    writeFileSync(file, "export default { name: 'first' };\n");
+    utimesSync(file, 1_700_000_300, 1_700_000_300);
+    expect(await importFile(file)).toEqual({ name: 'first' });
+    writeFileSync(file, "export default { name: 'second' };\n");
+    utimesSync(file, 1_700_000_300, 1_700_000_300);
+    expect(await importFile(file)).toEqual({ name: 'second' });
+  });
 });
