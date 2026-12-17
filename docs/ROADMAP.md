@@ -28,7 +28,7 @@ Derived from `docs/spec/SPEC.md` section 25 (spec 0.8). The spec stays the sourc
 
 ## How agents use this file
 
-1. Pick the first unticked milestone whose dependencies are ticked. Work inside one milestone at a time.
+1. Pick the first unticked milestone whose dependencies are ticked; `pnpm spec --roadmap` lists the open items by milestone. Work inside one milestone at a time.
 2. Follow the skill `bieberkit-implement-task` for every item; it ends with `pnpm gate` and a signed commit.
 3. Tick an item (`- [x]`) in the same commit that lands its work. Tick only when its evidence exists: a merged test named after the requirement ID, an accepted ADR, or a command that passes. Never tick from memory.
 4. Items tagged **[M]** are the maintainer's call. Agents prepare them (propose an ADR as `Proposed`, show tests, open a pull request) and never tick them or merge them.

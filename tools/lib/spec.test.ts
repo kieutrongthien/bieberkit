@@ -23,7 +23,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { findDefinitions, findReferences, findSection, parseQuery } from './spec.ts';
+import { findDefinitions, findReferences, findSection, openRoadmapItems, parseQuery } from './spec.ts';
 import type { SpecDoc } from './spec.ts';
 
 const SPEC: SpecDoc = {
@@ -135,5 +135,38 @@ describe('findSection', () => {
 
   it('gives undefined for a section that does not exist', () => {
     expect(findSection(SPEC, '7.9')).toBeUndefined();
+  });
+});
+
+describe('openRoadmapItems', () => {
+  const ROADMAP: SpecDoc = {
+    path: 'docs/ROADMAP.md',
+    text: [
+      '### M2.4 Cross-cutting', // 1
+      '', // 2
+      '- [x] Done thing', // 3
+      '- [ ] Realtime: SSE (RT-01)', // 4
+      '- [ ] **[M]** Pick the pilot', // 5
+      '', // 6
+      'Done when: x', // 7
+      '', // 8
+      '### M2.5 Templates', // 9
+      '', // 10
+      '  - [ ] `crm` template', // 11
+      '- [ ] **[D]** Release workflow', // 12
+    ].join('\n'),
+  };
+
+  it('lists the open items with their milestone, line and tag', () => {
+    expect(openRoadmapItems(ROADMAP)).toEqual([
+      { milestone: 'M2.4 Cross-cutting', line: 4, tag: undefined, text: 'Realtime: SSE (RT-01)' },
+      { milestone: 'M2.4 Cross-cutting', line: 5, tag: 'M', text: 'Pick the pilot' },
+      { milestone: 'M2.5 Templates', line: 11, tag: undefined, text: '`crm` template' },
+      { milestone: 'M2.5 Templates', line: 12, tag: 'D', text: 'Release workflow' },
+    ]);
+  });
+
+  it('gives nothing when every item is ticked', () => {
+    expect(openRoadmapItems({ path: 'r.md', text: '### M1.1 Core\n\n- [x] Done' })).toEqual([]);
   });
 });

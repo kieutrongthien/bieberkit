@@ -27,15 +27,17 @@
 // Usage:
 //   node tools/spec.ts MOD-16 [BPL-01 ...]   the definition in the spec and the module specs, then the docs and tests citing it
 //   node tools/spec.ts 7.4                   one numbered section of the spec, with its subsections
+//   node tools/spec.ts --roadmap [M2.4]      the open items of the roadmap by milestone, or of one milestone
 //   --all                                    list every citation, not the first ten of each group
 
 import { globSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { findDefinitions, findReferences, findSection, parseQuery } from './lib/spec.ts';
+import { findDefinitions, findReferences, findSection, openRoadmapItems, parseQuery } from './lib/spec.ts';
 import type { Reference, SpecDoc } from './lib/spec.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SPEC = 'docs/spec/SPEC.md';
+const ROADMAP = 'docs/ROADMAP.md';
 const LIMIT = 10;
 const WIDTH = 160;
 
@@ -52,6 +54,34 @@ function load(patterns: readonly string[]): SpecDoc[] {
 const args = process.argv.slice(2);
 const all = args.includes('--all');
 const queries = args.filter((arg) => arg !== '--all');
+
+function cut(text: string): string {
+  return text.length > WIDTH ? `${text.slice(0, WIDTH - 1)}…` : text;
+}
+
+if (queries[0] === '--roadmap') {
+  const wanted = queries[1];
+  const items = openRoadmapItems({ path: ROADMAP, text: readFileSync(resolve(ROOT, ROADMAP), 'utf8') }).filter(
+    (item) => wanted === undefined || item.milestone === wanted || item.milestone.startsWith(`${wanted} `),
+  );
+  if (items.length === 0) {
+    console.error(
+      wanted === undefined
+        ? `Every item of ${ROADMAP} is ticked.`
+        : `SPC004 ${ROADMAP} has no open item under a milestone "${wanted}". Fix: pnpm spec --roadmap lists the milestones with open items.`,
+    );
+    process.exit(wanted === undefined ? 0 : 1);
+  }
+  let milestone: string | undefined;
+  for (const item of items) {
+    if (item.milestone !== milestone) {
+      console.log(`${milestone === undefined ? '' : '\n'}${item.milestone}`);
+      milestone = item.milestone;
+    }
+    console.log(`  ${ROADMAP}:${item.line}  ${item.tag === undefined ? '' : `[${item.tag}] `}${cut(item.text)}`);
+  }
+  process.exit(0);
+}
 
 if (queries.length === 0) {
   console.error('Usage: node tools/spec.ts <ID or section> ...   for example MOD-16, CMS-UX-02, 7.4');
@@ -71,10 +101,6 @@ const tests = load([
 // The name of a test is the evidence for a requirement, so `it` and `describe` lines come before comments.
 function named(item: Reference): number {
   return /\b(?:it|test|describe\w*)\(/.test(item.text) ? 0 : 1;
-}
-
-function cut(text: string): string {
-  return text.length > WIDTH ? `${text.slice(0, WIDTH - 1)}…` : text;
 }
 
 function list(title: string, found: readonly Reference[], id: string): void {

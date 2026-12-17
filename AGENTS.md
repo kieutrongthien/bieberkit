@@ -31,7 +31,7 @@ Open-source TypeScript framework for management-style web apps and APIs (Apache 
 - `pnpm install` only. Never npm, yarn or bun.
 - `pnpm gate` before you say work is done: the steps of the `check` job of `ci.yml`. When the public exports of a package change, also `pnpm check:api` (`pnpm api:update` writes the report).
 - While you work, run only what you touched: `pnpm test <file or folder>`, `pnpm exec oxlint --type-aware <files>`, `pnpm exec oxfmt <files>`, `pnpm --filter @bieberkit/core build`. The whole suite takes a minute.
-- `pnpm spec MOD-16` prints a requirement with the docs and tests that cite it, `pnpm spec 7.4` one section. `docs/spec/SPEC.md` (220 KB), `docs/ROADMAP.md` and the large module specs are too big to read whole.
+- `pnpm spec MOD-16` prints a requirement with the docs and tests that cite it, `pnpm spec 7.4` one section, `pnpm spec --roadmap` the open roadmap items. `docs/spec/SPEC.md` (220 KB), `docs/ROADMAP.md` and the large module specs are too big to read whole.
 - Files in `tools/` run as `node tools/<file>.ts`, without a build.
 
 ## Map

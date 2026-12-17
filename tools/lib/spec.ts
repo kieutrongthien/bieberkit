@@ -127,3 +127,29 @@ export function findSection(doc: SpecDoc, number: string): Section | undefined {
   }
   return { line: start + 1, text: lines.slice(start, end).join('\n').trimEnd() };
 }
+
+export interface OpenItem {
+  /** The heading of the milestone, without its `#` marks. */
+  readonly milestone: string;
+  readonly line: number;
+  /** **[M]** maintainer only, **[D]** maintainer-designed area. */
+  readonly tag: 'M' | 'D' | undefined;
+  readonly text: string;
+}
+
+const OPEN_ITEM = /^\s*- \[ \] (?:\*\*\[([MD])\]\*\* )?(.*)$/;
+
+/** The unticked items of the roadmap, each with the milestone it sits under. */
+export function openRoadmapItems(doc: SpecDoc): OpenItem[] {
+  const items: OpenItem[] = [];
+  let milestone = '';
+  doc.text.split('\n').forEach((line, index) => {
+    const heading = HEADING.exec(line);
+    if (heading?.[2] !== undefined) milestone = heading[2];
+    const item = OPEN_ITEM.exec(line);
+    if (item === null) return;
+    const tag = item[1] === 'M' || item[1] === 'D' ? item[1] : undefined;
+    items.push({ milestone, line: index + 1, tag, text: item[2] ?? '' });
+  });
+  return items;
+}
