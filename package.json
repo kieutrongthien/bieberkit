@@ -28,6 +28,7 @@
     "check:packages": "node tools/check-packages.ts",
     "publish:placeholders": "node tools/publish-placeholders.ts",
     "sync:skills": "node tools/sync-skills.ts",
+    "spec": "node tools/spec.ts",
     "changeset": "changeset",
     "test:acceptance": "node tools/acceptance/plugin-author.mjs",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",

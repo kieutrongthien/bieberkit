@@ -38,7 +38,7 @@ Open-source TypeScript framework for management-style web apps and APIs (Apache 
 ## Work fast
 
 - While you work, run only what you touched: `pnpm test <file or folder>`, `pnpm exec oxlint --type-aware <files>`, `pnpm exec oxfmt <files>`. The full `pnpm test` takes about a minute: run it once, at the gate (Workflow 4).
-- `docs/spec/SPEC.md` (220 KB), `docs/ROADMAP.md` and the large files in `docs/modules/` are too big to read whole. Find the requirement with `grep -n "MOD-16" docs/spec/SPEC.md` and read only its section.
+- `docs/spec/SPEC.md` (220 KB), `docs/ROADMAP.md` and the large files in `docs/modules/` are too big to read whole. `pnpm spec MOD-16` prints a requirement with the docs and tests that cite it, and `pnpm spec 7.4` prints one section.
 - Read the nearest existing file of the same kind before writing a new one, and copy its shape (P1).
 - Another person or agent may edit the same checkout. Stage files by name (`git add <path>`), never `git add -A`, and read `git diff --cached` before you commit.
 
