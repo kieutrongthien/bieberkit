@@ -91,6 +91,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0056](0056-plugin-content-blocks.md) | Register a plugin's content blocks in each application | Accepted |
 | [0057](0057-cms-starter.md) | Compose a CMS starter from editorial plugins | Accepted |
 | [0058](0058-hardened-server-image.md) | Run the server image on the hardened Node image, with attestations and a Trivy gate | Proposed |
+| [0059](0059-realtime-signals.md) | Realtime sends signals, not data, from the outbox through Valkey to SSE | Proposed |
 
 ## Needed for the Phase 0 gate
 
