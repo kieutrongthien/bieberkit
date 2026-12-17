@@ -22,8 +22,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { inject } from 'vitest';
+import { beforeEach, inject } from 'vitest';
 import { installNetworkGuard } from '../packages/testing/src/network-guard.ts';
+import { holdLogLines } from './lib/held-logs.ts';
 
 // The values that vitest.config.ts provides. Each package that reads one declares it too, and this program (the config and the
 // tools) sees only this file, so the config is checked against the whole list.
@@ -40,3 +41,12 @@ declare module 'vitest' {
 // The test containers publish their ports on this machine. A host of a CI network that is not this machine is named in
 // `TEST_NETWORK_ALLOW` (read in vitest.config.ts), and nothing else may be called.
 installNetworkGuard({ allow: inject('networkAllow') });
+
+// Code under test that builds a server, a worker or a database without a logger writes JSON log lines to stdout: over a
+// thousand lines in a full run. They are held for each test and printed only when it fails, like `silent: 'passed-only'`
+// in vitest.config.ts does for the console.
+const heldLogs = holdLogLines(process.stdout);
+beforeEach(({ onTestFailed }) => {
+  heldLogs.take();
+  onTestFailed(() => heldLogs.flush());
+});

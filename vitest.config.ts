@@ -41,6 +41,8 @@ export default defineConfig({
     // These pack the packages and install them in projects of their own, after a build: `pnpm test:artifacts`.
     exclude: ['tools/lib/plugin-artifacts.test.ts', 'tools/lib/admin-library.test.ts'],
     passWithNoTests: true,
+    // The console output of a passing test is noise in a run of thousands of tests. A failed test still shows its own.
+    silent: 'passed-only',
     // The plugins that tests write into the `node_modules` of a temporary `bk-*` project go through Vite like the rest. Without
     // this, Node imports them itself, follows `@bieberkit/source` into `packages/*/src` and strips the types: V8 then has two
     // scripts with one URL and different offsets, and the coverage report puts hits on the wrong lines.
