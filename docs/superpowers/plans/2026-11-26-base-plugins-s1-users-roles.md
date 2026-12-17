@@ -24,6 +24,8 @@
 
 # M1.11 slice S1: users and roles (USR-01..12, ROL-01..08)
 
+- Status: Done on 2026-11-26
+
 ## Context
 
 M1.11 S0 is merged: disabled users, the identity columns, mail/queue/cache in the service registry, and outbox subscriptions. S1 is the next roadmap item. It turns the thin `users` and `roles` plugins of M1.8 into the full lifecycle of an account and a role, on the API and service side. The design is `docs/modules/base-plugins-complete.md` (sections `users`, `roles`, ROL-08 under Enterprise controls, and Decisions 3 and 4). S1 is `[D]` and touches authentication and authorization, so the work **stops after the failing tests (GATE)**. The maintainer reviews them, and only then is anything implemented. Agents never merge.

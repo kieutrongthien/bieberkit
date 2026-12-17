@@ -24,6 +24,8 @@
 
 # M1.11 slice S5: audit-log and audit:prune (AUD-01..06)
 
+- Status: Done on 2026-11-27
+
 ## Context
 
 S1 to S4 are in local `main` (1ba8b1a). S5 has no gate. Today `plugins/audit-log` is one route, `GET /api/v1/audit-log/entries`, with four exact filters, `limit` and a bare `nextCursor`, and no tenant filter. Nothing deletes audit rows: the application role has INSERT and SELECT only on PostgreSQL and MySQL, and triggers refuse UPDATE and DELETE on SQLite (DATA-25). The design is `docs/modules/base-plugins-complete.md`, section `audit-log`.

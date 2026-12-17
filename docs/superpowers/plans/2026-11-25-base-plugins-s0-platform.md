@@ -24,6 +24,8 @@
 
 # Base plugins, slice S0 (platform) Implementation Plan
 
+- Status: Done on 2026-11-25
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give the six base plugins the platform they need: a user that can be disabled, the identity columns for later SSO and SCIM plugins, `mail`, `queue` and `cache` in the service registry of every role, and a way for a module to turn an outbox event into a job.

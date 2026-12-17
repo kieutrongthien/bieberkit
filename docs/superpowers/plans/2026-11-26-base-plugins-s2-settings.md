@@ -24,6 +24,8 @@
 
 # M1.11 slice S2: settings (SET-01..07), with ADR 0030 for the declaration
 
+- Status: Done on 2026-11-26
+
 ## Context
 
 S1 is merged into local `main` (210b082). Next on the roadmap is **S2 Complete settings**, which is `[D]` only for the declaration. Today `plugins/settings` is one generic entity (`bk_settings`: key and text value) with generated CRUD routes. Nothing declares a key, nothing validates a value, there is no tenant value, no secret and no typed read. Decision 2 of `docs/modules/base-plugins-complete.md` says the declaration is a new key on `definePlugin`, which changes a public API. That needs an ADR and the maintainer's acceptance (AGENTS.md, Workflow 6).

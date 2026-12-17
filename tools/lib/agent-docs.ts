@@ -220,3 +220,19 @@ export function checkGate(gate: string, ciYaml: string): DocProblem[] {
     },
   ];
 }
+
+const PLAN_STATUS = /^- Status: (?:Proposed|In progress|(?:Done|Abandoned) on \d{4}-\d{2}-\d{2})(?:$|[,.;] )/m;
+
+/** ADC005: a plan without a `- Status:` line, or with one that says something else than the four states of a plan. */
+export function checkPlanStatus(plans: readonly AgentDoc[]): DocProblem[] {
+  return plans
+    .filter((plan) => !PLAN_STATUS.test(plan.text))
+    .map((plan) => ({
+      path: plan.path,
+      line: 0,
+      code: 'ADC005',
+      message:
+        'has no status line, or one that is not Proposed, In progress, Done on YYYY-MM-DD or Abandoned on YYYY-MM-DD',
+      fix: 'Add "- Status: <state>" under the title of the plan; a Done plan is history, the roadmap is the state of the work.',
+    }));
+}

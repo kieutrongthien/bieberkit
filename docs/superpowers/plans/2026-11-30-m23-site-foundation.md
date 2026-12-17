@@ -24,6 +24,8 @@
 
 # Public site foundation implementation plan
 
+- Status: Done on 2026-12-01
+
 > Builders use Superpowers Executing Plans or Subagent-Driven Development and track each task below.
 
 Generate a standalone TanStack Start and Nitro app when a project enables `--site`. Follow [ADR 0049](../../adr/0049-public-site-node-runtime.md), SITE-01, SITE-04 and SITE-09.

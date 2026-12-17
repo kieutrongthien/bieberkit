@@ -24,6 +24,8 @@
 
 # Core foundation (M1.1) implementation plan
 
+- Status: Done on 2026-11-22
+
 Design: `docs/modules/core.md`. Roadmap: M1.1. Work is test first: each task writes the failing test, then the code, then runs the gates. One signed commit per task. Tests are named after the requirement IDs of the module spec.
 
 Gates after every task, on Node.js 26: `pnpm check`, `pnpm typecheck`, `pnpm lint`, `pnpm test`.

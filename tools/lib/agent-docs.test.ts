@@ -23,7 +23,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { checkGate, checkPaths, checkScripts, checkSkills } from './agent-docs.ts';
+import { checkGate, checkPaths, checkPlanStatus, checkScripts, checkSkills } from './agent-docs.ts';
 
 describe('checkScripts', () => {
   it('ADC001 flags a pnpm script that package.json does not define', () => {
@@ -101,5 +101,32 @@ describe('checkGate', () => {
     const ci =
       'jobs:\n  check:\n    steps:\n      - run: pnpm check\n      - if: github.event_name == "push"\n        run: pnpm publish:placeholders\n';
     expect(checkGate('pnpm check', ci)).toEqual([]);
+  });
+});
+
+describe('checkPlanStatus', () => {
+  it('ADC005 flags a plan without a status line, or with an unknown status', () => {
+    const plans = [
+      { path: 'docs/superpowers/plans/a.md', text: '# A\n\n- Status: Done on 2026-12-01\n' },
+      { path: 'docs/superpowers/plans/b.md', text: '# B\n' },
+      { path: 'docs/superpowers/plans/c.md', text: '# C\n\n- Status: Maybe\n' },
+    ];
+    expect(checkPlanStatus(plans).map((p) => p.path)).toEqual([
+      'docs/superpowers/plans/b.md',
+      'docs/superpowers/plans/c.md',
+    ]);
+  });
+
+  it('ADC005 accepts every status a plan can have, with a note after it', () => {
+    const plans = ['Proposed', 'In progress', 'Done on 2026-12-17', 'Abandoned on 2026-12-17, replaced by x.md'].map(
+      (status, index) => ({ path: `p${index}.md`, text: `# P\n\n- Status: ${status}\n` }),
+    );
+    expect(checkPlanStatus(plans)).toEqual([]);
+  });
+
+  it('ADC005 rejects a date that is not YYYY-MM-DD', () => {
+    expect(checkPlanStatus([{ path: 'p.md', text: '- Status: Done on 17/12/2026\n' }]).map((p) => p.code)).toEqual([
+      'ADC005',
+    ]);
   });
 });

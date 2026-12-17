@@ -26,7 +26,7 @@
 
 > **For agentic workers:** Use superpowers:executing-plans to implement this plan task by task, inline. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-- Status: Proposed, waiting for the maintainer's review
+- Status: In progress
 
 **Goal:** One rule in one place, one command per gate, and a check that fails when an instruction goes stale, so an agent spends its time on the task and not on reconciling documents.
 

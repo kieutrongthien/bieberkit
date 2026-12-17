@@ -24,6 +24,8 @@
 
 # Data foundation (M1.2, slice 1) implementation plan
 
+- Status: Done on 2026-11-22
+
 Design: `docs/modules/data.md`. Roadmap: M1.2. Each task writes the failing test, then the code, then runs the gates, and ends in one signed commit. Tests are named after the requirement IDs of the module spec.
 
 Gates after every task, on Node.js 26: `pnpm check`, `pnpm typecheck`, `pnpm lint`, `pnpm test`.

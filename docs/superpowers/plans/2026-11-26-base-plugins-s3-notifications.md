@@ -24,6 +24,8 @@
 
 # M1.11 slice S3: notifications (NTF-01..07)
 
+- Status: Done on 2026-11-26
+
 ## Context
 
 S1 and S2 are in local `main` (288b6b4). The next roadmap item is S3, which has no gate. Today `plugins/notifications` is one entity with generated CRUD routes and two scoped permissions. The design is `docs/modules/base-plugins-complete.md`, section `notifications`.

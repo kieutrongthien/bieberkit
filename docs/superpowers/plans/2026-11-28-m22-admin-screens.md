@@ -24,6 +24,8 @@
 
 # Admin screens of the base plugins Implementation Plan
 
+- Status: Done on 2026-11-28
+
 **Goal:** UI-27 to UI-32, each in its plugin, as `docs/modules/admin-screens.md` says.
 
 **Global constraints:** MOD-19 layout; UI-34 to UI-36; `en`, `vi`, `zh`; 360 px; axe in light and dark; no `any`; file headers. Run only the tests of what changed, never the whole suite. No push, no merge, no `.github/` edit.

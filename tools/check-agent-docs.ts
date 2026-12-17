@@ -24,15 +24,18 @@
 
 // Agents follow what these documents say, so a stale command, path or skill name costs them a wrong turn.
 //
+// Plans must say whether they are done, so that nobody continues a finished one.
+//
 // Usage: node tools/check-agent-docs.ts
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { checkGate, checkPaths, checkScripts, checkSkills } from './lib/agent-docs.ts';
+import { checkGate, checkPaths, checkPlanStatus, checkScripts, checkSkills } from './lib/agent-docs.ts';
 import type { AgentDoc, DocProblem } from './lib/agent-docs.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SKILLS = '.agents/skills';
+const PLANS = 'docs/superpowers/plans';
 const DOCS = [
   'AGENTS.md',
   'CLAUDE.md',
@@ -78,10 +81,15 @@ const scripts: Record<string, unknown> =
     ? Object.fromEntries(Object.entries(manifest.scripts))
     : {};
 
+const plans: AgentDoc[] = readdirSync(resolve(ROOT, PLANS))
+  .filter((name) => name.endsWith('.md'))
+  .map((name) => ({ path: `${PLANS}/${name}`, text: read(`${PLANS}/${name}`) }));
+
 const problems: DocProblem[] = [
   ...checkScripts(docs, new Set(Object.keys(scripts))),
   ...checkPaths(docs, (path) => existsSync(resolve(ROOT, path))),
   ...checkSkills(docs, new Set(localSkills)),
+  ...checkPlanStatus(plans),
   ...checkGate(typeof scripts['gate'] === 'string' ? scripts['gate'] : '', read('.github/workflows/ci.yml')),
 ];
 
@@ -90,4 +98,4 @@ for (const problem of problems) {
   console.error(`${problem.code} ${where} ${problem.message}. Fix: ${problem.fix}`);
 }
 if (problems.length > 0) process.exit(1);
-console.log(`check:agent-docs ok (${docs.length} documents)`);
+console.log(`check:agent-docs ok (${docs.length} documents, ${plans.length} plans)`);

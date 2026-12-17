@@ -24,6 +24,8 @@
 
 # M2.3 public site shutdown
 
+- Status: Done on 2026-12-01
+
 - [x] Reproduce immediate listener close and an incorrect exit code with a built site and a held upstream request.
 - [x] Verify host, port, socket, TLS and shutdown timeout parsing and reject an invalid port.
 - [x] Add the generated Nitro entry with the five-second readiness delay and a bounded shutdown. Shorten the Caddy health check interval for the site.

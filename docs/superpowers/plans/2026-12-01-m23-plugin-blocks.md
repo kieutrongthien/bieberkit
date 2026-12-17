@@ -24,6 +24,8 @@
 
 # Register plugin content blocks
 
+- Status: Done on 2026-12-02
+
 - [x] Prove draft save, publish and composition preserve a declared custom block. Add project loader tests for namespaces, duplicate names and the portable export.
 - [x] Collect validated block definitions during project loading. Register the per-project content service in web, seed and test applications, and use it for publication writes and previews.
 - [x] Provide one Vite virtual module backed by enabled plugins' portable exports. Feed the same definitions into the lazy admin editor and the generated site renderer.
