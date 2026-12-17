@@ -1,6 +1,6 @@
 ---
 name: bieberkit-implement-task
-description: Implement a BieberKit task end to end by running the Superpowers skills in the order this project requires, with BieberKit overrides for design docs, plans, gates and commits. Use for any feature, fix or refactor task in this repository.
+description: Implement a BieberKit task end to end by running the Superpowers skills in the order this project requires, with BieberKit overrides for design docs, plans, gates and commits. Use for any feature, fix or refactor task in this repository; a small fix takes the short lane of step 0.
 ---
 
 <!--
@@ -33,6 +33,7 @@ This repository works with the Superpowers plugin. The generic process lives in 
 
 ## Steps
 
+0. Size the task. **Small**: one commit, no public API or spec change, no area of AGENTS.md Workflow 6. Do steps 1, 5, 7, 8 and 11 only. **Otherwise**: all steps.
 1. Find the requirement IDs and the roadmap item. Both files are too large to read whole: `pnpm spec <ID>` (for example `pnpm spec MOD-16`) prints the requirement, where the roadmap and the module specs cite it, and the tests named after it. `pnpm spec 7.4` prints one section. If the task has no ID, ask which section it belongs to before going on.
 2. Design. Run `superpowers:brainstorming` when the task changes a public API, adds a module or package, or needs a choice that the spec does not settle. Its design document is an ADR (`docs/adr/`, skill `bieberkit-write-adr`) or a module spec (`docs/modules/_template.md`). Do not create `docs/superpowers/specs/`. Skip this step when the requirement is already exact in the spec, which is the usual case for a fix, a refactor or a ticked-off roadmap item.
 3. Plan. Run `superpowers:writing-plans` for work of more than one task. Save the plan to `docs/superpowers/plans/YYYY-MM-DD-<name>.md` with a file header (skill `bieberkit-file-headers`). A roadmap milestone is split into plan tasks, and the milestone is ticked only when its items are.
@@ -51,6 +52,7 @@ This repository works with the Superpowers plugin. The generic process lives in 
 - Design documents go to `docs/adr/` or `docs/modules/`, never `docs/superpowers/specs/`.
 - `superpowers:finishing-a-development-branch`: only the options that leave the branch for the maintainer are allowed (keep the branch, or open a pull request). Never merge into `main`, never push to `main`, never discard a branch without being told. Agents propose, the maintainer merges.
 - Every file a skill writes (plans, notes, docs) needs the project header.
+- The header of a plan names `superpowers:executing-plans`, not subagent-driven-development, unless the maintainer chose otherwise. A plan starts with `- Status: In progress`.
 - Plan mode is still required before touching a maintainer-only area.
 
 ## Done when

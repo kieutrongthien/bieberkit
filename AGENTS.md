@@ -96,8 +96,8 @@ Spec section 23. Copy the header from a file of the same kind, set `@file` to th
 
 This repository uses the Superpowers plugin. Start every task with the skill `bieberkit-implement-task`, which says which Superpowers skill to run at each step. Work from `docs/ROADMAP.md` and tick items there when the work lands.
 
-1. A non-trivial change starts with an ADR (`docs/adr/`) or a module spec (`docs/modules/`). This is the design document `superpowers:brainstorming` produces. Never write `docs/superpowers/specs/`.
-2. Write tests from the spec first (`superpowers:test-driven-development`). The maintainer reviews the tests, then you implement.
+1. A change that alters a public API, adds a module or package, or needs a choice the spec does not settle starts with an ADR (`docs/adr/`) or a module spec (`docs/modules/`). This is the design document `superpowers:brainstorming` produces. Never write `docs/superpowers/specs/`.
+2. Write tests from the spec first (`superpowers:test-driven-development`). For a **[D]** item or an area of Workflow 6, stop after the tests and show them to the maintainer; otherwise go on.
 3. Plans from `superpowers:writing-plans` go in `docs/superpowers/plans/` and carry the file header.
 4. Before saying work is done, run the gate and read the output (`superpowers:verification-before-completion`). The gate is `pnpm gate` (the steps of the `check` job of `ci.yml`). When the public exports of a package change, also run `pnpm check:api` after it (`pnpm api:update` writes the new report).
 5. Keep pull requests small. A change to a public API needs a changeset (`pnpm changeset`).
