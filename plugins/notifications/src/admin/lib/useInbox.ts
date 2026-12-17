@@ -22,16 +22,14 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useAdminClient } from '@bieberkit/admin-antd';
+import { useAdminClient, useRealtimeUp, useSignals } from '@bieberkit/admin-antd';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
-import { inboxApi } from './inbox.ts';
+import { changesUnread, inboxApi, unreadPoll } from './inbox.ts';
 import type { InboxApi } from './inbox.ts';
 
 const UNREAD = ['notifications', 'unread'] as const;
-/** Without realtime updates, the count is read again each minute (M2.5). */
-const EVERY_MS = 60_000;
 
 export function useInboxApi(): InboxApi {
   const client = useAdminClient();
@@ -40,7 +38,12 @@ export function useInboxApi(): InboxApi {
 
 export function useUnread(): UseQueryResult<number> {
   const api = useInboxApi();
-  return useQuery({ queryKey: UNREAD, queryFn: () => api.unread(), refetchInterval: EVERY_MS });
+  const queries = useQueryClient();
+  // With the stream open, a signal says when a notification came; without it the count is read again each minute (RT-02, RT-03).
+  useSignals((signal) => {
+    if (changesUnread(signal)) void queries.invalidateQueries({ queryKey: UNREAD });
+  });
+  return useQuery({ queryKey: UNREAD, queryFn: () => api.unread(), refetchInterval: unreadPoll(useRealtimeUp()) });
 }
 
 /** Reads the count again, after a notification was read or deleted. */
