@@ -126,3 +126,27 @@ test('UI-16 at 360 px the header is one row with the account in it, and nothing 
   );
   await page.setViewportSize({ width: 1280, height: 800 });
 });
+
+test('UI-24 the menu of the base plugins is in the order of the blank template (section 12)', async () => {
+  await page.goto('/admin/');
+  await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Main menu' });
+  await expect(nav.getByRole('link', { name: 'Users' })).toBeVisible();
+  const texts = await nav.locator('.ant-menu-item-group-title, .ant-menu-item a').allInnerTexts();
+  // What the project adds comes first, then the groups of the base plugins, each with its entries in order. An entry that the
+  // project or another plugin adds to one of these groups is not part of the order of the template.
+  const groups = new Map<string, string[]>();
+  let group = 'project';
+  for (const text of texts) {
+    if (['People', 'Content', 'System'].includes(text)) group = text;
+    else groups.set(group, [...(groups.get(group) ?? []), text]);
+  }
+  expect([...groups.keys()].filter((name) => name !== 'project')).toEqual(['People', 'Content', 'System']);
+  expect(groups.get('People')).toEqual(['Users', 'Roles']);
+  expect(groups.get('Content')?.filter((name) => ['Media', 'Sent notifications', 'Inbox'].includes(name))).toEqual([
+    'Media',
+    'Sent notifications',
+    'Inbox',
+  ]);
+  expect(groups.get('System')).toEqual(['Settings', 'System status', 'Audit log']);
+});
