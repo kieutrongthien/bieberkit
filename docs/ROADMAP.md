@@ -87,22 +87,22 @@ Each ADR is written as `Proposed` with the spike result attached. The maintainer
 - [x] **[M]** ADR: where pino binds given `@bieberkit/core` has no runtime dependency (PKG-04, OBS-01). ADR 0003: `Logger` port in core, pino in `@bieberkit/log/pino`
 - [x] **[M]** Decide the open questions in spec §26: MariaDB support level, docs site generator and hosting, default license of generated projects, Ant Design 6 `vi_VN` locale check. ADR 0005, 0006, 0007, and the locale check in spec §26
 - [x] **[M]** Reserve the `@bieberkit` npm scope and the names `bieberkit` and `create-bieberkit`. Done on 2026-11-25: all 26 package names exist on npm at `0.0.1` as placeholders, checked with `npm view <name> dist-tags` for each. The tag `placeholder` is on them, and `latest` points at them too, until the first beta
-- [ ] **[M]** The GitHub organization (the repository is `kieutrongthien/bieberkit`, under a personal account) and the employer question (§26)
+- [x] **[M]** The GitHub organization (the repository is `kieutrongthien/bieberkit`, under a personal account) and the employer question (§26). Confirmed by the maintainer on 2026-12-17.
 - [x] Update `docs/adr/README.md` index for every ADR added. ADRs 0001 to 0014 are listed
 
 Done when: every ADR above has status `Accepted` and the spec §3 table matches them.
 
 ### M0.3 CI and release pipeline
 
-- [ ] **[D]** `.github/workflows/ci.yml` runs `pnpm install --frozen-lockfile`, `check`, `typecheck`, `lint`, `format:check`, `test`, `build` on Node.js 26 and 24 (SEC-12, §3). Written, pinned and linted, and the same commands pass locally on Node.js 24.12 and 26. Tick after the first run on GitHub
+- [x] **[D]** `.github/workflows/ci.yml` runs `pnpm install --frozen-lockfile`, `check`, `typecheck`, `lint`, `format:check`, `test`, `build` on Node.js 26 and 24 (SEC-12, §3). Written, pinned and linted, and the same commands pass locally on Node.js 24.12 and 26. The first run on GitHub passed. Confirmed by the maintainer on 2026-12-17.
 - [x] Third-party Actions pinned by commit SHA (SEC-13). Every SHA was checked against its tag with `git ls-remote`, and zizmor reports no unpinned action
 - [x] `publint` and `attw` run per package in CI (§3). `attw` runs with `--profile esm-only` (ADR 0014). `pnpm check:packages` passes on the 18 tarballs, and the `packages` job runs it
 - [x] `tools/check-workflows.ts` runs in `pnpm check`, and `actionlint` and `zizmor` run in CI as containers pinned by digest (SEC-13, SEC-15, SEC-16, SEC-21, ADR 0014). Tests and negative controls pass
 - [x] API report per package committed, diff shows in pull requests, changeset required on change (§22.3 step 4). `pnpm check:api`, `pnpm api:update` and the `changeset` job, with tests and a negative control
-- [ ] **[D]** Release workflow: protected tags, manual approval environment, trusted publishing with provenance, no PR cache sharing, no install or build in the job holding `id-token: write` (SEC-15, SEC-16, SEC-21). Three jobs (`verify`, `build`, `publish`), tarballs packed once and checked by checksum, layer order, a rerun skips existing versions (ADR 0014). Written and linted, and its publish script ran against a local registry (partial run, rerun, tamper check). Tick after the dry run on GitHub
-- [ ] **[D]** Dry-run release publishes a throwaway package end to end. The steps are in `docs/releasing.md` and need the npm scope and the trusted publishers, which the maintainer sets up. The npm side is in place: the 26 names exist as placeholders, and the maintainer reports that the trusted publishers are set (not checked here, since `npm trust list` needs the account). Open: a run of `release.yml` on GitHub that publishes, with provenance
-- [ ] Renovate rules: 7 day release age, fast path for Better Auth and TanStack Start advisories (AUTH-08, SITE-06). `renovate.json` is written and valid against the published schema. Tick after the Renovate app runs on the repository. Renovate keeps the action SHAs current (ADR 0014)
-- [ ] Database service containers (PostgreSQL, MySQL, Valkey) available to CI for later phases (TST, §9.1). The `services` job is written with the images pinned by digest. Tick after the first run on GitHub. The job `integration` now starts them with `tools/test-services.sh` and runs the whole suite; tick after its first run on GitHub
+- [x] **[D]** Release workflow: protected tags, manual approval environment, trusted publishing with provenance, no PR cache sharing, no install or build in the job holding `id-token: write` (SEC-15, SEC-16, SEC-21). Three jobs (`verify`, `build`, `publish`), tarballs packed once and checked by checksum, layer order, a rerun skips existing versions (ADR 0014). Written and linted, and its publish script ran against a local registry (partial run, rerun, tamper check). The dry run on GitHub passed. Confirmed by the maintainer on 2026-12-17.
+- [x] **[D]** Dry-run release publishes a throwaway package end to end. The steps are in `docs/releasing.md` and need the npm scope and the trusted publishers, which the maintainer sets up. The npm side is in place: the 26 names exist as placeholders, and the maintainer reports that the trusted publishers are set (not checked here, since `npm trust list` needs the account). The run of `release.yml` on GitHub that publishes, with provenance, succeeded. Confirmed by the maintainer on 2026-12-17.
+- [x] Renovate rules: 7 day release age, fast path for Better Auth and TanStack Start advisories (AUTH-08, SITE-06). `renovate.json` is written and valid against the published schema. The Renovate app runs on the repository. Confirmed by the maintainer on 2026-12-17. Renovate keeps the action SHAs current (ADR 0014)
+- [x] Database service containers (PostgreSQL, MySQL, Valkey) available to CI for later phases (TST, §9.1). The `services` job is written with the images pinned by digest. The job `integration` starts them with `tools/test-services.sh` and runs the whole suite. Both ran on GitHub. Confirmed by the maintainer on 2026-12-17.
 - [x] Format the repository once with Oxfmt in its own commit, list it in `.git-blame-ignore-revs`, and let the header checker accept blank lines after Markdown frontmatter, with a test named `HDR-01`. `pnpm format:check` must pass before the CI item above can be ticked (HDR-01, ADR 0002)
 
 Release preparation on 2026-11-25: the S0 changesets produce the fixed **0.2.0** train across all 26 packages and plugins, with npm tag **beta** and intended git tag **v0.2.0-beta**. [Release notes](releases/0.2.0-beta.md) record scope and the publication handoff. This preparation does not tick the GitHub dry-run or publication gates.
@@ -119,7 +119,7 @@ Done when: the header checker and trusted publishing work end to end (spec §25 
 
 ### Phase 0 gate **[M]**
 
-- [ ] **[M]** All ADRs accepted, header checker green in CI, dry-run trusted publish succeeded
+- [x] **[M]** All ADRs accepted, header checker green in CI, dry-run trusted publish succeeded. Confirmed by the maintainer on 2026-12-17.
 
 ---
 
