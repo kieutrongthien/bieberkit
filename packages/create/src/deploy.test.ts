@@ -39,6 +39,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import type { Dialect } from '@bieberkit/core';
 import {
   HEAP_MB,
@@ -94,6 +95,19 @@ describe('DEP-01 the image', () => {
     expect(lines.indexOf('USER node')).toBeGreaterThan(made);
     for (const mounted of ['/app/storage', '/app/data'])
       expect(renderComposeProduction('sqlite', 'shop', head)).toContain(`:${mounted}\n`);
+  });
+
+  it('S-04 the roles mount the files, and on SQLite the data, as two volumes: read as YAML, not as text', () => {
+    // A list item that is indented deeper than the one before it is part of that item's text: the data volume was once
+    // `storage:/app/storage - data`, which Compose reads as one volume at a path that has a space in it.
+    for (const dialect of ['postgres', 'mysql', 'sqlite'] as const) {
+      const compose: unknown = parse(renderComposeProduction(dialect, 'shop', head));
+      const shared = Object(Object(compose)['x-app']);
+      expect([dialect, shared.volumes]).toEqual([
+        dialect,
+        dialect === 'sqlite' ? ['storage:/app/storage', 'data:/app/data'] : ['storage:/app/storage'],
+      ]);
+    }
   });
 
   it('DEP-06 keeps the built admin in public/admin, where the web role serves it, and a project without an admin has none', () => {

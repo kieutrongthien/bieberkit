@@ -344,7 +344,7 @@ export function renderComposeProduction(
 ): string {
   const sqlite = dialect === 'sqlite';
   const waitForDatabase = sqlite ? '' : '    db: { condition: service_healthy }\n';
-  const state = sqlite ? '      - data:/app/data\n' : '';
+  const state = sqlite ? '    - data:/app/data\n' : '';
   const publicSite = site
     ? `  site:
     image: \${SITE_IMAGE:-${folder}-site:latest}
