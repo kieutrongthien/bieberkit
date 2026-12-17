@@ -46,7 +46,7 @@ With an AI agent, install the Superpowers plugin (`superpowers@claude-plugins-of
 
 - Write tests first, from the spec. Name tests after the requirement they prove.
 - Every new file needs the header from spec section 23. `pnpm check:headers --fix` inserts it, you write the description.
-- Run `pnpm check`, `pnpm typecheck`, `pnpm lint` and `pnpm test` before pushing.
+- Run `pnpm gate` (the steps of the `check` job of `ci.yml`) before pushing.
 - A change to a published package needs a changeset: `pnpm changeset`.
 
 ## Commits

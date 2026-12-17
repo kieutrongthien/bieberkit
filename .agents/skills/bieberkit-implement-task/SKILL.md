@@ -40,7 +40,7 @@ This repository works with the Superpowers plugin. The generic process lives in 
 5. Tests first with `superpowers:test-driven-development`. Tests sit next to the code as `*.test.ts`, and each is named after the requirement it proves, for example `it('MOD-16 rejects a transaction opened outside a service')`. Run only those files while you work: `pnpm test <file>`.
 6. Maintainer gate. When the task touches a maintainer-only area (AGENTS.md, Workflow) or an item tagged **[D]** in the roadmap, stop after the tests, show them and wait. Otherwise continue.
 7. Implement inline with `superpowers:executing-plans`. Use `superpowers:subagent-driven-development` only when the maintainer asks for it or the plan has many independent tasks: it starts fresh subagents for every task, which costs time and tokens. Smallest change that passes the tests, following the nearest existing package pattern (P1). Put each new file in the folder of its kind (AGENTS.md, File layout); start a module or plugin with `make:module` or `make:plugin`. On any failure, run `superpowers:systematic-debugging` before changing code.
-8. Verify with `superpowers:verification-before-completion`. Run the gate of AGENTS.md, Workflow 4, in this order: `pnpm check`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, then `pnpm build` and `pnpm check:api` when they apply. Claim nothing until every command has run in this session and passed.
+8. Verify with `superpowers:verification-before-completion`. Run `pnpm gate` (the steps of the `check` job of `ci.yml`), and `pnpm check:api` when public exports changed. Claim nothing until it has run in this session and passed.
 9. Review with `superpowers:requesting-code-review` before a pull request. Handle feedback with `superpowers:receiving-code-review`.
 10. Add a changeset with `pnpm changeset` when a published package changes behavior or API.
 11. Stage your files by name and read `git diff --cached`. Commit with `git commit -s` and a Conventional Commit message. No `Co-Authored-By` and no "Generated with" line, even if a Superpowers skill's template shows one.
@@ -55,7 +55,7 @@ This repository works with the Superpowers plugin. The generic process lives in 
 
 ## Done when
 
-- Every command of the gate passes, with output seen in this session.
+- `pnpm gate` passes, with output seen in this session.
 - Every new file has a correct header.
 - The spec still describes what the code does. If not, the spec change is part of the same commit series.
 - The roadmap items this work completes are ticked.

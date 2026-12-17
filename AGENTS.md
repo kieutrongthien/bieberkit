@@ -99,7 +99,7 @@ This repository uses the Superpowers plugin. Start every task with the skill `bi
 1. A non-trivial change starts with an ADR (`docs/adr/`) or a module spec (`docs/modules/`). This is the design document `superpowers:brainstorming` produces. Never write `docs/superpowers/specs/`.
 2. Write tests from the spec first (`superpowers:test-driven-development`). The maintainer reviews the tests, then you implement.
 3. Plans from `superpowers:writing-plans` go in `docs/superpowers/plans/` and carry the file header.
-4. Before saying work is done, run the gate and read the output (`superpowers:verification-before-completion`). The gate matches the `check` job of `ci.yml`: `pnpm check`, `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` when package source changed. When the public exports of a package change, also `pnpm check:api` after the build (`pnpm api:update` writes the new report).
+4. Before saying work is done, run the gate and read the output (`superpowers:verification-before-completion`). The gate is `pnpm gate` (the steps of the `check` job of `ci.yml`). When the public exports of a package change, also run `pnpm check:api` after it (`pnpm api:update` writes the new report).
 5. Keep pull requests small. A change to a public API needs a changeset (`pnpm changeset`).
 6. The maintainer designs these by hand. Use plan mode, propose, never merge: the public API of `defineEntity` and `definePlugin`, authentication, authorization, tenant isolation, the release pipeline.
 7. Agents never merge into `main` and never push to it. When a branch is finished, keep it or open a pull request (`superpowers:finishing-a-development-branch`, those two options only).
