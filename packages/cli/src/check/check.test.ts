@@ -705,6 +705,63 @@ describe('AUTHZ-06 the scoped-permissions rule', () => {
   });
 });
 
+const SHADOW_MODULE = (compare: string): string => `import { defineModule } from '@bieberkit/core';
+import { defineEntity, f } from '@bieberkit/data';
+const Person = defineEntity({ name: 'crm.Person', table: 'crm_people', fields: { id: f.id(), name: f.string({ max: 50${compare} }), note: f.string({ max: 50 }) } });
+export default defineModule({ name: 'crm', entities: [Person] });
+`;
+
+describe('DATA-21 the shadow-writes rule', () => {
+  const SERVICE = 'apps/server/src/modules/crm/services/people.ts';
+  const withCall = (call: string, compare = ", compare: 'ci_ai'"): Record<string, string> => ({
+    'apps/server/src/modules/crm/module.ts': SHADOW_MODULE(compare),
+    [SERVICE]: `export async function change(em: unknown): Promise<void> {\n  ${call}\n}\n`,
+  });
+
+  it('DATA-21 a native write that sets a compared field and leaves its shadow column out is an error that names the line', async () => {
+    for (const call of [
+      "await em.nativeUpdate('crm.Person', { id: 1 }, { name: 'Đường' });",
+      'await em.nativeUpdate(Person, { id: 1 }, { name });',
+      "await em.insert('crm.Person', { id: 1, name: 'Lê' });",
+      "await em.nativeInsert(Person, { id: 1, name: 'Lê' });",
+      "await em.insertMany('crm.Person', [{ id: 1, name: 'Lê' }]);",
+    ]) {
+      const { code, violations } = await check(withCall(call), ['shadow-writes']);
+      expect([call, code, violations.map((v) => [v.code, v.file, v.line, v.severity])]).toEqual([
+        call,
+        3,
+        [['BK_DATA_SHADOW_NATIVE_WRITE', SERVICE, 2, 'error']],
+      ]);
+    }
+  });
+
+  it('DATA-21 a native write that also sets the shadow column, or sets no compared field, passes', async () => {
+    for (const call of [
+      "await em.nativeUpdate('crm.Person', { id: 1 }, { name: 'Lê', nameCmp: 'le' });",
+      "await em.nativeUpdate('crm.Person', { id: 1 }, { note: 'Lê' });",
+      "await em.nativeUpdate('crm.Person', { name: 'Lê' }, { note: 'x' });",
+      "await bulkUpdate(em, 'crm.Person', [{ id: 1, name: 'Lê' }]);",
+      "await em.insert('crm.Other', { id: 1, name: 'Lê' });",
+      'await em.insert(schema, row);',
+    ]) {
+      const { code, codes } = await check(withCall(call), ['shadow-writes']);
+      expect([call, code, codes]).toEqual([call, 0, []]);
+    }
+  });
+
+  it('DATA-21 an entity without a compared field is not reported, and a reasoned ignore comment lets a write through', async () => {
+    const exact = await check(withCall("await em.insert('crm.Person', { id: 1, name: 'Lê' });", ''), ['shadow-writes']);
+    expect([exact.code, exact.codes]).toEqual([0, []]);
+    const ignored = await check(
+      withCall(
+        "// bieberkit-ignore BK_DATA_SHADOW_NATIVE_WRITE: the shadow is filled by a trigger\n  await em.insert('crm.Person', { id: 1, name: 'Lê' });",
+      ),
+      ['shadow-writes'],
+    );
+    expect([ignored.code, ignored.codes]).toEqual([0, []]);
+  });
+});
+
 describe('MOD-19 bieberkit check layout', () => {
   it('MOD-19 warns about a file of a module or a plugin that is out of place, and does not fail the check', async () => {
     const { violations, codes } = await check(

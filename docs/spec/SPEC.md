@@ -279,7 +279,7 @@ A person at the terminal is asked for every choice that no flag gave, the name i
 | `bieberkit plugins` | List installed plugins in boot order, with versions, the graph (what each requires, with the range, and what requires it) and what each owns (tables, routes); `--json` gives the same graph with its edges |
 | `bieberkit env:check` | Validate the current environment against the merged schema |
 | `bieberkit env:example` | Regenerate `.env.example` |
-| `bieberkit check [rule]` | Run framework rules: headers, env-access, boundaries, orm, sql, transactions, migrations, routes, generated, plugin-steps, plugin-tables, scoped-permissions. `// bieberkit-ignore BK_CODE: reason` lets one violation through |
+| `bieberkit check [rule]` | Run framework rules: headers, env-access, boundaries, orm, sql, transactions, migrations, routes, generated, plugin-steps, plugin-tables, scoped-permissions, layout, shadow-writes. `// bieberkit-ignore BK_CODE: reason` lets one violation through |
 | `bieberkit doctor` | Check connectivity to database, Valkey or Redis, storage and mail |
 | `bieberkit routes` | Print routes with their permissions |
 | `bieberkit openapi` / `client:generate` | Emit `openapi.json` / regenerate the typed client |
@@ -1762,6 +1762,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.82 | 2026-12-17 | DATA-21: the rule `shadow-writes` of `bieberkit check` reports a native write that sets a compared field and leaves its shadow column out; the list of rules names `layout` and `shadow-writes` |
 | 0.8.81 | 2026-11-29 | SET-08 and UI-29: the system page, and the settings one group at a time with a search and where each value comes from |
 | 0.8.80 | 2026-11-29 | UI-05, UI-33, UI-35 and SET-07: the name, logo, color, language and appearance that an administrator sets, through the slot `look` |
 | 0.8.79 | 2026-11-29 | IO-05: the limits of imports and exports are settings |
