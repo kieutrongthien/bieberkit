@@ -40,6 +40,7 @@ import { loadLook, LookContext } from '../lib/look.ts';
 import type { Appearance } from '../lib/appearance.ts';
 import { adminBase } from '../lib/base.ts';
 import { ClientContext } from '../lib/context.ts';
+import { RealtimeProvider } from '../lib/realtime.tsx';
 import { PluginPage } from '../screens/PluginPage.tsx';
 import { RegistryContext, Slot } from '../slots/slots.tsx';
 import type { Registry } from '../slots/slots.tsx';
@@ -201,11 +202,13 @@ export function createApp(admin: Registry): () => JSX.Element {
               <LanguageContext.Provider value={{ locale, dictionary, texts, setLocale: change }}>
                 <ClientContext.Provider value={client}>
                   <QueryClientProvider client={queries}>
-                    <RegistryContext.Provider value={admin}>
-                      <ErrorBoundary>
-                        <RouterProvider router={router} />
-                      </ErrorBoundary>
-                    </RegistryContext.Provider>
+                    <RealtimeProvider>
+                      <RegistryContext.Provider value={admin}>
+                        <ErrorBoundary>
+                          <RouterProvider router={router} />
+                        </ErrorBoundary>
+                      </RegistryContext.Provider>
+                    </RealtimeProvider>
                   </QueryClientProvider>
                 </ClientContext.Provider>
               </LanguageContext.Provider>

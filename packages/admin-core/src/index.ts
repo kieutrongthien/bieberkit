@@ -87,6 +87,8 @@ export type {
   Row,
   SessionUser,
 } from './types.ts';
+export { keysOf, openSignals, openSignalsFor } from './realtime.ts';
+export type { Signal, SignalOptions, SignalStream, SignalStreamConstructor } from './realtime.ts';
 export { backoffMs, chunkReload, connection, isChunkError, isNetworkFailure, shouldRetry } from './resilience.ts';
 export type { Connection, ConnectionEvent } from './resilience.ts';
 export { clearDraft, draftKey, isDirty, loadDraft, reapply, saveDraft } from './drafts.ts';

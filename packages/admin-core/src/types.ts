@@ -132,6 +132,8 @@ export interface Meta {
   readonly schemaVersion: number;
   readonly entities: readonly MetaEntity[];
   readonly permissions: readonly string[];
+  /** `true` when the server sends signals on `/api/v1/events`. An answer without it is `false`: the screens poll (RT-03). */
+  readonly realtime?: boolean;
 }
 
 /** A row as the API sends it: the fields of the entity and the standard columns (`id`, `version`, `createdAt`, ...). */

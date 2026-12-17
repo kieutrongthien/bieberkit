@@ -187,6 +187,7 @@ interface Meta {
   readonly schemaVersion: number;
   readonly entities: readonly MetaEntity[];
   readonly permissions: readonly string[];
+  readonly realtime?: boolean;
 }
 type Row = Readonly<Record<string, unknown>>;
 interface Page {
@@ -695,6 +696,34 @@ export declare function titleOf(entity: MetaEntity | undefined, row: Row, hint?:
 export declare function includeOf(entity: MetaEntity): readonly string[];
 export declare function relationLabel(entities: readonly MetaEntity[], field: MetaField, row: Row): string | undefined;
 export declare function allows(entity: MetaEntity, action: "create" | "update" | "delete"): boolean;
+interface Signal {
+  readonly event: string;
+  readonly entity?: string;
+  readonly id?: string;
+  readonly version?: number;
+}
+interface SignalStream {
+  readonly readyState: number;
+  addEventListener(type: string, listener: (event: {
+    readonly data?: unknown;
+  }) => void): void;
+  close(): void;
+}
+type SignalStreamConstructor = new (url: string, init?: {
+  readonly withCredentials?: boolean;
+}) => SignalStream;
+interface SignalOptions {
+  readonly url: string;
+  readonly eventSource?: SignalStreamConstructor | undefined;
+  onSignal(signal: Signal): void;
+  onUp(first: boolean): void;
+  onDown(): void;
+}
+export declare function openSignals(options: SignalOptions): () => void;
+export declare function openSignalsFor(meta: {
+  readonly realtime?: boolean;
+}, options: SignalOptions): () => void;
+export declare function keysOf(signal: Signal): readonly (readonly unknown[])[];
 export declare const isNetworkFailure: (error: unknown) => boolean;
 export declare function shouldRetry(failures: number, error: unknown): boolean;
 export declare function backoffMs(attempt: number, random?: () => number): number;
@@ -951,5 +980,5 @@ export declare function currentEntry(groups: readonly MenuGroup[], path: string)
   readonly entry: MenuEntry;
 } | undefined;
 export declare const packageName = "@bieberkit/admin-core";
-export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
+export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Signal, type SignalOptions, type SignalStream, type SignalStreamConstructor, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
 ```
