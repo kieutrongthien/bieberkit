@@ -90,6 +90,27 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       admin: [],
     },
   },
+  '@bieberkit/plugin-custom-fields': {
+    version: '0.6.1',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: ['bk_custom_field_definitions'],
+      routes: [
+        'DELETE /api/v1/custom-fields/definitions/:id',
+        'GET /api/v1/custom-fields/:entity/records',
+        'GET /api/v1/custom-fields/definitions',
+        'PATCH /api/v1/custom-fields/definitions/:id',
+        'POST /api/v1/custom-fields/definitions',
+        'POST /api/v1/custom-fields/definitions/:id/purge',
+      ],
+      permissions: ['custom-fields.manage', 'custom-fields.read'],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-media': {
     version: '0.6.1',
     manifest: {
