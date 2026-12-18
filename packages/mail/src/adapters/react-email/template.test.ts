@@ -75,6 +75,11 @@ describe('M-02 a template in three languages', () => {
     expect([en.locale, vietnamese.locale, zh.locale]).toEqual(['en', 'vi', 'zh']);
   });
 
+  it('M-02 the html has no marker of React in it', async () => {
+    const out = await templates().render('test.greeting', props, { locale: 'en' });
+    expect(out.html).not.toMatch(/<!--/);
+  });
+
   it('M-02 a locale with a region uses its language, and the case does not matter', async () => {
     const out = templates();
     expect((await out.render('test.greeting', props, { locale: 'vi-VN' })).locale).toBe('vi');

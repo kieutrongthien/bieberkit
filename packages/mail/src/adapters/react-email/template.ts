@@ -110,6 +110,9 @@ function pick(messages: Readonly<Record<string, MailTexts>>, requested: string):
 const fill = (text: string, values: Readonly<Record<string, string | number>> | undefined): string =>
   values === undefined ? text : text.replace(/\{(\w+)\}/g, (whole, name: string) => String(values[name] ?? whole));
 
+/** React writes comments (`<!--$-->`, `<!--html-->`) where it hoists the root elements; a mail has no use for them. */
+const withoutMarkers = (html: string): string => html.replace(/<!--\$?\/?(?:\$|html|head|body)?-->/g, '');
+
 /** A subject is one line (M-03): a line break that a prop brought becomes a space. */
 const oneLine = (subject: string): string => subject.replace(/[\r\n\u2028\u2029]+/g, ' ').trim();
 
@@ -169,7 +172,7 @@ export function createMailTemplates(options: MailTemplatesOptions): MailTemplate
         render(element),
         render(element, { plainText: true, htmlToTextOptions: TEXT_OPTIONS }),
       ]);
-      return { subject: oneLine(template.subject(t, props)), html, text, locale: used };
+      return { subject: oneLine(template.subject(t, props)), html: withoutMarkers(html), text, locale: used };
     },
   };
 }
