@@ -522,6 +522,16 @@ declare const en: {
   readonly "export.failed.large": "This is too much for an Excel file. Choose CSV, or narrow the filters.";
   readonly "export.failed.query": "These filters cannot be exported. Change them and try again.";
   readonly "export.failed.other": "The file could not be made. Try again in a moment.";
+  readonly "document.print": "Print";
+  readonly "document.preparing": "The document is being made…";
+  readonly "document.slow": "This is taking longer than usual.";
+  readonly "document.ready": "The document is ready.";
+  readonly "document.download": "Download again";
+  readonly "document.failed.forbidden": "You may not print this document.";
+  readonly "document.failed.missing": "This record is no longer there.";
+  readonly "document.failed.glyph": "A character of this record cannot be printed with the fonts of this installation. Ask an administrator to add a font.";
+  readonly "document.failed.many": "You have several documents that are not done. Wait for one to end.";
+  readonly "document.failed.other": "The document could not be made. Try again in a moment.";
   readonly "table.selected": "{count} selected";
   readonly "table.clear": "Clear the choice";
   readonly "table.chooseRow": "Choose {name}";
@@ -772,6 +782,28 @@ export declare function dedupe(seen: Set<string>, report: {
   readonly message: string;
   readonly route: string;
 }, max?: number): boolean;
+interface PrintableDocument {
+  readonly name: string;
+  readonly label: string;
+}
+interface PrintedFile {
+  readonly url: string;
+  readonly name: string;
+}
+type DocumentAnswer = {
+  readonly state: "rendering";
+} | {
+  readonly state: "done";
+  readonly file: PrintedFile;
+} | {
+  readonly state: "failed";
+  readonly code: string;
+};
+export declare function listDocuments(client: Pick<AdminClient, "request">, entity: string, language: string): Promise<readonly PrintableDocument[]>;
+export declare function askDocument(client: Pick<AdminClient, "request">, document: string, recordId: string, language: string): Promise<string>;
+export declare function readDocument(client: Pick<AdminClient, "request">, id: string): Promise<DocumentAnswer>;
+export declare function cancelDocument(client: Pick<AdminClient, "request">, id: string): Promise<void>;
+export declare function documentProblem(reason: unknown): MessageKey;
 export declare const MOST_CHOSEN = 1e3;
 type ExportFormat = "csv" | "xlsx";
 interface ExportAsked {
@@ -980,5 +1012,5 @@ export declare function currentEntry(groups: readonly MenuGroup[], path: string)
   readonly entry: MenuEntry;
 } | undefined;
 export declare const packageName = "@bieberkit/admin-core";
-export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Signal, type SignalOptions, type SignalStream, type SignalStreamConstructor, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
+export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DocumentAnswer, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type PrintableDocument, type PrintedFile, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Signal, type SignalOptions, type SignalStream, type SignalStreamConstructor, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
 ```

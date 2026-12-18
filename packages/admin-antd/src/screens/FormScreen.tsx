@@ -51,6 +51,7 @@ import {
 import type { Line, MetaEntity, MetaTransition, Row } from '@bieberkit/admin-core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { PrintButton } from '../components/PrintButton.tsx';
 import { useLeaveGuard } from '../lib/useLeaveGuard.ts';
 import { Alert, App, Button, Card, Descriptions, Form, Result, Space, Table, Tabs } from 'antd';
 import { useEffect, useRef, useState } from 'react';
@@ -466,6 +467,7 @@ function Editor(props: {
         }
         back={{ to: `/${where}`, label: labelOf(entity, locale) }}
         {...(titled === '' || viewing ? {} : { description: titled })}
+        {...(id === undefined ? {} : { actions: <PrintButton entity={entity.name} id={id} /> })}
       />
       <Card>
         {id === undefined ? (
