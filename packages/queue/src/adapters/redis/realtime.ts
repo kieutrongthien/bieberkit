@@ -147,12 +147,38 @@ export function createValkeyRealtime(options: ValkeyRealtimeOptions): { sender: 
       let wasReady = false;
       let away = false;
       let warnedBad = false;
+      let subscribed = false;
+      let subscribing = false;
+      let refused = false;
+      // ioredis refuses a command after one retry while Valkey cannot be reached. The web role must still start, so a refusal is a
+      // warning and the subscription is made again when the connection is ready (RT-02).
+      const join = async (): Promise<void> => {
+        if (subscribed || subscribing) return;
+        subscribing = true;
+        try {
+          await link.subscribe(channel);
+          subscribed = true;
+          // What was sent while it was not subscribed is gone.
+          if (refused) {
+            refused = false;
+            onLost();
+          }
+        } catch (error) {
+          refused = true;
+          options.logger?.warn('realtime signals are not received', {
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        } finally {
+          subscribing = false;
+        }
+      };
       link.on('error', (error) => options.logger?.warn('realtime signals are not received', { reason: error.message }));
       link.on('close', () => {
         if (wasReady) away = true;
       });
       link.on('ready', () => {
         wasReady = true;
+        void join();
         if (!away) return;
         away = false;
         onLost();
@@ -168,7 +194,7 @@ export function createValkeyRealtime(options: ValkeyRealtimeOptions): { sender: 
         warnedBad = false;
         onSignal(signal);
       });
-      await link.subscribe(channel);
+      await join();
       return async () => {
         await link.quit().catch(() => undefined);
       };

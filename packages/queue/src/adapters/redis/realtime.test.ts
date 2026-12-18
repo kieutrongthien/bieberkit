@@ -35,6 +35,8 @@ const SIGNAL: RealtimeSignal = { kind: 'record', event: 'crm.deal.won', entity: 
 /** One in-memory Valkey: what a link publishes goes to every link that subscribed. */
 class Bus {
   failing = false;
+  /** The next `subscribe` calls are refused, as ioredis does while the server cannot be reached. */
+  refusing = 0;
   readonly subscribers = new Set<FakeLink>();
   readonly links: FakeLink[] = [];
 }
@@ -58,6 +60,10 @@ class FakeLink extends EventEmitter implements ValkeyLink {
   }
 
   subscribe(): Promise<number> {
+    if (this.bus.refusing > 0) {
+      this.bus.refusing -= 1;
+      return Promise.reject(new Error('Reached the max retries per request limit (which is 1).'));
+    }
     this.bus.subscribers.add(this);
     return Promise.resolve(1);
   }
@@ -153,6 +159,28 @@ describe('RT-02 the Valkey transport of realtime signals', () => {
     expect(onLost).not.toHaveBeenCalled();
     link?.restore();
     expect(onLost).toHaveBeenCalledTimes(1);
+  });
+
+  it('RT-02 a subscription that is refused while Valkey is down is made when the connection is ready, and then onLost says that signals may be missed', async () => {
+    const bus = new Bus();
+    bus.refusing = 1;
+    const a = made(bus);
+    const b = made(bus);
+    const seen: RealtimeSignal[] = [];
+    const onLost = vi.fn<() => void>();
+    // It does not reject: the web role starts and the subscription is made later.
+    await b.source.subscribe((signal) => seen.push(signal), onLost);
+    const link = bus.links[0];
+    a.sender.send(SIGNAL);
+    await settle();
+    expect(seen).toEqual([]);
+    expect(b.warnings).toHaveLength(1);
+    link?.restore();
+    await settle();
+    expect(onLost).toHaveBeenCalledTimes(1);
+    a.sender.send(SIGNAL);
+    await settle();
+    expect(seen).toEqual([SIGNAL]);
   });
 
   it('RT-02 a message that is not JSON or lacks an event name is ignored with one warning', async () => {
