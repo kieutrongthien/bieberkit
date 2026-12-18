@@ -27,7 +27,7 @@
 - Package: `@bieberkit/workflows`
 - Layer: contracts (it may import `@bieberkit/core`, `@bieberkit/data` and `@bieberkit/queue`)
 - Spec sections: 10.7 (WF-01 to WF-06), MOD-04, Q-01, Q-06, DATA-09
-- Status: Engine built (WF-01 to WF-05) and the plugin `plugins/workflows` with the admin view (WF-06). Tests pass on SQLite, PostgreSQL and MySQL. ADR 0063 (Proposed).
+- Status: Engine built (WF-01 to WF-05) and the plugin `plugins/workflows` with the admin view (WF-06). Tests pass on SQLite, PostgreSQL and MySQL. ADR 0063 (Accepted).
 
 ## Purpose
 

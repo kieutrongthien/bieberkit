@@ -95,7 +95,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0060](0060-mail-templates.md) | Mail templates are React Email components under a subpath of `mail`, with en, vi and zh | Proposed |
 | [0061](0061-search-token-table.md)| Search: a contract with a token table | Proposed |
 | [0062](0062-webhooks.md) | Webhooks: a plugin, and a queue that fans an event out | Proposed |
-| [0063](0063-workflows.md) | Workflows: a package with persistent runs, waits and compensation | Proposed |
+| [0063](0063-workflows.md) | Workflows: a package with persistent runs, waits and compensation | Accepted |
 
 ## Needed for the Phase 0 gate
 

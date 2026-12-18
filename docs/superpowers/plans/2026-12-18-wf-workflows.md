@@ -24,7 +24,7 @@
 
 # Workflows implementation plan
 
-- Status: In progress
+- Status: Done on 2026-12-18
 
 > **For agentic workers:** Use `superpowers:executing-plans` inline. All workers share the current checkout; do not make worktrees. Stage files by name. This is a maintainer-designed area: stop after the tests of Task 2.
 
@@ -34,7 +34,7 @@
 
 **Tech stack:** Kysely (already a dependency of search and queue), Zod, Vitest. No new dependency.
 
-**Spec:** `docs/adr/0063-workflows.md` (Proposed), `docs/modules/workflows.md`.
+**Spec:** `docs/adr/0063-workflows.md` (Accepted), `docs/modules/workflows.md`.
 
 ## Global constraints
 
@@ -49,7 +49,7 @@
 2. **Tests first, then stop.** `packages/testing/src/workflows.dialects.test.ts` and unit tests of the definition: WF-01 definition checks; WF-02 crash after step 2 resumes at step 3; WF-03 retry with backoff, reverse compensation, `compensated` and `failed`, cancel; WF-04 timer and event waits survive a restart and hold no worker; WF-05 transition wakes its record only; tenant isolation; duplicate wake and claim.
 3. **Engine** (done: the maintainer approved the tests on 2026-12-18): package, tables, jobs, boot wiring, testing support.
 4. **Documents and gate.** Spec WF-01 to WF-05, roadmap, changeset, `pnpm gate`, `pnpm check:api`. Done.
-5. **S5b** plugin and admin view (WF-06). Done: `plugins/workflows`, with routes, permissions, the screen at `/workflows` and texts in three languages. The plan stays In progress until the maintainer accepts ADR 0063.
+5. **S5b** plugin and admin view (WF-06). Done: `plugins/workflows`, with routes, permissions, the screen at `/workflows` and texts in three languages. The maintainer accepted ADR 0063 on 2026-12-18.
 
 ## Review focus
 
