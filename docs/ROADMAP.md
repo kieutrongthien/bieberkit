@@ -419,7 +419,7 @@ The identity, the frame and the account screens:
 - [ ] `webhooks` plugin with signed, retried deliveries (WH-01 to WH-03)
 - [ ] `privacy` plugin: consent, data subject requests, retention, crypto-shredded audit, PII inventory in `check` (PDP-01 to PDP-06)
 - [ ] `custom-fields` plugin (MOD-10)
-- [ ] Mail templates in en, vi, zh with block rendering (M-02)
+- [x] Mail templates in en, vi, zh with block rendering (M-02). Evidence: `mail/src/adapters/react-email/template.test.ts` (three languages, the fallback to en, escaping, one-line subject, block HTML), the M-02 and CNT-05 cases of `server/src/auth-mail.test.ts` (the five account mails in each language, a script block and a `javascript:` link refused). Not tested: a mail opened in a real client (Gmail, Outlook, Apple Mail), and the translations were written by the agent and need a reader of vi and zh. The language of a person is not read (no profile field, ADR 0060). ADR 0060 stays Proposed
 
 ### M2.5 Template plugins
 

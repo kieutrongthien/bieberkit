@@ -56,7 +56,7 @@ The layout components of React Email are not used. The packages `@react-email/ht
 
 ## Evidence
 
-Versions and licenses read from the npm registry on 2026-12-18. The size and the install time of the server with and without the subpath are measured in the slice (`docs/superpowers/plans/2026-12-18-m02-mail-templates.md`) and written here.
+Versions and licenses read from the npm registry on 2026-12-18. Unpacked size of what a project that sends templated mail adds on the server (`du --apparent-size`, 2026-12-18): `@react-email/render` 202 KB, `html-to-text` 177 KB, `prettier` 11 MB, `react-dom` 7.7 MB, `react` 175 KB. The subpath itself builds to 9.7 KB (`dist/react-email.js`). The tests are `packages/mail/src/adapters/react-email/template.test.ts` and the M-02 cases of `packages/server/src/auth-mail.test.ts`.
 
 ## Consequences
 

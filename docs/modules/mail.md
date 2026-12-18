@@ -27,7 +27,7 @@
 - Package: `@bieberkit/mail`
 - Layer: contracts (it may import `@bieberkit/core` and `@bieberkit/queue`)
 - Spec sections: 15.4 (M-01), CFG-07, SEC-04, SEC-09, OBS-06, PKG-03
-- Status: **Prepared on 2026-11-23.** ADR 0018 (Accepted) lists the library (P9). Templates (M-02, React Email) come with the admin and the site, and use this package to send.
+- Status: **Prepared on 2026-11-23.** ADR 0018 (Accepted) lists the library (P9). Templates (M-02, ADR 0060, Proposed) are in the subpath `@bieberkit/mail/react-email`, and the account mails of the server use them.
 
 ## Purpose
 
@@ -69,7 +69,7 @@ startFakeSmtp({ auth? }): FakeSmtp                                        // a s
 8. **Transports.** `log` writes the message to the log: in production the number of recipients, the subject and the size, never an address or a body (SEC-09: an address is personal data and a body may hold a token); outside production the addresses and the text, so that a link can be read. `smtp` is nodemailer, with a connection timeout of 10 seconds, a socket timeout of 30 seconds and no access to files or URLs. The error of the SMTP transport has a code (`MAIL_UNREACHABLE`, `MAIL_AUTH_FAILED`, `MAIL_RECIPIENT_REFUSED`, `MAIL_REFUSED`, `MAIL_TEMPORARY_FAILURE`) and never the text of the server, which can repeat an address.
 9. **Config.** `MAIL_DRIVER=smtp` needs `SMTP_URL` (`MAIL_CONFIG_INVALID`). In production a `smtp://` URL to a host that is not the loopback address needs `?requireTLS=true`, or has to be `smtps://`, otherwise `MAIL_TLS_REQUIRED` at boot: the password and the mail would go in clear text. `MAIL_FROM` is `a@b.com` or `Name <a@b.com>`, and one that is not valid fails at boot.
 10. **`verify`** opens a connection and logs in, for `bieberkit doctor`.
-11. **Out of scope.** Templates and the languages of M-02, an inbox for bounces and complaints, DKIM (the server signs), and a list of suppressed addresses.
+11. **Out of scope.** The language that a person chose in their profile (no such field exists, ADR 0060), previews of templates in the admin, an inbox for bounces and complaints, DKIM (the server signs), and a list of suppressed addresses.
 
 ## Tests
 
@@ -78,3 +78,29 @@ startFakeSmtp({ auth? }): FakeSmtp                                        // a s
 - `mailer.test.ts` on the sync queue and the memory transport: a message is sent by a job with the sender filled, `jobId`, the restored context, a retry that works, a dead job, a refusal for good, a partial refusal, `verify`, `close`.
 - `transports.test.ts`: the log never prints an address or a body in production.
 - `adapters/nodemailer/nodemailer.test.ts`, against `startFakeSmtp` (a small SMTP server of the tests, with AUTH PLAIN and LOGIN): delivery and headers, bcc, Vietnamese subjects, a login with a password that needs encoding, a wrong or missing login, a refused address, a partial refusal, a `451`, a server that is down or silent, `verify`, `classify`, the config and the TLS rule, and the mail from the config through the queue.
+
+## Templates (M-02, ADR 0060)
+
+`@bieberkit/mail/react-email` makes a mail from a React component and its texts. The libraries (`react`, `react-dom`, `@react-email/render`) are optional peer dependencies and are imported only in this subpath, so a project that does not use it installs none of them.
+
+```ts
+const welcome = defineMailTemplate<{ name: string; url: string }>({
+  name: 'crm.welcome',
+  messages: { en: { subject: 'Welcome, {name}' /* ... */ }, vi: {/* ... */}, zh: {/* ... */} },
+  subject: (t, props) => t('subject', { name: props.name }),
+  component: ({ t, props, locale }) => createElement(MailLayout, { lang: locale, title: t('subject') } /* ... */),
+});
+const templates = createMailTemplates({ templates: [welcome], onFallback: (info) => logger.warn('...', info) });
+const { subject, html, text } = await templates.render('crm.welcome', props, { locale: 'vi' });
+await mail.send({ to, subject, html, text });
+```
+
+1. **`en` is required.** `defineMailTemplate` refuses a template with no `en` text, and `createMailTemplates` refuses two templates with one name.
+2. **The language.** `vi-VN` is `vi` and the case does not matter. A language that the template lacks is `en`, and so is a text that one language lacks; each is told to `onFallback` with the template, the language that was asked for, and the key when it was one text.
+3. **Pure.** A component is a function of its props. It reads no request, no database and no network.
+4. **One line.** A line break in a subject becomes a space. `mail.prepare` still refuses one that reaches it (M-03).
+5. **Escaped.** React escapes every prop. The one place that writes HTML it did not build is `BlockHtml`, which takes the output of `content.html(...)` of `@bieberkit/content` (CNT-05); `mail` imports nothing from `content`. A link that is not `http`, `https` or `mailto` has no `href` (`MailButton`, `safeHref`).
+6. **Two parts.** The text part is made from the HTML and keeps the case of headings. React's comment markers are removed from the HTML.
+7. **The account mails** are templates of `@bieberkit/server` (`mail-templates/account.ts`): `auth.reset-password`, `auth.verify-email`, `auth.invite`, `auth.new-device`, `auth.mfa-reset`. They are sent in `locales.default` of the project. A person's own language is a follow-up (ADR 0060).
+
+Errors: `MAIL_TEMPLATE_UNKNOWN` (no template of that name) and `MAIL_TEMPLATE_INVALID` (no name, no `en`, a name taken, a text that `en` lacks).

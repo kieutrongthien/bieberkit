@@ -24,7 +24,7 @@
 
 # Mail templates implementation plan
 
-- Status: In progress
+- Status: Done on 2026-12-18
 
 > **For agentic workers:** Use `superpowers:executing-plans` inline. All workers share the current checkout; do not make worktrees. Stage files by name.
 
