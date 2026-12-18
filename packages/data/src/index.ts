@@ -56,6 +56,7 @@ export type {
   StandardColumn,
   TableConstraints,
 } from './schema/define-entity.ts';
+export type { Retention, RetentionAction, RetentionOptions, RetentionUnit } from './schema/retention.ts';
 export { defineExtension, resolveExtensions } from './schema/extend.ts';
 export type {
   ExtensionDef,
@@ -99,5 +100,7 @@ declare module '@bieberkit/core' {
   interface ServiceRegistry {
     /** The connection of the application, with its tenant filter, its audit and its outbox. The server registers it for every role. */
     database: Database;
+    /** The definitions of every entity of the project, in module order. Privacy reads the retention rules and the subject fields in them. */
+    entities: readonly ModuleEntityDef<string>[];
   }
 }

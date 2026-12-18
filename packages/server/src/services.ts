@@ -37,6 +37,7 @@ import { applySubscriptions } from '@bieberkit/queue';
 import type { Queue, QueueSubscription } from '@bieberkit/queue';
 import { createQueueFromConfig } from '@bieberkit/queue/redis';
 import type { QueueFromConfigOptions } from '@bieberkit/queue/redis';
+import type { EntityDef } from '@bieberkit/data';
 import type { Database } from '@bieberkit/data/orm';
 import type { RouteDef } from '@bieberkit/http';
 import type { Storage } from '@bieberkit/storage';
@@ -141,6 +142,8 @@ export function registerRuntimeServices(
     env: CoreEnv;
     extra: Readonly<Record<string, unknown>>;
     db: Database;
+    /** The entities of the project, for the services that read their rules, such as retention. */
+    entities: readonly EntityDef<string>[];
     permissions: readonly string[];
     /** The `settings` contributions of the modules (SET-01). */
     settings: readonly SettingDef[];
@@ -151,7 +154,7 @@ export function registerRuntimeServices(
     logger?: Logger;
   },
 ): void {
-  const { project, env, extra, db, permissions, settings, mail, queue, cache, logger } = input;
+  const { project, env, extra, db, entities, permissions, settings, mail, queue, cache, logger } = input;
   container.register('mail', { scope: 'singleton', create: () => mail });
   container.register('queue', { scope: 'singleton', create: () => queue });
   container.register('cache', { scope: 'singleton', create: () => cache });
@@ -170,6 +173,7 @@ export function registerRuntimeServices(
     create: () => createSettingReader(() => container.services),
   });
   container.register('database', { scope: 'singleton', create: () => db });
+  container.register('entities', { scope: 'singleton', create: () => entities });
   container.register('auth', {
     scope: 'singleton',
     deps: ['mail'],

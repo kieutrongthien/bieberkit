@@ -29,12 +29,12 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { ConnectionType, EntityData, EntityManager, EntityName, EntityProperty, EntitySchema, FilterOptions, FilterQuery, FindOneOptions, FindOptions, LoggingOptions, NativeInsertUpdateOptions, Platform, Primary, RequiredEntityData, Type, UpdateOptions } from "@mikro-orm/core";
-import { D as TransitionDef, a as EntityDef, w as ResetEvery } from "./define-entity-DMosWQnH.js";
 import { Dialect, Logger } from "@bieberkit/core";
 import { Kysely, RawBuilder, SqliteDialect, Transaction } from "kysely";
+import { P as TransitionDef, a as EntityDef, j as ResetEvery } from "./define-entity-CRPvCWiB.js";
 import { QueryBuilder, SqlEntityManager } from "@mikro-orm/sql";
 import { _ as setDefaultTenant, a as ResolvedConnection, b as PluginMigrationStep, c as currentEntityManager, d as runInUnitOfWork, f as AuditSink, g as runAsTenant, h as currentTenantId, i as Orm, k as DestructiveFinding, l as resolveConnection, m as SystemScopeEntry, n as DatabaseEnv, o as afterCommit, p as DEFAULT_TENANT, r as DatabaseOptions, s as createDatabase, t as Database, u as runInTransaction, v as ReferenceVisibility, x as StepDatabase, y as EncryptionKeys } from "./connect-CuWjAVO1.js";
-import { o as ResolvedExtension } from "./extend-BgH0o8Xh.js";
+import { o as ResolvedExtension } from "./extend-CET8C0sJ.js";
 export declare function useEncryptionKeys(keys: EncryptionKeys | undefined): void;
 type OrmSchema = EntitySchema<Record<string, unknown>>;
 interface CompileOptions {
@@ -67,6 +67,8 @@ interface AggregateResult {
   readonly rows: AggregateRow[];
 }
 export declare function aggregate(em: EntityManager, schema: OrmSchema, options?: AggregateOptions): Promise<AggregateResult>;
+export declare function anonymizeRecord(em: EntityManager, entity: EntityDef<string>, row: object): boolean;
+export declare function subjectWhere(entity: EntityDef<string>, subject: string): Record<string, string>;
 interface AuditEntry {
   readonly action: string;
   readonly entity?: string;

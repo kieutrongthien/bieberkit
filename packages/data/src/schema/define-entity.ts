@@ -25,6 +25,8 @@
 import { whenProblem } from './when.ts';
 import { dataError } from '../errors.ts';
 import type { FieldDef } from './fields.ts';
+import { anonymizes, isRetentionClock, parsePeriod, placeholderProblem, readRetention } from './retention.ts';
+import type { Retention, RetentionOptions } from './retention.ts';
 
 export type Feature = 'attachments' | 'comments' | 'timeline' | 'tags';
 
@@ -88,6 +90,10 @@ export interface EntityOptions<N extends string> {
    * value of it belongs to a record is skipped, overwritten or refused, as the person chooses. Without it an import only creates.
    */
   readonly importKey?: string;
+  /** How long the rows are kept, and what happens to a row that is older (PDP-04). */
+  readonly retention?: RetentionOptions;
+  /** The `pii` field of kind string or email that names the person of a row, so a request about a person finds it (PDP-03). */
+  readonly subjectField?: string;
 }
 
 /** A nameable type: the only generic parameter is the name, so an exported entity passes `isolatedDeclarations` (ADR 0009). */
@@ -105,6 +111,8 @@ export interface EntityDef<N extends string> {
   readonly label: Readonly<Record<string, string>>;
   readonly orm: OrmOverride;
   readonly importKey?: string;
+  readonly retention?: Retention;
+  readonly subjectField?: string;
 }
 
 const NAME = /^[a-z][a-z0-9-]*\.[A-Z][A-Za-z0-9]*$/;
@@ -112,7 +120,15 @@ const TABLE = /^[a-z][a-z0-9_]*$/;
 const FIELD = /^[a-z][A-Za-z0-9]*$/;
 const TABLE_MAX = 40;
 const FEATURES: readonly Feature[] = ['attachments', 'comments', 'timeline', 'tags'];
-const RESERVED: readonly string[] = ['tenantId', 'version', 'createdBy', 'updatedBy', 'deletedAt', 'deletedToken'];
+const RESERVED: readonly string[] = [
+  'tenantId',
+  'version',
+  'createdBy',
+  'updatedBy',
+  'deletedAt',
+  'deletedToken',
+  'anonymizedAt',
+];
 
 /** Column name of a property: `createdAt` gives `created_at`. */
 export function snake(name: string): string {
@@ -231,6 +247,8 @@ function problemsOf(options: EntityOptions<string>, fields: Readonly<Record<stri
       );
   }
 
+  retentionProblems(options, fields, add);
+
   for (const name of Object.keys(options.permissions?.fields ?? {})) {
     if (!names.includes(name))
       add(`permissions.fields names the unknown field ${name}.`, 'Use the name of a field of this entity.');
@@ -252,6 +270,60 @@ function problemsOf(options: EntityOptions<string>, fields: Readonly<Record<stri
   for (const [locale, text] of Object.entries(options.label ?? {}))
     if (typeof text !== 'string') add(`The label for ${locale} must be text.`, 'Write label as { en: "Customer" }.');
   return problems;
+}
+
+const ACTIONS: readonly string[] = ['anonymize', 'delete'];
+
+/** The checks of `retention` and `subjectField` (PDP-03, PDP-04). */
+function retentionProblems(
+  options: EntityOptions<string>,
+  fields: Readonly<Record<string, FieldDef>>,
+  add: (message: string, fix: string) => void,
+): void {
+  const rule = options.retention;
+  const piiNames = Object.keys(fields).filter((name) => fields[name]?.pii === true);
+  const subject = options.subjectField;
+  if (rule !== undefined) {
+    if (parsePeriod(rule.after) === undefined)
+      add(
+        `retention.after "${rule.after}" is not a period.`,
+        'Write a whole number and a unit: 24 months, 30 days or 5 years.',
+      );
+    if (rule.from !== undefined && !isRetentionClock(fields, rule.from))
+      add(
+        `retention.from "${rule.from}" is not a date field of this entity.`,
+        'Name a field made with f.date() or f.dateTime(), or createdAt or updatedAt.',
+      );
+    if (!ACTIONS.includes(rule.action))
+      add(`retention.action "${rule.action}" does not exist.`, 'Use anonymize or delete.');
+  }
+  if (subject !== undefined) {
+    const def = Object.hasOwn(fields, subject) ? fields[subject] : undefined;
+    const fits =
+      def !== undefined &&
+      def.pii === true &&
+      (def.kind === 'string' || def.kind === 'email') &&
+      def.encrypted !== true &&
+      def.localized !== true &&
+      def.computed === undefined;
+    if (!fits)
+      add(
+        `subjectField "${subject}" is not a pii field of this entity that a request can look up.`,
+        'Name a field of the kind string or email with .pii(), not encrypted, computed or localized.',
+      );
+  }
+  if (rule?.action === 'anonymize' || subject !== undefined) {
+    if (piiNames.length === 0)
+      add(
+        'An entity that anonymizes has no pii field to anonymize.',
+        'Mark the personal fields with .pii(), or use the action delete.',
+      );
+    for (const name of piiNames) {
+      const why = placeholderProblem(fields[name] ?? { kind: 'id' });
+      if (why !== undefined)
+        add(`The pii field ${name} ${why}.`, `Make ${name} optional, or give it the kind string, text or email.`);
+    }
+  }
 }
 
 const KEY_KINDS: readonly FieldDef['kind'][] = ['string', 'email', 'int'];
@@ -312,6 +384,8 @@ export function defineEntity<const N extends string>(options: EntityOptions<N>):
     label: frozenCopy({ ...options.label }),
     orm: frozenCopy(options.orm ?? {}),
     ...(options.importKey === undefined ? {} : { importKey: options.importKey }),
+    ...(options.retention === undefined ? {} : { retention: readRetention(options.retention) }),
+    ...(options.subjectField === undefined ? {} : { subjectField: options.subjectField }),
   });
 }
 
@@ -339,6 +413,7 @@ export function standardColumns(def: EntityDef<string>): readonly StandardColumn
     column('createdBy', 'uuid', true),
     column('updatedBy', 'uuid', true),
     ...(def.softDelete ? [column('deletedAt', 'datetime', true), column('deletedToken', 'text', false)] : []),
+    ...(anonymizes(def) ? [column('anonymizedAt', 'datetime', true)] : []),
   ];
 }
 

@@ -264,6 +264,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       env,
       extra,
       db,
+      entities,
       ...platform,
       logger,
       permissions: permissionCatalog(project, modules),

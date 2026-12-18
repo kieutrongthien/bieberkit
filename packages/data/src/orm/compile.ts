@@ -293,6 +293,9 @@ function standardProperties(def: EntityDef<string>, tenant: boolean): Record<str
       case 'deletedToken':
         props['deletedToken'] = { type: 'string', length: 36, default: '', ...base };
         break;
+      case 'anonymizedAt':
+        props['anonymizedAt'] = { type: DateTimeType, length: DATETIME_PRECISION, nullable: true, ...base };
+        break;
     }
   }
   return props;

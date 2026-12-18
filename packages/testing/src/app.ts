@@ -292,6 +292,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     const { system } = options;
     if (system !== undefined) container.register('system', { scope: 'singleton', create: () => system });
     container.register('database', { scope: 'singleton', create: () => db });
+    container.register('entities', { scope: 'singleton', create: () => entities });
     container.register('auth', {
       scope: 'singleton',
       deps: ['mail'],

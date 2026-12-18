@@ -88,6 +88,7 @@ export async function seed(options: SeedOptions = {}): Promise<Seeded> {
       env,
       extra,
       db,
+      entities: entitiesOf(modules).entities,
       ...platform,
       permissions: permissionCatalog(project, modules),
       // As the server declares them, so that a seed that asks for one of the framework is answered.

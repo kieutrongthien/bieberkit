@@ -237,6 +237,22 @@ interface FieldBuilders {
   }): StringField;
 }
 declare const f: FieldBuilders;
+type RetentionUnit = "days" | "months" | "years";
+type RetentionAction = "anonymize" | "delete";
+interface RetentionOptions {
+  readonly after: string;
+  readonly from?: string;
+  readonly action: RetentionAction;
+}
+interface Retention {
+  readonly count: number;
+  readonly unit: RetentionUnit;
+  readonly from: string;
+  readonly action: RetentionAction;
+}
+declare function retentionOf(entity: EntityDef<string>): Retention | undefined;
+declare function cutoffOf(retention: Pick<Retention, "count" | "unit">, now: number): Date;
+declare function describeRetention(retention: Retention | undefined): string;
 type Feature = "attachments" | "comments" | "timeline" | "tags";
 interface Permissions {
   readonly read?: string;
@@ -292,6 +308,8 @@ interface EntityOptions<N extends string> {
   readonly label?: Readonly<Record<string, string>>;
   readonly orm?: OrmOverride;
   readonly importKey?: string;
+  readonly retention?: RetentionOptions;
+  readonly subjectField?: string;
 }
 interface EntityDef<N extends string> {
   readonly name: N;
@@ -307,6 +325,8 @@ interface EntityDef<N extends string> {
   readonly label: Readonly<Record<string, string>>;
   readonly orm: OrmOverride;
   readonly importKey?: string;
+  readonly retention?: Retention;
+  readonly subjectField?: string;
 }
 declare function snake(name: string): string;
 declare function defineEntity<const N extends string>(options: EntityOptions<N>): EntityDef<N>;
@@ -326,5 +346,5 @@ interface TableConstraints {
   readonly indexes: readonly ConstraintDef[];
 }
 declare function tableConstraints(def: EntityDef<string>): TableConstraints;
-export { evaluateWhen as A, FieldKind as C, TransitionDef as D, StateOptions as E, Compare as F, codePointLength as I, fold as L, mapWhenFields as M, whenFields as N, f as O, whenProblem as P, nfc as R, FieldDef as S, SchemaValue as T, ColumnDef as _, EntityDef as a, FieldAdmin as b, FieldLike as c, StandardColumn as d, TableConstraints as f, tableConstraints as g, standardColumns as h, ConstraintDef as i, isUnset as j, When as k, OrmOverride as l, snake as m, AdminOptions as n, EntityOptions as o, defineEntity as p, ApiOptions as r, Feature as s, ActionDef as t, Permissions as u, ComputedFn as v, ResetEvery as w, FieldBuilders as x, Field as y };
+export { FieldKind as A, whenFields as B, retentionOf as C, FieldAdmin as D, Field as E, f as F, nfc as G, Compare as H, When as I, evaluateWhen as L, SchemaValue as M, StateOptions as N, FieldBuilders as O, TransitionDef as P, isUnset as R, describeRetention as S, ComputedFn as T, codePointLength as U, whenProblem as V, fold as W, Retention as _, EntityDef as a, RetentionUnit as b, FieldLike as c, StandardColumn as d, TableConstraints as f, tableConstraints as g, standardColumns as h, ConstraintDef as i, ResetEvery as j, FieldDef as k, OrmOverride as l, snake as m, AdminOptions as n, EntityOptions as o, defineEntity as p, ApiOptions as r, Feature as s, ActionDef as t, Permissions as u, RetentionAction as v, ColumnDef as w, cutoffOf as x, RetentionOptions as y, mapWhenFields as z };
 ```
