@@ -27,7 +27,7 @@
 - Package: `@bieberkit/data` (the declaration), `@bieberkit/queue` (the sender), `@bieberkit/http` (the stream), `@bieberkit/server` (the wiring and the shutdown), `@bieberkit/admin-core` (the client)
 - Layer: foundation, contracts and product, each at its own place; imports point down only (PKG-01)
 - Spec sections: 7.5, 15.6, 19.4. Requirements: RT-01 to RT-05
-- Status: Implemented on the branch `feat/v-0.6` (plan `docs/superpowers/plans/2026-12-17-m24-realtime.md`), waits for the approval of ADR 0059. It touches authorization and tenant isolation, so the maintainer reviews it before it is merged (AGENTS.md, Workflow). Not yet done: the progress of an import or an export (a person signal from the checkpoint of the transfer engine)
+- Status: Implemented on the branch `feat/v-0.6` (plan `docs/superpowers/plans/2026-12-17-m24-realtime.md`), follows ADR 0059 (Accepted). It touches authorization and tenant isolation, so the maintainer reviews it before it is merged (AGENTS.md, Workflow). Not yet done: the progress of an import or an export (a person signal from the checkpoint of the transfer engine)
 
 ## Purpose
 
