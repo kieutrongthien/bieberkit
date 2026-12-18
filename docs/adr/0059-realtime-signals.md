@@ -24,7 +24,7 @@
 
 # 0059. Realtime sends signals, not data, from the outbox through Valkey to SSE
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-17
 - Deciders: Bieber Kieu
 - Requirements: RT-01, RT-02, RT-03, RT-04, RT-05, AUTHZ-01, DATA-19, MOD-18, WP-01
