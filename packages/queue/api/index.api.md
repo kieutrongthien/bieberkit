@@ -31,7 +31,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 import { Database, OutboxDispatcher, OutboxDispatcherOptions, OutboxMessage } from "@bieberkit/data/orm";
 import { ErrorReporter, Logger, Metrics, ModuleDef, Tracer } from "@bieberkit/core";
 import { PluginMigrationStep } from "@bieberkit/data";
-import { _ as WorkerOptions, a as JobContext, b as queueError, c as JobResult, d as Queue, f as QueueError, g as Worker, i as Dispatched, l as JobStatus, m as QueueStats, n as DeadLetterPage, o as JobDef, p as QueueName, r as DispatchOptions, s as JobInput, t as DeadJob, u as QUEUE_NAMES, v as defaultBackoffMs, y as defineJob } from "./contract-ZmIXfWEe.js";
+import { _ as WorkerOptions, a as JobContext, b as queueError, c as JobResult, d as Queue, f as QueueError, g as Worker, i as Dispatched, l as JobStatus, m as QueueStats, n as DeadLetterPage, o as JobDef, p as QueueName, r as DispatchOptions, s as JobInput, t as DeadJob, u as QUEUE_NAMES, v as defaultBackoffMs, y as defineJob } from "./contract-D1OaT6KD.js";
 import { n as SignalSource, r as withSignals, t as SignalSender } from "./realtime-B_YUVhAx.js";
 interface Cron {
   matches(date: Date): boolean;

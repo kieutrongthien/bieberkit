@@ -30,7 +30,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 ```ts
 import { Database } from "@bieberkit/data/orm";
 import { ErrorReporter, Logger, Metrics, Tracer } from "@bieberkit/core";
-import { d as Queue, o as JobDef } from "./contract-ZmIXfWEe.js";
+import { d as Queue, o as JobDef } from "./contract-D1OaT6KD.js";
 import { n as SignalSource, t as SignalSender } from "./realtime-B_YUVhAx.js";
 interface ValkeyLink {
   on(event: "ready" | "close", listener: () => void): unknown;
