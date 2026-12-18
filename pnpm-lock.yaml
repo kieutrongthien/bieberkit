@@ -632,6 +632,9 @@ importers:
       '@bieberkit/transfer':
         specifier: workspace:*
         version: link:../transfer
+      '@bieberkit/workflows':
+        specifier: workspace:*
+        version: link:../workflows
       '@react-email/render':
         specifier: 2.3.2
         version: 2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

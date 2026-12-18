@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        packages/workflows/src/index.ts
- * @description The entry of the workflows package. It exports nothing until the engine is built (ADR 0063).
+ * @description Public API of @bieberkit/workflows: defining a workflow, its waits, the engine, its jobs and its tables (WF-01 to WF-05).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -22,4 +22,50 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export {};
+import type { WorkflowDef, WorkflowEngine } from './contract.ts';
+
+declare module '@bieberkit/core' {
+  interface ServiceRegistry {
+    /** The workflows of the project: start a run, read it, retry or cancel it (WF-01 to WF-05). */
+    workflows: WorkflowEngine;
+  }
+  interface ModuleContributions {
+    /** The workflows of the module (WF-01). The server registers them with those of the other modules. */
+    workflows?: readonly WorkflowDef<never>[];
+  }
+}
+
+export {
+  defaultBackoffMs,
+  defineWorkflow,
+  TERMINAL_STATUSES,
+  waitForEvent,
+  waitForTimer,
+  waitForTransition,
+  WorkflowError,
+  workflowError,
+} from './contract.ts';
+export type {
+  InputOf,
+  RunPage,
+  RunQuery,
+  RunStatus,
+  Step,
+  StepContext,
+  StepInput,
+  StepRecord,
+  WaitSpec,
+  WorkflowDef,
+  WorkflowEngine,
+  WorkflowInput,
+  WorkflowRun,
+  WorkflowRunSummary,
+} from './contract.ts';
+export { createWorkflowEngine } from './engine.ts';
+export type { WorkflowEngineOptions } from './engine.ts';
+export { ADVANCE_JOB, createWorkflows, SWEEP_JOB, WAKE_JOB } from './runtime.ts';
+export type { Workflows, WorkflowsOptions } from './runtime.ts';
+export { RUNS_TABLE, STEPS_TABLE, WORKFLOWS_PLUGIN, workflowsMigrationSteps } from './tables.ts';
+
+/** npm name of this package. */
+export const packageName = '@bieberkit/workflows';

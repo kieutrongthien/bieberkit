@@ -65,6 +65,8 @@ import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { createValkeyRealtime } from '@bieberkit/queue/redis';
 import { createDatabaseSearch, createSearchIndexing } from '@bieberkit/search';
+import { createWorkflows } from '@bieberkit/workflows';
+import type { WorkflowDef } from '@bieberkit/workflows';
 import { registerClientReports } from './client-reports.ts';
 import {
   createTransfers,
@@ -232,9 +234,15 @@ export async function boot(options: BootOptions): Promise<Running> {
     // The words of each record are kept right by a job that every write event of an entity with a searchable field starts (SR-02).
     const search = createDatabaseSearch(db);
     const indexing = createSearchIndexing({ db, schemas, engine: search });
+    // The runs of the workflows that the modules declare live in the database, and these jobs carry them out (WF-02, WF-04).
+    const workflows = createWorkflows({ db, workflows: contributed<WorkflowDef<never>>(modules, 'workflows'), logger });
     const platform = await createRuntimePlatform(env, {
-      jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job, ...transfers.jobs, indexing.job],
-      subscriptions: [...contributed<QueueSubscription>(modules, 'subscriptions'), ...indexing.subscriptions],
+      jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job, ...transfers.jobs, indexing.job, ...workflows.jobs],
+      subscriptions: [
+        ...contributed<QueueSubscription>(modules, 'subscriptions'),
+        ...indexing.subscriptions,
+        ...workflows.subscriptions,
+      ],
       db,
       logger,
       errorReporter: reporter,
@@ -248,7 +256,9 @@ export async function boot(options: BootOptions): Promise<Running> {
     // Without it there is no stream: the admin polls.
     const realtime = env.REDIS_URL === undefined ? undefined : createValkeyRealtime({ url: env.REDIS_URL, logger });
     transfers.subscribe(queue);
+    workflows.bind(queue);
     container.register('search', { scope: 'singleton', create: () => search });
+    container.register('workflows', { scope: 'singleton', create: () => workflows.engine });
     registerRuntimeServices(container, {
       project,
       env,
@@ -400,7 +410,11 @@ export async function boot(options: BootOptions): Promise<Running> {
 
     if (roles.includes('scheduler')) {
       // The schedules of the modules, ticked under the lock of Q-07, so only one scheduler runs each tick.
-      const scheduler = await createScheduler(queue, [...schedulesOf(modules), ...transfers.schedules], { db });
+      const scheduler = await createScheduler(
+        queue,
+        [...schedulesOf(modules), ...transfers.schedules, ...workflows.schedules],
+        { db },
+      );
       lifecycle.onBoot('scheduler', () => scheduler.start());
       lifecycle.onShutdown('scheduler', () => scheduler.stop());
     }

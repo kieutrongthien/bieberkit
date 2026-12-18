@@ -536,6 +536,43 @@ export default defineModule({ name: 'shop', entities: [Note] });
   }, 30_000);
 });
 
+describe('WF-01 the workflows of a booted server', () => {
+  const flow = (name: string): string => `
+import * as z from 'zod/mini';
+import { defineModule } from '@bieberkit/core';
+import { defineWorkflow } from '@bieberkit/workflows';
+
+const flow = defineWorkflow({
+  name: '${name}',
+  input: z.object({}),
+  steps: [{ name: 'only', run: () => 'done' }],
+});
+
+export default defineModule({ name: 'shop', workflows: [flow] });
+`;
+
+  it('WF-01 the tables of the runs are made, and a module that declares a workflow boots', async () => {
+    const { one } = await start('dev', {}, { 'apps/server/src/modules/shop/module.ts': flow('shop.fulfil') });
+    const connection = one.database.orm.em.getConnection();
+    const tables = await connection.execute(
+      "select name from sqlite_master where type = 'table' and name like 'bk_workflow_%' order by name",
+    );
+    expect(tables).toEqual([{ name: 'bk_workflow_runs' }, { name: 'bk_workflow_steps' }]);
+  }, 30_000);
+
+  it('WF-01 a workflow that two modules declare under one name stops the boot', async () => {
+    const fixture = makeProject({
+      'apps/server/src/modules/shop/module.ts': flow('shop.fulfil'),
+      'apps/server/src/modules/depot/module.ts': flow('shop.fulfil').replace("name: 'shop'", "name: 'depot'"),
+    });
+    fixtures.push(fixture);
+    const env = await testEnv(fixture.root, {});
+    await expect(boot({ role: 'dev', cwd: fixture.root, env })).rejects.toMatchObject({
+      code: 'WORKFLOW_DEFINITION_INVALID',
+    });
+  }, 30_000);
+});
+
 describe('section 7.2 a process that cannot start', () => {
   it('CFG-09 an environment that is not valid stops the boot with the code of the key, before anything starts', async () => {
     const fixture = makeProject();

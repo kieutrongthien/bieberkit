@@ -54,6 +54,8 @@ import type { Fragment, HttpServer, Principal, RouteDef } from '@bieberkit/http'
 import { applySubscriptions, createQueue, createWorkerPool } from '@bieberkit/queue';
 import { createDatabaseSearch, createSearchIndexing } from '@bieberkit/search';
 import type { SearchEngine } from '@bieberkit/search';
+import { createWorkflows } from '@bieberkit/workflows';
+import type { WorkflowDef } from '@bieberkit/workflows';
 import { createMemoryDisk, createStorage } from '@bieberkit/storage';
 import { createTransfers, entityTransfers, transferLimits, transferSettings } from '@bieberkit/transfer';
 import type { TransferDef } from '@bieberkit/transfer';
@@ -242,15 +244,22 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     // The search of the project: the words of each record are kept right by a job that every write event starts (SR-02).
     const engine = createDatabaseSearch(db);
     const indexing = createSearchIndexing({ db, schemas, engine });
+    // The workflows of the modules, carried out by jobs of this queue: a turn of a run, the wake on an event and the sweep (WF-02).
+    const workflows = createWorkflows({ db, workflows: contributed<WorkflowDef<never>>(modules, 'workflows'), logger });
     const queue = await createQueue({
       driver: 'sync',
-      jobs: [...contributed<JobDef>(modules, 'jobs'), ...transfers.jobs, mailer.job, indexing.job],
+      jobs: [...contributed<JobDef>(modules, 'jobs'), ...transfers.jobs, mailer.job, indexing.job, ...workflows.jobs],
       logger,
     });
     acquired.push(() => queue.close());
     queue.subscribe(MAIL_JOB, mailer.job);
     transfers.subscribe(queue);
-    applySubscriptions(queue, [...contributed<QueueSubscription>(modules, 'subscriptions'), ...indexing.subscriptions]);
+    applySubscriptions(queue, [
+      ...contributed<QueueSubscription>(modules, 'subscriptions'),
+      ...indexing.subscriptions,
+      ...workflows.subscriptions,
+    ]);
+    workflows.bind(queue);
     const mail = mailer.over(queue);
     const sendAuthMessage = async (message: Message): Promise<void> => {
       const em = currentEntityManager();
@@ -266,6 +275,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     container.register('mail', { scope: 'singleton', create: () => mail });
     container.register('queue', { scope: 'singleton', create: () => queue });
     container.register('search', { scope: 'singleton', create: () => engine });
+    container.register('workflows', { scope: 'singleton', create: () => workflows.engine });
     container.register('cache', { scope: 'singleton', create: () => cache });
     container.register('content', { scope: 'singleton', create: () => content });
     container.register('config', { scope: 'singleton', create: () => env });

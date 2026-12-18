@@ -23,7 +23,7 @@
  */
 
 import * as z from 'zod/mini';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { defineModule } from '@bieberkit/core';
 import { defineEntity, f } from '@bieberkit/data';
 import {
@@ -86,6 +86,7 @@ const stepOf = (name: string, extra: Record<string, unknown> = {}) => ({
 });
 
 const InputOf = z.object({ orderId: z.string() });
+const InvoiceInput = z.object({ invoice: z.string() });
 const NoInput = z.object({});
 
 const inTenant = <T>(app: TestApp, fn: () => Promise<T>): Promise<T> => runAsTenant(app.tenant, fn);
@@ -417,6 +418,45 @@ describeDialects('WF-02 to WF-05 the workflow engine', ({ open }) => {
     await app.close();
   });
 
+  it('WF-03 a cancel that arrives while a step runs waits for that step, and the step is undone with the ones before it', async () => {
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
+    const flow = defineWorkflow({
+      name: 'shop.midway',
+      input: NoInput,
+      steps: [
+        stepOf('a'),
+        {
+          name: 'b',
+          run: async () => {
+            calls.push('run:b');
+            await gate;
+            return 'b';
+          },
+          compensate: note('undo:b'),
+        },
+        stepOf('c'),
+      ],
+    });
+    const app = await boot(flow);
+    const engine = createWorkflowEngine({
+      db: app.db,
+      workflows: [flow],
+      logger: app.logger,
+      dispatch: async () => {},
+    });
+    const { runId } = await inTenant(app, () => engine.start(flow, {}));
+    await inTenant(app, () => engine.advance(runId));
+    const running = inTenant(app, () => engine.advance(runId));
+    await vi.waitFor(() => expect(calls).toEqual(['run:a', 'run:b']));
+    await inTenant(app, () => engine.cancel(runId));
+    release();
+    await running;
+    while (!TERMINAL.has((await get(app, runId)).status)) await inTenant(app, () => engine.advance(runId));
+    expect((await get(app, runId)).status).toBe('cancelled');
+    expect(calls).toEqual(['run:a', 'run:b', 'undo:b', 'undo:a']);
+    await app.close();
+  });
+
   // ---- WF-04: waits that hold no worker
 
   it('WF-04 a timer wait stores the time and holds no worker, the sweep leaves it before the time, and it goes on after it', async () => {
@@ -496,10 +536,11 @@ describeDialects('WF-02 to WF-05 the workflow engine', ({ open }) => {
   it('WF-04 an event that does not match leaves the run waiting, and a wait that gets no event in time fails its step', async () => {
     const flow = defineWorkflow({
       name: 'shop.matched',
-      input: z.object({ invoice: z.string() }),
+      input: InvoiceInput,
       steps: [
         stepOf('a'),
-        waitForEvent({
+        // A wait helper takes the type of the input by name: the outer call has not fixed it yet when the helper is checked.
+        waitForEvent<z.output<typeof InvoiceInput>>({
           name: 'paid',
           event: 'shop.payment.received',
           timeoutMs: HOUR,
@@ -527,7 +568,7 @@ describeDialects('WF-02 to WF-05 the workflow engine', ({ open }) => {
       input: InputOf,
       steps: [
         stepOf('draft'),
-        waitForTransition({
+        waitForTransition<z.output<typeof InputOf>>({
           name: 'approval',
           entity: 'shop.Order',
           transition: 'approve',
