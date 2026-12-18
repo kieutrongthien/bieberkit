@@ -90,6 +90,13 @@ describe('CFG-01 core keys', () => {
     expect(env.DATABASE_READ_URLS).toEqual([]);
   });
 
+  it('DOC-07 DOCUMENTS_RETENTION_HOURS is read, starts at 24 and keeps its bounds of 1 to 168', () => {
+    expect(readCoreEnv({}, { random }).env.DOCUMENTS_RETENTION_HOURS).toBe(24);
+    expect(readCoreEnv({ DOCUMENTS_RETENTION_HOURS: '48' }, { random }).env.DOCUMENTS_RETENTION_HOURS).toBe(48);
+    for (const bad of ['0', '169'])
+      expect(() => readCoreEnv({ DOCUMENTS_RETENTION_HOURS: bad }, { random })).toThrow(EnvValidationError);
+  });
+
   it('CFG-01 TRUST_PROXY accepts a boolean or a hop count', () => {
     expect(readCoreEnv({ TRUST_PROXY: 'true' }, { random }).env.TRUST_PROXY).toBe(true);
     expect(readCoreEnv({ TRUST_PROXY: '2' }, { random }).env.TRUST_PROXY).toBe(2);

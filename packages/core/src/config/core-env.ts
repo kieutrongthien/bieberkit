@@ -65,6 +65,7 @@ export interface CoreEnvValues {
   TRANSFER_MAX_FILE_MB: number;
   TRANSFER_MAX_ROWS: number;
   TRANSFER_RETENTION_HOURS: number;
+  DOCUMENTS_RETENTION_HOURS: number;
   S3_BUCKET: string | undefined;
   S3_REGION: string | undefined;
   S3_ENDPOINT: string | undefined;
@@ -188,6 +189,10 @@ export const coreEnv: EnvSchema<CoreEnvValues> = defineEnv({
     .int({ min: 1, max: 720 })
     .default(24)
     .describe('Hours that an exported file is kept before it is removed (IO-05)'),
+  DOCUMENTS_RETENTION_HOURS: env
+    .int({ min: 1, max: 168 })
+    .default(24)
+    .describe('Hours that a rendered PDF is kept before it is removed (DOC-07)'),
   S3_BUCKET: env.string().optional().describe('S3 bucket'),
   S3_REGION: env.string().optional().describe('S3 region'),
   S3_ENDPOINT: env.string().optional().describe('S3 endpoint, for R2 and MinIO'),
