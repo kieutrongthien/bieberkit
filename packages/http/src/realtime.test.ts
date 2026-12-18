@@ -293,6 +293,23 @@ describe('RT-01 who gets which signal', () => {
     expect(bob.signals()).toEqual([]);
   });
 
+  it('RT-01 in a project with one tenant a stream that names none is of the default tenant, and the checks use it', async () => {
+    const h = await harness({ defaultTenant: T1 });
+    h.rights.set(keyOf(ALICE, T1, DEAL), ALLOWED);
+    const alice = await h.open(ALICE, undefined);
+    const { tenantId: _tenant, ...bare } = record('d1', 1);
+    h.emit(bare);
+    h.emit({ kind: 'person', event: 'notifications.created', toUser: ALICE });
+    await flush();
+    expect(
+      alice
+        .signals()
+        .map((frame) => String(dataOf(frame)['event']))
+        .toSorted(),
+    ).toEqual(['crm.deal.updated', 'notifications.created']);
+    expect(h.checks.every((check) => check.tenant === T1)).toBe(true);
+  });
+
   it('RT-01 an event with no tenant reaches nobody when the project has no default tenant', async () => {
     const h = await harness();
     h.rights.set(keyOf(ALICE, T1, DEAL), ALLOWED);

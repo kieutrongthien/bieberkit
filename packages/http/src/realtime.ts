@@ -316,7 +316,8 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
     const writer = context.open();
     const stream: Stream = {
       principal,
-      tenantId: context.tenantId,
+      // A project with one tenant names none on a request: its streams are of the default one, as its events are (CFG-11).
+      tenantId: context.tenantId ?? options.defaultTenant?.(),
       request: context.request,
       writer,
       pending: new Map(),
