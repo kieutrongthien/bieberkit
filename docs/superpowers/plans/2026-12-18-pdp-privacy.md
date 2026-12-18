@@ -24,7 +24,7 @@
 
 # Privacy implementation plan
 
-- Status: In progress
+- Status: Done on 2026-12-18
 
 > **For agentic workers:** Use `superpowers:executing-plans` inline. All workers share the current checkout; do not make worktrees. Stage files by name. This is a maintainer-designed area: stop after the tests of S6b.
 
@@ -48,9 +48,9 @@
 
 1. **Documents.** ADR 0064, `docs/modules/privacy.md`, this plan.
 2. **S6a tests first, then implement** (done). The `privacy` rule of `check` and `--json` (PDP-01); the read audit in the entity routes (PDP-05). `requireRetention` moves to S6b, because it needs `retention`.
-3. **S6b tests first, then stop** (the tests are written and wait for the maintainer; none of them passes yet). `retention` and `subjectField` on `defineEntity`, `anonymizeRecord`, the job `privacy.retention`, `PrivacyRequest`, the access export and the deletion (PDP-03, PDP-04).
-4. **S6b implementation** after the maintainer approves the tests; an admin screen for requests.
-5. **S6c.** PDP-06 in the spec, `docs/modules/data.md`, roadmap evidence, changesets, `pnpm gate`, `pnpm check:api`.
+3. **S6b tests first, then stop** (done; the maintainer approved them). `retention` and `subjectField` on `defineEntity`, `anonymizeRecord`, the job `privacy.retention`, `PrivacyRequest`, the access export and the deletion (PDP-03, PDP-04).
+4. **S6b implementation** (done), with an admin screen for requests. Two rulings: the request has its own routes, so a wrong move is `PRIVACY_REQUEST_STATE` and not the state machine's `DATA_TRANSITION_NOT_ALLOWED`, and the access file is `.json` because the storage allows `.txt`, `.csv` and `.json`.
+5. **S6c** (done). PDP-03, PDP-04 and PDP-06 in the spec, the entity reference, `docs/modules/data.md`, roadmap evidence, changesets, `pnpm gate`, `pnpm check:api`.
 
 ## Review focus
 

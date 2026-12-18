@@ -621,6 +621,8 @@ export const Customer: EntityDef<'crm.Customer'> = defineEntity({
 
 `importKey` names the natural key that an import matches rows by (IO-03): one field with `.unique()` of the kind `string`, `email` or `int`, that is not encrypted, computed or localized; another is refused at once with `DATA_ENTITY_IMPORT_KEY`.
 
+`retention: { after: '24 months', from: 'updatedAt', action: 'anonymize' }` says how long rows are kept (PDP-04): `after` is a whole number of `days`, `months` or `years`, `from` is a date field, `createdAt` or `updatedAt` (the default), and `action` is `anonymize` or `delete`. `subjectField: 'email'` names the `pii` field of the kind `string` or `email` that finds the rows of a person (PDP-03). A period that is not one, a `from` that is not a date, an entity that anonymizes with no `pii` field, and a required `pii` field of a kind with no placeholder are `DATA_ENTITY_INVALID`. An entity that anonymizes, by `retention` or by `subjectField`, has a column `anonymized_at`.
+
 `f.oneOf` produces a string union type. TypeScript enums are not used anywhere (P3). The type annotation on the exported constant is required by `isolatedDeclarations`. Row, create and update types come from the generated registry (SCH-04), not from the annotation.
 
 ### 10.2 What is derived
@@ -1374,11 +1376,11 @@ Vietnam's Personal Data Protection Law (No. 91/2025/QH15) and Decree 356/2025/ND
 
 - **PDP-01** Fields holding personal data are marked `pii: true`. `bieberkit check` produces a data inventory of every such field, the entity holding it and its retention rule: one line for each field, and `data.reports.privacy` in the JSON output.
 - **PDP-02** The `privacy` plugin records consent per purpose with time and source, and supports withdrawal.
-- **PDP-03** Data subject requests (access, correction, deletion) are tracked as records with due dates. Access produces a machine-readable export. Deletion anonymizes `pii` fields and keeps the audit trail.
-- **PDP-04** Entities MAY declare `retention` (for example 24 months after last activity). A scheduled job anonymizes or deletes expired records.
+- **PDP-03** Data subject requests (access, correction, deletion) are tracked as records with due dates, and move only open, in progress, completed or rejected. Access produces a machine-readable export (a JSON file of the rows of the person, with the fields that the officer may read) from every entity that names a `subjectField`, and lists the entities that it left out. Deletion anonymizes `pii` fields, in the transaction that completes the request, spares a record under a legal hold and keeps the audit trail.
+- **PDP-04** Entities MAY declare `retention: { after, from, action }` (for example `'24 months'` after `updatedAt`, `anonymize`). A scheduled job anonymizes or deletes expired records in every tenant, in batches, spares a record under a legal hold, and a second run changes nothing.
 - **PDP-05** Access to `pii` fields is audit-logged (one `<entity>.pii.read` entry for each request and entity that returns such a value, with the fields, the count and the ids and never a value), and the audit log can be exported to support breach investigation and notification.
 
-- **PDP-06** Audit diffs never keep personal data in clear text. Values of `pii` fields are encrypted with a per-person key, and a deletion request destroys that key, so old audit rows become unreadable without being edited (crypto-shredding). The rest of each audit entry stays intact.
+- **PDP-06** Audit diffs never keep personal data in clear text. Values of `pii` fields are replaced by `[redacted]` before an entry is written, so a deletion request needs no edit of old audit rows and the rest of each entry stays intact. A per-person key (crypto-shredding) was considered and not chosen: a breach investigation sees which fields changed and who changed them, not the old values (ADR 0064).
 
 ## 18. Performance and scalability requirements
 

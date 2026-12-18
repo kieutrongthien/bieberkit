@@ -552,7 +552,7 @@ All of it about MikroORM 7.2.9 and the databases.
 
 - **`LISTEN/NOTIFY`** (see Run loop) and the metrics export. `outboxLag` returns the numbers. The observability package turns them into the metric.
 - **Reading the audit log** for the admin UI. It needs the permission model, so it comes with the `audit-log` plugin of M1.8. Until then a reader filters on the tenant itself.
-- **Crypto-shredding of audit data** (PDP-06, a key for each person that a deletion request destroys) comes with the `privacy` plugin. Until then `recordAudit` redacts the values of `pii` fields (see "Encrypted and personal data fields").
+- **Crypto-shredding of audit data** (a key for each person) was not chosen. `recordAudit` redacts the values of `pii` fields (PDP-06, ADR 0064; see "Encrypted and personal data fields"), and a deletion request anonymizes the rows and edits no audit entry.
 - **An audit entry for every row change** is written by the services and the generated routes of M1.3, which know the action. This slice gives them the table and the call.
 
 ## Slice 7: state machines and sequences
@@ -791,6 +791,8 @@ useEncryptionKeys(keys | undefined)                  // what createDatabase call
 reencryptAll(db, schemas, { batchSize? }): Promise<{ rows, fields }>
 piiFields(entities): PiiField[]                      // @bieberkit/data/schema: the inventory of PDP-01
 redactPii(entity, data): unknown                     // @bieberkit/data/schema
+anonymizeRecord(em, entity, row): boolean            // @bieberkit/data/orm: null or a placeholder for each pii field, anonymized_at, one entry (PDP-03, PDP-04)
+subjectWhere(entity, subject)                        // @bieberkit/data/orm: the rows of a person by the subjectField
 recordAudit(em, { ..., piiOf: Customer })           // the values of its pii fields are written as [redacted]
 ```
 

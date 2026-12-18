@@ -27,7 +27,7 @@
 - Package: `@bieberkit/plugin-privacy` (with additions to `@bieberkit/data`, `@bieberkit/http` and `@bieberkit/cli`)
 - Layer: plugin; the additions are in the contracts layer and the tools layer
 - Spec sections: 17.6 (PDP-01 to PDP-06), AUD-09, IO-05
-- Status: Draft. ADR 0064 (Proposed). The inventory, the read audit, `retention`, `anonymizeRecord`, the retention job and the requests are built; the admin screen of the requests is not.
+- Status: Built, ADR 0064 (Proposed). The inventory, the read audit, `retention`, `anonymizeRecord`, the retention job and the requests and their admin screen are built.
 
 ## Purpose
 
@@ -78,4 +78,4 @@ Per requirement and on three dialects where the database is involved: the invent
 ## Open questions
 
 - How a project names the subject of an entity that has no email.
-- Whether consent withdrawal should open a deletion request by itself.
+- Whether consent withdrawal should open a deletion request by itself (not done).
