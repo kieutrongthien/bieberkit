@@ -61,7 +61,8 @@ Option A.
 
 ## Consequences
 
-- Each event costs one more job, also with no endpoint. The job reads the endpoints of the tenant from a cache of a few seconds. A project that wants none removes the plugin.
+- Each event costs one more job, also with no endpoint. The job reads the endpoints of the tenant from the database (a small table, no cache, so that a switched-off endpoint stops at once). A project that wants none removes the plugin.
+- A redirect is not followed: it is a failed attempt, so the endpoint that was approved is the one that is called. A URL is `https`; `WEBHOOKS_ALLOW_HOSTS` lists hosts that may be private, and hosts that may be called over `http`.
 - An endpoint that fails forever keeps a dead job for each event. A rule that turns an endpoint off after many dead deliveries is a follow-up.
 - Deliveries are at least once (Q-01), so a receiver that cannot repeat an action deduplicates by `X-BieberKit-Delivery`.
 - No new runtime dependency.

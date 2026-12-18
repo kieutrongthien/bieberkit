@@ -1155,9 +1155,9 @@ await queue.dispatch(sendInvoice, { invoiceId })
 
 ### 15.8 Webhooks and integrations
 
-- **WH-01** The `webhooks` plugin delivers selected events to external URLs, signed with HMAC-SHA256 and a timestamp, retried through the queue with exponential backoff, and logged per delivery.
+- **WH-01** The `webhooks` plugin delivers selected events to external URLs, signed with HMAC-SHA256 and a timestamp, retried through the queue with exponential backoff, and logged per delivery. An endpoint belongs to a tenant and lists patterns (`*`, a name, or `x.*`); the call is a POST of JSON with `X-BieberKit-Event`, `X-BieberKit-Delivery` (the same on every attempt) and `X-BieberKit-Signature: t=<unix seconds>,v1=<hex>` over `<t>.<body>`. There are 8 attempts, waiting 10 s and doubling to an hour, a row of the log for each, and the eighth failure is dead. The secret is encrypted, shown once and never read back.
 - **WH-02** Outbound webhook calls use the SSRF-guarded `http.fetch` helper (SEC-06).
-- **WH-03** Inbound integrations (ERP, payment, e-invoice providers) are plugins that verify signatures and enqueue work instead of processing inside the request.
+- **WH-03** Inbound integrations (ERP, payment, e-invoice providers) are plugins that verify signatures and enqueue work instead of processing inside the request. `@bieberkit/plugin-webhooks` exports `verifySignature` for them: a time outside the tolerance, a wrong secret or a changed body is refused, in constant time.
 
 * **WH-04** `http.fetch` applies default timeouts (5 s to connect, 30 s in total), retries only idempotent requests, and opens a circuit breaker per host after repeated failures.
 

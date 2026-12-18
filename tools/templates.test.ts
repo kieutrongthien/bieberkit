@@ -39,11 +39,12 @@ import seo from '../plugins/seo/src/index.ts';
 import settings from '../plugins/settings/src/index.ts';
 import tags from '../plugins/tags/src/index.ts';
 import theme from '../plugins/theme/src/index.ts';
+import webhooks from '../plugins/webhooks/src/index.ts';
 import users from '../plugins/users/src/index.ts';
 import { expect, it } from 'vitest';
 
 const BASE_PLUGINS = [audit, media, notifications, roles, settings, users];
-const PLUGINS = [...BASE_PLUGINS, categories, menus, pages, privacy, redirects, seo, tags, theme];
+const PLUGINS = [...BASE_PLUGINS, categories, menus, pages, privacy, redirects, seo, tags, theme, webhooks];
 
 it('PLG-07 each plugin of the index has the version and the manifest that the plugin gives itself', () => {
   for (const plugin of PLUGINS) {
