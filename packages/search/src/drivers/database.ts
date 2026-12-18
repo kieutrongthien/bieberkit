@@ -52,7 +52,9 @@ export interface DatabaseSearchOptions {
 
 /** The search on the database of the project, with the table of `searchMigrationSteps`. Its reads name the tenant themselves. */
 export function createDatabaseSearch(db: Database, options: DatabaseSearchOptions = {}): SearchEngine {
-  const kysely = rawKysely(db);
+  // Opened at the first use, so that an engine that is never used does not touch the database, and one that outlives it fails nowhere.
+  let opened: ReturnType<typeof rawKysely> | undefined;
+  const kysely = (): ReturnType<typeof rawKysely> => (opened ??= rawKysely(db));
 
   return {
     driver: 'database',
@@ -64,7 +66,7 @@ export function createDatabaseSearch(db: Database, options: DatabaseSearchOption
         .join(' ');
       const words = tokensOf(text);
       const tenant = document.tenantId ?? '';
-      const trx = await kysely;
+      const trx = await kysely();
       await retryOnDeadlock(() =>
         trx.transaction().execute(async (tx) => {
           await tx
@@ -89,7 +91,7 @@ export function createDatabaseSearch(db: Database, options: DatabaseSearchOption
     async remove(record: SearchRecord): Promise<void> {
       check(record);
       await (
-        await kysely
+        await kysely()
       )
         .deleteFrom(TOKENS_TABLE)
         .where('entity', '=', record.entity)
@@ -103,7 +105,7 @@ export function createDatabaseSearch(db: Database, options: DatabaseSearchOption
       const limit = Math.min(Math.max(Math.trunc(query.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
       // The records of the tenant, and those of the entities that have no tenant, which are the empty text.
       const tenants = query.tenantId === undefined || query.tenantId === '' ? [''] : [query.tenantId, ''];
-      const reader = await kysely;
+      const reader = await kysely();
       // A word is a start of one of the words of the record, so a record is in the answer of each word, and in the answer of the query
       // when it is in all of them. A word holds letters and digits only, so the `like` is never a pattern of the person.
       const reads = words.map((word) => {

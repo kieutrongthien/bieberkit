@@ -144,4 +144,13 @@ describeDialects('SR-01 the database driver of the search', ({ open }) => {
     expect(await ids(search, 'a b c d e f g h')).toEqual([id(1)]);
     expect(await ids(search, 'a b c d e f g h zzz')).toEqual([id(1)]);
   });
+
+  it('SR-01 making the engine runs no query, so an engine that is never used cannot fail on a closed database', async () => {
+    const queries: string[] = [];
+    const db = await open([], { queryLog: (text) => void queries.push(text) });
+    queries.length = 0;
+    createDatabaseSearch(db);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(queries).toEqual([]);
+  });
 });

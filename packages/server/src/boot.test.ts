@@ -25,7 +25,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
-import { entityEventName, emitEvent, runInTransaction } from '@bieberkit/data/orm';
+import { entityEventName, entityOfSchema, emitEvent, runInTransaction } from '@bieberkit/data/orm';
+import type { OrmSchema } from '@bieberkit/data/orm';
 import { createDatabaseSearch } from '@bieberkit/search';
 import { afterEach, describe, expect, inject, it } from 'vitest';
 import { boot, roleOf } from './boot.ts';
@@ -506,7 +507,14 @@ export default defineModule({ name: 'shop', entities: [Note] });
     const connection = one.database.orm.em.getConnection();
     expect(await connection.execute("select name from sqlite_master where name = 'bk_search_tokens'")).toHaveLength(1);
     const id = await runInTransaction(one.database, async (em) => {
-      const note = em.create('shop.Note', { title: 'Nguyễn Thị Lan' });
+      const schema = one.database.orm.config
+        .get('entities')
+        .find(
+          (candidate): candidate is OrmSchema =>
+            typeof candidate === 'object' && 'meta' in candidate && entityOfSchema(candidate).name === 'shop.Note',
+        );
+      if (schema === undefined) throw new Error('No Note schema.');
+      const note = em.create(schema, { title: 'Nguyễn Thị Lan' });
       const noteId = String(Reflect.get(note, 'id'));
       emitEvent(em, {
         name: entityEventName('shop.Note', 'created'),
