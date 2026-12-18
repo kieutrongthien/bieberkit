@@ -86,6 +86,11 @@ export declare const searchMigrationSteps: readonly PluginMigrationStep[];
 export declare const MAX_WORD = 64;
 export declare const MAX_WORDS = 200;
 export declare function tokensOf(text: string, limit?: number): string[];
+declare module "@bieberkit/core" {
+  interface ServiceRegistry {
+    search: SearchEngine;
+  }
+}
 export declare const packageName = "@bieberkit/search";
 export type { DatabaseSearchOptions, SearchDocument, SearchEngine, SearchHit, SearchIndexInput, SearchIndexing, SearchIndexingOptions, SearchQuery, SearchRecord };
 ```

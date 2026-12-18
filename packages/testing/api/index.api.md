@@ -37,6 +37,7 @@ import { HttpServer } from "@bieberkit/http";
 import { MemoryDisk, MemoryDiskOptions } from "@bieberkit/storage";
 import { PreparedMessage } from "@bieberkit/mail";
 import { Queue } from "@bieberkit/queue";
+import { SearchEngine } from "@bieberkit/search";
 interface Reply {
   readonly status: number;
   readonly headers: Readonly<Record<string, string | string[] | number | undefined>>;
@@ -114,6 +115,7 @@ interface TestApp {
   readonly db: Database;
   readonly server: HttpServer;
   readonly queue: Queue;
+  readonly search: SearchEngine;
   readonly mailbox: readonly PreparedMessage[];
   runOutbox(): Promise<number>;
   readonly schemas: readonly OrmSchema[];

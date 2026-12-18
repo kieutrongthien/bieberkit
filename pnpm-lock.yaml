@@ -620,6 +620,9 @@ importers:
       '@bieberkit/queue':
         specifier: workspace:*
         version: link:../queue
+      '@bieberkit/search':
+        specifier: workspace:*
+        version: link:../search
       '@bieberkit/storage':
         specifier: workspace:*
         version: link:../storage

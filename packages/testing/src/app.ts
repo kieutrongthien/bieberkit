@@ -265,6 +265,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     const dispatcher = createOutboxDispatcher(db, { publisher: queue.publisher, logger });
     container.register('mail', { scope: 'singleton', create: () => mail });
     container.register('queue', { scope: 'singleton', create: () => queue });
+    container.register('search', { scope: 'singleton', create: () => engine });
     container.register('cache', { scope: 'singleton', create: () => cache });
     container.register('content', { scope: 'singleton', create: () => content });
     container.register('config', { scope: 'singleton', create: () => env });

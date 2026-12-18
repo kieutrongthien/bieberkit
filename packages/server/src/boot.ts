@@ -64,6 +64,7 @@ import { createScheduler, createWorkerPool, registerOutbox, schedulesOf } from '
 import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { createValkeyRealtime } from '@bieberkit/queue/redis';
+import { createDatabaseSearch, createSearchIndexing } from '@bieberkit/search';
 import { registerClientReports } from './client-reports.ts';
 import {
   createTransfers,
@@ -228,9 +229,12 @@ export async function boot(options: BootOptions): Promise<Running> {
       ...transferLimits(createSettingReader(() => container.services)),
     });
     const fragments = contributed<Fragment>(modules, 'fragments');
+    // The words of each record are kept right by a job that every write event of an entity with a searchable field starts (SR-02).
+    const search = createDatabaseSearch(db);
+    const indexing = createSearchIndexing({ db, schemas, engine: search });
     const platform = await createRuntimePlatform(env, {
-      jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job, ...transfers.jobs],
-      subscriptions: contributed<QueueSubscription>(modules, 'subscriptions'),
+      jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job, ...transfers.jobs, indexing.job],
+      subscriptions: [...contributed<QueueSubscription>(modules, 'subscriptions'), ...indexing.subscriptions],
       db,
       logger,
       errorReporter: reporter,
@@ -244,6 +248,7 @@ export async function boot(options: BootOptions): Promise<Running> {
     // Without it there is no stream: the admin polls.
     const realtime = env.REDIS_URL === undefined ? undefined : createValkeyRealtime({ url: env.REDIS_URL, logger });
     transfers.subscribe(queue);
+    container.register('search', { scope: 'singleton', create: () => search });
     registerRuntimeServices(container, {
       project,
       env,

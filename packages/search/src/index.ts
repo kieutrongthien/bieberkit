@@ -22,6 +22,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { SearchEngine as ServiceSearch } from './contract.ts';
+
+declare module '@bieberkit/core' {
+  interface ServiceRegistry {
+    /** The search of the project: the words of the records that have a searchable field (SR-01). */
+    search: ServiceSearch;
+  }
+}
+
 export { createDatabaseSearch } from './drivers/database.ts';
 export type { DatabaseSearchOptions } from './drivers/database.ts';
 export { createSearchIndexing, INDEX_JOB } from './indexing.ts';

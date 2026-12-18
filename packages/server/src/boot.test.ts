@@ -25,7 +25,8 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
-import { emitEvent, runInTransaction } from '@bieberkit/data/orm';
+import { entityEventName, emitEvent, runInTransaction } from '@bieberkit/data/orm';
+import { createDatabaseSearch } from '@bieberkit/search';
 import { afterEach, describe, expect, inject, it } from 'vitest';
 import { boot, roleOf } from './boot.ts';
 import type { Running } from './boot.ts';
@@ -483,6 +484,48 @@ export default defineModule({
   const response = await get(one.port, '/api/v1/events/probe');
   expect(response.status).toBe(200);
   expect(JSON.parse(response.body)).toEqual({ seen: 8 });
+});
+
+describe('SR-02 the search of a booted server', () => {
+  const shop = `
+import { defineModule } from '@bieberkit/core';
+import { defineEntity, f } from '@bieberkit/data';
+
+const Note = defineEntity({
+  name: 'shop.Note',
+  table: 'shop_notes',
+  fields: { id: f.id(), title: f.string({ max: 100 }).searchable().index() },
+  api: { list: true, get: true },
+});
+
+export default defineModule({ name: 'shop', entities: [Note] });
+`;
+
+  it('SR-02 the token table is made, and a write of a searchable entity is indexed by the job on the queue', async () => {
+    const { one } = await start('dev', {}, { 'apps/server/src/modules/shop/module.ts': shop });
+    const connection = one.database.orm.em.getConnection();
+    expect(await connection.execute("select name from sqlite_master where name = 'bk_search_tokens'")).toHaveLength(1);
+    const id = await runInTransaction(one.database, async (em) => {
+      const note = em.create('shop.Note', { title: 'Nguyễn Thị Lan' });
+      const noteId = String(Reflect.get(note, 'id'));
+      emitEvent(em, {
+        name: entityEventName('shop.Note', 'created'),
+        payload: { id: noteId },
+        record: { entity: 'shop.Note', id: noteId, version: 1 },
+      });
+      await em.flush();
+      return noteId;
+    });
+    const words = async (): Promise<string[]> => {
+      const rows: { token: string }[] = await connection.execute('select token from bk_search_tokens order by token');
+      return rows.map((row) => row.token);
+    };
+    const until = Date.now() + 15_000;
+    while ((await words()).length === 0 && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await words()).toEqual(['lan', 'nguyen', 'thi']);
+    const hits = await createDatabaseSearch(one.database).query({ text: 'nguyen lan' });
+    expect(hits).toEqual([{ entity: 'shop.Note', id }]);
+  }, 30_000);
 });
 
 describe('section 7.2 a process that cannot start', () => {

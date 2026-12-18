@@ -65,6 +65,7 @@
     "@bieberkit/log": "workspace:*",
     "@bieberkit/mail": "workspace:*",
     "@bieberkit/queue": "workspace:*",
+    "@bieberkit/search": "workspace:*",
     "@bieberkit/storage": "workspace:*",
     "@bieberkit/tokens": "workspace:*",
     "@bieberkit/transfer": "workspace:*",
