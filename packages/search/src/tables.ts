@@ -47,7 +47,8 @@ export const searchMigrationSteps: readonly PluginMigrationStep[] = [
       .addColumn('entity', 'varchar(200)', (c) => c.notNull())
       .addColumn('record_id', 'varchar(36)', (c) => c.notNull())
       .addColumn('token', 'varchar(64)', (c) => c.notNull())
-      .addPrimaryKeyConstraint('bk_search_tokens_pkey', ['tenant_id', 'entity', 'record_id', 'token'])
+      // The record first, so that the words of one record, in whatever tenant, are one range of the key.
+      .addPrimaryKeyConstraint('bk_search_tokens_pkey', ['entity', 'record_id', 'tenant_id', 'token'])
       .execute();
   }),
   step('tokens-lookup-index', async (trx, dialect) => {

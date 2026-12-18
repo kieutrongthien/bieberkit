@@ -24,6 +24,8 @@
 
 export { createDatabaseSearch } from './drivers/database.ts';
 export type { DatabaseSearchOptions } from './drivers/database.ts';
+export { createSearchIndexing, INDEX_JOB } from './indexing.ts';
+export type { SearchIndexing, SearchIndexingOptions, SearchIndexInput } from './indexing.ts';
 export { SearchError, searchError } from './contract.ts';
 export type { SearchDocument, SearchEngine, SearchHit, SearchQuery, SearchRecord } from './contract.ts';
 export { SEARCH_PLUGIN, TOKENS_TABLE, searchMigrationSteps } from './tables.ts';

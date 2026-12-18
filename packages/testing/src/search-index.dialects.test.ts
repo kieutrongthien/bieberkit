@@ -73,13 +73,13 @@ describeDialects('SR-01 the database driver of the search', ({ open }) => {
     expect(await ids(search, 'nguyen')).toEqual([id(1)]);
   });
 
-  it('SR-01 a tenant reads only its own words, and a record with no tenant is kept apart', async () => {
+  it('SR-01 a tenant reads its own words and those of the entities that have no tenant, and no other tenant', async () => {
     const { search } = await engine();
     await search.index(person(1, 'Lan Anh', T1));
     await search.index(person(2, 'Lan Chi', T2));
     await search.index(person(3, 'Lan Dung', null));
-    expect(await ids(search, 'lan', { tenantId: T1 })).toEqual([id(1)]);
-    expect(await ids(search, 'lan', { tenantId: T2 })).toEqual([id(2)]);
+    expect(await ids(search, 'lan', { tenantId: T1 })).toEqual([id(3), id(1)]);
+    expect(await ids(search, 'lan', { tenantId: T2 })).toEqual([id(3), id(2)]);
     expect((await search.query({ text: 'lan' })).map((hit) => hit.id)).toEqual([id(3)]);
   });
 
@@ -125,9 +125,9 @@ describeDialects('SR-01 the database driver of the search', ({ open }) => {
       return Number(rows[0]?.n);
     };
     expect(await count()).toBe(2);
-    await search.remove({ entity: 'crm.Person', id: id(1), tenantId: T1 });
+    await search.remove({ entity: 'crm.Person', id: id(1) });
     expect(await count()).toBe(0);
-    await search.remove({ entity: 'crm.Person', id: id(1), tenantId: T1 });
+    await search.remove({ entity: 'crm.Person', id: id(1) });
     expect(await ids(search, 'lan')).toEqual([]);
   });
 

@@ -50,7 +50,7 @@ export interface DatabaseSearchOptions {
   readonly log?: (statement: string, parameters: readonly unknown[]) => void;
 }
 
-/** The search on the database of the project, with the table of `searchMigrationSteps`. Its reads and writes name the tenant themselves. */
+/** The search on the database of the project, with the table of `searchMigrationSteps`. Its reads name the tenant themselves. */
 export function createDatabaseSearch(db: Database, options: DatabaseSearchOptions = {}): SearchEngine {
   const kysely = rawKysely(db);
 
@@ -69,7 +69,6 @@ export function createDatabaseSearch(db: Database, options: DatabaseSearchOption
         trx.transaction().execute(async (tx) => {
           await tx
             .deleteFrom(TOKENS_TABLE)
-            .where('tenant_id', '=', tenant)
             .where('entity', '=', document.entity)
             .where('record_id', '=', document.id)
             .execute();
@@ -93,7 +92,6 @@ export function createDatabaseSearch(db: Database, options: DatabaseSearchOption
         await kysely
       )
         .deleteFrom(TOKENS_TABLE)
-        .where('tenant_id', '=', record.tenantId ?? '')
         .where('entity', '=', record.entity)
         .where('record_id', '=', record.id)
         .execute();
@@ -103,7 +101,8 @@ export function createDatabaseSearch(db: Database, options: DatabaseSearchOption
       const words = tokensOf(query.text, MAX_QUERY_WORDS);
       if (words.length === 0 || query.entities?.length === 0) return [];
       const limit = Math.min(Math.max(Math.trunc(query.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
-      const tenant = query.tenantId ?? '';
+      // The records of the tenant, and those of the entities that have no tenant, which are the empty text.
+      const tenants = query.tenantId === undefined || query.tenantId === '' ? [''] : [query.tenantId, ''];
       const reader = await kysely;
       // A word is a start of one of the words of the record, so a record is in the answer of each word, and in the answer of the query
       // when it is in all of them. A word holds letters and digits only, so the `like` is never a pattern of the person.
@@ -111,7 +110,7 @@ export function createDatabaseSearch(db: Database, options: DatabaseSearchOption
         const read = reader
           .selectFrom(TOKENS_TABLE)
           .select(['entity', 'record_id'])
-          .where('tenant_id', '=', tenant)
+          .where('tenant_id', 'in', tenants)
           .where('token', 'like', `${word}%`);
         return query.entities === undefined ? read : read.where('entity', 'in', [...query.entities]);
       });

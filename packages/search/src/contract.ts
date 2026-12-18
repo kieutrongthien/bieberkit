@@ -31,22 +31,25 @@ export function searchError(code: string, status: number, message: string, fix: 
   return new SearchError(message, { code, status, fix });
 }
 
-/** Which record: the entity (`crm.Person`), its id and its tenant, or none for an entity that has no tenant. */
+/** Which record: the entity (`crm.Person`) and its id, which name it in every tenant. */
 export interface SearchRecord {
   readonly entity: string;
   readonly id: string;
-  readonly tenantId?: string;
 }
 
-/** A record and the texts of its searchable fields, by field name. A field with no text is `null` or left out. */
+/**
+ * A record and the texts of its searchable fields, by field name. A field with no text is `null` or left out. `tenantId` is the
+ * tenant of the record, and none for an entity that has no tenant: those records are read by every tenant.
+ */
 export interface SearchDocument extends SearchRecord {
+  readonly tenantId?: string;
   readonly fields: Readonly<Record<string, string | null | undefined>>;
 }
 
 export interface SearchQuery {
   /** What a person typed. Each of its words (the first 8) is the start of a word of the record. */
   readonly text: string;
-  /** Only the records of this tenant are read. Without it, only the records that have no tenant. */
+  /** Only the records of this tenant, and those of the entities that have no tenant, are read. Without it, only the latter. */
   readonly tenantId?: string;
   /** Only these entities are read: pass the ones that the person may read. An empty list finds nothing. */
   readonly entities?: readonly string[];

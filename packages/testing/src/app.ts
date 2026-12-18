@@ -52,6 +52,8 @@ import type { Database, OrmSchema } from '@bieberkit/data/orm';
 import { compositionRoutes, createHttpServer, registerEntityRoutes } from '@bieberkit/http';
 import type { Fragment, HttpServer, Principal, RouteDef } from '@bieberkit/http';
 import { applySubscriptions, createQueue, createWorkerPool } from '@bieberkit/queue';
+import { createDatabaseSearch, createSearchIndexing } from '@bieberkit/search';
+import type { SearchEngine } from '@bieberkit/search';
 import { createMemoryDisk, createStorage } from '@bieberkit/storage';
 import { createTransfers, entityTransfers, transferLimits, transferSettings } from '@bieberkit/transfer';
 import type { TransferDef } from '@bieberkit/transfer';
@@ -111,6 +113,8 @@ export interface TestApp {
   readonly server: HttpServer;
   /** The queue of the modules' jobs. It runs a job when it is dispatched (the `sync` driver). */
   readonly queue: Queue;
+  /** The search of the app: the database driver, kept right by the job that every write event starts. */
+  readonly search: SearchEngine;
   /** Messages sent by the in-memory mailer, shared by the tenant views. */
   readonly mailbox: readonly PreparedMessage[];
   /** Dispatches one committed outbox batch and returns the number of rows claimed. */
@@ -235,15 +239,18 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       ...transferLimits(settings),
       ...options.transfers,
     });
+    // The search of the project: the words of each record are kept right by a job that every write event starts (SR-02).
+    const engine = createDatabaseSearch(db);
+    const indexing = createSearchIndexing({ db, schemas, engine });
     const queue = await createQueue({
       driver: 'sync',
-      jobs: [...contributed<JobDef>(modules, 'jobs'), ...transfers.jobs, mailer.job],
+      jobs: [...contributed<JobDef>(modules, 'jobs'), ...transfers.jobs, mailer.job, indexing.job],
       logger,
     });
     acquired.push(() => queue.close());
     queue.subscribe(MAIL_JOB, mailer.job);
     transfers.subscribe(queue);
-    applySubscriptions(queue, contributed<QueueSubscription>(modules, 'subscriptions'));
+    applySubscriptions(queue, [...contributed<QueueSubscription>(modules, 'subscriptions'), ...indexing.subscriptions]);
     const mail = mailer.over(queue);
     const sendAuthMessage = async (message: Message): Promise<void> => {
       const em = currentEntityManager();
@@ -391,6 +398,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         db,
         server,
         queue,
+        search: engine,
         mailbox: memory.sent,
         runOutbox: async () => {
           const { claimed } = await dispatcher.dispatchOnce();
