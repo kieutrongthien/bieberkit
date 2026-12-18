@@ -27,7 +27,7 @@
 - Package: `@bieberkit/plugin-privacy` (with additions to `@bieberkit/data`, `@bieberkit/http` and `@bieberkit/cli`)
 - Layer: plugin; the additions are in the contracts layer and the tools layer
 - Spec sections: 17.6 (PDP-01 to PDP-06), AUD-09, IO-05
-- Status: Draft. ADR 0064 (Proposed). S6a (the inventory and the read audit) is built. The tests of S6b come first, and the `retention` API waits for the maintainer.
+- Status: Draft. ADR 0064 (Proposed). The inventory, the read audit, `retention`, `anonymizeRecord`, the retention job and the requests are built; the admin screen of the requests is not.
 
 ## Purpose
 
@@ -37,21 +37,24 @@ Makes the personal data of a project visible and bounded: an inventory of every 
 
 ```ts
 defineEntity({ ..., retention: { after: '24 months', from?: 'updatedAt', action: 'anonymize' | 'delete' }, subjectField?: 'email' })
-anonymizeRecord(em, schema, row): void                     // @bieberkit/data/orm
-retentionOf(entity): { afterDays or months, from, action } | undefined
-bieberkit check privacy [--json]                           // the inventory
-config: privacy: { requireRetention?: boolean }
-jobs: privacy.retention (daily), privacy.request.access
-routes: GET/POST /api/v1/privacy/requests, GET/PATCH .../:id, POST .../:id/complete and .../reject
+anonymizeRecord(em, entity, row): boolean                  // @bieberkit/data/orm; false when the row was anonymized before
+subjectWhere(entity, subject): condition                   // @bieberkit/data/orm
+retentionOf(entity), describeRetention(rule), cutoffOf(rule, now)   // @bieberkit/data/schema
+bieberkit check privacy [--json]                           // the inventory, and BK_PII_NO_RETENTION
+plugin options: ['@bieberkit/plugin-privacy', { requireRetention?: boolean }]
+jobs: privacy.retention (every day at 02:23), privacy.request.access
+routes: GET/POST /api/v1/privacy/requests, GET .../:id, POST .../:id/actions/start | complete | reject
 permissions: privacy.requests.read, privacy.requests.manage
+setting: privacy.request.due-days (30)
+services: privacyRequests, privacyRetention; the container service `entities`
 ```
 
 ## Behavior
 
 1. **PDP-01** `bieberkit check privacy` prints each `pii` field with entity, field, key, whether it is encrypted and its retention rule, in the order of `piiFields`. `--json` gives them as `data.reports.privacy`. A rule of `check` may give such a report (`Rule.report`), and it never changes the exit code. With `privacy.requireRetention` a field with no rule is `BK_PII_NO_RETENTION` (S6b, because it needs `retention`).
 2. **PDP-05** A list or a get that returns a `pii` value writes one `<entity>.pii.read` row for the request and the entity: field names, count, the first 100 ids, no value. A caller who may not read the field writes none, and neither does an answer with no such value. The row is written in its own transaction before the answer is sent, and a read that cannot be written down is not answered. A service or a job that reads has no request and writes none.
-3. **PDP-04** An entity may declare `retention`. The job `privacy.retention` anonymizes or deletes rows whose `from` is older than `after`, in each tenant, in batches, and skips a row under a legal hold. A second run changes nothing.
-4. **PDP-03** A request has a kind, a subject, a status that moves only open, in progress, completed or rejected, and a due date. Access writes an NDJSON file with the fields that the requester may read, from every entity that names a `subjectField`. Deletion anonymizes the matched rows and keeps the audit.
+3. **PDP-04** An entity may declare `retention`. The job `privacy.retention` anonymizes or deletes rows whose `from` is older than `after`, in every tenant, in batches of 200, and skips a row under a legal hold (a hold that names the record, or the entity and no record). A row that was anonymized has `anonymized_at` and is skipped, so a second run changes nothing. `privacy.Request` is itself anonymized five years after it was made.
+4. **PDP-03** A request has a kind, a subject, a status that moves only open, in progress, completed or rejected (`start`, `complete`, `reject` with a note), and a due date. Access writes a JSON file with the fields that the officer may read, from every entity that names a `subjectField`, and completes itself; the answer lists the entities left out (`unmatched`, `unreadable`). Deletion anonymizes the matched rows when it is completed, in the same transaction, spares a record under a legal hold (`held`) and keeps the audit. Correction changes no data.
 5. **PDP-06** Audit entries hold `[redacted]` for `pii` values (unchanged). A deletion needs no edit of old rows.
 6. **Tenants (DATA-09)** A request, a retention batch and an access export read the rows of one tenant.
 

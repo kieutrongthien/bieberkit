@@ -22,18 +22,61 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { piiFields } from '@bieberkit/data/schema';
-import type { RuleReport } from '../rule.ts';
-import type { Rule } from '../rule.ts';
+import { describeRetention, piiFields } from '@bieberkit/data/schema';
+import type { EntityDef } from '@bieberkit/data';
+import type { ProjectConfigInput } from '@bieberkit/core';
+import { violation } from '../rule.ts';
+import type { Rule, RuleReport, Violation } from '../rule.ts';
+
+const PLUGIN = '@bieberkit/plugin-privacy';
+const CONFIG = 'bieberkit.config.ts';
+
+/** `requireRetention` of the options of the privacy plugin in the config of the project (PDP-01). */
+function requiresRetention(config: ProjectConfigInput): boolean {
+  for (const entry of config.plugins) {
+    if (typeof entry === 'string' || entry[0] !== PLUGIN) continue;
+    return Reflect.get(entry[1], 'requireRetention') === true;
+  }
+  return false;
+}
+
+const entitiesOf = async (app: () => Promise<{ entities: readonly EntityDef<string>[] }>) => {
+  try {
+    return (await app()).entities;
+  } catch {
+    // A project that does not load is reported by the rules that need it, with their own code.
+    return undefined;
+  }
+};
 
 export const privacyRule: Rule = {
   name: 'privacy',
   summary: 'Lists every field that holds personal data, with its entity and its retention rule (PDP-01).',
-  run: () => [],
+  async run({ app, config }): Promise<Violation[]> {
+    const entities = await entitiesOf(app);
+    if (entities === undefined) return [];
+    const required = requiresRetention(config);
+    const ruled = new Set(entities.filter((entity) => entity.retention !== undefined).map((entity) => entity.name));
+    return piiFields(entities)
+      .filter((field) => !ruled.has(field.entity))
+      .map((field) =>
+        violation(
+          'privacy',
+          'BK_PII_NO_RETENTION',
+          CONFIG,
+          1,
+          `${field.entity}.${field.field} holds personal data and ${field.entity} has no retention rule.`,
+          `Add retention: { after: '24 months', action: 'anonymize' } to ${field.entity}, or delete the field.`,
+          required ? 'error' : 'warning',
+        ),
+      );
+  },
   async report({ app }): Promise<RuleReport> {
     let fields;
+    let entities: readonly EntityDef<string>[] = [];
     try {
-      fields = piiFields((await app()).entities);
+      entities = (await app()).entities;
+      fields = piiFields(entities);
     } catch (error) {
       // A project that does not load is reported by the rules that need it, with their own code.
       return {
@@ -46,8 +89,7 @@ export const privacyRule: Rule = {
       field: field.field,
       key: field.key,
       encrypted: field.encrypted,
-      // A rule of retention is declared on the entity (PDP-04); until an entity declares one, there is none.
-      retention: 'none',
+      retention: describeRetention(entities.find((entity) => entity.name === field.entity)?.retention),
     }));
     const lines = entries.map(
       (entry) =>

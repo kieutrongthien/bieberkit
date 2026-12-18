@@ -55,13 +55,25 @@ Option A for retention, and `[redacted]` stays in the audit (Option C is rejecte
 
 **Job.** `privacy.retention` runs daily from the `schedules` contribution of `plugins/privacy`. For each entity with `retention`, in each tenant, it takes expired rows in batches of 200, skips a row under an audit hold (AUD-09), and applies the action in one transaction for the batch.
 
-**Requests.** The entity `PrivacyRequest` (`kind` access, correction or deletion; `subject`; `status` open, in progress, completed or rejected; `dueAt` 30 days after creation; `completedAt`; `note`) with routes and the permissions `privacy.requests.read` and `.manage`. An entity names how its rows are found by a person with `subjectField: 'email'` (the same second public key of `defineEntity`). Access writes an NDJSON file with the rules of IO-05 and links it to the request. Deletion calls `anonymizeRecord`. Correction is only tracked. Entities with no `subjectField` are left out and listed in the answer, so the gap is visible.
+**Requests.** The entity `PrivacyRequest` (`kind` access, correction or deletion; `subject`; `status` open, in progress, completed or rejected; `dueAt` 30 days after creation; `completedAt`; `note`) with routes and the permissions `privacy.requests.read` and `.manage`. An entity names how its rows are found by a person with `subjectField: 'email'` (the same second public key of `defineEntity`). Access writes a JSON file with the rules of IO-05 and links it to the request. Deletion calls `anonymizeRecord`. Correction is only tracked. Entities with no `subjectField` are left out and listed in the answer, so the gap is visible.
 
 **Inventory.** A rule `privacy` of `bieberkit check` prints each `pii` field (entity, field, key, encrypted, rule) in the order of `piiFields`, and `--json` gives the same as an array. With `privacy.requireRetention: true` in the project config, a `pii` field with no rule is the error `BK_PII_NO_RETENTION`; without it, a warning.
 
 **Read audit.** A list or a get of an entity with a `pii` field that the caller may read, and that the answer holds, writes one row `<entity>.pii.read` with the field names, the count and the first 100 ids, and never a value. A service or a job that reads has no request and writes none.
 
 **PDP-06.** The requirement becomes: values of `pii` fields are replaced by `[redacted]` before an audit entry is written, so a deletion needs no edit of old rows.
+
+## Details that the tests of S6b fix
+
+These follow from the decision above. They are listed so that the maintainer can reject one before the code exists.
+
+- **A mark of anonymization.** An entity with `retention` gets a column `anonymized_at` (like `deleted_at` for `softDelete`). `anonymizeRecord` sets it, and the job and a deletion skip a row that has it. Without it a row counted from `createdAt` would be taken up on every run, and one counted from `updatedAt` again after each period. It is not an API field.
+- **The entities, as a service.** The job and the access export need the definitions of the entities of the project, and no service gives them. The server registers `entities: readonly EntityDef<string>[]`, declared in `@bieberkit/data` like `database`. The test app registers it too.
+- **`requireRetention` is an option of the plugin**, `['@bieberkit/plugin-privacy', { requireRetention: true }]`, and not a section of the config of the project, so `@bieberkit/core` gains nothing. The rule of `check` reads the options of that entry.
+- **Holds.** A row is held when a hold that is not released names its record, or names its entity (and has no record), in its tenant or in no tenant. A hold that names only an actor does not cover a record. A deletion request spares a held record and lists its id in `held`.
+- **The request.** The entity is `privacy.Request` (table `bk_privacy_requests`, routes below `/api/v1/privacy/requests`). `status` is a state field: `start` (open to in progress), `complete` (in progress to completed), `reject` (open or in progress to rejected, with a required `note`). The transitions are the routes `POST .../:id/actions/<name>`, and a wrong move is `PRIVACY_REQUEST_STATE` (409). `dueAt` is the creation time plus the setting `privacy.request.due-days` (default 30).
+- **Who does what.** Making an access request starts the job `privacy.request.access`: it writes the file and completes the request, and the request holds `file` (a signed URL) and `unmatched` (the entities that have a `pii` field and no `subjectField`). The fields in the file are those that the officer who made the request may read, worked out when the request is made. A deletion request changes nothing until its `complete`, which anonymizes the matched rows in one transaction. A correction request changes no data.
+- **Subject match.** `subjectField` must be a `pii` field of the kind string or email. An email matches without regard to case. The match is inside the tenant of the request.
 
 ## Consequences
 

@@ -48,7 +48,7 @@
 
 1. **Documents.** ADR 0064, `docs/modules/privacy.md`, this plan.
 2. **S6a tests first, then implement** (done). The `privacy` rule of `check` and `--json` (PDP-01); the read audit in the entity routes (PDP-05). `requireRetention` moves to S6b, because it needs `retention`.
-3. **S6b tests first, then stop.** `retention` and `subjectField` on `defineEntity`, `anonymizeRecord`, the job `privacy.retention`, `PrivacyRequest`, the access export and the deletion (PDP-03, PDP-04).
+3. **S6b tests first, then stop** (the tests are written and wait for the maintainer; none of them passes yet). `retention` and `subjectField` on `defineEntity`, `anonymizeRecord`, the job `privacy.retention`, `PrivacyRequest`, the access export and the deletion (PDP-03, PDP-04).
 4. **S6b implementation** after the maintainer approves the tests; an admin screen for requests.
 5. **S6c.** PDP-06 in the spec, `docs/modules/data.md`, roadmap evidence, changesets, `pnpm gate`, `pnpm check:api`.
 
