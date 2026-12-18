@@ -1150,8 +1150,8 @@ await queue.dispatch(sendInvoice, { invoiceId })
 
 ### 15.7 Search
 
-- **SR-01** Search is a contract with a `database` driver by default (per-word prefix matching on a normalized copy of each searchable field: NFC, lowercase, Vietnamese diacritics removed, đ mapped to d. "nguyen lan" therefore finds "Nguyễn Thị Lan". Words are kept in a token table with a plain index, which works on every dialect. An optional pg\_trgm driver adds fuzzy matching on PostgreSQL).
-- **SR-02** Dedicated engines are plugins with their own drivers. Fields marked `searchable()` are indexed by a job on every write event.
+- **SR-01** Search is a contract (`SearchEngine`: `index`, `remove`, `query`) with a `database` driver by default (per-word prefix matching on a normalized copy of each searchable field: NFC, lowercase, Vietnamese diacritics removed, đ mapped to d. "nguyen lan" therefore finds "Nguyễn Thị Lan". A word is letters and digits, at most 64 characters; a record keeps at most 200 words and a query uses its first 8. Words are kept in the table `bk_search_tokens` with a plain index, which works on every dialect. A query reads the rows of the tenant and of the entities that have no tenant, only the entities that the caller names, and answers the newest records first: the data of a hit is read through the read path of its entity. A run of Chinese, Japanese or Thai text is one word. An optional pg\_trgm driver adds fuzzy matching on PostgreSQL). The filter `q` of a list is another feature (UI-11): the start of the whole text of one field (ADR 0061).
+- **SR-02** Dedicated engines are plugins with their own drivers, which give the same `SearchEngine`. Fields marked `searchable()` (a string, an email or a text that is not encrypted) are indexed by the job `search.index` on every `created`, `updated` and `deleted` event of their entity. The job reads the record as it is now, so a job that runs again or out of order ends in the same words, and a record that is gone or soft-deleted loses its words. `reindex(entity)` indexes the rows that exist (ADR 0061).
 
 ### 15.8 Webhooks and integrations
 

@@ -91,7 +91,7 @@ Each slice: requirement IDs, the design document it needs, the tests that come f
 
 ### S3. Search (SR-01, SR-02)
 
-- **Design:** resolve decision 1 first. Then ADR 0060 for the contract: `search.index(entity, record)`, `search.query(...)`, a `database` driver, and the job that indexes on every write event (SR-02), with the `pg_trgm` driver as an optional second adapter on PostgreSQL only.
+- **Design:** resolve decision 1 first. Then ADR 0061 (0060 went to mail templates) for the contract: `search.index(entity, record)`, `search.query(...)`, a `database` driver, and the job that indexes on every write event (SR-02), with the `pg_trgm` driver as an optional second adapter on PostgreSQL only.
 - **Tests first:** Vietnamese normalization table (`Nguyễn Thị Lan` found by `nguyen lan`, `đ` to `d`, NFC against NFD input) on SQLite, PostgreSQL and MySQL; a write enqueues an index job and the job is idempotent; a deleted record leaves the index; tenant and permission filtering of results.
 - **Code:** fill `packages/search` (contract and `src/adapters/database`), reuse the folding of `data` rather than copy it (P1).
 - **Ticks:** M2.4 search; record in the spec what SR-01 now says.
@@ -105,7 +105,7 @@ Each slice: requirement IDs, the design document it needs, the tests that come f
 
 ### S5. Workflows (WF-01 to WF-06) **[D]**
 
-- **Design:** brainstorming, then ADR 0061 and `docs/modules/workflows.md`. This is the largest design of the milestone. Settle: the shape of `defineWorkflow` and how a module contributes it (the contribution point is named in `define-module.ts`), the state tables, idempotency keys, how a wait on an event or timer is stored without holding a worker (WF-04), and how a workflow waits for an entity transition (WF-05, no approval rule in workflow code).
+- **Design:** brainstorming, then the next free ADR (0062 or later) and `docs/modules/workflows.md`. This is the largest design of the milestone. Settle: the shape of `defineWorkflow` and how a module contributes it (the contribution point is named in `define-module.ts`), the state tables, idempotency keys, how a wait on an event or timer is stored without holding a worker (WF-04), and how a workflow waits for an entity transition (WF-05, no approval rule in workflow code).
 - **Tests first:** a crash after step 2 resumes at step 3 and not step 1 (WF-02); a step that fails for good runs the compensations in reverse order and ends `compensated`, or `failed` when a compensation fails (WF-03); a wait on a timer and on an event survives a restart and holds no worker (WF-04); a transition event wakes the workflow (WF-05); retry and cancel permissions (WF-06). Dialect tests on three dialects for the state tables.
 - **Code:** `@bieberkit/queue` or a new `workflows` part of `core` and `queue` (decide in the ADR; a new package needs the skill `bieberkit-new-package` and its own ADR line), the admin view as a part of a plugin or of the shell.
 - **Ticks:** M2.4 workflows. Add the shipped skill `bieberkit-add-workflow` to M3.3 notes only; it is not part of this milestone.
