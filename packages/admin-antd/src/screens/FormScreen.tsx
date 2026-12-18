@@ -414,7 +414,7 @@ function Editor(props: {
                   valuePropName={field.widget === 'switch' ? 'checked' : 'value'}
                   rules={rulesOf({ ...field, required: states.required.has(field.key) }, t)}
                 >
-                  <Control field={field} />
+                  <Control field={field} entity={entity.name} />
                 </Form.Item>
               ))}
           </FormSection>

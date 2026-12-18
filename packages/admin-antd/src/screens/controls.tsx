@@ -56,6 +56,8 @@ export interface ControlProps {
   readonly onChange?: (value: unknown) => void;
   /** The name that a screen reader gives the control when no label points at it, as in a table. */
   readonly label?: string;
+  /** The entity whose form draws the control, such as `sales.Invoice`: a control that reads what belongs to the entity needs it. */
+  readonly entity?: string;
 }
 
 function HeldFile(props: {
@@ -95,7 +97,15 @@ export function Control(props: ControlProps): JSX.Element {
         name={`${custom.plugin}/${custom.id}`}
         load={custom.load}
         given={
-          { field, id, value: props.value, checked: props.checked, onChange, label: props.label } satisfies FieldProps
+          {
+            field,
+            id,
+            value: props.value,
+            checked: props.checked,
+            onChange,
+            label: props.label,
+            entity: props.entity,
+          } satisfies FieldProps
         }
       />
     );
