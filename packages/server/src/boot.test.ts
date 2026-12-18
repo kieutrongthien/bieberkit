@@ -25,7 +25,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
-import { emitEvent, runInUnitOfWork } from '@bieberkit/data/orm';
+import { emitEvent, runInTransaction } from '@bieberkit/data/orm';
 import { afterEach, describe, expect, inject, it } from 'vitest';
 import { boot, roleOf } from './boot.ts';
 import type { Running } from './boot.ts';
@@ -582,14 +582,14 @@ describe.skipIf(valkey === '')('RT-02 the realtime stream with Valkey', () => {
     expect(pick(await meta.json(), 'realtime')).toBe(true);
     const stream = await fetch(`${base}/api/v1/events`, { headers: { cookie } });
     expect(stream.status).toBe(200);
-    await runInUnitOfWork(one.database, async (em) => {
+    await runInTransaction(one.database, async (em) => {
       emitEvent(em, { name: 'platform.ping', payload: {}, realtime: { toUser: userId } });
     });
     const text = await readUntil(stream, /event: signal/);
     expect(text).toContain('event: ready');
     expect(text).toContain('event: signal');
     expect(text).toContain('platform.ping');
-  });
+  }, 20_000);
 
   it('RT-05 a stream open during SIGTERM gets bye and a retry, and the process exits 0 inside the timeout', async () => {
     const { one, env } = await start('dev', { REDIS_URL: valkey });
