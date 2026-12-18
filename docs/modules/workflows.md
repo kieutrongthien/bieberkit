@@ -27,7 +27,7 @@
 - Package: `@bieberkit/workflows`
 - Layer: contracts (it may import `@bieberkit/core`, `@bieberkit/data` and `@bieberkit/queue`)
 - Spec sections: 10.7 (WF-01 to WF-06), MOD-04, Q-01, Q-06, DATA-09
-- Status: Engine built (WF-01 to WF-05), tests pass on SQLite, PostgreSQL and MySQL. The plugin and the admin view (WF-06) are next. ADR 0063 (Proposed).
+- Status: Engine built (WF-01 to WF-05) and the plugin `plugins/workflows` with the admin view (WF-06). Tests pass on SQLite, PostgreSQL and MySQL. ADR 0063 (Proposed).
 
 ## Purpose
 
@@ -78,6 +78,10 @@ jobs: workflows.advance, workflows.wake (on *), workflows.sweep (every minute)
 | `WORKFLOW_RUN_NOT_FOUND`      | 404    | Check the id of the run.                                             |
 | `WORKFLOW_RUN_STATE`          | 409    | Retry only a `failed` run, and cancel only a running or waiting one. |
 
+## Admin plugin
+
+`@bieberkit/plugin-workflows` adds `GET /api/v1/workflows/runs` (filters `status`, `workflow`, `pageSize`, `cursor`), `GET .../runs/:id` with the history, `POST .../runs/:id/retry` and `POST .../runs/:id/cancel`. Reading needs `workflows.read` and the two actions need `workflows.manage`. The answers leave out `input` and `outputs`. The screen at `/workflows` lists the runs, filters by status, shows the history of a run in a drawer, and asks for confirmation before a retry or a cancel.
+
 ## Configuration
 
 None. The tables come from `workflowsMigrationSteps`.
@@ -90,4 +94,5 @@ None. The tables come from `workflowsMigrationSteps`.
 
 - Retention of finished runs.
 - A run that waits for an event can miss an event that was published just before the wait began. A step that must not miss it checks the state of the record first.
-- The realtime signal for the admin view (S5b).
+- The realtime signal for the admin view. The screen asks again every 10 seconds while a run has not ended.
+- The admin routes never send the input or the outputs of a run, so a person cannot see what a step worked on. A screen for them needs a permission of its own.
