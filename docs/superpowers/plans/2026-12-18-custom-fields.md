@@ -24,7 +24,7 @@
 
 # Custom fields implementation plan
 
-- Status: In progress
+- Status: Done on 2026-12-18
 
 > **For agentic workers:** Use `superpowers:executing-plans` inline. All workers share the current checkout; do not make worktrees. Stage files by name. Stop after the tests of Task 1 and show them to the maintainer.
 
@@ -55,25 +55,25 @@
 
 ### Task 1: The tests (stop here)
 
-- [ ] `plugins/custom-fields/src/index.test.ts`: CF-01 to CF-06 on three dialects with `createTestApp`; the first case is the equality on a JSON key.
-- [ ] `plugins/custom-fields/src/extension.test.ts`: the pure part of CF-01 and CF-02 (the shape of `customFields({ entity })`, the key and the options that a definition refuses).
-- [ ] Run them: they fail because the plugin does not exist. Show them to the maintainer.
+- [x] `plugins/custom-fields/src/index.test.ts`: CF-01 to CF-06 on three dialects with `createTestApp`; the first case is the equality on a JSON key.
+- [x] `plugins/custom-fields/src/extension.test.ts`: the pure part of CF-01 and CF-02 (the shape of `customFields({ entity })`, the key and the options that a definition refuses).
+- [x] Run them: they fail because the plugin does not exist. Show them to the maintainer.
 
 ### Task 2: The plugin, the extension and the check
 
-- [ ] `plugins/custom-fields` from `make:plugin`: `package.json`, `tsconfig.json`, `tsdown.config.ts`, `LICENSE`, `NOTICE`, `README.md`, `src/index.ts`.
-- [ ] `src/entities/definition.ts` (`custom-fields.Definition`), `src/extension.ts` (`customFields`), `src/services/definitions.ts` (read with a 30 second cache, dropped on a change), `src/services/check.ts` (the async Zod check, the holder set at boot).
-- [ ] `src/routes/definitions.ts`: list, make, change, archive.
+- [x] `plugins/custom-fields` from `make:plugin`: `package.json`, `tsconfig.json`, `tsdown.config.ts`, `LICENSE`, `NOTICE`, `README.md`, `src/index.ts`.
+- [x] `src/entities/definition.ts` (`custom-fields.Definition`), `src/services/extension.ts` (`customFields`; the layout rule MOD-19 keeps the root for the entry), `src/services/definitions.ts` (read with a 30 second cache, dropped on a change), `src/services/rules.ts` and `bound.ts` (the rules of a value, the holder set at boot; the async Zod check is in `extension.ts`).
+- [x] `src/routes/definitions.ts`: list, make, change, archive.
 
 ### Task 3: Equality and purge
 
-- [ ] `src/routes/records.ts` and `src/services/find.ts`: the equality on a JSON key, ids intersected with the entity list, the two filter errors.
-- [ ] `src/jobs/purge.ts` and the route `POST .../:id/purge`; the audit entry `custom-fields.purge`.
+- [x] `src/routes/records.ts` and `records()` of `src/services/definitions.ts`: the equality on a JSON key, ids intersected with the entity list, the two filter errors.
+- [x] `src/jobs/purge.ts` and the route `POST .../:id/purge`; the audit entry `custom-fields.purge`.
 
 ### Task 4: Admin
 
-- [ ] `src/admin`: the definitions page, the control of the widget `custom-fields`, messages en/vi/zh and their test (the pattern of `plugins/webhooks/src/admin/messages.test.ts`).
+- [x] `src/admin`: the definitions page, the control of the widget `custom-fields`, messages en/vi/zh and their test (the pattern of `plugins/webhooks/src/admin/messages.test.ts`).
 
 ### Task 5: Close
 
-- [ ] Spec §10.5 and a new §10.7 (CF-01 to CF-07), the list of first-party plugins, the changelog; ROADMAP item ticked with evidence; changeset; `pnpm gate`; `pnpm check:api`; plan Status.
+- [x] Spec §10.5 and a new §15.11 (CF-01 to CF-07; §10.7 is workflows), the changelog (the spec has no list of first-party plugins); ROADMAP item ticked with evidence; changeset; `pnpm gate`; `pnpm check:api`; plan Status.

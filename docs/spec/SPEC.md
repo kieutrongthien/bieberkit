@@ -696,7 +696,7 @@ export const PurchaseOrder: EntityDef<'purchasing.PurchaseOrder'> = defineEntity
 - **MOD-07** Transitions are validated on the server. A record can only change state through its declared transitions, never through a plain update.
 - **MOD-08** Computed fields are calculated on save and stored when `stored: true`, so they can be filtered and sorted. Otherwise they are calculated on read.
 - **MOD-09** `.inline()` child collections are edited inside the parent form and saved in the parent's transaction. They are read and written as their own entity says (AUTHZ-02, AUTHZ-03): a caller who may not read the line entity, or not read the record, gets no key for the collection, never an empty list; only the lines in the rows of the caller are answered, changed or removed, and the others stay; a masked field is left out of an answer and refused in a body, whatever its value; a new or changed line passes the rows of the caller, and a line that is sent as it is needs no right to change it.
-- **MOD-10** Runtime custom fields (fields added by administrators without code) are provided by an optional `custom-fields` plugin that stores values in a JSON column validated by a runtime schema. Filtering on them is limited to equality.
+- **MOD-10** Runtime custom fields (fields added by administrators without code) are provided by an optional `custom-fields` plugin. The owner of an entity opts it in with `customFields({ entity })` under `extends`; the values are one JSON object that travels with the record and is checked on every write against the definitions of the tenant. Filtering on them is limited to equality, through a route of the plugin (CF-01 to CF-07, section 15.11, ADR 0066).
 
 ### 10.5 Domain helpers
 
@@ -1185,6 +1185,16 @@ await queue.dispatch(sendInvoice, { invoiceId })
 - **DOC-06** The file is `documents/<id>.pdf`, private, in the folder of the tenant. A render is read only by its owner in that tenant. The link is signed, lives 5 minutes, and is given only while the owner still holds the permission and reaches the record. A person has at most 5 renders that are not done; a PDF is at most 20 MB.
 - **DOC-07** A render and its file are removed after `documents.retention-hours` (default 24, a `global` setting of the group `documents`, SET-05), by an hourly job. The file is removed first.
 - **DOC-08** The audit log says who printed which document of which record, in which tenant, and holds no value of the record.
+
+### 15.11 Custom fields
+
+- **CF-01** An entity opts in with `customFields({ entity })` under `extends`. A name that is not `<module>.<Entity>` or a table over 40 characters is `DATA_EXTENSION_INVALID`; an entity that no module declares and a second opt-in of the same entity stop the boot. A record with no value reads `customFields` as `null`. A definition for an entity that did not opt in is `CUSTOM_FIELD_ENTITY_UNKNOWN` (422).
+- **CF-02** A definition has a `key` (camelCase, 1 to 40 characters, not a field of the entity), a `label` by language (English needed), a `type` (`text`, `number`, `date`, `boolean`, `select`), `options` (1 to 50 values, `select` only), `required` and `position`. The pair entity and key is unique in a tenant, and a tenant sees only its definitions.
+- **CF-03** A write of `customFields` through a record route, a bulk call or an import is checked against the active definitions of the tenant: an unknown key, a value of the wrong type and a `required` key with no value are refused with 400 and an issue at `body.customFields.<key>`. The check runs on a field that is sent.
+- **CF-04** The rights are those of the record. The `read` and `update` permissions that `customFields` takes close the field in the answer, in a write and in the filter route.
+- **CF-05** The filter is equality on one key of an active definition, through `GET /api/v1/custom-fields/:entity/records`, and answers the rows of the entity list with its rights. A match of more than 1000 records is `CUSTOM_FIELD_FILTER_TOO_WIDE`; any other operator, key or value is `CUSTOM_FIELD_FILTER_UNSUPPORTED`.
+- **CF-06** Removing a definition archives it: the stored values stay and a value that is sent for the key must still fit its type. A purge removes the key from the values of the tenant in batches of 200, each in its own transaction, then deletes the definition, and is one audit entry with the entity, the key and the count, and no value.
+- **CF-07** The admin has a definitions screen and the control of the widget `custom-fields`, with texts in en, vi and zh.
 
 ## 16. Admin UI and public site
 
@@ -1778,6 +1788,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.85 | 2026-12-18 | MOD-10 and CF-01 to CF-07: the plugin `@bieberkit/plugin-custom-fields` adds runtime custom fields that are checked against definitions of the tenant (section 15.11; ADR 0066) |
 | 0.8.84 | 2026-12-18 | MOD-14 and DOC-01 to DOC-08: the package `@bieberkit/documents` renders PDF documents in the worker as the person who asked, with `DOCUMENTS_RETENTION_HOURS` (sections 4.1, 9, 10.5, 15.10; ADR 0065) |
 | 0.8.83 | 2026-12-17 | SEC-18, SEC-19, DEP-04: the server image runs on `dhi.io/node:26` by digest as user 1000, its SBOM and provenance come from BuildKit, and the job `image` of the CI scans it with Trivy (ADR 0058) |
 | 0.8.82 | 2026-12-17 | DATA-21: the rule `shadow-writes` of `bieberkit check` reports a native write that sets a compared field and leaves its shadow column out; the list of rules names `layout` and `shadow-writes` |
