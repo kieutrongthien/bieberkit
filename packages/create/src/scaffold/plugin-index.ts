@@ -519,4 +519,23 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       },
     ],
   },
+  '@bieberkit/plugin-workflows': {
+    version: '0.6.1',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: [],
+      routes: [
+        'GET /api/v1/workflows/runs',
+        'GET /api/v1/workflows/runs/:id',
+        'POST /api/v1/workflows/runs/:id/cancel',
+        'POST /api/v1/workflows/runs/:id/retry',
+      ],
+      permissions: ['workflows.manage', 'workflows.read'],
+      admin: [],
+    },
+  },
 };
