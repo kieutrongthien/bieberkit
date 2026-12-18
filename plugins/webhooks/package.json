@@ -69,10 +69,27 @@
     ],
     "requires": {},
     "conflicts": [],
-    "env": [],
-    "tables": [],
-    "routes": [],
-    "permissions": [],
+    "env": [
+      "WEBHOOKS_ALLOW_HOSTS",
+      "WEBHOOKS_TIMEOUT_MS"
+    ],
+    "tables": [
+      "bk_webhook_deliveries",
+      "bk_webhook_endpoints"
+    ],
+    "routes": [
+      "DELETE /api/v1/webhooks/endpoints/:id",
+      "GET /api/v1/webhooks/deliveries",
+      "GET /api/v1/webhooks/endpoints",
+      "GET /api/v1/webhooks/endpoints/:id",
+      "PATCH /api/v1/webhooks/endpoints/:id",
+      "POST /api/v1/webhooks/endpoints",
+      "POST /api/v1/webhooks/endpoints/:id/rotate-secret"
+    ],
+    "permissions": [
+      "webhooks.manage",
+      "webhooks.read"
+    ],
     "admin": []
   }
 }

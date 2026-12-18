@@ -477,4 +477,46 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       },
     ],
   },
+  '@bieberkit/plugin-webhooks': {
+    version: '0.6.1',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: ['WEBHOOKS_ALLOW_HOSTS', 'WEBHOOKS_TIMEOUT_MS'],
+      tables: ['bk_webhook_deliveries', 'bk_webhook_endpoints'],
+      routes: [
+        'DELETE /api/v1/webhooks/endpoints/:id',
+        'GET /api/v1/webhooks/deliveries',
+        'GET /api/v1/webhooks/endpoints',
+        'GET /api/v1/webhooks/endpoints/:id',
+        'PATCH /api/v1/webhooks/endpoints/:id',
+        'POST /api/v1/webhooks/endpoints',
+        'POST /api/v1/webhooks/endpoints/:id/rotate-secret',
+      ],
+      permissions: ['webhooks.manage', 'webhooks.read'],
+      admin: [],
+    },
+    envRows: [
+      {
+        key: 'WEBHOOKS_ALLOW_HOSTS',
+        type: 'custom',
+        required: false,
+        default: '',
+        secret: false,
+        description:
+          'Hosts, addresses and ranges that endpoints may call although they are private, and hosts that may be called over http (WH-02)',
+        expected: 'a comma-separated list of host names, addresses and ranges',
+      },
+      {
+        key: 'WEBHOOKS_TIMEOUT_MS',
+        type: 'int',
+        required: false,
+        default: '15000',
+        secret: false,
+        description: 'Milliseconds that one call to an endpoint may take, before it is a failed attempt (WH-04)',
+      },
+    ],
+  },
 };
