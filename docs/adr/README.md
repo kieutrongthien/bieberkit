@@ -94,6 +94,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0059](0059-realtime-signals.md) | Realtime sends signals, not data, from the outbox through Valkey to SSE | Proposed |
 | [0060](0060-mail-templates.md) | Mail templates are React Email components under a subpath of `mail`, with en, vi and zh | Proposed |
 | [0061](0061-search-token-table.md)| Search: a contract with a token table | Proposed |
+| [0062](0062-webhooks.md) | Webhooks: a plugin, and a queue that fans an event out | Proposed |
 
 ## Needed for the Phase 0 gate
 
