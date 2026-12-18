@@ -162,6 +162,7 @@ bieberkit/
 │   ├── storage/     @bieberkit/storage   storage contract on FlyDrive
 │   ├── mail/        @bieberkit/mail      mail contract and drivers
 │   ├── search/      @bieberkit/search    search contract and database driver
+│   ├── workflows/   @bieberkit/workflows  persistent workflows with retry, compensation and waits (ADR 0063)
 │   ├── log/         @bieberkit/log       logger contract and pino adapter
 │   ├── transfer/    @bieberkit/transfer  import and export with the rules of the API (ADR 0045)
 │   ├── admin-core/  @bieberkit/admin-core  headless admin: metadata, routing, state
@@ -725,10 +726,10 @@ The field DSL (`f.*`) is the single source of truth, and it belongs to BieberKit
 
 ### 10.7 Workflows
 
-- **WF-01** A workflow is a list of named steps declared with `defineWorkflow`, each with `run` and `compensate`. Workflows run in the worker role.
+- **WF-01** A workflow is a list of named steps declared with `defineWorkflow`, each with `run` and `compensate`. A module contributes its workflows as `workflows`; a name is `<module>.<workflow>`, and a name declared twice stops the boot. Workflows run in the worker role.
 - **WF-02** Workflow state (current step, input, outputs of finished steps) is saved to the database after every step, so a crash resumes from the last finished step instead of starting over.
-- **WF-03** Steps are idempotent and retried with backoff. When a step fails for good, the compensations of finished steps run in reverse order, and the workflow ends as `compensated`, or as `failed` for manual review.
-- **WF-04** A workflow MAY wait for an event or a timer (payment confirmed, three days passed) without holding a worker.
+- **WF-03** Steps are idempotent and retried with backoff. When a step fails for good, the compensations of finished steps run in reverse order, and the workflow ends as `compensated`, or as `failed` for manual review, from where `retry` goes on. Cancelling a running or waiting workflow runs the same compensations, after the step that is running ends, and ends it as `cancelled`.
+- **WF-04** A workflow MAY wait for an event or a timer (payment confirmed, three days passed) without holding a worker. An event wakes only the runs of its own tenant, and a run does not see an event that came before its wait began. A timer and the backoff of a retry are served by a sweep every minute.
 - **WF-05** Human approvals are entity state transitions (section 10.4). A workflow waits for the transition event, so approval rules never hide inside workflow code.
 - **WF-06** Running, waiting and failed workflows are visible in the admin UI with retry and cancel actions.
 

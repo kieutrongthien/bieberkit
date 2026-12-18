@@ -27,7 +27,7 @@
 - Package: `@bieberkit/workflows`
 - Layer: contracts (it may import `@bieberkit/core`, `@bieberkit/data` and `@bieberkit/queue`)
 - Spec sections: 10.7 (WF-01 to WF-06), MOD-04, Q-01, Q-06, DATA-09
-- Status: Draft. ADR 0063 (Proposed). The tests are written first and the engine waits for the maintainer.
+- Status: Engine built (WF-01 to WF-05), tests pass on SQLite, PostgreSQL and MySQL. The plugin and the admin view (WF-06) are next. ADR 0063 (Proposed).
 
 ## Purpose
 
@@ -36,15 +36,22 @@ Runs a multi-step operation that touches several modules or outside systems, so 
 ## Public API
 
 ```ts
-defineWorkflow<Input>({ name, input, steps }): WorkflowDef<Input>
-step: { name, run(ctx): Promise<Output>, compensate?(ctx): Promise<void>, attempts?, backoffMs? }
-waitForTimer({ name, ms }): Step
-waitForEvent({ name, event, match?(payload, ctx), timeoutMs? }): Step
-waitForTransition({ name, entity, transition, recordId(ctx) }): Step
-ctx: { input, outputs, runId, idempotencyKey, tenantId, log }
-// the service of the container: services.workflows
-start(workflow, input, { id? }): Promise<{ runId }>
-get(runId), list(query), retry(runId), cancel(runId)
+defineWorkflow({ name, input, steps }): WorkflowDef<Input>   // input is a Zod schema
+step: { name, run(ctx), compensate?(ctx), attempts? = 3, backoffMs? = 1 s doubling to 1 h }
+waitForTimer<Input>({ name, ms }): StepInput<Input>
+waitForEvent<Input>({ name, event, match?(payload, ctx), timeoutMs? }): StepInput<Input>
+waitForTransition<Input>({ name, entity, transition, recordId(ctx), timeoutMs? }): StepInput<Input>
+ctx: { input, outputs, runId, idempotencyKey, tenantId?, log }
+// name the input type in a wait helper: waitForEvent<z.output<typeof Input>>(...)
+
+// the engine: services.workflows, or createWorkflowEngine({ db, workflows, logger, dispatch })
+start(workflow, input): Promise<{ runId }>
+get(runId): Promise<WorkflowRun>        // with the history of every try
+list({ status?, workflow?, limit?, cursor? }): Promise<{ data, nextCursor }>
+retry(runId), cancel(runId)
+sweep({ now? }), advance(runId), wake({ name, tenantId, payload })   // what the jobs call
+
+createWorkflows({ db, workflows, logger }): { engine, jobs, subscriptions, schedules, bind(queue) }
 workflowsMigrationSteps, WORKFLOWS_PLUGIN, tables bk_workflow_runs and bk_workflow_steps
 jobs: workflows.advance, workflows.wake (on *), workflows.sweep (every minute)
 ```
@@ -57,7 +64,9 @@ jobs: workflows.advance, workflows.wake (on *), workflows.sweep (every minute)
 4. **WF-04** A timer or an event wait stores `wake_at` or `wait_event` and the run is `waiting`: no worker is held and a restart loses nothing. A sweep every minute wakes due runs. An event wakes the waiting runs of its own tenant that wait for it.
 5. **WF-05** `waitForTransition` waits for the event of an entity transition, so an approval rule is the rule of the entity.
 6. **DATA-09** A run belongs to a tenant, runs as that tenant, and is woken only by an event of that tenant.
-7. **Cancel** enters the compensation path from `running` or `waiting` and ends `cancelled`, or `failed`.
+7. **Cancel** marks a `running` or `waiting` run. The next turn enters the compensation path, so a step that is running ends first and is undone with the others. The run ends `cancelled`, or `failed`.
+8. **Failed** is for a person: when a compensation fails for good the run stops there, the steps before it keep their effects, and `retry` goes on from that compensation.
+9. A run that waits for an event does not see an event that came before the wait began.
 
 ## Errors
 
@@ -80,4 +89,5 @@ None. The tables come from `workflowsMigrationSteps`.
 ## Open questions
 
 - Retention of finished runs.
+- A run that waits for an event can miss an event that was published just before the wait began. A step that must not miss it checks the state of the record first.
 - The realtime signal for the admin view (S5b).

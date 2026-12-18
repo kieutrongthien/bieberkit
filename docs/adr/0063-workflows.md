@@ -55,7 +55,7 @@ Option A, with the admin part in `plugins/workflows` (later slice S5b).
 
 **One step at a time.** The job `workflows.advance { runId }` claims the run with a compare-and-set on `version`, runs one step, and in one transaction writes its output, the new `step_index` and the history row; it then dispatches `workflows.advance` again. A step runs outside that transaction (it may call anything), so a crash between the step and the save repeats that step, and only that one. Steps are idempotent by contract and get `idempotencyKey`. A second claim of the same version loses and does nothing, so a duplicate delivery is harmless.
 
-**Failure.** A step that throws writes a history row and sets `attempt` and `wake_at` by its backoff (3 attempts, 1 s doubling, by default). After the last attempt the run is `compensating`: `compensate` of every finished step that has one runs in reverse, each with its own attempts. The run ends `compensated`, or `failed` when a compensation fails for good, and `failed` is for a person to look at. A step with no `compensate` is skipped. Cancel is a request to enter `compensating` from `running` or `waiting`, ending `cancelled` (or `failed`).
+**Failure.** A step that throws writes a history row and sets `attempt` and `wake_at` by its backoff (3 attempts, 1 s doubling, by default). After the last attempt the run is `compensating`: `compensate` of every finished step that has one runs in reverse, each with its own attempts. The run ends `compensated`, or `failed` when a compensation fails for good, and `failed` is for a person to look at. A step with no `compensate` is skipped. Cancel marks a `running` or `waiting` run, and the next turn enters `compensating`, so a step that is running is not cut off: when it ends, the run keeps it as finished and undoes it with the steps before it. The run ends `cancelled`, or `failed` when a compensation fails. `retry` of a `failed` run goes on from the compensation that failed.
 
 **Waits.** A timer step stores `wake_at`; an event step stores `wait_event` (and `wake_at` for its timeout) and the status `waiting`, and the job returns: no worker is held. A scheduled job `workflows.sweep` (`* * * * *`) dispatches `workflows.advance` for runs whose `wake_at` is due, which also serves the backoff of a retry, so no delayed job is used and the three queue drivers behave alike. A job `workflows.wake`, subscribed to `*` (ADR 0062), reads the `waiting` runs of the tenant of the event whose `wait_event` is that name (an index on `(tenant_id, wait_event)`), asks `match(payload, ctx)`, stores the payload as the output of the step and advances. An event that arrives twice finds the run already moved. A timeout that passes without the event is the failure of the step.
 
@@ -63,10 +63,14 @@ Option A, with the admin part in `plugins/workflows` (later slice S5b).
 
 ## Consequences
 
-- Each event costs one more job (`workflows.wake`), also when no run waits. It is one indexed read. A project that wants no workflow does not install the package.
+- Each event costs one more job (`workflows.wake`), also when no run waits. It is one indexed read, and none when no workflow waits for that event. A project that declares no workflow registers no job, no subscription and no schedule.
 - Timers and retries have the granularity of the sweep, one minute.
 - A step that is not idempotent can run twice after a crash. The contract says so and gives the key.
 - Runs and history are never pruned by the engine. A retention rule is a follow-up.
+- A step that is cancelled while it runs may have done its work: it is undone, so its `compensate` must cope with a step that did not finish all its effects.
+- `sweep({ now })` is a test seam: the work that the call starts counts the time as `now`, through the async context of the call. Stored times are always the real clock.
+- A job that advances a run reads the row by its id, and runs the step as the tenant of the row. The calls of a person (`get`, `list`, `retry`, `cancel`) name the tenant of the caller, and the sweep reads the ids of the due runs of every tenant, as the scheduler does.
+- A wait helper takes the type of the input by name (`waitForEvent<Input>`): the type of the outer call is not fixed yet when TypeScript checks the helper.
 - No new runtime dependency.
 
 ## Spec changes

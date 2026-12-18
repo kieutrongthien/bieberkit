@@ -47,7 +47,7 @@
 
 1. **Documents.** ADR 0063, `docs/modules/workflows.md`, this plan, the layer entry for the package.
 2. **Tests first, then stop.** `packages/testing/src/workflows.dialects.test.ts` and unit tests of the definition: WF-01 definition checks; WF-02 crash after step 2 resumes at step 3; WF-03 retry with backoff, reverse compensation, `compensated` and `failed`, cancel; WF-04 timer and event waits survive a restart and hold no worker; WF-05 transition wakes its record only; tenant isolation; duplicate wake and claim.
-3. **Engine** (after the maintainer approves the tests): package, tables, jobs, boot wiring, testing support.
+3. **Engine** (done: the maintainer approved the tests on 2026-12-18): package, tables, jobs, boot wiring, testing support.
 4. **Documents and gate.** Spec WF-01 to WF-05, roadmap, changeset, `pnpm gate`, `pnpm check:api`.
 5. **S5b** plugin and admin view (WF-06).
 

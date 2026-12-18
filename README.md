@@ -134,7 +134,7 @@ Imports point downward only, and `pnpm check:layers` enforces it (PKG-01).
 flowchart TB
   tools["<b>Tools</b><br/>bieberkit (CLI) · create-bieberkit · mcp"]
   product["<b>Product</b><br/>admin-core · admin-antd · site-kit · tokens · content · testing"]
-  contracts["<b>Contracts</b><br/>http · data · auth · queue · cache · storage · mail · search · log · transfer"]
+  contracts["<b>Contracts</b><br/>http · data · auth · queue · cache · storage · mail · search · workflows · log · transfer"]
   foundation["<b>Foundation</b><br/>core (Node.js built-ins only, no runtime dependency)"]
   tools --> product --> contracts --> foundation
 ```
