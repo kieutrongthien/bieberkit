@@ -407,7 +407,7 @@ A write commits exactly once, in one transaction that also records the audit ent
 Writes commit once, and every side effect runs after the commit.
 
 - In the request: HTTP request (pipeline stages 1 to 8), then service (business rules), then transaction (data, audit, outbox), then commit (cache purge, response).
-- After commit, in the worker role: outbox dispatcher (batches, versioned), then subscribers and jobs (idempotent, retried), then side effects (realtime events, webhooks, search index, mail).
+- After commit, in the worker role: outbox dispatcher (batches, versioned), then subscribers and jobs (idempotent, retried), then side effects (realtime signals, which the dispatcher sends itself after the queue took the row, webhooks, search index, mail).
 
 The request only waits for the transaction and the cache purge. Realtime events, webhooks, search indexing and mail follow from the outbox within moments.
 
@@ -1141,9 +1141,9 @@ await queue.dispatch(sendInvoice, { invoiceId })
 
 ### 15.6 Realtime
 
-- **RT-01** The web role offers Server-Sent Events at `/api/v1/events`, filtered by the user's permissions and tenant.
-- **RT-02** Events fan out across replicas through Valkey pub/sub. Without Valkey, realtime is off and the admin UI falls back to polling.
-- **RT-03** The admin UI uses these events to refresh lists, show notifications and invalidate TanStack Query caches.
+- **RT-01** The web role offers Server-Sent Events at `/api/v1/events`, filtered by the user's permissions and tenant. The stream carries signals, never data: that an entity or a record changed (a record signal, sent to the people who may read that entity in that tenant, with the right checked again for each signal) or that something is for one person (a person signal, from `emitEvent(..., { realtime: { toUser } })`). The person reads the data through the API, which checks its own rights. An event with neither a record nor a target reaches no browser (ADR 0059).
+- **RT-02** Events fan out across replicas through Valkey pub/sub, sent by the outbox dispatcher of the worker role after the queue took the row. The fan-out is best effort: it never fails or slows the dispatcher, a signal that is lost is not replayed, and the client reads again after a connect or a `reset`. Without Valkey, realtime is off (`404 REALTIME_OFF`, `realtime: false` in `/api/v1/_meta`) and the admin UI falls back to polling.
+- **RT-03** The admin UI uses these signals to refresh lists, show notifications and invalidate TanStack Query caches.
 
 * **RT-04** Event streams disable proxy buffering and send a heartbeat every 25 s so load balancers keep them open. HTTP/2 at the load balancer (API-11) avoids the browser limit of six HTTP/1.1 connections per origin.
 * **RT-05** On shutdown, open streams are closed with a retry hint right after step 1 of section 19.4, so clients reconnect to another replica instead of holding the old one until the timeout.

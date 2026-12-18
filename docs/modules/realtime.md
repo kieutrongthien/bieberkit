@@ -27,7 +27,7 @@
 - Package: `@bieberkit/data` (the declaration), `@bieberkit/queue` (the sender), `@bieberkit/http` (the stream), `@bieberkit/server` (the wiring and the shutdown), `@bieberkit/admin-core` (the client)
 - Layer: foundation, contracts and product, each at its own place; imports point down only (PKG-01)
 - Spec sections: 7.5, 15.6, 19.4. Requirements: RT-01 to RT-05
-- Status: Draft, waits for the approval of ADR 0059. It touches authorization and tenant isolation, so the maintainer reviews the tests before the code (AGENTS.md, Workflow)
+- Status: Implemented on the branch `feat/v-0.6` (plan `docs/superpowers/plans/2026-12-17-m24-realtime.md`), waits for the approval of ADR 0059. It touches authorization and tenant isolation, so the maintainer reviews it before it is merged (AGENTS.md, Workflow). Not yet done: the progress of an import or an export (a person signal from the checkpoint of the transfer engine)
 
 ## Purpose
 
@@ -52,16 +52,23 @@ interface OutboxEvent {
   readonly realtime?: { readonly toUser: string };
 }
 
-// @bieberkit/queue: the sender, given to the dispatcher of the worker role
-createRealtimeSender(options: { url: string; prefix?: string; logger?: Logger }): RealtimeSender
-interface RealtimeSender { send(message: OutboxMessage): void; close(): Promise<void> }  // never throws, never waits for Valkey
+// @bieberkit/data/orm: what the sender reads from a row
+signalOf(message: OutboxMessage): RealtimeSignal | undefined   // 'record', 'person' or nothing
 
-// @bieberkit/http: the stream, mounted by the web role when there is a hub
-createRealtimeHub(options: { url: string; prefix?: string; authorizer: Authorizer; logger?: Logger }): RealtimeHub
-interface RealtimeHub { mount(server: HttpServer): void; closeStreams(): void; close(): Promise<void> }
+// @bieberkit/queue: the sender and the source (`@bieberkit/queue/redis` makes them over Valkey), and the wrapper of the publisher
+withSignals(publisher, sender: SignalSender): OutboxPublisher   // also `registerOutbox(db, queue, { signals })`
+createValkeyRealtime(options: { url: string; prefix?: string; logger?: Logger }): { sender: SignalSender; source: SignalSource }
+
+// @bieberkit/http: the stream, mounted by the web role; the source is a port, so the package holds no driver
+createRealtimeHub(options: { source: RealtimeSource | undefined; authorizer; authenticator?; defaultTenant?; limits?; logger? }): RealtimeHub
+interface RealtimeHub { mount(server): void; ready: Promise<void>; closeStreams(): void; streams: number; close(): Promise<void> }
+server.stream({ url, handler })   // a GET that stays open, on the exact path (RT-04)
+
+// @bieberkit/admin-core and admin-antd: the client
+openSignals / openSignalsFor / keysOf; useRealtimeUp() and useSignals(listener)
 ```
 
-The names are proposals; the API report decides the final ones. No new dependency: `ioredis` is already in `queue` and `cache`.
+The API reports decide the names. No new dependency: `ioredis` is already in `queue` and `cache`.
 
 ## The signal
 

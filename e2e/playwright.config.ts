@@ -47,6 +47,7 @@ export default defineConfig({
         'slots.spec.ts',
         'base-screens.spec.ts',
         'frame.spec.ts',
+        'realtime.spec.ts',
       ],
       use: { browserName: 'chromium' },
     },
