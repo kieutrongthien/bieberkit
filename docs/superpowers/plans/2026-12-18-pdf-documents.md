@@ -24,7 +24,7 @@
 
 # PDF documents implementation plan
 
-- Status: In progress
+- Status: Done on 2026-12-18
 
 > **For agentic workers:** Use `superpowers:executing-plans` inline. All workers share the current checkout; do not make worktrees. Stage files by name. This is a maintainer-designed slice ([D]): stop after the tests of Task 1 and wait.
 
@@ -55,25 +55,25 @@
 
 ### Task 1: The tests (stop here)
 
-- [ ] `packages/documents/src/define.test.ts`: DOC-01 (name, entity, permission, duplicate).
-- [ ] `packages/documents/src/documents.dialects.test.ts`: DOC-02 to DOC-04, DOC-06 to DOC-08 with `createTestApp` on three dialects.
-- [ ] `packages/documents/src/adapters/react-pdf/render.test.ts`: DOC-05 (thread, loop, Vietnamese golden text, missing glyph, template error).
-- [ ] Run them: they fail because the package does not exist. Show them to the maintainer.
+- [x] `packages/documents/src/define.test.ts`: DOC-01 (name, entity, permission, label, template).
+- [x] `packages/testing/src/documents.dialects.test.ts` (where the other tests of the app live): DOC-01 boot, DOC-02 to DOC-04, DOC-06 to DOC-08 with `createTestApp` on three dialects, with a recording renderer.
+- [x] `packages/documents/src/adapters/react-pdf/render.test.ts`: DOC-05 (worker thread, Vietnamese characters, NFD, missing glyph, project font, template error, timeout); the extractor is `src/testing/pdf-text.ts`.
+- [x] Run them: they fail because the package does not exist. Shown to the maintainer.
 
 ### Task 2: The package and the adapter
 
-- [ ] Package from `bieberkit-new-package` (copy of `packages/transfer`), `PACKAGE_LAYERS`, `README.md` table.
-- [ ] `defineDocument`, `ModuleContributions.documents`, `documents.Render`, `createDocuments`, the job `documents.render`, the prune.
-- [ ] `src/adapters/react-pdf/` with `createReactPdf`, `render-task.ts` (own tsdown entry), the bundled font and its notice.
+- [x] Package from `bieberkit-new-package` (copy of `packages/transfer`), `PACKAGE_LAYERS`, `README.md` table.
+- [x] `defineDocument`, `ModuleContributions.documents`, `bk_document_renders`, `createDocuments`, the job `documents.render`, the prune.
+- [x] `src/adapters/react-pdf/` with `createReactPdf`, `render-task.ts` (own tsdown entry), the bundled font and its notice.
 
 ### Task 3: Routes and wiring
 
-- [ ] The four routes, the setting `documents.retention-hours`, `boot.ts` (`contributed<DocumentDef>(modules, 'documents')`), `packages/testing/src/app.ts`.
+- [x] The four routes, the setting `documents.retention-hours`, `boot.ts` (`contributed<DocumentDef>(modules, 'documents')`), `packages/testing/src/app.ts`.
 
 ### Task 4: Admin
 
-- [ ] The `documents` slot of the detail screen and the polling helper in `admin-core`, messages en/vi/zh.
+- [x] A built-in Print button on the form screen (the slots are a closed list, UI-35) and the helpers in `admin-core`, messages en/vi/zh.
 
 ### Task 5: Close
 
-- [ ] Spec §4.1, §10.5, §15.9 and the changelog; ROADMAP item ticked with evidence; changeset; `pnpm gate`; `pnpm check:api`.
+- [x] Spec §4.1, §9, §10.5, §15.10 and the changelog; ROADMAP item ticked with evidence; changeset; `pnpm gate`; `pnpm check:api`.

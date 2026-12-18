@@ -165,6 +165,7 @@ bieberkit/
 │   ├── workflows/   @bieberkit/workflows  persistent workflows with retry, compensation and waits (ADR 0063)
 │   ├── log/         @bieberkit/log       logger contract and pino adapter
 │   ├── transfer/    @bieberkit/transfer  import and export with the rules of the API (ADR 0045)
+│   ├── documents/   @bieberkit/documents  printable documents rendered to PDF in the worker (ADR 0065)
 │   ├── admin-core/  @bieberkit/admin-core  headless admin: metadata, routing, state
 │   ├── admin-antd/  @bieberkit/admin-antd  default UI adapter on Ant Design
 │   ├── tokens/      @bieberkit/tokens    design tokens to Ant Design and CSS variables
@@ -457,6 +458,7 @@ All runtime configuration comes from environment variables, validated once at bo
 | `TRANSFER_MAX_FILE_MB` | integer | `10` | Largest file of an import, in MB (IO-05) |
 | `TRANSFER_MAX_ROWS` | integer | `50000` | Most rows of one export or import (IO-05) |
 | `TRANSFER_RETENTION_HOURS` | integer | `24` | Hours that an exported file is kept (IO-05) |
+| `DOCUMENTS_RETENTION_HOURS` | integer | `24` | Hours that a rendered PDF is kept, from 1 to 168 (DOC-07) |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` | strings | empty | `S3_ENDPOINT` for R2 and MinIO |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | strings | empty | Secrets |
 | `S3_FORCE_PATH_STYLE` | boolean | `false` | MinIO |
@@ -701,7 +703,7 @@ export const PurchaseOrder: EntityDef<'purchasing.PurchaseOrder'> = defineEntity
 - **MOD-11** Money uses `f.money({ currency })`: stored as an integer in the currency's minor unit plus a currency code, never as a float. Rounding follows the currency's minor unit (0 decimals for VND, 2 for USD) and is applied once, on save. The amount must stay within the safe integer range (DATA-22).
 - **MOD-12** Document numbers (for example `PO-2026-00042`) come from `f.sequence({ pattern, resetEvery })`. Numbers are allocated per tenant inside the saving transaction, so they are unique and gap-free even with many concurrent writers.
 - **MOD-13** Any entity can enable shared record features with `features: ['attachments', 'comments', 'timeline', 'tags']`. They are stored once in generic tables, carry the record's permissions, and appear as tabs in the admin detail screen.
-- **MOD-14** Printable documents (invoices, purchase orders, delivery notes) are React templates rendered to PDF in the worker role (Q-09). Each template declares the entity it prints and the permission needed.
+- **MOD-14** Printable documents (invoices, purchase orders, delivery notes) are React templates rendered to PDF in the worker role (Q-09). A module declares each with `defineDocument`: the entity it prints, the permission needed and the template. The PDF is made as the person who asked and given by a signed link (DOC-01 to DOC-08, section 15.10, ADR 0065).
 
 ### 10.6 Schema pipeline
 
@@ -1172,6 +1174,17 @@ await queue.dispatch(sendInvoice, { invoiceId })
 - **IO-04** Exported spreadsheet cells that start with `=`, `+`, `-` or `@` are escaped to prevent formula injection.
 - **IO-05** An export runs in the worker as the person who asked, in their tenant. Their account, the permission, the rows and the fields are checked again then, so a right that was taken away while it waited ends it. A transfer is read only by that person in that tenant; for anyone else it does not exist. A link to its file is signed, lives 5 minutes, and is given only while the caller may still read every column and row of it; a caller with an API key gets only a file that a key with no more permissions made. Files are private and are removed with the record after `TRANSFER_RETENTION_HOURS`. The audit log says who exported which kind of data, how many rows and by which filters, and holds no value of a row or of a filter. At most `TRANSFER_MAX_ROWS` rows leave in one export. An export is CSV or XLSX, with headers in the language that is asked for; XLSX is written and read on a thread with its own memory (Q-09), and a file that someone sends is unpacked within a budget and only as far as its zip says. The query of an export is that of the list, checked when it is asked for (`docs/modules/transfer.md`). An import is held to the same rules, and its owner's rights are asked again as it runs, after every 100 rows at least. The file that was checked is the file that runs: it is moved away from the name that the upload link writes to, and its SHA-256 is compared. A file of an import is at most `TRANSFER_MAX_FILE_MB`, and a person has at most 5 imports that are not done. The limits are also the `global` settings `transfer.max-rows`, `transfer.max-file-mb` and `transfer.retention-hours` of the group `transfer`, declared by `@bieberkit/transfer` and registered by the server beside those of security: each starts from its variable and keeps its bounds (SET-05), and what is stored holds from the next import or export.
 - **IO-06** The people of the `users` plugin are imported by name, email (the key), roles by their names and groups. There is no column of a password. Nobody gives more than they have (ROL-08), a manager of some groups reaches and makes people of those only (ROL-09), an email of somebody outside the reach of the caller fails its row, and an overwrite changes the name and adds roles and groups without taking any away. A new person waits for their invitation: the job `users.send-invitations` sends at most `USERS_IMPORT_INVITES_PER_MINUTE` (30) a minute for the whole deployment, and drops one whose person no longer waits or whose importer has no open account with `users.manage` in that tenant. These do not count in the limit of invitations of one administrator (OPS-02). How many of them are sent each minute is the setting `users.import.invites-per-minute`, which starts from `USERS_IMPORT_INVITES_PER_MINUTE` (SET-05).
+
+### 15.10 Documents
+
+- **DOC-01** A document is declared with `defineDocument` and contributed as `documents` by a module. A name is `<module>.<what>`, a label has at least English, and a template is a `file:` URL of a `.ts`, `.js` or `.mjs` module (a `.tsx` is refused: a thread cannot load it). A name declared twice, an entity that no module declares or an entity with no `api.get` stops the boot with `DOCUMENT_DEF_INVALID`. The permission of a document is added to the permissions of the app, so that the roles can hold it.
+- **DOC-02** A request needs the permission of the document and a right to read the record, in the tenant of the request. A record that the caller does not reach does not exist for them (404, as in an entity route). A caller without the permission gets 403.
+- **DOC-03** A render is a row of the table `bk_document_renders` (owner, tenant, document, record id, language, state, error code, file, expiry). It is made in the transaction of the request, and the job is queued after the commit through the outbox (MOD-16, never inside it).
+- **DOC-04** The job runs on the queue `reports` as the person who asked: their account must still be open, and the permission, the record and the fields are asked again, so a right taken away while it waited ends it as `DOCUMENT_FORBIDDEN` (IO-05). The record is read with only the fields that they may read.
+- **DOC-05** The PDF is rendered on a Q-09 thread, never on the event loop of the web or the worker role. It times out after 60 seconds; a template that throws, or a text with a character that no registered font holds, ends the render as `failed` with a stable code (`DOCUMENT_RENDER_FAILED`, `DOCUMENT_GLYPH_MISSING`). The stack goes to the log and never to the caller.
+- **DOC-06** The file is `documents/<id>.pdf`, private, in the folder of the tenant. A render is read only by its owner in that tenant. The link is signed, lives 5 minutes, and is given only while the owner still holds the permission and reaches the record. A person has at most 5 renders that are not done; a PDF is at most 20 MB.
+- **DOC-07** A render and its file are removed after `documents.retention-hours` (default 24, a `global` setting of the group `documents`, SET-05), by an hourly job. The file is removed first.
+- **DOC-08** The audit log says who printed which document of which record, in which tenant, and holds no value of the record.
 
 ## 16. Admin UI and public site
 
@@ -1765,6 +1778,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.84 | 2026-12-18 | MOD-14 and DOC-01 to DOC-08: the package `@bieberkit/documents` renders PDF documents in the worker as the person who asked, with `DOCUMENTS_RETENTION_HOURS` (sections 4.1, 9, 10.5, 15.10; ADR 0065) |
 | 0.8.83 | 2026-12-17 | SEC-18, SEC-19, DEP-04: the server image runs on `dhi.io/node:26` by digest as user 1000, its SBOM and provenance come from BuildKit, and the job `image` of the CI scans it with Trivy (ADR 0058) |
 | 0.8.82 | 2026-12-17 | DATA-21: the rule `shadow-writes` of `bieberkit check` reports a native write that sets a compared field and leaves its shadow column out; the list of rules names `layout` and `shadow-writes` |
 | 0.8.81 | 2026-11-29 | SET-08 and UI-29: the system page, and the settings one group at a time with a search and where each value comes from |

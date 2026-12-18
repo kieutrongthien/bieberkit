@@ -53,14 +53,16 @@ Option A. A new contract package `@bieberkit/documents` holds what does not depe
 1. **A template is a file, not a function.** `defineDocument({ name, entity, permission, template: URL })`. The render runs on a Q-09 thread that loads the file; a function cannot cross to it, and the path is never chosen by a caller. The module of the template exports by default `(data, helpers) => ReactElement`. Node strips types but does not transform JSX, so a template is a `.ts` or `.js` module written with `createElement`, or a `.tsx` that the project's build compiled (the adapter picks `.js` when its own URL ends in `.js`, as the XLSX adapter does).
 2. **The rules are those of IO-05.** A request names a document and a record; it needs the permission of the template and a right to read the record, in the tenant of the request. The job asks again as the person who asked, with the fields that they may read, so a right taken away while the job waited ends it (`DOCUMENT_FORBIDDEN`). A render is read only by its owner, in that tenant, and for anyone else it does not exist. The link is signed and lives 5 minutes. The PDF is private and is removed with its record after the retention (24 hours, a `global` setting). The audit log names who printed which document of which record, and holds no value.
 3. **One route.** `POST /api/v1/documents/:name/:id`, not one route per entity: the list of documents of an entity is `GET /api/v1/documents/definitions`. The path `/api/v1/<entity>/:id/documents/:name` that the roadmap named is dropped (my call: one way to do it, P1, and the transfers have the same shape).
-4. **Fonts.** Noto Sans (regular and bold) is bundled in the adapter. It covers Latin and Vietnamese. A project that prints Chinese passes its own font to `createReactPdf({ fonts })`; no CJK font is bundled (about 10 MB). A text with a character that no registered font holds ends the render as `DOCUMENT_GLYPH_MISSING` and does not print empty boxes.
-5. **Limits.** A render times out after 60 seconds, a person has at most 5 renders that are not done, and a PDF is at most 20 MB. A template that throws ends the render as `failed` with a code, and its stack goes to the log, never to the caller.
+4. **Fonts.** Noto Sans (regular and bold) is bundled in the adapter. It covers Latin and Vietnamese. A project that prints Chinese passes its own font, to `createReactPdf({ fonts })` or in the `fonts` of `defineDocument`; no CJK font is bundled (about 10 MB). A text with a character that no registered font holds ends the render as `DOCUMENT_GLYPH_MISSING` and does not print empty boxes.
+5. **The record is read by the get route of its entity.** The job calls the handler of `GET <entity>/:id` as the person who asked, so the masks, the rows and the tenant are those of the API and nothing is written twice; an entity that has no `api.get` cannot have a document (`DOCUMENT_DEF_INVALID`). The admin has a built-in Print button on the form screen, because the slots of the admin are a closed list (UI-35).
+6. **Limits.** A render times out after 60 seconds, a person has at most 5 renders that are not done, and a PDF is at most 20 MB. A template that throws ends the render as `failed` with a code, and its stack goes to the log, never to the caller.
 
 ## Evidence
 
-- `@react-pdf/renderer` 4.3.0 is MIT, about 2 MB installed, with one maintainer on the project (a bus-factor risk, named below); headless Chromium is about 100 MB plus its sandbox.
+- `@react-pdf/renderer` 4.9.2 (the latest on 2026-12-18) declares `MIT AND OFL-1.1`, with one maintainer on the project (a bus-factor risk, named below); headless Chromium is about 100 MB plus its sandbox.
 - The XLSX adapter already runs a task file in the Q-09 pool, with its URL picked by the extension of `import.meta.url` (`packages/transfer/src/adapters/xlsx/index.ts`), and the react-email adapter is the layout to copy (`packages/mail/src/adapters/react-email`).
-- To be filled in by the spike that comes with the tests: the time and the memory of one invoice of 50 lines, and the golden text of a Vietnamese page.
+- Spike of 2026-12-18, outside the repository (Node 24.22, react-pdf 4.9.2, Noto Sans Regular, 629 KB): a page of 50 lines of Vietnamese took 119 to 164 ms and gave a PDF of 7 to 11 KB; the process stood at 145 to 162 MB of resident memory. The text comes back from the PDF: the font is embedded as a subset with a `ToUnicode` map, and a text typed as combining marks (NFD) prints as the same characters as one typed as whole letters. A character that the font lacks does not fail in react-pdf: it prints the empty glyph, so `DOCUMENT_GLYPH_MISSING` needs our own check. A font family that nobody registered does fail (`Font family not registered`). react-pdf draws a line in several runs, so a test compares the characters of a page and not the order of its words.
+- The font file comes from the package `@expo-google-fonts/noto-sans` (MIT, wraps the OFL font): a full TTF of each weight, where `@fontsource/noto-sans` splits Latin and Vietnamese in subsets that react-pdf cannot join in one family.
 
 ## Consequences
 
@@ -72,8 +74,8 @@ Option A. A new contract package `@bieberkit/documents` holds what does not depe
 ## Spec changes
 
 - §4.1: add `documents/ @bieberkit/documents` beside `transfer`. §4.3: layer contracts.
-- §10.5: MOD-14 says the route, the rights asked again, the 5-minute link and the removal after the retention; add DOC-01 to DOC-08 (`docs/modules/documents.md`).
-- §15.9: the `global` setting `documents.retention-hours`.
+- §10.5: MOD-14 points to the requirements. New §15.10 Documents: DOC-01 to DOC-08 (`docs/modules/documents.md`), with the route, the rights asked again, the 5-minute link and the removal after the retention.
+- §9: the variable `DOCUMENTS_RETENTION_HOURS`, and the `global` setting `documents.retention-hours` that starts from it.
 - Changelog line.
 
 ## Follow-ups
