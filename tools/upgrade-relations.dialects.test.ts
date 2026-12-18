@@ -42,6 +42,7 @@ import type { Database, Migrator, OrmSchema } from '../packages/data/src/orm/ind
 import { migrate } from '../packages/server/src/migrate.ts';
 import { stepsOf } from '../packages/server/src/migrations.ts';
 import { transferEntities } from '../packages/transfer/src/index.ts';
+import { documentEntities } from '../packages/documents/src/index.ts';
 
 const ROOT = join(import.meta.dirname, '..', 'packages', 'data', '.tmp');
 const TENANT = '01900000-0000-7000-8000-0000000000aa';
@@ -102,7 +103,10 @@ const env = (url: string, dialect: 'sqlite' | 'postgres') =>
   }) as const;
 
 const open = (url: string, dialect: 'sqlite' | 'postgres', schemas: readonly OrmSchema[]): Promise<Database> =>
-  createDatabase(env(url, dialect), { entities: [...schemas, ...authEntities, ...transferEntities], audit: 'table' });
+  createDatabase(env(url, dialect), {
+    entities: [...schemas, ...authEntities, ...transferEntities, ...documentEntities],
+    audit: 'table',
+  });
 
 async function fill(db: Database, schemas: readonly OrmSchema[]): Promise<void> {
   const schema = (name: string): OrmSchema => {

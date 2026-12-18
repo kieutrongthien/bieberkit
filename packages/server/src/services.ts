@@ -37,6 +37,7 @@ import { applySubscriptions } from '@bieberkit/queue';
 import type { Queue, QueueSubscription } from '@bieberkit/queue';
 import { createQueueFromConfig } from '@bieberkit/queue/redis';
 import type { QueueFromConfigOptions } from '@bieberkit/queue/redis';
+import type { DocumentDef } from '@bieberkit/documents';
 import type { EntityDef } from '@bieberkit/data';
 import type { Database } from '@bieberkit/data/orm';
 import type { RouteDef } from '@bieberkit/http';
@@ -55,6 +56,7 @@ export function permissionCatalog(project: Pick<Project, 'plugins'>, modules: re
   for (const entry of buildPermissionRegistry(entitiesOf(modules).entities).entries) all.add(entry.permission);
   for (const route of contributed<RouteDef>(modules, 'routes'))
     if (route.permission !== undefined) all.add(route.permission);
+  for (const def of contributed<DocumentDef>(modules, 'documents')) all.add(def.permission);
   for (const { def } of project.plugins) for (const permission of def.permissions) all.add(permission);
   for (const module of modules)
     for (const name of Object.keys(contributedRecord<unknown>([module], 'scopedPermissions'))) all.add(name);

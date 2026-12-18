@@ -65,6 +65,8 @@ import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { createValkeyRealtime } from '@bieberkit/queue/redis';
 import { createDatabaseSearch, createSearchIndexing } from '@bieberkit/search';
+import { createDocuments, documentEntities, documentsLimits, documentsSettings } from '@bieberkit/documents';
+import type { DocumentDef, DocumentRenderer } from '@bieberkit/documents';
 import { createWorkflows } from '@bieberkit/workflows';
 import type { WorkflowDef } from '@bieberkit/workflows';
 import { registerClientReports } from './client-reports.ts';
@@ -121,6 +123,9 @@ export interface Running {
   stop(): Promise<number>;
 }
 
+/** The memory of the thread that renders a PDF, in MB. */
+const PDF_HEAP_MB = 512;
+
 /** The memory of the thread of a sheet, in MB. Measured with 50,000 rows of 20 columns (ADR 0045). */
 const SHEET_HEAP_MB = 512;
 
@@ -172,7 +177,7 @@ export async function boot(options: BootOptions): Promise<Running> {
   lifecycle.onShutdown('tenancy', restoreTenant);
   try {
     const db = await createDatabase(env, {
-      entities: [...schemas, ...authEntities, ...transferEntities],
+      entities: [...schemas, ...authEntities, ...transferEntities, ...documentEntities],
       audit: 'table',
       // The audit-log plugin copies each entry to the log after commit when it is asked to (AUD-07).
       auditMirror: extra['AUDIT_LOG_MIRROR'] === true,
@@ -230,6 +235,30 @@ export async function boot(options: BootOptions): Promise<Running> {
       },
       ...transferLimits(createSettingReader(() => container.services)),
     });
+    // The documents that the modules declare are rendered on a thread of their own, as the sheets are (MOD-14, Q-09). The renderer
+    // is read when there is a document, so a project that prints none needs neither react-pdf nor a thread.
+    const documentDefs = contributed<DocumentDef>(modules, 'documents');
+    let renderer: DocumentRenderer | undefined;
+    if (documentDefs.length > 0) {
+      const pages = createWorkerPool({ size: 1, maxHeapMb: PDF_HEAP_MB, logger });
+      lifecycle.onShutdown('documents', () => pages.close());
+      const { createReactPdf } = await import('@bieberkit/documents/react-pdf');
+      renderer = createReactPdf({ pool: pages, logger, fonts: documentDefs.flatMap((def) => def.fonts ?? []) });
+    }
+    const documents = createDocuments({
+      db,
+      authorizer,
+      schemas,
+      definitions: documentDefs,
+      renderer,
+      services: () => container.services,
+      active: async (principal) => {
+        if (principal.kind === 'service') return true;
+        const user = await runInUnitOfWork(db, (em) => em.findOne(AuthUser, { id: principal.id }));
+        return user !== null && user.deletedAt == null && user.disabledAt == null;
+      },
+      ...documentsLimits(createSettingReader(() => container.services)),
+    });
     const fragments = contributed<Fragment>(modules, 'fragments');
     // The words of each record are kept right by a job that every write event of an entity with a searchable field starts (SR-02).
     const search = createDatabaseSearch(db);
@@ -237,7 +266,14 @@ export async function boot(options: BootOptions): Promise<Running> {
     // The runs of the workflows that the modules declare live in the database, and these jobs carry them out (WF-02, WF-04).
     const workflows = createWorkflows({ db, workflows: contributed<WorkflowDef<never>>(modules, 'workflows'), logger });
     const platform = await createRuntimePlatform(env, {
-      jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job, ...transfers.jobs, indexing.job, ...workflows.jobs],
+      jobs: [
+        ...contributed<JobDef>(modules, 'jobs'),
+        bulk.job,
+        ...transfers.jobs,
+        ...documents.jobs,
+        indexing.job,
+        ...workflows.jobs,
+      ],
       subscriptions: [
         ...contributed<QueueSubscription>(modules, 'subscriptions'),
         ...indexing.subscriptions,
@@ -256,6 +292,7 @@ export async function boot(options: BootOptions): Promise<Running> {
     // Without it there is no stream: the admin polls.
     const realtime = env.REDIS_URL === undefined ? undefined : createValkeyRealtime({ url: env.REDIS_URL, logger });
     transfers.subscribe(queue);
+    documents.subscribe(queue);
     workflows.bind(queue);
     container.register('search', { scope: 'singleton', create: () => search });
     container.register('workflows', { scope: 'singleton', create: () => workflows.engine });
@@ -269,7 +306,12 @@ export async function boot(options: BootOptions): Promise<Running> {
       logger,
       permissions: permissionCatalog(project, modules),
       // The policies of the authenticator are declared by `@bieberkit/auth`, which is not a module (ADR 0031).
-      settings: [...securitySettings, ...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
+      settings: [
+        ...securitySettings,
+        ...transferSettings,
+        ...documentsSettings,
+        ...contributed<SettingDef>(modules, 'settings'),
+      ],
     });
     registerSystemService(container, { project, env, extra, db, roles, secrets: seen.secrets });
     for (const module of modules) registerModule(container, module);
@@ -321,6 +363,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       registerEntityRoutes(server, schemas, { db, bulk: bulk.over(queue) });
       registerJobRoutes(server, { queue });
       for (const route of transfers.routes) server.route(route);
+      for (const route of documents.routes) server.route(route);
       // What the admin reads to draw its menu, its lists and its forms (UI-02).
       registerMeta(server, entities, {
         permissions: permissionCatalog(project, modules),
@@ -413,7 +456,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       // The schedules of the modules, ticked under the lock of Q-07, so only one scheduler runs each tick.
       const scheduler = await createScheduler(
         queue,
-        [...schedulesOf(modules), ...transfers.schedules, ...workflows.schedules],
+        [...schedulesOf(modules), ...transfers.schedules, ...documents.schedules, ...workflows.schedules],
         { db },
       );
       lifecycle.onBoot('scheduler', () => scheduler.start());

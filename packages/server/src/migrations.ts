@@ -39,6 +39,7 @@ import {
 import type { AuditPrune, MadeMigration, Migrator, PluginRun } from '@bieberkit/data/orm';
 import { QUEUE_PLUGIN, queueMigrationSteps } from '@bieberkit/queue';
 import { SEARCH_PLUGIN, searchMigrationSteps } from '@bieberkit/search';
+import { DOCUMENTS_PLUGIN, documentsMigrationSteps } from '@bieberkit/documents';
 import { WORKFLOWS_PLUGIN, workflowsMigrationSteps } from '@bieberkit/workflows';
 import { ServerError } from './errors.ts';
 import { allModules, contributed, entitiesOf } from './modules.ts';
@@ -68,8 +69,9 @@ export function stepsOf(
     ...transferMigrationSteps,
     ...searchMigrationSteps,
     ...workflowsMigrationSteps,
+    ...documentsMigrationSteps,
   ];
-  const order = [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN, SEARCH_PLUGIN, WORKFLOWS_PLUGIN];
+  const order = [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN, SEARCH_PLUGIN, WORKFLOWS_PLUGIN, DOCUMENTS_PLUGIN];
   if (env.QUEUE_DRIVER === 'database') {
     steps.push(...queueMigrationSteps);
     order.push(QUEUE_PLUGIN);

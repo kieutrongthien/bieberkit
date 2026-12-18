@@ -33,6 +33,7 @@ import type { Dialect } from '@bieberkit/core';
 import { AUTH_PLUGIN, authEntities, authMigrationSteps } from '@bieberkit/auth';
 import { applyPluginMigrations, createDatabase, DATA_PLUGIN, dataMigrationSteps } from '@bieberkit/data/orm';
 import { SEARCH_PLUGIN, searchMigrationSteps } from '@bieberkit/search';
+import { DOCUMENTS_PLUGIN, documentEntities, documentsMigrationSteps } from '@bieberkit/documents';
 import { WORKFLOWS_PLUGIN, workflowsMigrationSteps } from '@bieberkit/workflows';
 import { TRANSFER_PLUGIN, transferEntities, transferMigrationSteps } from '@bieberkit/transfer';
 import type { Database, DatabaseOptions, OrmSchema } from '@bieberkit/data/orm';
@@ -66,7 +67,7 @@ const env = (url: string, dialect: Dialect) =>
   }) as const;
 /** The tables that the migration steps make, which the schema must not make a second time. */
 const STEP_TABLES =
-  /\bbk_(?:auth_|audit_|migration|plugin_migrations|outbox|sequences|comments|attachments|timeline|tags|jobs|locks|transfer|search|workflow_)/;
+  /\bbk_(?:auth_|audit_|migration|plugin_migrations|outbox|sequences|comments|attachments|timeline|tags|jobs|locks|transfer|search|workflow_|document_)/;
 
 const TEST_APP_KEY = Buffer.alloc(32, 7).toString('base64');
 
@@ -78,7 +79,7 @@ async function prepare(
   options: Pick<DatabaseOptions, 'queryLog'>,
 ): Promise<Database> {
   const database = await createDatabase(env(url, dialect), {
-    entities: [...entities, ...authEntities, ...transferEntities],
+    entities: [...entities, ...authEntities, ...transferEntities, ...documentEntities],
     audit: 'table',
     // A fixed key of the test app, so that encrypted fields, such as secret settings, open (SEC-08).
     encryption: { current: TEST_APP_KEY },
@@ -92,8 +93,9 @@ async function prepare(
       ...transferMigrationSteps,
       ...searchMigrationSteps,
       ...workflowsMigrationSteps,
+      ...documentsMigrationSteps,
     ],
-    { pluginOrder: [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN, SEARCH_PLUGIN, WORKFLOWS_PLUGIN] },
+    { pluginOrder: [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN, SEARCH_PLUGIN, WORKFLOWS_PLUGIN, DOCUMENTS_PLUGIN] },
   );
   const ddl = await database.orm.schema.getCreateSchemaSQL();
   const own = ddl

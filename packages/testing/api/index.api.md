@@ -32,6 +32,7 @@ import { AccessAuthorizer } from "@bieberkit/auth";
 import { ApiField } from "@bieberkit/data/schema";
 import { BkError, Dialect, LogFields, Logger, ModuleDef, ServiceRegistry, SystemService } from "@bieberkit/core";
 import { Database, DatabaseOptions, OrmSchema } from "@bieberkit/data/orm";
+import { DocumentRenderer } from "@bieberkit/documents";
 import { EntityDef } from "@bieberkit/data";
 import { HttpServer } from "@bieberkit/http";
 import { MemoryDisk, MemoryDiskOptions } from "@bieberkit/storage";
@@ -96,6 +97,9 @@ interface TestUser {
   readonly id: string;
 }
 interface TestAppOptions {
+  readonly documents?: {
+    readonly renderer?: DocumentRenderer;
+  };
   readonly transfers?: {
     readonly rowsPerTurn?: number;
     readonly maxFileBytes?: number;

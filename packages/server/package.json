@@ -61,6 +61,7 @@
     "@bieberkit/content": "workspace:*",
     "@bieberkit/core": "workspace:*",
     "@bieberkit/data": "workspace:*",
+    "@bieberkit/documents": "workspace:*",
     "@bieberkit/http": "workspace:*",
     "@bieberkit/log": "workspace:*",
     "@bieberkit/mail": "workspace:*",

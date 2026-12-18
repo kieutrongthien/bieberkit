@@ -57,6 +57,8 @@ import type { SearchEngine } from '@bieberkit/search';
 import { createWorkflows } from '@bieberkit/workflows';
 import type { WorkflowDef } from '@bieberkit/workflows';
 import { createMemoryDisk, createStorage } from '@bieberkit/storage';
+import { createDocuments, documentsLimits, documentsSettings } from '@bieberkit/documents';
+import type { DocumentDef, DocumentRenderer } from '@bieberkit/documents';
 import { createTransfers, entityTransfers, transferLimits, transferSettings } from '@bieberkit/transfer';
 import type { TransferDef } from '@bieberkit/transfer';
 import { createXlsx } from '@bieberkit/transfer/xlsx';
@@ -78,6 +80,8 @@ export interface TestUser {
 }
 
 export interface TestAppOptions {
+  /** What makes the PDF of a document. A test gives one that records what it is asked, or `createReactPdf` for the real one. */
+  readonly documents?: { readonly renderer?: DocumentRenderer };
   /** The limits of the imports of the app, and how many rows one turn of one does, so that a test can stop between two. */
   readonly transfers?: {
     readonly rowsPerTurn?: number;
@@ -204,9 +208,11 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     const authorizer = createAuthorizer({ db, entities, schemas, scoped });
     const logger = createMemoryLogger();
     const registry = buildPermissionRegistry(entities);
+    const documentDefs = contributed<DocumentDef>(modules, 'documents');
     const everything = [
       ...new Set([
         ...registry.entries.map((entry) => entry.permission),
+        ...documentDefs.map((def) => def.permission),
         ...contributed<RouteDef>(modules, 'routes').flatMap((route) =>
           route.permission === undefined ? [] : [route.permission],
         ),
@@ -241,6 +247,17 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       ...transferLimits(settings),
       ...options.transfers,
     });
+    // The documents that the modules declare: a person asks for a PDF of a record and a job makes it as them (MOD-14).
+    const documents = createDocuments({
+      db,
+      authorizer,
+      schemas,
+      definitions: documentDefs,
+      renderer: options.documents?.renderer,
+      services: () => container.services,
+      active: async (principal) => accountOpen(db, principal.id),
+      ...documentsLimits(settings),
+    });
     // The search of the project: the words of each record are kept right by a job that every write event starts (SR-02).
     const engine = createDatabaseSearch(db);
     const indexing = createSearchIndexing({ db, schemas, engine });
@@ -248,12 +265,20 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     const workflows = createWorkflows({ db, workflows: contributed<WorkflowDef<never>>(modules, 'workflows'), logger });
     const queue = await createQueue({
       driver: 'sync',
-      jobs: [...contributed<JobDef>(modules, 'jobs'), ...transfers.jobs, mailer.job, indexing.job, ...workflows.jobs],
+      jobs: [
+        ...contributed<JobDef>(modules, 'jobs'),
+        ...transfers.jobs,
+        ...documents.jobs,
+        mailer.job,
+        indexing.job,
+        ...workflows.jobs,
+      ],
       logger,
     });
     acquired.push(() => queue.close());
     queue.subscribe(MAIL_JOB, mailer.job);
     transfers.subscribe(queue);
+    documents.subscribe(queue);
     applySubscriptions(queue, [
       ...contributed<QueueSubscription>(modules, 'subscriptions'),
       ...indexing.subscriptions,
@@ -286,7 +311,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     container.register('settingDeclarations', {
       scope: 'singleton',
       // Those of the transfers are declared as the server declares them: the app reads them.
-      create: () => [...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
+      create: () => [...transferSettings, ...documentsSettings, ...contributed<SettingDef>(modules, 'settings')],
     });
     container.register('settingReader', { scope: 'singleton', create: () => settings });
     const { system } = options;
@@ -359,6 +384,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     registerEntityRoutes(server, schemas, { db });
     for (const route of contributed<RouteDef>(modules, 'routes')) server.route(route);
     for (const route of transfers.routes) server.route(route);
+    for (const route of documents.routes) server.route(route);
     for (const route of compositionRoutes({
       fragments: contributed<Fragment>(modules, 'fragments'),
       cache: { remember: (key, tags, ttlMs, load) => cache.tags(tags).remember(key, ttlMs, load) },
