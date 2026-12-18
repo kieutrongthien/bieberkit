@@ -250,6 +250,7 @@ export async function boot(options: BootOptions): Promise<Running> {
       extra,
       db,
       ...platform,
+      logger,
       permissions: permissionCatalog(project, modules),
       // The policies of the authenticator are declared by `@bieberkit/auth`, which is not a module (ADR 0031).
       settings: [...securitySettings, ...transferSettings, ...contributed<SettingDef>(modules, 'settings')],

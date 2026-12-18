@@ -147,9 +147,11 @@ export function registerRuntimeServices(
     mail: Mail;
     queue: Queue;
     cache: Cache;
+    /** Hears a mail that fell back to `en` (M-02). */
+    logger?: Logger;
   },
 ): void {
-  const { project, env, extra, db, permissions, settings, mail, queue, cache } = input;
+  const { project, env, extra, db, permissions, settings, mail, queue, cache, logger } = input;
   container.register('mail', { scope: 'singleton', create: () => mail });
   container.register('queue', { scope: 'singleton', create: () => queue });
   container.register('cache', { scope: 'singleton', create: () => cache });
@@ -178,7 +180,12 @@ export function registerRuntimeServices(
         dialect: db.dialect,
         secret: env.AUTH_SECRET,
         baseUrl: env.APP_URL,
-        mail: authMessages(services.mail, parseSender(env.MAIL_FROM)),
+        mail: authMessages(services.mail, parseSender(env.MAIL_FROM), {
+          locale: project.config.locales.default,
+          ...(logger === undefined
+            ? {}
+            : { onFallback: (info) => logger.warn('a mail was sent in en: its language has no text', { ...info }) }),
+        }),
         ...authOfProject(project, env),
         ...(env.APP_KEY_PREVIOUS === undefined ? {} : { previousSecrets: [env.APP_KEY_PREVIOUS] }),
       }),

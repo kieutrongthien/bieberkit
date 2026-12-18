@@ -25,10 +25,32 @@
 import type { AuthMailOptions } from '@bieberkit/auth';
 import { MAIL_JOB, prepareMessage } from '@bieberkit/mail';
 import type { Mail, Mailbox, Message } from '@bieberkit/mail';
+import { createMailTemplates } from '@bieberkit/mail/react-email';
+import type { MailFallback } from '@bieberkit/mail/react-email';
 import { currentEntityManager, emitEvent } from '@bieberkit/data/orm';
+import {
+  ACCOUNT_MAILS,
+  inviteMail,
+  mfaResetMail,
+  newDeviceMail,
+  resetPasswordMail,
+  verifyEmailMail,
+} from './mail-templates/account.ts';
 
-/** Human-facing messages for the authentication callbacks; delivery goes through the queue. */
-export function authMessages(mail: Mail, from?: Mailbox): Required<AuthMailOptions> {
+export interface AuthMessagesOptions {
+  /** The language of the mails: the default locale of the project. Without it, `en`. A person's own language is not read yet (ADR 0060). */
+  readonly locale?: string;
+  /** Hears a mail that fell back to `en` because it has no text in the language. */
+  readonly onFallback?: (info: MailFallback) => void;
+}
+
+/** Human-facing messages for the authentication callbacks, from templates; delivery goes through the queue (M-02, M-01). */
+export function authMessages(mail: Mail, from?: Mailbox, options: AuthMessagesOptions = {}): Required<AuthMailOptions> {
+  const locale = options.locale ?? 'en';
+  const templates = createMailTemplates({
+    templates: ACCOUNT_MAILS,
+    ...(options.onFallback === undefined ? {} : { onFallback: options.onFallback }),
+  });
   const send = async (message: Message): Promise<void> => {
     const em = currentEntityManager();
     if (em?.isInTransaction() === true) {
@@ -37,41 +59,15 @@ export function authMessages(mail: Mail, from?: Mailbox): Required<AuthMailOptio
     }
     await mail.send(message);
   };
+  const sendTemplate = async (to: string, template: { readonly name: string }, props: object): Promise<void> => {
+    const { subject, html, text } = await templates.render(template.name, props, { locale });
+    await send({ to, subject, html, text });
+  };
   return {
-    sendResetPassword: async ({ to, url }) => {
-      await send({ to, subject: 'Reset your password', text: 'Reset your password using this link:\n\n' + url });
-    },
-    sendVerification: async ({ to, url }) => {
-      await send({
-        to,
-        subject: 'Verify your email address',
-        text: 'Verify your email address using this link:\n\n' + url,
-      });
-    },
-    sendInvite: async ({ to, url }) => {
-      await send({
-        to,
-        subject: 'You are invited',
-        text: 'An account was made for you. Choose your password using this link, within 7 days:\n\n' + url,
-      });
-    },
-    sendNewDevice: async ({ to, device, ip, at }) => {
-      await send({
-        to,
-        subject: 'New sign in to your account',
-        text:
-          `Your account was signed in from a device that we have not seen before.\n\nDevice: ${device}\nAddress: ${ip === '' ? 'unknown' : ip}\nTime: ${at.toISOString()}\n\n` +
-          'If this was you, nothing more is needed. If not, change your password and sign out the other sessions.',
-      });
-    },
-    sendMfaReset: async ({ to }) => {
-      await send({
-        to,
-        subject: 'Your second factor was removed',
-        text:
-          'An administrator removed the second factor of your account and signed you out everywhere. ' +
-          'Set it up again at your next sign in. If you did not ask for this, tell your administrator.',
-      });
-    },
+    sendResetPassword: ({ to, url }) => sendTemplate(to, resetPasswordMail, { url }),
+    sendVerification: ({ to, url }) => sendTemplate(to, verifyEmailMail, { url }),
+    sendInvite: ({ to, url }) => sendTemplate(to, inviteMail, { url }),
+    sendNewDevice: ({ to, device, ip, at }) => sendTemplate(to, newDeviceMail, { device, ip, at: at.toISOString() }),
+    sendMfaReset: ({ to }) => sendTemplate(to, mfaResetMail, {}),
   };
 }
