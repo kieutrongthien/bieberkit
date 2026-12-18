@@ -81,5 +81,5 @@ SR-01 on SQLite, PostgreSQL and MySQL: `packages/testing/src/search-index.dialec
 
 - A command `bieberkit search:reindex`, and a reindex when the searchable fields of an entity change.
 - A search route and a search box of the admin: this package gives the engine and the service, not the screen.
-- The queue gives one job to an event. Search takes the entity events, so a webhook (WH-01) or a workflow (WF-02) that wants the same events needs the queue to fan an event out to several jobs.
+- Search takes the entity events, and a webhook (WH-01) or a workflow (WF-02) takes the same ones: the queue gives an event to several jobs (Q-06, ADR 0062), so they do not compete.
 - Ranking, fuzzy matching (the `pg_trgm` driver) and a dedicated engine are plugins of SR-02.

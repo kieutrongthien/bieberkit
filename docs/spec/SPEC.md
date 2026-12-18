@@ -1098,7 +1098,7 @@ await queue.dispatch(sendInvoice, { invoiceId })
 - **Q-03** Named queues `critical`, `default` and `reports` exist by default, so long jobs never block urgent ones. Workers choose queues with `--queues`.
 - **Q-04** Failed jobs land in a dead-letter list visible in the admin UI, with retry and discard actions.
 - **Q-05** The `database` driver claims jobs with `SELECT ... FOR UPDATE SKIP LOCKED` on PostgreSQL, MySQL 8.4 and MariaDB. On SQLite it claims inside a `BEGIN IMMEDIATE` transaction, provided by the driver override of ADR 0008, which is safe because SQLite has a single writer.
-- **Q-06** Jobs dispatched inside a database transaction are enqueued only after commit (outbox), so a rollback never leaves an orphan job.
+- **Q-06** Jobs dispatched inside a database transaction are enqueued only after commit (outbox), so a rollback never leaves an orphan job. An outbox event may have several jobs, and a subscription to `*` is every event; the same job twice for one event is `QUEUE_SUBSCRIPTION_DUPLICATE`.
 - **Q-07** Schedules run only in the `scheduler` role and take a distributed lock per tick, so a second scheduler cannot run the same tick twice. On Valkey the lock is `SET key owner NX PX ttl` per tick. With the `database` driver it is a row in `bk_locks`, taken by an `UPDATE ... WHERE until < now` followed by a read of the owner (ADR 0010).
 - **Q-08** Valkey or Redis used for queues MUST run with `maxmemory-policy noeviction`. `bieberkit doctor` checks it. Cache data lives on a separate instance (CACHE\_REDIS\_URL) with an eviction policy and a TTL on every key, because Valkey applies one memory policy per instance and a full cache must never block jobs, sessions or rate limits.
 

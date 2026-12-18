@@ -182,7 +182,10 @@ export interface Queue {
   readonly driver: 'sync' | 'database' | 'redis';
   /** Adds a job. The input is checked first (`QUEUE_INPUT_INVALID`). */
   dispatch<Input>(job: JobDef<Input>, input: Input, options?: DispatchOptions): Promise<Dispatched>;
-  /** Maps one outbox event to a job. `map` defaults to the payload; a second mapping for that event throws `QUEUE_SUBSCRIPTION_DUPLICATE`. */
+  /**
+   * Maps one outbox event to a job. `map` defaults to the payload. An event may have several jobs, and the event `*` is every event;
+   * the same job twice for one event throws `QUEUE_SUBSCRIPTION_DUPLICATE`.
+   */
   subscribe<Input>(event: string, job: JobDef<Input>, map?: (message: OutboxMessage) => Input): void;
   /** The publisher for the dispatcher of the outbox (MOD-18). */
   readonly publisher: OutboxPublisher;

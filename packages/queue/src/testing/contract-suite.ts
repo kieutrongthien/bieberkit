@@ -79,7 +79,7 @@ export function queueContractSuite(
         await close();
       }
     });
-    it('BPL-04 rejects a duplicate event subscription without overwriting it', async () => {
+    it('BPL-04 rejects the same job twice for an event, and takes another job for it (Q-06)', async () => {
       const job = defineJob({ name: 'contract.subscription', input: empty, handler: async () => {} });
       const other = defineJob({ name: 'contract.subscription-other', input: empty, handler: async () => {} });
       const { queue, close } = await make([job, other]);
@@ -88,9 +88,11 @@ export function queueContractSuite(
         expect(() => queue.subscribe('contract.event', job)).toThrowError(
           expect.objectContaining({ code: 'QUEUE_SUBSCRIPTION_DUPLICATE' }),
         );
+        expect(() => queue.subscribe('contract.event', other)).not.toThrow();
         expect(() => queue.subscribe('contract.event', other)).toThrowError(
           expect.objectContaining({ code: 'QUEUE_SUBSCRIPTION_DUPLICATE' }),
         );
+        expect(() => queue.subscribe('*', job)).not.toThrow();
       } finally {
         await close();
       }

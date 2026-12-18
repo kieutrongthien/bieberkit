@@ -107,23 +107,52 @@ it('BPL-04 the sync driver runs a subscribed job after the transaction that publ
   await queue.settle();
 });
 
-it.each(['same job', 'another job'])('BPL-04 a second contribution for one event is refused (%s)', async (kind) => {
-  const { queue, job, other } = await setup();
+it('BPL-04 a second contribution of the same job for one event is refused', async () => {
+  const { queue, job } = await setup();
   expect(() =>
     applySubscriptions(queue, [
       { event: 'thing.done', job },
-      { event: 'thing.done', job: kind === 'same job' ? job : other },
+      { event: 'thing.done', job },
     ]),
   ).toThrowError(expect.objectContaining({ code: 'QUEUE_SUBSCRIPTION_DUPLICATE' }));
 });
 
-it('BPL-04 Queue.subscribe refuses to overwrite an existing event subscription', async () => {
-  const { queue, job, other, seen, publish } = await setup();
+it('BPL-04 Queue.subscribe refuses the same job for an event twice, and keeps the first mapping', async () => {
+  const { queue, job, seen, publish } = await setup();
   queue.subscribe('thing.done', job);
-  expect(() => queue.subscribe('thing.done', other, () => ({ value: 999 }))).toThrowError(
+  expect(() => queue.subscribe('thing.done', job, () => ({ value: 999 }))).toThrowError(
     expect.objectContaining({ code: 'QUEUE_SUBSCRIPTION_DUPLICATE' }),
   );
   await publish(message('thing.done', { value: 42 }));
   await queue.settle();
   expect(seen).toEqual([42]);
+});
+
+it('Q-06 an event with two jobs runs both, with the id of the event and the name of the job, and one job keeps the plain id', async () => {
+  const { queue, job, other, seen, publish } = await setup();
+  queue.subscribe('thing.done', job);
+  queue.subscribe('thing.alone', job);
+  queue.subscribe('thing.done', other, () => ({ value: 7 }));
+  await publish(message('thing.done', { value: 42 }));
+  await publish(message('thing.alone', { value: 1 }));
+  await queue.settle();
+  expect(seen.toSorted((a, b) => a - b)).toEqual([1, 7, 42]);
+  expect((await queue.status('ob-thing.done:subscription.receive'))?.status).toBe('done');
+  expect((await queue.status('ob-thing.done:subscription.other'))?.status).toBe('done');
+  expect((await queue.status('ob-thing.alone'))?.status).toBe('done');
+  expect(await queue.status('ob-thing.done')).toBeUndefined();
+});
+
+it('Q-06 the event * is every event, next to the jobs of the event itself, and the same job twice for it is refused', async () => {
+  const { queue, job, other, seen, publish } = await setup();
+  queue.subscribe('*', other, (event) => ({ value: event.version }));
+  queue.subscribe('thing.done', job);
+  expect(() => queue.subscribe('*', other)).toThrowError(
+    expect.objectContaining({ code: 'QUEUE_SUBSCRIPTION_DUPLICATE' }),
+  );
+  await publish(message('thing.done', { value: 42 }));
+  await publish(message('thing.else', { value: 5 }));
+  await queue.settle();
+  expect(seen.toSorted((a, b) => a - b)).toEqual([7, 7, 42]);
+  expect((await queue.status('ob-thing.else'))?.status).toBe('done');
 });

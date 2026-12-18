@@ -67,7 +67,7 @@ Option A.
 
 - Each project gets one table. Existing rows are not indexed until `reindex` runs, and a record that was written by code that emits no event (a raw bulk write) is not indexed either.
 - A write is findable by search only after the outbox, the queue and the job ran, and not before. A test or a screen that needs it at once calls `queue.settle()`.
-- **Risk:** the queue gives one job to an event. Search takes the three events of each searchable entity, so a webhook (WH-01) or a workflow (WF-02) that wants the same events needs the queue to fan an event out to several jobs. That is a change of `@bieberkit/queue`, to be decided with S4, and not made here.
+- **Risk:** the queue gives one job to an event. Search takes the three events of each searchable entity, so a webhook (WH-01) or a workflow (WF-02) that wants the same events needs the queue to fan an event out to several jobs. ADR 0062 makes that change of `@bieberkit/queue`: an event may have several jobs.
 - No new runtime dependency.
 
 ## Spec changes

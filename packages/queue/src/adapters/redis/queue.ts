@@ -45,7 +45,15 @@ import type {
 } from '../../contract.ts';
 import { createShared } from '../../queue.ts';
 import { carry } from '../../context.ts';
-import { dispatching, observeQueue, prepare, registerSubscription, reportDead, runDelivery } from '../../shared.ts';
+import {
+  dispatching,
+  observeQueue,
+  prepare,
+  prepareSubscribed,
+  registerSubscription,
+  reportDead,
+  runDelivery,
+} from '../../shared.ts';
 import type { Prepared } from '../../shared.ts';
 import { slotsOf } from '../../worker.ts';
 
@@ -188,13 +196,9 @@ export async function createRedisQueue(options: RedisQueueOptions): Promise<Queu
 
   const publisher: Queue['publisher'] = {
     async publish(message) {
-      const subscription = shared.subscriptions.get(message.name);
-      if (subscription === undefined) return;
       // The transaction of the dispatcher is not used: Redis has no part in it. If the row is not deleted after this, it is published
-      // again, and the id of the message makes the second add a no-op (Q-01).
-      await add(
-        await prepare(shared, subscription.job, subscription.map(message), { jobId: message.jobId }, carry(message)),
-      );
+      // again, and the id of the message and the job makes the second add a no-op (Q-01).
+      for (const prepared of await prepareSubscribed(shared, message)) await add(prepared);
     },
   };
 

@@ -29,7 +29,6 @@ import type { Dialect } from '@bieberkit/core';
 import type { StepDatabase } from '@bieberkit/data';
 import { rawKysely, retryOnDeadlock } from '@bieberkit/data/orm';
 import type { Database, OutboxPublisher } from '@bieberkit/data/orm';
-import { carry } from '../context.ts';
 import { emptyCounts, isQueueName, queueError } from '../contract.ts';
 import type {
   DeadJob,
@@ -44,7 +43,7 @@ import type {
   Worker,
   WorkerOptions,
 } from '../contract.ts';
-import { dispatching, prepare, registerSubscription } from '../shared.ts';
+import { dispatching, prepare, prepareSubscribed, registerSubscription } from '../shared.ts';
 import type { Prepared, Shared } from '../shared.ts';
 import { JOBS_TABLE, WAKE_CHANNEL } from '../tables.ts';
 import { createDatabaseWorker } from '../worker.ts';
@@ -103,17 +102,9 @@ export async function createDatabaseQueue(db: Database, shared: Shared): Promise
 
   const publisher: OutboxPublisher = {
     async publish(message, trx) {
-      const subscription = shared.subscriptions.get(message.name);
-      if (subscription === undefined) return;
-      const prepared = await prepare(
-        shared,
-        subscription.job,
-        subscription.map(message),
-        { jobId: message.jobId },
-        carry(message),
-      );
-      // The claiming transaction of the dispatcher inserts the job, so the move from the outbox to the queue is one commit (ADR 0010).
-      await insertJob(trx, dialect, prepared, shared.now());
+      // The claiming transaction of the dispatcher inserts the jobs, so the move from the outbox to the queue is one commit (ADR 0010).
+      for (const prepared of await prepareSubscribed(shared, message))
+        await insertJob(trx, dialect, prepared, shared.now());
     },
   };
 
