@@ -1,0 +1,96 @@
+<!--
+  BieberKit
+
+  @file        docs/modules/custom-fields.md
+  @description Module spec of the custom-fields plugin: fields that an administrator adds to an entity at runtime, stored in one JSON column and checked against definitions of the tenant (MOD-10, CF-01 to CF-07).
+  @author      Bieber Kieu <kieutrongthien@gmail.com>
+  @copyright   Copyright (c) 2026 Bieber Kieu
+  @license     Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+
+  SPDX-License-Identifier: Apache-2.0
+-->
+
+# Custom fields
+
+- Package: `@bieberkit/plugin-custom-fields` (`plugins/custom-fields`)
+- Layer: plugin (first party)
+- Spec sections: 10.5 (MOD-10), 11 (PLG-06, `extends`), UI-35 (slots), ADR 0066
+- Status: Draft, waiting for the maintainer to read ADR 0066
+
+## Purpose
+
+An administrator adds a field (text, number, date, yes or no, one of a list) to a kind of record, in the admin, with no code. The value is stored with the record, travels in its API, export, import and documents, and is checked on every write. The plugin does not add a column to the table of the entity, does not add a field that is a relation, money or a file, and does not make the entity list filterable by it.
+
+## Public API
+
+```ts
+import { customFields } from '@bieberkit/plugin-custom-fields';
+
+// in the module that declares sales.Invoice
+defineModule({ name: 'sales', extends: { 'sales.Invoice': customFields({ entity: 'sales.Invoice' }) } });
+```
+
+`customFields({ entity })` returns an `ExtensionDef` (`defineExtension`) with the table `cf_<entity in snake case>` (at most 40 characters) and one field, `customFields`: an object whose keys are definitions of the tenant. The plugin default-exports `PluginDef` with the permissions `custom-fields.read` and `custom-fields.manage`, the entity `custom-fields.Definition`, the routes below, the job `custom-fields.purge` and the service `customFields` (`definitionsOf(entity)`, `purge(id)`).
+
+## HTTP
+
+| Route                                                         | Who                               | Answer                                                                      |
+| ------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------- |
+| `GET /api/v1/custom-fields/definitions?entity=`               | `custom-fields.read`              | the active definitions of the entity in the tenant, by position             |
+| `POST`, `PATCH`, `DELETE /api/v1/custom-fields/definitions`   | `custom-fields.manage`            | the usual routes of an entity (`Definition`), `DELETE` archives             |
+| `POST /api/v1/custom-fields/definitions/:id/purge`            | `custom-fields.manage`            | 202; the job removes the key from the values, then deletes the definition   |
+| `GET /api/v1/custom-fields/:entity/records?filter[key][eq]=v` | the permission to list the entity | the page of the entity list for the records whose value of `key` equals `v` |
+
+## Behavior
+
+- **CF-01** An entity opts in with `customFields({ entity })` under `extends`. `entity` must be the key it is under; an entity that is not declared, a table over 40 characters or a second opt-in of the same entity stops the boot with `DATA_EXTENSION_INVALID`, `DATA_EXTENSION_TARGET_UNKNOWN` or `DATA_EXTENSION_TABLE_CLASH`. A definition for an entity that did not opt in is `CUSTOM_FIELD_ENTITY_UNKNOWN` (422).
+- **CF-02** A definition has a `key` (camelCase, 1 to 40 characters, not one of the fields of the entity), a `label` by language (English needed), a `type` of `text`, `number`, `date`, `boolean` or `select`, `options` (1 to 50 values of at most 100 characters, `select` only), `required` and `position`. The pair entity and key is unique in a tenant. A tenant sees only its definitions.
+- **CF-03** A write of `customFields` through the record routes, a bulk call or an import is checked against the active definitions of the tenant: an unknown key, a value of the wrong type (a `text` of at most 4000 characters, a finite `number`, a `date` as `YYYY-MM-DD`, a `boolean`, a `select` among its options) and a `required` key without a value are refused as `VALIDATION_FAILED` with the path `body.customFields.<key>`. A value of `null` clears a key that is not required. An update that sends the object replaces it, as any field; it does not merge.
+- **CF-04** The rights are those of the record: a caller who may not read the entity does not get the values, and a mask of `customFields` in `permissions.fields` closes it as for any field. The definitions are read with `custom-fields.read`, which every role that edits the entity should hold.
+- **CF-05** The filter is equality on one key of a definition, in the tenant, through the route of the plugin. The ids that match are intersected with the list of the entity, so the rows, the fields and the permission are those of the list route; at most 1000 ids are looked at, and a larger match is `CUSTOM_FIELD_FILTER_TOO_WIDE` (422). Another operator, a key that is not an active definition, or a value that does not fit the type is `CUSTOM_FIELD_FILTER_UNSUPPORTED` (400).
+- **CF-06** Removing a definition archives it: writes refuse its key and the stored values stay. A purge removes the key from the values of every record of the tenant in batches of 200, each batch in its own transaction, and then deletes the definition; it is the audit entry `custom-fields.purge` with the entity, the key and the number of records, and no value. A purge that is queued twice does the work once.
+- **CF-07** The definitions screen lists, makes, orders, archives and purges definitions of an entity; the control of the widget `custom-fields` draws one input for each active definition and shows the keys of an archived one as read-only text. Messages in en, vi and zh.
+
+## Tables
+
+`custom-fields.Definition` (`custom_field_definitions`, tenant, soft delete as the archive): `id`, `tenantId`, `entity`, `key`, `label` (JSON by language), `type`, `options` (JSON, `null` unless `select`), `required`, `position`, `version`, `createdAt`, `updatedAt`, `deletedAt`. One extension table `cf_<entity>` for each entity that opted in, made by the compiler from `extends` (`id`, `record`, `customFields` JSON).
+
+## Errors
+
+| Code                              | Status | Fix                                                   |
+| --------------------------------- | ------ | ----------------------------------------------------- |
+| `CUSTOM_FIELD_ENTITY_UNKNOWN`     | 422    | Opt the entity in with `customFields` under `extends` |
+| `CUSTOM_FIELD_KEY_INVALID`        | 422    | Use camelCase that is not a field of the entity       |
+| `CUSTOM_FIELD_FILTER_UNSUPPORTED` | 400    | Filter by `eq` on the key of an active definition     |
+| `CUSTOM_FIELD_FILTER_TOO_WIDE`    | 422    | Narrow the filter with one that the entity list has   |
+
+## Configuration
+
+Nothing is read from the environment. The cache of the definitions lasts 30 seconds and is dropped when a definition changes in this process.
+
+## Tests
+
+By requirement ID, next to the code, the data on SQLite, PostgreSQL and MySQL (`describeDialects`, `createTestApp`). The first test is the equality on a JSON key on the three dialects: it settles whether the query of MikroORM does it or the plugin writes a fragment for each dialect.
+
+CF-01 a definition for an entity that did not opt in; the opt-in refused at boot; CF-02 key, type, options and the uniqueness in a tenant, another tenant sees none; CF-03 a definition added at runtime validates a write and refuses a wrong type, an unknown key and a missing required key, also through a bulk call and an import; CF-04 a caller who may not read the record gets no values, a mask closes the field; CF-05 equality finds the records, a range or an unknown key is refused with a stable code, another tenant finds none, the rows follow the rights of the list; CF-06 an archived definition keeps its data, a purge removes it in batches and writes the audit entry; CF-07 messages and the control (unit tests; no browser test yet).
+
+## Slices
+
+1. This spec and ADR 0066. 2. The tests, with the equality query first (the maintainer reads them). 3. The plugin: `customFields`, the entity, the check, the routes. 4. The purge job. 5. The admin: the screen and the control. 6. The spec, the roadmap and the changeset.
+
+## Open questions
+
+- Whether the check may read the definitions through a holder that the plugin sets at boot, or `http` should get a contribution for runtime checks (Option B of the ADR).
+- Whether `filter[customFields.color][eq]` should one day work in the entity list; that needs queryable extension fields in `data`.
