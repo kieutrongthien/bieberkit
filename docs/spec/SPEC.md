@@ -1372,11 +1372,11 @@ BieberKit targets OWASP ASVS 5.0 Level 2 for generated projects and covers the O
 
 Vietnam's Personal Data Protection Law (No. 91/2025/QH15) and Decree 356/2025/ND-CP took effect on 2026-01-01 and give people the right to know, consent, access, correct and request deletion of their data. BieberKit gives projects the technical building blocks. Legal compliance stays the responsibility of each project owner.
 
-- **PDP-01** Fields holding personal data are marked `pii: true`. `bieberkit check` produces a data inventory of every such field, the entity holding it and its retention rule.
+- **PDP-01** Fields holding personal data are marked `pii: true`. `bieberkit check` produces a data inventory of every such field, the entity holding it and its retention rule: one line for each field, and `data.reports.privacy` in the JSON output.
 - **PDP-02** The `privacy` plugin records consent per purpose with time and source, and supports withdrawal.
 - **PDP-03** Data subject requests (access, correction, deletion) are tracked as records with due dates. Access produces a machine-readable export. Deletion anonymizes `pii` fields and keeps the audit trail.
 - **PDP-04** Entities MAY declare `retention` (for example 24 months after last activity). A scheduled job anonymizes or deletes expired records.
-- **PDP-05** Access to `pii` fields is audit-logged, and the audit log can be exported to support breach investigation and notification.
+- **PDP-05** Access to `pii` fields is audit-logged (one `<entity>.pii.read` entry for each request and entity that returns such a value, with the fields, the count and the ids and never a value), and the audit log can be exported to support breach investigation and notification.
 
 - **PDP-06** Audit diffs never keep personal data in clear text. Values of `pii` fields are encrypted with a per-person key, and a deletion request destroys that key, so old audit rows become unreadable without being edited (crypto-shredding). The rest of each audit entry stays intact.
 

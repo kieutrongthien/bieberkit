@@ -52,6 +52,7 @@ import { apiFields, normalizeInput, toJsonSchema } from '@bieberkit/data/schema'
 import type { ApiField, EntityDef, JsonSchema } from '@bieberkit/data/schema';
 import * as z from 'zod/mini';
 import { enforceConditions } from './conditions.ts';
+import { auditPiiRead } from './entity-pii-audit.ts';
 import { checkFiles } from './files.ts';
 import { inlineLinksOf, readInline, takeInline, withInline, writeInline } from './inline.ts';
 import { searchableOf, searchWhere } from './search.ts';
@@ -708,11 +709,13 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
             ...(typeof query['locale'] === 'string' ? { locale: query['locale'] } : {}),
           });
           const included = await includedOf(em, result.rows, reached);
+          const data = result.rows.map((item) => ({
+            ...strip(closed, shapeRow(schema, item, fields)),
+            ...included(item),
+          }));
+          await auditPiiRead(db, def, data);
           return {
-            data: result.rows.map((item) => ({
-              ...strip(closed, shapeRow(schema, item, fields)),
-              ...included(item),
-            })),
+            data,
             meta: {
               pageSize: result.limit,
               ...(page === undefined ? { nextCursor: result.nextCursor } : { page }),
@@ -836,6 +839,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           if (fields.length === 0) Object.assign(data, await readInline(em, links, String(found['id']), ctx));
           // The version names the record, so it is the tag that a client sends back as If-Match (API-13).
           if (include.length === 0) ctx.header('etag', `W/"${String(data['version'])}"`);
+          await auditPiiRead(db, def, [data]);
           return { data };
         }),
     });

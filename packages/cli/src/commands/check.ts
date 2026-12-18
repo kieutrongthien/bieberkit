@@ -61,6 +61,9 @@ export const checkCommand: Command = {
         return file === undefined || !ignored(file, found);
       })
       .toSorted(order);
+    const reports = await Promise.all(
+      rules.map(async (rule) => ({ name: rule.name, report: await rule.report?.({ files, config, root, app }) })),
+    ).then((all) => all.flatMap(({ name, report }) => (report === undefined ? [] : [{ name, report }])));
     const errors = violations.filter((found) => found.severity === 'error').length;
     const lines = violations.flatMap((found) => [
       `${found.file}:${found.line}  ${found.severity === 'error' ? 'error' : 'warning'}[${found.code}]  ${found.message}`,
@@ -74,8 +77,9 @@ export const checkCommand: Command = {
         errors,
         warnings: violations.length - errors,
         violations,
+        reports: Object.fromEntries(reports.map(({ name, report }) => [name, report.entries])),
       },
-      text: [...lines, summary].join('\n'),
+      text: [...lines, ...reports.flatMap(({ report }) => report.lines), summary].join('\n'),
       exit: errors > 0 ? 3 : 0,
     };
   },

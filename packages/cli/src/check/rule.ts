@@ -54,11 +54,19 @@ export interface RuleInput {
   readonly app: () => Promise<App>;
 }
 
+/** What a rule reports besides violations: lines for the text output and entries for `data.reports.<rule>` in the JSON. */
+export interface RuleReport {
+  readonly lines: readonly string[];
+  readonly entries: readonly Readonly<Record<string, unknown>>[];
+}
+
 export interface Rule {
   /** The name that `bieberkit check <rule>` takes. */
   readonly name: string;
   readonly summary: string;
   run(input: RuleInput): Violation[] | Promise<Violation[]>;
+  /** A rule that has an inventory to show gives it here (PDP-01). It never changes the exit code. */
+  report?(input: RuleInput): RuleReport | Promise<RuleReport>;
 }
 
 export const violation = (

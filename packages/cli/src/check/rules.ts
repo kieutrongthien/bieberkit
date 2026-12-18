@@ -31,6 +31,7 @@ import { migrationsRule } from './rules/migrations.ts';
 import { ormRule } from './rules/orm.ts';
 import { pluginStepsRule } from './rules/plugin-steps.ts';
 import { pluginTablesRule } from './rules/plugin-tables.ts';
+import { privacyRule } from './rules/privacy.ts';
 import { routesRule } from './rules/routes.ts';
 import { shadowWritesRule } from './rules/shadow-writes.ts';
 import { scopedPermissionsRule } from './rules/scoped-permissions.ts';
@@ -53,4 +54,5 @@ export const RULES: readonly Rule[] = [
   scopedPermissionsRule,
   shadowWritesRule,
   layoutRule,
+  privacyRule,
 ];

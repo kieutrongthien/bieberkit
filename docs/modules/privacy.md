@@ -27,7 +27,7 @@
 - Package: `@bieberkit/plugin-privacy` (with additions to `@bieberkit/data`, `@bieberkit/http` and `@bieberkit/cli`)
 - Layer: plugin; the additions are in the contracts layer and the tools layer
 - Spec sections: 17.6 (PDP-01 to PDP-06), AUD-09, IO-05
-- Status: Draft. ADR 0064 (Proposed). S6a and S6b tests come first, and the `retention` API waits for the maintainer.
+- Status: Draft. ADR 0064 (Proposed). S6a (the inventory and the read audit) is built. The tests of S6b come first, and the `retention` API waits for the maintainer.
 
 ## Purpose
 
@@ -48,8 +48,8 @@ permissions: privacy.requests.read, privacy.requests.manage
 
 ## Behavior
 
-1. **PDP-01** `bieberkit check privacy` prints each `pii` field with entity, field, key, whether it is encrypted and its retention rule, in the order of `piiFields`. `--json` gives an array with the same keys. With `privacy.requireRetention` a field with no rule is `BK_PII_NO_RETENTION`.
-2. **PDP-05** A list or a get that returns a `pii` value writes one `<entity>.pii.read` row for the request and the entity: field names, count, the first 100 ids, no value. A caller who may not read the field writes none.
+1. **PDP-01** `bieberkit check privacy` prints each `pii` field with entity, field, key, whether it is encrypted and its retention rule, in the order of `piiFields`. `--json` gives them as `data.reports.privacy`. A rule of `check` may give such a report (`Rule.report`), and it never changes the exit code. With `privacy.requireRetention` a field with no rule is `BK_PII_NO_RETENTION` (S6b, because it needs `retention`).
+2. **PDP-05** A list or a get that returns a `pii` value writes one `<entity>.pii.read` row for the request and the entity: field names, count, the first 100 ids, no value. A caller who may not read the field writes none, and neither does an answer with no such value. The row is written in its own transaction before the answer is sent, and a read that cannot be written down is not answered. A service or a job that reads has no request and writes none.
 3. **PDP-04** An entity may declare `retention`. The job `privacy.retention` anonymizes or deletes rows whose `from` is older than `after`, in each tenant, in batches, and skips a row under a legal hold. A second run changes nothing.
 4. **PDP-03** A request has a kind, a subject, a status that moves only open, in progress, completed or rejected, and a due date. Access writes an NDJSON file with the fields that the requester may read, from every entity that names a `subjectField`. Deletion anonymizes the matched rows and keeps the audit.
 5. **PDP-06** Audit entries hold `[redacted]` for `pii` values (unchanged). A deletion needs no edit of old rows.
