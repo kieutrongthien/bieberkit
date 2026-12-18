@@ -34,6 +34,11 @@
       "types": "./dist/nodemailer.d.ts",
       "default": "./dist/nodemailer.js"
     },
+    "./react-email": {
+      "@bieberkit/source": "./src/adapters/react-email/index.ts",
+      "types": "./dist/react-email.d.ts",
+      "default": "./dist/react-email.js"
+    },
     "./testing": {
       "@bieberkit/source": "./src/testing/index.ts",
       "types": "./dist/testing.d.ts",
@@ -50,6 +55,10 @@
       "./nodemailer": {
         "types": "./dist/nodemailer.d.ts",
         "default": "./dist/nodemailer.js"
+      },
+      "./react-email": {
+        "types": "./dist/react-email.d.ts",
+        "default": "./dist/react-email.js"
       },
       "./testing": {
         "types": "./dist/testing.d.ts",
@@ -70,7 +79,26 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@types/nodemailer": "8.0.2"
+    "@react-email/render": "2.3.2",
+    "@types/nodemailer": "8.0.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "peerDependencies": {
+    "@react-email/render": "^2.3.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@react-email/render": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=24.12"
