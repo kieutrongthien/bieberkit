@@ -46,7 +46,11 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@bieberkit/core": "workspace:*"
+    "@bieberkit/core": "workspace:*",
+    "@bieberkit/data": "workspace:*",
+    "@bieberkit/queue": "workspace:*",
+    "kysely": "0.29.9",
+    "zod": "4.6.7"
   },
   "engines": {
     "node": ">=24.12"

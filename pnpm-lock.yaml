@@ -575,6 +575,18 @@ importers:
       '@bieberkit/core':
         specifier: workspace:*
         version: link:../core
+      '@bieberkit/data':
+        specifier: workspace:*
+        version: link:../data
+      '@bieberkit/queue':
+        specifier: workspace:*
+        version: link:../queue
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/server:
     dependencies:
@@ -694,6 +706,9 @@ importers:
       '@bieberkit/queue':
         specifier: workspace:*
         version: link:../queue
+      '@bieberkit/search':
+        specifier: workspace:*
+        version: link:../search
       '@bieberkit/storage':
         specifier: workspace:*
         version: link:../storage
