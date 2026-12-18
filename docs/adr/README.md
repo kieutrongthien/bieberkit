@@ -93,6 +93,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0058](0058-hardened-server-image.md) | Run the server image on the hardened Node image, with attestations and a Trivy gate | Proposed |
 | [0059](0059-realtime-signals.md) | Realtime sends signals, not data, from the outbox through Valkey to SSE | Proposed |
 | [0060](0060-mail-templates.md) | Mail templates are React Email components under a subpath of `mail`, with en, vi and zh | Proposed |
+| [0061](0061-search-token-table.md)| Search: a contract with a token table | Proposed |
 
 ## Needed for the Phase 0 gate
 
