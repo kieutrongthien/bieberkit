@@ -24,7 +24,7 @@
 
 # 0060. Mail templates as React Email components
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Bieber Kieu
 - Requirements: M-02, CNT-05, M-03, P9, PKG-01

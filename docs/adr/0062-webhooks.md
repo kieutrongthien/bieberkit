@@ -24,7 +24,7 @@
 
 # 0062. Webhooks: a plugin, and a queue that fans an event out
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Bieber Kieu
 - Requirements: WH-01, WH-02, WH-03, WH-04, SEC-06, SEC-08, Q-01, MOD-18, DATA-09, P1

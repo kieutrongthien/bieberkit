@@ -24,7 +24,7 @@
 
 # 0061. Search: a contract with a token table
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Bieber Kieu
 - Requirements: SR-01, SR-02, DATA-09, DATA-21, UI-11, Q-01, MOD-18, P1

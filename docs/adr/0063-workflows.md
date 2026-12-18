@@ -24,7 +24,7 @@
 
 # 0063. Workflows: a package with persistent runs, waits and compensation
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Bieber Kieu
 - Requirements: WF-01 to WF-06, MOD-04, Q-01, Q-06, MOD-16, MOD-18, DATA-09, P1, P9
