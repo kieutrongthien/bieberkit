@@ -310,6 +310,20 @@ describe('RT-01 who gets which signal', () => {
     expect(h.checks.every((check) => check.tenant === T1)).toBe(true);
   });
 
+  it('RT-05 close while the subscription is still being made waits for it and then stops it', async () => {
+    const late = Promise.withResolvers<() => Promise<void>>();
+    const stopped = { count: 0 };
+    const hub = createRealtimeHub({
+      source: { subscribe: () => late.promise },
+      authorizer: { can: async () => true },
+    });
+    hub.mount({ stream: () => undefined });
+    const closing = hub.close();
+    late.resolve(async () => void (stopped.count += 1));
+    await closing;
+    expect(stopped.count).toBe(1);
+  });
+
   it('RT-01 an event with no tenant reaches nobody when the project has no default tenant', async () => {
     const h = await harness();
     h.rights.set(keyOf(ALICE, T1, DEAL), ALLOWED);

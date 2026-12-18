@@ -372,6 +372,8 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
     async close() {
       closing = true;
       for (const stream of streams) bye(stream);
+      // A subscription that is still being made is stopped when it is made, or its connection would keep the process alive.
+      await ready;
       await unsubscribe?.();
     },
   };
