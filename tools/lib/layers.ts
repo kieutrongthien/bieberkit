@@ -46,6 +46,7 @@ export const PACKAGE_LAYERS: Readonly<Record<string, Layer>> = {
   '@bieberkit/storage': 'contracts',
   '@bieberkit/mail': 'contracts',
   '@bieberkit/search': 'contracts',
+  '@bieberkit/workflows': 'contracts',
   '@bieberkit/log': 'contracts',
   '@bieberkit/transfer': 'contracts',
 

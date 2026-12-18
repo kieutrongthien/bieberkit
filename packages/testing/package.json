@@ -55,6 +55,7 @@
     "@bieberkit/mail": "workspace:*",
     "@bieberkit/queue": "workspace:*",
     "@bieberkit/search": "workspace:*",
+    "@bieberkit/workflows": "workspace:*",
     "@bieberkit/storage": "workspace:*",
     "@bieberkit/transfer": "workspace:*"
   },

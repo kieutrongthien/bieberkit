@@ -718,6 +718,9 @@ importers:
       '@bieberkit/transfer':
         specifier: workspace:*
         version: link:../transfer
+      '@bieberkit/workflows':
+        specifier: workspace:*
+        version: link:../workflows
       vitest:
         specifier: ^4.1.0
         version: 4.1.12(@types/node@24.19.2)(@vitest/coverage-v8@4.1.12)(vite@8.3.8(@types/node@24.19.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -767,6 +770,24 @@ importers:
       read-excel-file:
         specifier: 9.3.20
         version: 9.3.20
+
+  packages/workflows:
+    dependencies:
+      '@bieberkit/core':
+        specifier: workspace:*
+        version: link:../core
+      '@bieberkit/data':
+        specifier: workspace:*
+        version: link:../data
+      '@bieberkit/queue':
+        specifier: workspace:*
+        version: link:../queue
+      kysely:
+        specifier: 0.29.9
+        version: 0.29.9
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   plugins/audit-log:
     dependencies:
