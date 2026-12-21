@@ -70,6 +70,7 @@ export type { BackLink } from './components/PageHeader.tsx';
 export { EmptyState } from './components/EmptyState.tsx';
 export { StatusBadge } from './components/StatusBadge.tsx';
 export type { StatusTone } from './components/StatusBadge.tsx';
+export { LanguageInput } from './components/LanguageInput.tsx';
 export { PersonCell } from './components/PersonCell.tsx';
 export { FilterBar } from './components/FilterBar.tsx';
 export type { FilterChoice, FilterSearch } from './components/FilterBar.tsx';

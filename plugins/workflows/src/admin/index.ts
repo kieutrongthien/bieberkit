@@ -27,7 +27,7 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-workflows',
-  menu: [{ page: '/workflows', group: 'system', permission: 'workflows.read' }],
+  menu: [{ page: '/workflows', icon: 'flow', group: 'system', permission: 'workflows.read' }],
   pages: [
     {
       path: '/workflows',

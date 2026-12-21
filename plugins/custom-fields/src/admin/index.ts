@@ -27,7 +27,7 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-custom-fields',
-  menu: [{ page: '/custom-fields', group: 'system', permission: 'custom-fields.read' }],
+  menu: [{ page: '/custom-fields', icon: 'fields', group: 'system', permission: 'custom-fields.read' }],
   pages: [
     {
       path: '/custom-fields',

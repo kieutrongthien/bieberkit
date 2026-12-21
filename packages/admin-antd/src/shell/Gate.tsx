@@ -235,11 +235,16 @@ function Frame(props: { readonly email: string }): JSX.Element {
                   type: 'group' as const,
                   key: `group:${group.id}`,
                   label: groupName(group),
-                  children: group.entries.map((entry) => ({
-                    key: entry.key,
-                    icon: <Icon names={entry.icons} />,
-                    label: <Link to={entry.path}>{labelText(entry.label, locale, entry.name)}</Link>,
-                  })),
+                  children: group.entries.map((entry) => {
+                    const name = labelText(entry.label, locale, entry.name);
+                    // A long name is cut by the rail: the whole of it is the title, which a person reads by pointing at it.
+                    return {
+                      key: entry.key,
+                      icon: <Icon names={entry.icons} />,
+                      title: name,
+                      label: <Link to={entry.path}>{name}</Link>,
+                    };
+                  }),
                 }))}
               />
             </nav>

@@ -52,6 +52,7 @@ export {
   formatDateTime,
   formatMoney,
   formatNumber,
+  languageName,
   LOCALES,
   localeOf,
   loadMessages,

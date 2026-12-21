@@ -902,6 +902,17 @@ input.bk-code-input {
   margin-bottom: 16px;
 }
 
+.bk-language-name {
+  color: var(--bk-color-text-secondary, inherit);
+  font-size: 12px;
+}
+
+.bk-cell-wrap {
+  min-width: 240px;
+  max-width: 560px;
+  white-space: normal;
+}
+
 .bk-table {
   overflow: hidden;
   border: 1px solid var(--bk-color-border);
@@ -1652,24 +1663,46 @@ input.bk-code-input {
   min-inline-size: 0;
 }
 
+/* The toolbar stays in view while a long document is written, so that a format is one press away. */
 .bk-editor-toolbar {
-  gap: 0.375rem 0.625rem;
-  padding: 0.5rem;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 4;
+  gap: 0.375rem 0.5rem;
+  padding: 0.375rem 0.5rem;
   border: 1px solid var(--bk-color-border);
-  border-start-start-radius: 0.5rem;
-  border-start-end-radius: 0.5rem;
+  border-start-start-radius: 0.75rem;
+  border-start-end-radius: 0.75rem;
   background: var(--bk-color-surface);
 }
 
+.bk-editor-toolbar .ant-select {
+  min-inline-size: 7.5rem;
+}
+
 .bk-editor-controls {
-  padding-inline-end: 0.625rem;
+  padding-inline-end: 0.5rem;
   border-inline-end: 1px solid var(--bk-color-border);
 }
 
+.bk-editor-toolbar > .bk-editor-preview {
+  margin-inline-start: auto;
+}
+
 .bk-editor-icon.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
   min-inline-size: 2rem;
-  padding-inline: 0.375rem;
-  font-size: 1rem;
+  block-size: 2rem;
+  padding: 0;
+  border-radius: 0.5rem;
+  color: var(--bk-color-text-secondary);
+}
+
+.bk-editor-icon.ant-btn:not(:disabled):hover {
+  color: var(--bk-color-text);
 }
 
 .bk-editor-toolbar .ant-btn[aria-pressed='true']:not(:disabled) {
@@ -1677,29 +1710,135 @@ input.bk-code-input {
   color: var(--bk-chrome-ink);
 }
 
-.bk-editor-bold {
-  font-weight: 700;
+.bk-editor-preview.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
 }
 
-.bk-editor-italic {
-  font-style: italic;
+.bk-editor-status {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.375rem 0.25rem 0;
+  color: var(--bk-color-text-secondary);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.bk-editor-strike {
-  text-decoration: line-through;
+/* The editor of a document: the writing on the left and what surrounds it (publish, language, address) on the right. */
+.bk-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 1.5rem;
+  align-items: start;
 }
 
-.bk-editor-code {
-  font-family: monospace;
+@media (min-width: 1280px) {
+  .bk-editor-layout {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+  }
+
+  .bk-editor-aside {
+    position: sticky;
+    inset-block-start: 1rem;
+  }
+}
+
+.ant-alert + .bk-editor-layout,
+.bk-list-error + .bk-editor-layout {
+  margin-block-start: 1rem;
+}
+
+.bk-editor-main,
+.bk-editor-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.bk-editor-main > .ant-form-item {
+  margin-block-end: 0;
+}
+
+.bk-editor-title.ant-input {
+  padding-inline: 0;
+  border-color: transparent;
+  border-radius: 0;
+  border-block-end-color: var(--bk-color-border);
+  background: transparent;
+  box-shadow: none;
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.bk-editor-title.ant-input:focus,
+.bk-editor-title.ant-input:hover {
+  border-block-end-color: var(--bk-color-primary);
+}
+
+.bk-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-inline-size: 0;
+}
+
+.bk-editor-field-label {
+  font-weight: 500;
+}
+
+.bk-editor-panel {
+  padding: 1rem;
+  border: 1px solid var(--bk-color-border);
+  border-radius: 14px;
+  background: var(--bk-color-background);
+}
+
+.bk-editor-panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.bk-editor-panel .ant-form-item:last-child {
+  margin-block-end: 0;
+}
+
+.bk-editor-panel-help {
+  margin: 0 0 0.75rem;
+  color: var(--bk-color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.bk-editor-language {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.bk-editor-language .ant-select {
+  inline-size: 100%;
+}
+
+.bk-editor-language .bk-editor-panel-help,
+.bk-editor-language .bk-editor-field-error {
+  margin: 0;
+}
+
+.bk-editor-field-error {
+  color: var(--bk-color-danger, #c0392b);
+  font-size: 0.875rem;
 }
 
 .bk-writing-surface {
-  min-block-size: 12rem;
+  min-block-size: 18rem;
   padding: clamp(0.75rem, 3vw, 1.5rem);
   border: 1px solid var(--bk-color-border);
   border-block-start: 0;
-  border-end-start-radius: 0.5rem;
-  border-end-end-radius: 0.5rem;
+  border-end-start-radius: 0.75rem;
+  border-end-end-radius: 0.75rem;
   background: var(--bk-color-background);
   color: var(--bk-color-text);
 }

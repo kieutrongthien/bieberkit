@@ -27,7 +27,7 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-webhooks',
-  menu: [{ page: '/webhooks', group: 'system', permission: 'webhooks.read' }],
+  menu: [{ page: '/webhooks', icon: 'link', group: 'system', permission: 'webhooks.read' }],
   pages: [
     {
       path: '/webhooks',

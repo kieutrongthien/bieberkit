@@ -23,7 +23,7 @@
  */
 
 import {
-  FormSection,
+  LanguageInput,
   Refusal,
   SaveBar,
   useAdminClient,
@@ -37,8 +37,8 @@ import { contentFieldOptions, createContent } from '@bieberkit/content';
 import type { BlockDef } from '@bieberkit/content';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Form, Input, Modal, Skeleton, Space } from 'antd';
-import { lazy, Suspense, useRef, useState } from 'react';
-import type { JSX } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { articleCommentsKey, draftsApi, emptyDocument, languageTag, publicationsKey } from '../lib/publications.ts';
 import type { Draft } from '../lib/publications.ts';
 import { PublicComments } from './PublicComments.tsx';
@@ -222,53 +222,131 @@ export function DraftForm(props: {
 
   return (
     <>
-      <div className="bk-sheet bk-form-sheet">
-        <FormSection title={text('pages.translation')}>
-          <ContentLanguage locale={locale} disabled={pending} changeLocale={changeLocale} />
-        </FormSection>
-        {offerDraft === undefined ? null : (
-          <Alert
-            type="info"
-            showIcon
-            title={text('pages.localDraft')}
-            action={
-              <Space wrap>
+      {offerDraft === undefined ? null : (
+        <Alert
+          type="info"
+          showIcon
+          title={text('pages.localDraft')}
+          action={
+            <Space wrap>
+              <Button
+                onClick={() => {
+                  update(offerDraft);
+                  setEditorVersion((version) => version + 1);
+                  remember(valuesOf(offerDraft));
+                }}
+              >
+                {text('pages.restoreDraft')}
+              </Button>
+              <Button onClick={clear}>{text('pages.discardDraft')}</Button>
+            </Space>
+          }
+        />
+      )}
+      {save.error === null ? null : <Refusal error={save.error} title={text('pages.saveFailed')} />}
+      <Form<Fields>
+        layout="vertical"
+        form={form}
+        className="bk-editor-layout"
+        initialValues={initial ?? { title: '' }}
+        disabled={pending || !canSave}
+        onValuesChange={(_, fields: Fields) => {
+          resetErrors();
+          remember({ ...fields, document });
+        }}
+        onFinish={(fields) => {
+          if (canSave && valid && dirty) run(() => save.mutate(fields));
+        }}
+      >
+        <div className="bk-editor-main">
+          <Form.Item
+            name="title"
+            label={text('pages.name')}
+            rules={[{ required: true, whitespace: true, message: text('pages.titleRequired') }]}
+          >
+            <Input
+              aria-label={text('pages.name')}
+              className="bk-editor-title"
+              maxLength={240}
+              readOnly={!canSave}
+              placeholder={text('pages.titlePlaceholder')}
+            />
+          </Form.Item>
+          <div className="bk-editor-field">
+            <span className="bk-editor-field-label">{text('pages.content')}</span>
+            <Suspense fallback={<Skeleton active />}>
+              <Editor
+                key={editorVersion}
+                value={document}
+                label={text('pages.content')}
+                id="site-publication-content"
+                disabled={pending || !canSave}
+                onValidityChange={setValid}
+                onChange={
+                  canSave && !pending
+                    ? (value) => {
+                        setDocument(value);
+                        remember({ ...form.getFieldsValue(), document: value });
+                      }
+                    : undefined
+                }
+              />
+            </Suspense>
+          </div>
+        </div>
+        <aside className="bk-editor-aside">
+          <EditorPanel
+            title={text('pages.delivery')}
+            description={
+              dirty || !valid ? text('pages.pendingSave') : saved === null ? text('pages.saveFirst') : undefined
+            }
+          >
+            {openPreview.error === null ? null : (
+              <Refusal error={openPreview.error} title={text('pages.previewFailed')} />
+            )}
+            <Space wrap>
+              {canPublish ? (
                 <Button
+                  type="primary"
+                  disabled={blocked}
                   onClick={() => {
-                    update(offerDraft);
-                    setEditorVersion((version) => version + 1);
-                    remember(valuesOf(offerDraft));
+                    publish.reset();
+                    setConfirm(true);
                   }}
                 >
-                  {text('pages.restoreDraft')}
+                  {text('pages.publish')}
                 </Button>
-                <Button onClick={clear}>{text('pages.discardDraft')}</Button>
-              </Space>
-            }
-          />
-        )}
-        {save.error === null ? null : <Refusal error={save.error} title={text('pages.saveFailed')} />}
-        <Form<Fields>
-          layout="vertical"
-          form={form}
-          initialValues={initial ?? { title: '' }}
-          disabled={pending || !canSave}
-          onValuesChange={(_, fields: Fields) => {
-            resetErrors();
-            remember({ ...fields, document });
-          }}
-          onFinish={(fields) => {
-            if (canSave && valid && dirty) run(() => save.mutate(fields));
-          }}
-        >
-          <FormSection title={text('pages.details')} description={text('pages.detailsHelp')}>
-            <Form.Item
-              name="title"
-              label={text('pages.name')}
-              rules={[{ required: true, whitespace: true, message: text('pages.titleRequired') }]}
-            >
-              <Input aria-label={text('pages.name')} maxLength={240} readOnly={!canSave} />
-            </Form.Item>
+              ) : null}
+              <Button
+                disabled={blocked}
+                loading={openPreview.isPending}
+                onClick={() => run(() => openPreview.mutate())}
+              >
+                {text('pages.preview')}
+              </Button>
+              {preview === undefined ? null : (
+                <a href={preview} target="_blank" rel="noreferrer">
+                  {text('pages.openPreview')}
+                </a>
+              )}
+            </Space>
+            <div role="status">
+              {message === undefined ? null : <p>{message}</p>}
+              {publicAddress?.url !== undefined ? (
+                <p>
+                  <a href={publicAddress.url} target="_blank" rel="noreferrer">
+                    {publicAddress.url}
+                  </a>
+                </p>
+              ) : publicAddress?.path === undefined ? null : (
+                <p>{publicAddress.path}</p>
+              )}
+            </div>
+          </EditorPanel>
+          <EditorPanel title={text('pages.translation')}>
+            <ContentLanguage locale={locale} disabled={pending} changeLocale={changeLocale} />
+          </EditorPanel>
+          <EditorPanel title={text('pages.details')} description={text('pages.detailsHelp')}>
             <Form.Item
               name="slug"
               dependencies={['title']}
@@ -289,75 +367,11 @@ export function DraftForm(props: {
               <Input maxLength={120} readOnly={!canSave} />
             </Form.Item>
             <Form.Item name="excerpt" label={text('pages.excerpt')} extra={text('pages.excerptHelp')}>
-              <Input.TextArea maxLength={1000} rows={2} readOnly={!canSave} />
+              <Input.TextArea maxLength={1000} rows={3} readOnly={!canSave} />
             </Form.Item>
-          </FormSection>
-          <FormSection title={text('pages.content')} description={text('pages.contentHelp')}>
-            <Suspense fallback={<Skeleton active />}>
-              <Editor
-                key={editorVersion}
-                value={document}
-                label={text('pages.content')}
-                id="site-publication-content"
-                disabled={pending || !canSave}
-                onValidityChange={setValid}
-                onChange={
-                  canSave && !pending
-                    ? (value) => {
-                        setDocument(value);
-                        remember({ ...form.getFieldsValue(), document: value });
-                      }
-                    : undefined
-                }
-              />
-            </Suspense>
-          </FormSection>
-        </Form>
-        <FormSection
-          title={text('pages.delivery')}
-          description={
-            dirty || !valid ? text('pages.pendingSave') : saved === null ? text('pages.saveFirst') : undefined
-          }
-        >
-          {openPreview.error === null ? null : (
-            <Refusal error={openPreview.error} title={text('pages.previewFailed')} />
-          )}
-          <Space wrap>
-            {canPublish ? (
-              <Button
-                type="primary"
-                disabled={blocked}
-                onClick={() => {
-                  publish.reset();
-                  setConfirm(true);
-                }}
-              >
-                {text('pages.publish')}
-              </Button>
-            ) : null}
-            <Button disabled={blocked} loading={openPreview.isPending} onClick={() => run(() => openPreview.mutate())}>
-              {text('pages.preview')}
-            </Button>
-            {preview === undefined ? null : (
-              <a href={preview} target="_blank" rel="noreferrer">
-                {text('pages.openPreview')}
-              </a>
-            )}
-          </Space>
-          <div role="status">
-            {message === undefined ? null : <p>{message}</p>}
-            {publicAddress?.url !== undefined ? (
-              <p>
-                <a href={publicAddress.url} target="_blank" rel="noreferrer">
-                  {publicAddress.url}
-                </a>
-              </p>
-            ) : publicAddress?.path === undefined ? null : (
-              <p>{publicAddress.path}</p>
-            )}
-          </div>
-        </FormSection>
-      </div>
+          </EditorPanel>
+        </aside>
+      </Form>
       {article && canPublish ? <PublicComments id={id} locale={locale} /> : null}
       <SaveBar
         dirty={(dirty || !valid) && canSave}
@@ -390,42 +404,62 @@ export function DraftForm(props: {
   );
 }
 
+/** A panel of the side column of the editor: a heading, and what belongs under it. */
+function EditorPanel(props: {
+  readonly title: string;
+  readonly description?: ReactNode;
+  readonly children: ReactNode;
+}): JSX.Element {
+  const id = useId();
+  return (
+    <section className="bk-editor-panel" aria-labelledby={id}>
+      <h2 id={id}>{props.title}</h2>
+      {props.description === undefined ? null : <p className="bk-editor-panel-help">{props.description}</p>}
+      {props.children}
+    </section>
+  );
+}
+
 function ContentLanguage(props: {
   readonly locale: string;
   readonly disabled: boolean;
   readonly changeLocale: (locale: string) => void;
 }): JSX.Element {
   const t = useText();
+  const id = useId();
+  const [value, setValue] = useState(props.locale);
+  // The language changed from outside, for example by the address of the page: the field follows it.
+  useEffect(() => setValue(props.locale), [props.locale]);
+  const tag = languageTag(value);
+  const change = (next: string): void => {
+    const picked = languageTag(next);
+    if (picked !== undefined && picked !== props.locale) props.changeLocale(picked);
+  };
   return (
-    <Form<{ locale: string }>
-      layout="vertical"
-      initialValues={{ locale: props.locale }}
-      disabled={props.disabled}
-      onFinish={(fields) => {
-        const locale = languageTag(fields.locale);
-        if (locale !== undefined) props.changeLocale(locale);
+    <div
+      className="bk-editor-language"
+      onKeyDown={(event) => {
+        // Enter in the field changes the language, and does not save the document that the form around it holds.
+        if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+          event.preventDefault();
+          change(value);
+        }
       }}
     >
-      <Space wrap align="start">
-        <Form.Item
-          name="locale"
-          label={t('pages.language')}
-          extra={t('pages.languageHelp')}
-          rules={[
-            {
-              validator: (_, value: unknown) =>
-                typeof value === 'string' && languageTag(value) !== undefined
-                  ? Promise.resolve()
-                  : Promise.reject(new Error(t('pages.invalidLanguage'))),
-            },
-          ]}
-        >
-          <Input maxLength={32} autoComplete="off" />
-        </Form.Item>
-        <Form.Item label=" " colon={false}>
-          <Button htmlType="submit">{t('pages.changeLanguage')}</Button>
-        </Form.Item>
-      </Space>
-    </Form>
+      <label htmlFor={id}>{t('pages.language')}</label>
+      <Space.Compact block>
+        <LanguageInput id={id} value={value} onChange={setValue} disabled={props.disabled} onPick={change} />
+        <Button disabled={props.disabled || tag === undefined} onClick={() => change(value)}>
+          {t('pages.changeLanguage')}
+        </Button>
+      </Space.Compact>
+      {tag === undefined ? (
+        <p role="alert" className="bk-editor-field-error">
+          {t('pages.invalidLanguage')}
+        </p>
+      ) : (
+        <p className="bk-editor-panel-help">{t('pages.languageHelp')}</p>
+      )}
+    </div>
   );
 }

@@ -35,7 +35,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { JSX } from 'react';
 import { useT } from '../lib/language.tsx';
 import { useContentBlocks } from '../lib/content-blocks.ts';
-import { fromEditor, toEditor } from './content-document.ts';
+import { countText, fromEditor, toEditor } from './content-document.ts';
+import { EditorIcon } from './content-icons.tsx';
 import { contentBlock, contentExtensions, insertContentTable } from './content-extensions.ts';
 
 const standardContent = createContent();
@@ -80,15 +81,15 @@ type Dialog = ({ readonly kind: 'link' } | { readonly kind: AtomType; readonly p
 
 const formatButtons = [
   [
-    { mark: 'bold', label: 'content.bold', symbol: 'B' },
-    { mark: 'italic', label: 'content.italic', symbol: 'I' },
-    { mark: 'strike', label: 'content.strike', symbol: 'S' },
-    { mark: 'code', label: 'content.code', symbol: '</>' },
+    { mark: 'bold', label: 'content.bold' },
+    { mark: 'italic', label: 'content.italic' },
+    { mark: 'strike', label: 'content.strike' },
+    { mark: 'code', label: 'content.code' },
   ],
   [
-    { mark: 'bulletList', label: 'content.bullets', symbol: '•≡' },
-    { mark: 'orderedList', label: 'content.numbered', symbol: '1≡' },
-    { mark: 'blockquote', label: 'content.quote', symbol: '❝' },
+    { mark: 'bulletList', label: 'content.bullets' },
+    { mark: 'orderedList', label: 'content.numbered' },
+    { mark: 'blockquote', label: 'content.quote' },
   ],
 ] as const;
 
@@ -288,6 +289,7 @@ export function ContentEditor({
   const [atomDraft, setAtomDraft] = useState<AtomicDraft>();
   const [dialogInvalid, setDialogInvalid] = useState(false);
   const emitted = useRef<unknown>(value);
+  const [counts, setCounts] = useState({ words: 0, characters: 0 });
   const [document, setDocument] = useState<ContentDocument>(() => {
     try {
       return documentOf(value, content);
@@ -338,6 +340,7 @@ export function ContentEditor({
 
   function emit(editor: Editor): void {
     if (editor.isDestroyed || editor.view.composing) return;
+    setCounts(countText(editor.getText({ blockSeparator: ' ' })));
     try {
       const next = fromEditor(editor.getJSON(), content);
       emitted.current = next;
@@ -370,10 +373,16 @@ export function ContentEditor({
         : {
             heading: levels.find((level) => instance.isActive('heading', { level })) ?? (0 as const),
             active: formatButtons.map((group) => group.map(({ mark }) => instance.isActive(mark))),
+            link: instance.isActive('link'),
             undo: instance.can().undo(),
             redo: instance.can().redo(),
           },
   });
+
+  // The content that an editor starts with makes no transaction, so the count is also read once when the editor is made.
+  useEffect(() => {
+    if (editor !== null) setCounts(countText(editor.getText({ blockSeparator: ' ' })));
+  }, [editor]);
 
   useEffect(() => {
     onValidityChange?.(!invalid && !storedInvalid);
@@ -395,6 +404,7 @@ export function ContentEditor({
         setDocument(next);
         setInvalid(false);
         editor.commands.setContent(editorDocument(next), { emitUpdate: false });
+        setCounts(countText(editor.getText({ blockSeparator: ' ' })));
       }
     } catch (error) {
       if (!(error instanceof ContentError)) throw error;
@@ -489,7 +499,7 @@ export function ContentEditor({
                   else editor.chain().focus().setHeading({ level }).run();
                 }}
               />
-              {formatButtons[0].map(({ mark, label: message, symbol }, index) => (
+              {formatButtons[0].map(({ mark, label: message }, index) => (
                 <Button
                   key={mark}
                   htmlType="button"
@@ -501,14 +511,12 @@ export function ContentEditor({
                   aria-pressed={toolbar?.active[0]?.[index] ?? false}
                   onClick={() => editor.chain().focus().toggleMark(mark).run()}
                 >
-                  <span aria-hidden="true" className={'bk-editor-' + mark}>
-                    {symbol}
-                  </span>
+                  <EditorIcon name={mark} />
                 </Button>
               ))}
             </div>
             <div role="group" className="bk-editor-controls" aria-label={t('content.lists')}>
-              {formatButtons[1].map(({ mark, label: message, symbol }, index) => (
+              {formatButtons[1].map(({ mark, label: message }, index) => (
                 <Button
                   key={mark}
                   htmlType="button"
@@ -525,7 +533,7 @@ export function ContentEditor({
                     else chain.toggleBlockquote().run();
                   }}
                 >
-                  <span aria-hidden="true">{symbol}</span>
+                  <EditorIcon name={mark} />
                 </Button>
               ))}
             </div>
@@ -533,7 +541,11 @@ export function ContentEditor({
               <Button
                 htmlType="button"
                 type="text"
+                className="bk-editor-icon"
                 disabled={disabled}
+                aria-label={t('content.link')}
+                title={t('content.link')}
+                aria-pressed={toolbar?.link ?? false}
                 onClick={() => {
                   const href: unknown = editor.getAttributes('link')['href'];
                   setLinkDraft(typeof href === 'string' ? href : '');
@@ -541,10 +553,18 @@ export function ContentEditor({
                   setDialog({ kind: 'link', selection: editor.state.selection.getBookmark() });
                 }}
               >
-                {t('content.link')}
+                <EditorIcon name="link" />
               </Button>
-              <Button htmlType="button" type="text" disabled={disabled} onClick={() => insertContentTable(editor)}>
-                {t('content.table')}
+              <Button
+                htmlType="button"
+                type="text"
+                className="bk-editor-icon"
+                disabled={disabled}
+                aria-label={t('content.table')}
+                title={t('content.table')}
+                onClick={() => insertContentTable(editor)}
+              >
+                <EditorIcon name="table" />
               </Button>
               <Select
                 aria-label={t('content.add')}
@@ -565,7 +585,7 @@ export function ContentEditor({
                 disabled={disabled || toolbar?.undo !== true}
                 onClick={() => editor.chain().focus().undo().run()}
               >
-                <span aria-hidden="true">↶</span>
+                <EditorIcon name="undo" />
               </Button>
               <Button
                 htmlType="button"
@@ -576,12 +596,19 @@ export function ContentEditor({
                 disabled={disabled || toolbar?.redo !== true}
                 onClick={() => editor.chain().focus().redo().run()}
               >
-                <span aria-hidden="true">↷</span>
+                <EditorIcon name="redo" />
               </Button>
             </div>
           </>
         )}
-        <Button htmlType="button" aria-pressed={preview} disabled={invalid} onClick={() => setPreview(!preview)}>
+        <Button
+          htmlType="button"
+          className="bk-editor-preview"
+          aria-pressed={preview}
+          disabled={invalid}
+          icon={<EditorIcon name={preview ? 'pencil' : 'eye'} />}
+          onClick={() => setPreview(!preview)}
+        >
           {t('content.preview')}
         </Button>
       </div>
@@ -595,6 +622,9 @@ export function ContentEditor({
           {renderContent(content, document, renderOptions)}
         </div>
       )}
+      <div className="bk-editor-status">
+        <span>{t('content.counts', counts)}</span>
+      </div>
       {invalid && <Alert type="error" showIcon title={t('content.documentInvalid')} />}
       <Modal
         open={dialog !== undefined}

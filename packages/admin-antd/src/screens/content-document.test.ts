@@ -25,7 +25,7 @@
 import { contentFieldOptions, createContent, defineBlock } from '@bieberkit/content';
 import { getSchema } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
-import { fromEditor, toEditor } from './content-document.ts';
+import { countText, fromEditor, toEditor } from './content-document.ts';
 import { contentExtensions } from './content-extensions.ts';
 
 const content = createContent();
@@ -113,5 +113,20 @@ describe('CNT-04 document conversion', () => {
     const node = getSchema(contentExtensions()).nodeFromJSON(toEditor(stored));
     node.check();
     expect(fromEditor(node.toJSON(), withCustom)).toEqual(stored);
+  });
+});
+
+describe('CMS-UX-04 the count under the editor', () => {
+  it('CMS-UX-04 counts the words and the characters that a person wrote, in any script', () => {
+    expect(countText('')).toEqual({ words: 0, characters: 0 });
+    expect(countText('   \n ')).toEqual({ words: 0, characters: 0 });
+    expect(countText('Hello big world')).toEqual({ words: 3, characters: 13 });
+    expect(countText('Xin chào bạn')).toEqual({ words: 3, characters: 10 });
+    expect(countText('你好 世界').words).toBe(2);
+  });
+
+  it('CMS-UX-04 a character is a code point, and a line break is not a character', () => {
+    expect(countText('a\nb').characters).toBe(2);
+    expect(countText('😀😀').characters).toBe(2);
   });
 });

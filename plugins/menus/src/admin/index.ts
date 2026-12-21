@@ -27,7 +27,7 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-menus',
-  menu: [{ page: '/site-menus', group: 'content', permission: 'menus.read' }],
+  menu: [{ page: '/site-menus', icon: 'list', group: 'content', permission: 'menus.read' }],
   pages: [
     {
       path: '/site-menus',

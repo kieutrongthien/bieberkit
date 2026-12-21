@@ -367,6 +367,7 @@ declare const en: {
   readonly "content.video": "Video";
   readonly "content.cta": "Call to action";
   readonly "content.preview": "Preview";
+  readonly "content.counts": "{words} words · {characters} characters";
   readonly "content.format": "Formatting";
   readonly "content.lists": "Lists and quotes";
   readonly "content.insert": "Insert content";
@@ -573,6 +574,7 @@ export declare function fillText(text: string, values?: Readonly<Record<string, 
 export declare function translator(dictionary?: Dictionary): (key: MessageKey, values?: Readonly<Record<string, string | number>>) => string;
 export declare function localeOf(languages: readonly string[], saved: string | undefined, supported?: readonly Locale[]): Locale;
 export declare function formatNumber(locale: Locale, value: number | string): string;
+export declare function languageName(tag: string, locale: Locale): string;
 export declare function formatDate(locale: Locale, day: string): string;
 export declare function formatDateTime(locale: Locale, instant: string, timeZone?: string): string;
 export declare function formatMoney(locale: Locale, amount: string, currency: string): string;

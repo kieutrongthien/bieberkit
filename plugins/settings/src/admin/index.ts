@@ -29,7 +29,7 @@ const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-settings',
   menu: [
     { page: '/settings', group: 'system', permission: 'settings.read' },
-    { page: '/system', group: 'system', permission: 'settings.system' },
+    { page: '/system', icon: 'pulse', group: 'system', permission: 'settings.system' },
   ],
   pages: [
     {

@@ -122,6 +122,7 @@ export const en = {
   'content.video': 'Video',
   'content.cta': 'Call to action',
   'content.preview': 'Preview',
+  'content.counts': '{words} words · {characters} characters',
   'content.format': 'Formatting',
   'content.lists': 'Lists and quotes',
   'content.insert': 'Insert content',

@@ -26,6 +26,8 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { recordOf, settle } from './support.ts';
 
+const words = (text: string): number => Number(/^(\d+) words/.exec(text)?.[1]);
+
 let page: Page;
 
 test.beforeAll(async ({ browser }, { project, workerIndex }) => {
@@ -86,6 +88,30 @@ test('CMS-UX-04 formatting follows selected text and the current heading', async
   await expect(formatting.getByText('Heading 2', { exact: true })).toBeVisible();
   await editor.locator('blockquote p').click();
   await expect(formatting.getByText('Paragraph', { exact: true })).toBeVisible();
+});
+
+test('CMS-UX-04 the count of words and characters is right when the editor opens and follows what is typed', async () => {
+  const editor = await openArticle();
+  const count = page.locator('.bk-editor-status');
+  const before = await count.innerText();
+  expect(words(before)).toBeGreaterThan(0);
+  await editor.locator('p').first().click();
+  await editor.press('End');
+  await page.keyboard.type(' plus three words');
+  await expect.poll(async () => words(await count.innerText())).toBe(words(before) + 3);
+});
+
+test('CMS-UX-03 the language of the content is picked from a list that names each language, and the side column holds publish and address', async () => {
+  await openArticle();
+  const language = page.getByRole('combobox', { name: 'Content language', exact: true });
+  await expect(language).toHaveValue('en');
+  await expect(page.locator('.bk-editor-language .bk-language-name')).toHaveText('English');
+  await language.click();
+  const list = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
+  await expect(list.getByText(/^vi\s+·\s+Vietnamese$/)).toBeVisible();
+  const aside = page.locator('.bk-editor-aside');
+  await expect(aside.getByRole('region', { name: 'Preview and publish' })).toBeVisible();
+  await expect(aside.getByLabel('Public address', { exact: true })).toBeVisible();
 });
 
 test('CMS-UX-04 undo and redo restore the edited document', async () => {

@@ -118,7 +118,10 @@ test('CMS-UX-03 cancels navigation from a dirty editor and preserves the title',
     void dialog.dismiss();
   });
   await admin
-    .getByRole('textbox', { name: hasPublicationLink ? 'Content language' : 'Locale', exact: true })
+    .getByRole(hasPublicationLink ? 'combobox' : 'textbox', {
+      name: hasPublicationLink ? 'Content language' : 'Locale',
+      exact: true,
+    })
     .fill('vi');
   await admin.getByRole('button', { name: hasPublicationLink ? 'Change language' : 'Load translation' }).click();
   await expect.poll(() => confirmations).toEqual([expect.stringMatching(/unsaved changes/i)]);

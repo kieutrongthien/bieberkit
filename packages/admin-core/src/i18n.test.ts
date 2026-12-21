@@ -28,6 +28,7 @@ import {
   formatDateTime,
   formatMoney,
   formatNumber,
+  languageName,
   LOCALES,
   localeOf,
   loadMessages,
@@ -112,6 +113,21 @@ describe('UI-05 the choice of a language', () => {
   it('UI-05 the supported languages of the project narrow the choice', () => {
     expect(localeOf(['vi'], undefined, ['en', 'zh'])).toBe('en');
     expect(localeOf(['zh'], undefined, ['en', 'zh'])).toBe('zh');
+  });
+});
+
+describe('UI-05 the name of a language', () => {
+  it('UI-05 a tag is named in the language of the person, with the tag kept for what a name cannot tell apart', () => {
+    expect(languageName('vi', 'en')).toBe('Vietnamese');
+    expect(languageName('vi', 'vi')).toBe('Tiếng Việt');
+    expect(languageName('zh-Hans', 'en')).toBe('Simplified Chinese');
+    expect(languageName('pt-BR', 'en')).toBe('Brazilian Portuguese');
+  });
+
+  it('UI-05 a tag that has no name, and a tag that is not one, come back as they are, and nothing throws', () => {
+    expect(languageName('zz-ZZ', 'en')).toBe('zz-ZZ');
+    expect(languageName('not a tag', 'en')).toBe('not a tag');
+    expect(languageName('', 'en')).toBe('');
   });
 });
 

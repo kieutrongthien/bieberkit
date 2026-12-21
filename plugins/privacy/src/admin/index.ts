@@ -27,7 +27,7 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-privacy',
-  menu: [{ page: '/privacy-requests', group: 'system', permission: 'privacy.requests.read' }],
+  menu: [{ page: '/privacy-requests', icon: 'lock', group: 'system', permission: 'privacy.requests.read' }],
   pages: [
     {
       path: '/privacy-requests',

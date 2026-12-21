@@ -25,6 +25,7 @@
 import {
   PageHeader,
   FormSection,
+  LanguageInput,
   Refusal,
   useAdminClient,
   useAdminNavigate,
@@ -34,7 +35,7 @@ import {
   useText,
 } from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Form, Input, Skeleton } from 'antd';
+import { Button, Form, Skeleton } from 'antd';
 import type { JSX } from 'react';
 import { MenuForm } from '../components/MenuForm.tsx';
 import { readMenu } from '../lib/menu.ts';
@@ -80,7 +81,7 @@ export default function MenusPage(): JSX.Element {
                 },
               ]}
             >
-              <Input maxLength={32} placeholder="en, vi, zh" />
+              <LanguageInput />
             </Form.Item>
             <Button htmlType="submit">{text('menus.load')}</Button>
           </Form>
