@@ -31,6 +31,7 @@ import { holdLogLines } from './lib/held-logs.ts';
 declare module 'vitest' {
   export interface ProvidedContext {
     dialectUrls: { postgres: string; mysql: string; require: string };
+    testDialect: string;
     cacheRedisUrl: string;
     queueRedisUrl: string;
     storageS3Endpoint: string;

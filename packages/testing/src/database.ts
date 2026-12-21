@@ -41,6 +41,8 @@ import type { Database, DatabaseOptions, OrmSchema } from '@bieberkit/data/orm';
 declare module 'vitest' {
   export interface ProvidedContext {
     dialectUrls: { postgres: string; mysql: string; require: string };
+    /** The database of `createTestApp` when a test names none: `sqlite`, `postgres` or `mysql` (BK_TEST_DIALECT, M2.7). */
+    testDialect: string;
   }
 }
 
@@ -109,6 +111,29 @@ async function prepare(
 /** The default database of a test app: SQLite in memory, one connection, gone when the app closes. */
 export const openMemoryDatabase: OpenDatabase = (entities, options = {}) =>
   prepare(':memory:', 'sqlite', entities, options);
+
+/**
+ * The database of a test app that gives none: SQLite in memory, or a new database on the server of the run when `BK_TEST_DIALECT`
+ * says `postgres` or `mysql`. So the same tests of a plugin run on each dialect with no change (M2.7), and the database is dropped
+ * with the app.
+ */
+export const openTestDatabase: OpenDatabase = async (entities, options = {}) => {
+  const dialect = inject('testDialect');
+  if (dialect !== 'postgres' && dialect !== 'mysql') return openMemoryDatabase(entities, options);
+  const server = inject('dialectUrls')[dialect];
+  if (server === '') {
+    throw new Error(`BK_TEST_DIALECT=${dialect} needs ${ENV_NAME[dialect]}, which is not set.`);
+  }
+  const created = await provision(dialect, server);
+  const database = await prepare(created.url, dialect, entities, options);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return Object.assign(Object.create(database) as Database, {
+    close: async (): Promise<void> => {
+      await database.close();
+      await created.drop();
+    },
+  });
+};
 
 async function provision(dialect: 'postgres' | 'mysql', serverUrl: string) {
   const name = `bk_test_${randomBytes(6).toString('hex')}`;

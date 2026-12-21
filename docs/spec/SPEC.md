@@ -1582,8 +1582,9 @@ Tests run against real databases in containers, and a large share of tests is ge
 | Accessibility and SEO | Playwright with axe, Lighthouse CI | Generic admin screens against WCAG 2.2 AA (UI-07), cms site pages against SEO-09 | Pull requests to main |
 
 - **TST-01** Coverage targets: 90% lines for `@bieberkit/core`, `data`, `http` and `auth`. 80% for other packages and first-party plugins.
-- **TST-02** `@bieberkit/testing` provides `createTestApp({ modules })`, entity factories, `actingAs(user, roles)` and `withTenant(tenant)`. Its platform services use memory and a sync queue; `mailbox` exposes sent messages, and `runOutbox()` delivers one committed batch and returns the number of rows claimed (BPL-02).
+- **TST-02** `@bieberkit/testing` provides `createTestApp({ modules })`, entity factories, `actingAs(user, roles)`, `actingWith(user, permissions)` and `withTenant(tenant)`. Its platform services use memory and a sync queue; `mailbox` exposes sent messages, and `runOutbox()` delivers one committed batch and returns the number of rows claimed (BPL-02).
 - **TST-03** A test that needs a network call outside the test containers fails, so tests stay deterministic.
+- **TST-04** `BK_TEST_DIALECT=postgres|mysql` runs every test app of the suite on that dialect, and `pnpm test:matrix` runs the whole suite on SQLite, PostgreSQL and MySQL 8.4 in turn, failing when a server is missing. `describeEntityPermissions` registers the permission and tenant matrix of `@bieberkit/auth/testing` for each entity that has a generated API, so each first-party plugin with such an entity runs it on every dialect.
 
 ## 22. AI-assisted development
 
@@ -1801,6 +1802,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.87 | 2026-12-21 | TST-04: `BK_TEST_DIALECT` and `pnpm test:matrix` run the suite on each dialect, `describeEntityPermissions` generates the permission matrix per entity, and `actingWith` calls with exact permissions (M2.7) |
 | 0.8.86 | 2026-12-21 | REG-01 to REG-08 and section 16.8: the registry is bundled with the CLI and `bieberkit add <app>/<name>` installs a block as owned source (UI-09, SITE-08, section 23.7; ADR 0067) |
 | 0.8.85 | 2026-12-18 | MOD-10 and CF-01 to CF-07: the plugin `@bieberkit/plugin-custom-fields` adds runtime custom fields that are checked against definitions of the tenant (section 15.11; ADR 0066) |
 | 0.8.84 | 2026-12-18 | MOD-14 and DOC-01 to DOC-08: the package `@bieberkit/documents` renders PDF documents in the worker as the person who asked, with `DOCUMENTS_RETENTION_HOURS` (sections 4.1, 9, 10.5, 15.10; ADR 0065) |

@@ -66,7 +66,7 @@ import type { MemoryDisk, MemoryDiskOptions } from '@bieberkit/storage';
 import type { JobDef, Queue, QueueSubscription } from '@bieberkit/queue';
 import { createClient, TENANT_HEADER, USER_HEADER } from './client.ts';
 import type { Client } from './client.ts';
-import { openMemoryDatabase } from './database.ts';
+import { openTestDatabase } from './database.ts';
 import type { OpenDatabase } from './database.ts';
 import { testingError } from './errors.ts';
 import { createFactory } from './factory.ts';
@@ -143,6 +143,12 @@ export interface TestApp {
    * can do nothing that needs a permission. Calling it again with other roles gives the user those as well.
    */
   actingAs(user: TestUser | string, roles?: readonly string[]): Promise<Client>;
+  /**
+   * A caller that acts as `user` in the tenant of this view with a role that has exactly `permissions`, made the first time and shared
+   * after. For a test that must give a caller one permission or all but one, which a catalog of named roles cannot say in advance
+   * (the generated permission tests, TST-02).
+   */
+  actingWith(user: TestUser | string, permissions: readonly string[]): Promise<Client>;
   /** A caller with no principal. */
   anonymous(): Client;
   /** The same app, with callers and factories in `tenant`. Roles and rows of another tenant stay out of sight. */
@@ -196,7 +202,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   // The fields that modules add to entities of other modules (PLG-06), as the application sees them.
   const { entities, extensions } = resolveExtensions([...byName.values()], extensionRefsOf(modules));
   const schemas = compileEntities(entities, { extensions });
-  const db = await (options.open ?? openMemoryDatabase)(schemas);
+  const db = await (options.open ?? openTestDatabase)(schemas);
   const acquired: (() => Promise<unknown>)[] = [() => db.close()];
   try {
     const scoped: Record<string, ScopedPermission> = {};
@@ -455,6 +461,13 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         async actingAs(user, roles = []) {
           const userId = typeof user === 'string' ? user : user.id;
           for (const name of roles) await assignRole(db, { tenantId: tenant, userId, roleId: await roleOf(name) });
+          return createClient(server, userId, () => tenant);
+        },
+        async actingWith(user, permissions) {
+          const userId = typeof user === 'string' ? user : user.id;
+          const name = `with:${[...new Set(permissions)].toSorted().join(',')}`;
+          if (!catalog.has(name)) catalog.set(name, [...new Set(permissions)]);
+          await assignRole(db, { tenantId: tenant, userId, roleId: await roleOf(name) });
           return createClient(server, userId, () => tenant);
         },
         anonymous: () => createClient(server, undefined, () => tenant),

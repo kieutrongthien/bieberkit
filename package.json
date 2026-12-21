@@ -14,6 +14,7 @@
     "format:check": "oxfmt --check",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:matrix": "node tools/test-matrix.ts",
     "gate": "pnpm check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
     "check": "pnpm check:headers && pnpm check:layers && pnpm check:env-access && pnpm check:skills && pnpm check:workflows && pnpm check:manifests && pnpm check:shared-admin && pnpm check:layout && pnpm check:agent-docs",
     "check:headers": "node tools/check-headers.ts",

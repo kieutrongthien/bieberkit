@@ -192,6 +192,7 @@ pnpm check                              # headers, layers, env access, skills, w
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
 sh tools/test-services.sh start         # PostgreSQL, MySQL, Valkey and an S3 server for the full suite
 BK_REQUIRE_DIALECTS=all pnpm test       # fail, and not skip, when a dialect is missing
+env $(sh tools/test-services.sh env) pnpm test:matrix # the whole suite on SQLite, PostgreSQL and MySQL in turn
 ```
 
 Only pnpm is used. Every file carries the licence header of [spec section 23](docs/spec/SPEC.md), and `pnpm check:headers --fix` inserts a missing one.

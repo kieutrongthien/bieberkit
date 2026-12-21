@@ -41,12 +41,12 @@ Legend: **[M]** maintainer only, **[D]** maintainer-designed area, `ID` a spec r
 
 ## Status
 
-| Phase                    | Gate                     | State                                                                                                     |
-| ------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------- |
-| 0. Foundations           | ADRs accepted            | Done on 2026-12-17, confirmed by the maintainer                                                           |
-| 1. Core MVP              | Pilot live in production | Built. Open: the pilot, deferred until after Phase 2                                                      |
-| 2. Plugins and templates | All three dialects green | In progress: M2.1 and M2.3 done, M2.2 waits on realtime and a CI job; M2.6 done; M2.4, M2.5 and M2.7 open |
-| 3. Hardening and 1.0     | 1.0 released             | Not started                                                                                               |
+| Phase                    | Gate                     | State                                                                                                                                                                             |
+| ------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0. Foundations           | ADRs accepted            | Done on 2026-12-17, confirmed by the maintainer                                                                                                                                   |
+| 1. Core MVP              | Pilot live in production | Built. Open: the pilot, deferred until after Phase 2                                                                                                                              |
+| 2. Plugins and templates | All three dialects green | In progress: M2.1 and M2.3 done, M2.2 waits on realtime and a CI job; M2.6 done; M2.7 waits only on the upgrade tests, which need the M2.5 templates and M3.4; M2.4 and M2.5 open |
+| 3. Hardening and 1.0     | 1.0 released             | Not started                                                                                                                                                                       |
 
 Order inside Phase 1 follows the package layers (PKG-01): foundation, contracts, product, tools. Each milestone only depends on earlier ones.
 
@@ -436,10 +436,10 @@ The identity, the frame and the account screens:
 
 ### M2.7 Dialect matrix
 
-- [ ] Full suite, generated permission and tenant tests green on PostgreSQL for every first-party plugin
-- [ ] Same on MySQL 8.4
-- [ ] Same on SQLite (no load tests)
-- [ ] Upgrade tests on `examples/` apps for each template (§21)
+- [x] Full suite, generated permission and tenant tests green on PostgreSQL for every first-party plugin. `BK_TEST_DIALECT=postgres` runs every test app on it, `describeEntityPermissions` generates the permission matrix, and `tools/plugin-permissions-coverage.test.ts` fails when a plugin with a generated API lacks it (TST-04); the other plugins have hand-written routes, covered by their own tests and by `tools/tenant-isolation.test.ts`
+- [x] Same on MySQL 8.4 (`BK_TEST_DIALECT=mysql`, 7607 tests passed on 8.4.7)
+- [x] Same on SQLite (no load tests). `pnpm test:matrix` runs the three in turn and refuses to skip one
+- [ ] Upgrade tests on `examples/` apps for each template (§21). Blocked: `examples/` is empty until the first release candidate, `bieberkit upgrade` is M3.4, and the `crm` and `saas` templates are M2.5
 
 ### Phase 2 gate **[M]**
 

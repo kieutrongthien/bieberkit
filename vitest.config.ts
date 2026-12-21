@@ -62,6 +62,8 @@ export default defineConfig({
     // them, and locally they point at throwaway containers. With BK_REQUIRE_DIALECTS=all a missing URL fails the run.
     // This file is the one place where tests read the environment, as a config file (P8 covers application code).
     provide: {
+      // The database that the test apps of the plugins use: `sqlite` (in memory), `postgres` or `mysql`. `pnpm test:matrix` runs each.
+      testDialect: process.env['BK_TEST_DIALECT'] ?? 'sqlite',
       dialectUrls: {
         postgres: process.env['DATABASE_URL_POSTGRES'] ?? '',
         mysql: process.env['DATABASE_URL_MYSQL'] ?? '',
