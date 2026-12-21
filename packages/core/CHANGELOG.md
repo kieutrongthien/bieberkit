@@ -25,6 +25,16 @@
 
 # @bieberkit/core
 
+## 0.7.0
+
+### Minor Changes
+
+- 0e54351: Each published package carries its docs in `docs/`, stamped with its version, and `@bieberkit/core` carries `docs/llms.txt`, an index of the docs of every package (AI-05). `AGENTS.md` of a new project points at them and at the skills.
+
+- f3c55fb: `@bieberkit/documents` renders printable documents to PDF in the worker as the person who asked (MOD-14, DOC-01 to DOC-08, ADR 0065): `defineDocument` with the entity, the permission and a template file; `POST /api/v1/documents/:name/:id` makes a render, a job on the queue `reports` asks the permission and the record again, and the PDF is private, given by a link of 5 minutes and removed after `documents.retention-hours`. `@bieberkit/documents/react-pdf` renders with `@react-pdf/renderer` on a thread of the worker pool and bundles Noto Sans for English and Vietnamese; Chinese needs a font of the project. A module contributes `documents`; the server registers the jobs `documents.render` and `documents.prune` and a migration makes the table `bk_document_renders`. A project that declares no document registers no job. Core reads `DOCUMENTS_RETENTION_HOURS` (1 to 168, 24 by default). The admin has a Print button on the form screen of an entity with a document, and `@bieberkit/testing` takes `documents: { renderer }` in `createTestApp`.
+
+- 156fd37: `@bieberkit/mcp` serves MCP over stdio and over HTTP on the machine itself, with no SDK. `bieberkit mcp [--port <n>]` offers nine read-only tools to an agent (modules, entities, fields, permissions, routes, workflows, the log of `bieberkit dev`, a check of an entity file and `bieberkit check`) and stops with `BK_MCP_PRODUCTION` in production. `bieberkit dev` keeps what the server prints in `.bieberkit/dev.log`. `@bieberkit/core` exports `readAppEnv`, which reads only the mode of the process (AI-04, MCP-01 to MCP-05).
+
 ## 0.6.1
 
 No changes in this release.

@@ -25,6 +25,75 @@
 
 # bieberkit
 
+## 0.7.0
+
+### Minor Changes
+
+- e3c8dd8: `bieberkit check` has a rule `outbound` (`BK_OUTBOUND_RAW`): in `apps/server/`, a call to `fetch`, a `node:http` or `node:https` request and an import of an HTTP client library are errors, because they do not go through `http.fetch`, which refuses private, loopback and metadata addresses (SEC-06). A fixed address of the project's own may stay with `// bieberkit-ignore BK_OUTBOUND_RAW: <why>`. A project that has such calls fails `bieberkit check` after this release.
+
+  A second rule, `tenant-sql` (`BK_SQL_NO_TENANT`, a warning), reports a raw statement that names the table of an entity with `tenant: true` and not the tenant, because raw SQL does not pass the tenant filter of the ORM (DATA-09).
+
+- b8efe55: The help lists the commands under Project, Develop, Database, Make, Plugins and Tools. Errors, `check`, `doctor`, `plugins`, `generate` and `make:*` use colour when stdout and stderr are terminals that have it (`NO_COLOR` and `FORCE_COLOR` are followed). A pipe, a log and `--json` get the same words with no escape codes. `create-bieberkit/kit` exports `createStyle` and `Style`, `CommandContext` has `style`, `Command` has `group`, and `Io` has `color` and `columns`.
+
+- 156fd37: `@bieberkit/mcp` serves MCP over stdio and over HTTP on the machine itself, with no SDK. `bieberkit mcp [--port <n>]` offers nine read-only tools to an agent (modules, entities, fields, permissions, routes, workflows, the log of `bieberkit dev`, a check of an entity file and `bieberkit check`) and stops with `BK_MCP_PRODUCTION` in production. `bieberkit dev` keeps what the server prints in `.bieberkit/dev.log`. `@bieberkit/core` exports `readAppEnv`, which reads only the mode of the process (AI-04, MCP-01 to MCP-05).
+
+- 0383e04: `bieberkit check` has a `privacy` rule that lists every `pii` field with its entity, key, whether it is encrypted and its retention rule (PDP-01): one line for each field in the text, and `data.reports.privacy` in `--json`. A rule of `check` can now give a report next to its violations. `@bieberkit/http` writes one `<entity>.pii.read` audit entry for each request and entity whose answer holds a value of a `pii` field, with the field names, the count and the ids and never a value (PDP-05). A project with entities that have `pii` fields gets one more audit row for each list or get that returns such a value.
+
+- e93728e: `defineEntity` takes `retention: { after, from, action }` (anonymize or delete the rows older than a period, PDP-04) and `subjectField` (the `pii` field that names the person of a row, PDP-03). An entity that anonymizes gets a column `anonymized_at`, so a project that adds `retention` with `anonymize`, or `subjectField`, to an existing entity needs a migration for it. `@bieberkit/data/orm` gives `anonymizeRecord` and `subjectWhere`, `@bieberkit/data/schema` gives `retentionOf`, `describeRetention` and `cutoffOf`, and the container has a service `entities`. `@bieberkit/plugin-privacy` adds the job `privacy.retention` (every day at 02:23), the entity `privacy.Request` with the routes below `/api/v1/privacy/requests` (make, start, complete, reject; an access request writes a JSON file of the rows of the person, a deletion anonymizes them when it is completed and spares a record under a legal hold), the permissions `privacy.requests.read` and `privacy.requests.manage` and the setting `privacy.request.due-days`. `bieberkit check` prints the rule of each entity in the inventory and reports `BK_PII_NO_RETENTION` for a `pii` field whose entity has none: a warning, or an error with `requireRetention: true` in the options of the privacy plugin. The plugin has an admin screen at `/privacy-requests` (list with due dates and overdue marks, new request, start, complete, reject with a reason, and the details with the file and what the answer left out), in English, Vietnamese and Chinese.
+
+- ff81ac7: `bieberkit add <app>/<name>` copies a block of the registry into `apps/<app>` as source that the project owns: the files as they are with the BieberKit header, the dependencies at exact versions, an error and nothing written when a file would be replaced (`--overwrite` replaces it), and an undo when pnpm fails. `bieberkit add --list` prints the blocks and `--dry-run` says what would happen. The package carries the registry in `dist/registry`: the admin blocks `dashboard-counts`, `approval-panel` and `import-page`, the module `server/approvals`, and the shadcn/ui components of the site on Base UI with Tailwind CSS 4 (REG-01 to REG-08, ADR 0067).
+
+- f96d4b1: `bieberkit upgrade` sets every pinned `bieberkit` and `@bieberkit/*` dependency of the project to one version (the installed one, or `--to`), runs the codemods of the releases in between and then `pnpm install`. `--dry-run` says what would change, `--no-install` leaves the installation to the person, and a downgrade, a failing codemod and a failing install leave the manifests as they were (UPG-01 to UPG-04, P11).
+
+### Patch Changes
+
+- 601a1ad: Move MikroORM from 7.2.9 to 7.2.13, with `kysely` 0.29.9 and `better-sqlite3` 13.2.0 that it depends on. A project that pins `@mikro-orm/*`, `kysely` or `better-sqlite3` itself must use the same versions, so that there is one copy of each.
+
+  Add the rule `shadow-writes` to `bieberkit check`: a native write (`nativeUpdate`, `nativeInsert`, `insert`, `insertMany`) that sets a compared field and leaves its shadow column out is `BK_DATA_SHADOW_NATIVE_WRITE`, an error (DATA-21). Use `bulkInsert` and `bulkUpdate`, or a `bieberkit-ignore` comment with the reason. A project whose code has such a call now fails `bieberkit check` until it is fixed.
+
+  Run the server image of a new project on `dhi.io/node:26`, pinned by digest, as user 1000 and with no shell (SEC-18). The folders of the volumes are now made in the build stage and copied with their owner, and the Dockerfile no longer fails on a project that has no `migrations/` folder yet. The SQLite `compose.prod.yaml` mounts its data volume at `/app/data` again: it was read as one volume at `/app/storage - data`. A project that exists must copy the new `Dockerfile` and fix the `volumes` of `x-app` in its `compose.prod.yaml`, as `create-bieberkit` writes them now.
+
+- Updated dependencies [62533dc]
+- Updated dependencies [2f93757]
+- Updated dependencies [04b74cc]
+- Updated dependencies [1ef5ddd]
+- Updated dependencies [455bfe0]
+- Updated dependencies [0bdd68e]
+- Updated dependencies [0e54351]
+- Updated dependencies [b8efe55]
+- Updated dependencies [d951fff]
+- Updated dependencies [4dadde7]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [3e3f8d5]
+- Updated dependencies [c0d50a0]
+- Updated dependencies [219af6a]
+- Updated dependencies [e3472ad]
+- Updated dependencies [2484d8e]
+- Updated dependencies [7b23a56]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [0383e04]
+- Updated dependencies [e93728e]
+- Updated dependencies [97dc105]
+- Updated dependencies [56df728]
+- Updated dependencies [ea9e5b5]
+- Updated dependencies [6a20dae]
+- Updated dependencies [819dd17]
+- Updated dependencies [c0d50a0]
+- Updated dependencies [7c5a932]
+- Updated dependencies [3360831]
+- Updated dependencies [40dc40a]
+  - @bieberkit/admin-core@0.7.0
+  - @bieberkit/core@0.7.0
+  - create-bieberkit@0.7.0
+  - @bieberkit/server@0.7.0
+  - @bieberkit/data@0.7.0
+  - @bieberkit/auth@0.7.0
+  - @bieberkit/queue@0.7.0
+  - @bieberkit/http@0.7.0
+  - @bieberkit/mcp@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

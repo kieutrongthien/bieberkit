@@ -25,6 +25,74 @@
 
 # @bieberkit/server
 
+## 0.7.0
+
+### Minor Changes
+
+- f3c55fb: `@bieberkit/documents` renders printable documents to PDF in the worker as the person who asked (MOD-14, DOC-01 to DOC-08, ADR 0065): `defineDocument` with the entity, the permission and a template file; `POST /api/v1/documents/:name/:id` makes a render, a job on the queue `reports` asks the permission and the record again, and the PDF is private, given by a link of 5 minutes and removed after `documents.retention-hours`. `@bieberkit/documents/react-pdf` renders with `@react-pdf/renderer` on a thread of the worker pool and bundles Noto Sans for English and Vietnamese; Chinese needs a font of the project. A module contributes `documents`; the server registers the jobs `documents.render` and `documents.prune` and a migration makes the table `bk_document_renders`. A project that declares no document registers no job. Core reads `DOCUMENTS_RETENTION_HOURS` (1 to 168, 24 by default). The admin has a Print button on the form screen of an entity with a document, and `@bieberkit/testing` takes `documents: { renderer }` in `createTestApp`.
+
+- e93728e: `defineEntity` takes `retention: { after, from, action }` (anonymize or delete the rows older than a period, PDP-04) and `subjectField` (the `pii` field that names the person of a row, PDP-03). An entity that anonymizes gets a column `anonymized_at`, so a project that adds `retention` with `anonymize`, or `subjectField`, to an existing entity needs a migration for it. `@bieberkit/data/orm` gives `anonymizeRecord` and `subjectWhere`, `@bieberkit/data/schema` gives `retentionOf`, `describeRetention` and `cutoffOf`, and the container has a service `entities`. `@bieberkit/plugin-privacy` adds the job `privacy.retention` (every day at 02:23), the entity `privacy.Request` with the routes below `/api/v1/privacy/requests` (make, start, complete, reject; an access request writes a JSON file of the rows of the person, a deletion anonymizes them when it is completed and spares a record under a legal hold), the permissions `privacy.requests.read` and `privacy.requests.manage` and the setting `privacy.request.due-days`. `bieberkit check` prints the rule of each entity in the inventory and reports `BK_PII_NO_RETENTION` for a `pii` field whose entity has none: a warning, or an error with `requireRetention: true` in the options of the privacy plugin. The plugin has an admin screen at `/privacy-requests` (list with due dates and overdue marks, new request, start, complete, reject with a reason, and the details with the file and what the answer left out), in English, Vietnamese and Chinese.
+
+- 6a20dae: Every request of a project is now limited per address (1200 a minute) and per person or API key (600 a minute), on the counters of the auth limiter, whether or not the project has a site. Before, only a project with `SITE_URL` had the limit per address, and the limit per person was never on (section 13.4, SEC-10). The service principal of the site is not limited as a person.
+
+  `bieberkit doctor` warns in production when `TRUST_PROXY` is off: behind a load balancer every visitor would share one address and one limit. A project behind a proxy must set `TRUST_PROXY` to the number of proxies before it takes this release.
+
+- 819dd17: The five account mails (reset, verification, invitation, new device, second factor removed) are templates in `en`, `vi` and `zh` with an HTML part and a text part (M-02, ADR 0060), sent in the default locale of the project (`locales.default`), or `en` when a language has no text, which is logged. The sender and the English words are the same as before; the mail now also has HTML. `authMessages` takes `{ locale, onFallback }`. `react`, `react-dom` and `@react-email/render` are dependencies of the server.
+
+- c0d50a0: With `REDIS_URL` set, the worker role sends a realtime signal after the queue took each outbox row, the web role serves the stream at `/api/v1/events` from a Valkey subscription, and the stream is told to go before the server stops (RT-02, RT-05, ADR 0059). Without `REDIS_URL` nothing changes except that the route answers `404 REALTIME_OFF` and the metadata says `realtime: false`.
+
+- 7c5a932: The server makes the table of the search with the other steps (run `bieberkit migrate` to get it), starts the job `search.index` for each entity that has a searchable string, email or text, and registers the service `search`. Rows that exist before the upgrade are indexed by `reindex`.
+
+- 40dc40a: `@bieberkit/workflows` runs multi-step workflows that survive a crash (WF-01 to WF-05, ADR 0063): `defineWorkflow` with steps, retry with backoff, compensation in reverse order, cancel, and waits for a timer, an event or the transition of a record that hold no worker. A module contributes `workflows`; the server registers the jobs `workflows.advance`, `workflows.wake` and `workflows.sweep` (every minute) and the service `workflows`, and a migration makes the tables `bk_workflow_runs` and `bk_workflow_steps`. A project that declares no workflow registers no job.
+
+### Patch Changes
+
+- d951fff: `loadProject` and `loadConfig` read `bieberkit.config.ts` again after an edit that falls in the same millisecond as the previous write. The module address now carries a hash of the file instead of its time, so a process that edits and reloads the config (for example `bieberkit plugin add` followed by `remove` in one process) no longer sees the old config.
+
+- Updated dependencies [62533dc]
+- Updated dependencies [2f93757]
+- Updated dependencies [04b74cc]
+- Updated dependencies [1ef5ddd]
+- Updated dependencies [455bfe0]
+- Updated dependencies [0bdd68e]
+- Updated dependencies [0e54351]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [3e3f8d5]
+- Updated dependencies [c0d50a0]
+- Updated dependencies [219af6a]
+- Updated dependencies [e3472ad]
+- Updated dependencies [2484d8e]
+- Updated dependencies [7b23a56]
+- Updated dependencies [f36d2fb]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [0383e04]
+- Updated dependencies [e93728e]
+- Updated dependencies [97dc105]
+- Updated dependencies [56df728]
+- Updated dependencies [ea9e5b5]
+- Updated dependencies [6a20dae]
+- Updated dependencies [7c5a932]
+- Updated dependencies [851ac21]
+- Updated dependencies [40dc40a]
+  - @bieberkit/admin-core@0.7.0
+  - @bieberkit/core@0.7.0
+  - @bieberkit/documents@0.7.0
+  - @bieberkit/data@0.7.0
+  - @bieberkit/auth@0.7.0
+  - @bieberkit/queue@0.7.0
+  - @bieberkit/transfer@0.7.0
+  - @bieberkit/http@0.7.0
+  - @bieberkit/mail@0.7.0
+  - @bieberkit/search@0.7.0
+  - @bieberkit/storage@0.7.0
+  - @bieberkit/workflows@0.7.0
+  - @bieberkit/cache@0.7.0
+  - @bieberkit/content@0.7.0
+  - @bieberkit/log@0.7.0
+  - @bieberkit/tokens@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

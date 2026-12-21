@@ -25,6 +25,31 @@
 
 # create-bieberkit
 
+## 0.7.0
+
+### Minor Changes
+
+- b8efe55: The help lists the commands under Project, Develop, Database, Make, Plugins and Tools. Errors, `check`, `doctor`, `plugins`, `generate` and `make:*` use colour when stdout and stderr are terminals that have it (`NO_COLOR` and `FORCE_COLOR` are followed). A pipe, a log and `--json` get the same words with no escape codes. `create-bieberkit/kit` exports `createStyle` and `Style`, `CommandContext` has `style`, `Command` has `group`, and `Io` has `color` and `columns`.
+
+- 3360831: A new project has the Agent Skills `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests` and `bieberkit-upgrade` in `.agents/skills/`, with the header of the project (section 22.1).
+
+### Patch Changes
+
+- 0e54351: Each published package carries its docs in `docs/`, stamped with its version, and `@bieberkit/core` carries `docs/llms.txt`, an index of the docs of every package (AI-05). `AGENTS.md` of a new project points at them and at the skills.
+
+- 4dadde7: A new project made with --no-install failed `bieberkit check` with `BK_GENERATED_STALE` until `bieberkit generate` ran, and the steps printed at the end did not say so. They now do, and `Scaffolded` carries `generated`.
+
+- 601a1ad: Move MikroORM from 7.2.9 to 7.2.13, with `kysely` 0.29.9 and `better-sqlite3` 13.2.0 that it depends on. A project that pins `@mikro-orm/*`, `kysely` or `better-sqlite3` itself must use the same versions, so that there is one copy of each.
+
+  Add the rule `shadow-writes` to `bieberkit check`: a native write (`nativeUpdate`, `nativeInsert`, `insert`, `insertMany`) that sets a compared field and leaves its shadow column out is `BK_DATA_SHADOW_NATIVE_WRITE`, an error (DATA-21). Use `bulkInsert` and `bulkUpdate`, or a `bieberkit-ignore` comment with the reason. A project whose code has such a call now fails `bieberkit check` until it is fixed.
+
+  Run the server image of a new project on `dhi.io/node:26`, pinned by digest, as user 1000 and with no shell (SEC-18). The folders of the volumes are now made in the build stage and copied with their owner, and the Dockerfile no longer fails on a project that has no `migrations/` folder yet. The SQLite `compose.prod.yaml` mounts its data volume at `/app/data` again: it was read as one volume at `/app/storage - data`. A project that exists must copy the new `Dockerfile` and fix the `volumes` of `x-app` in its `compose.prod.yaml`, as `create-bieberkit` writes them now.
+
+- Updated dependencies [0e54351]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [156fd37]
+  - @bieberkit/core@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

@@ -2,7 +2,7 @@
   BieberKit
 
   @file        docs/modules/cms-ux.md
-  @description Defines the cohesive CMS authoring and public-site user experience for version 0.6.1.
+  @description Defines the cohesive CMS authoring and public-site user experience for version 0.7.0.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -25,7 +25,7 @@
 # CMS and public site UX
 
 - Packages: `@bieberkit/admin-antd`, `@bieberkit/plugin-pages`, `@bieberkit/plugin-categories`, `@bieberkit/plugin-tags`, `@bieberkit/plugin-menus`, `@bieberkit/plugin-seo`, `@bieberkit/plugin-redirects`, `@bieberkit/plugin-theme`, `create-bieberkit`
-- Release: 0.6.1
+- Release: 0.7.0
 - Roadmap: M2.3 Content and public site; the CMS starter pulled forward from M2.5
 - Requirements: UI-05, UI-07, UI-11, UI-14, UI-16, UI-17, UI-23, UI-36, UI-39, UI-40, CNT-01 to CNT-04, SITE-11, SITE-13 to SITE-17, SEO-01 to SEO-06
 - Status: Design, plan and initial regression tests approved by the maintainer on 2026-12-07; implemented and verified on 2026-12-09, retained on the feature branch for maintainer integration.

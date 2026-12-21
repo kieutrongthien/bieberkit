@@ -25,6 +25,50 @@
 
 # @bieberkit/plugin-privacy
 
+## 0.7.0
+
+### Minor Changes
+
+- e93728e: `defineEntity` takes `retention: { after, from, action }` (anonymize or delete the rows older than a period, PDP-04) and `subjectField` (the `pii` field that names the person of a row, PDP-03). An entity that anonymizes gets a column `anonymized_at`, so a project that adds `retention` with `anonymize`, or `subjectField`, to an existing entity needs a migration for it. `@bieberkit/data/orm` gives `anonymizeRecord` and `subjectWhere`, `@bieberkit/data/schema` gives `retentionOf`, `describeRetention` and `cutoffOf`, and the container has a service `entities`. `@bieberkit/plugin-privacy` adds the job `privacy.retention` (every day at 02:23), the entity `privacy.Request` with the routes below `/api/v1/privacy/requests` (make, start, complete, reject; an access request writes a JSON file of the rows of the person, a deletion anonymizes them when it is completed and spares a record under a legal hold), the permissions `privacy.requests.read` and `privacy.requests.manage` and the setting `privacy.request.due-days`. `bieberkit check` prints the rule of each entity in the inventory and reports `BK_PII_NO_RETENTION` for a `pii` field whose entity has none: a warning, or an error with `requireRetention: true` in the options of the privacy plugin. The plugin has an admin screen at `/privacy-requests` (list with due dates and overdue marks, new request, start, complete, reject with a reason, and the details with the file and what the answer left out), in English, Vietnamese and Chinese.
+
+### Patch Changes
+
+- 1ef5ddd: The editor of a page or article has the writing on the left, and publish, language, address and summary on the right. Its toolbar uses one set of icons, stays in view, and a count of words and characters sits under it. `LanguageInput` and `languageName` name a language in the language of the person. Menu entries have icons and show their whole name as a title. The roles screen names every area and wraps its tags, and the settings screen names the groups of documents and privacy.
+
+- Updated dependencies [62533dc]
+- Updated dependencies [62533dc]
+- Updated dependencies [2f93757]
+- Updated dependencies [04b74cc]
+- Updated dependencies [1ef5ddd]
+- Updated dependencies [455bfe0]
+- Updated dependencies [0bdd68e]
+- Updated dependencies [0e54351]
+- Updated dependencies [000f0d9]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [3e3f8d5]
+- Updated dependencies [c0d50a0]
+- Updated dependencies [219af6a]
+- Updated dependencies [e3472ad]
+- Updated dependencies [2484d8e]
+- Updated dependencies [7b23a56]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [0383e04]
+- Updated dependencies [e93728e]
+- Updated dependencies [97dc105]
+- Updated dependencies [56df728]
+- Updated dependencies [ea9e5b5]
+- Updated dependencies [6a20dae]
+- Updated dependencies [851ac21]
+  - @bieberkit/admin-antd@0.7.0
+  - @bieberkit/admin-core@0.7.0
+  - @bieberkit/core@0.7.0
+  - @bieberkit/data@0.7.0
+  - @bieberkit/queue@0.7.0
+  - @bieberkit/http@0.7.0
+  - @bieberkit/storage@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

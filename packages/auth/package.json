@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/auth",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Better Auth and CASL integration.",
   "keywords": [
     "bieberkit"

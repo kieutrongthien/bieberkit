@@ -25,6 +25,23 @@
 
 # @bieberkit/storage
 
+## 0.7.0
+
+### Minor Changes
+
+- 851ac21: `@bieberkit/storage` exports `attachmentOf(filename)`, and the signed download URL of the S3 disk and the local disk write the header with it. A plain name gives the same header as before; a name with a quote, a backslash, a semicolon, a percent sign, a control character or a letter outside ASCII gets an ASCII fallback and the real name in `filename*` (RFC 6266). The media plugin already refuses such names when a file is made, so nothing that it stores changes; the helper protects a caller that passes a name of its own.
+
+### Patch Changes
+
+- Updated dependencies [0e54351]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [e93728e]
+  - @bieberkit/core@0.7.0
+  - @bieberkit/data@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

@@ -25,6 +25,24 @@
 
 # @bieberkit/mail
 
+## 0.7.0
+
+### Minor Changes
+
+- f36d2fb: `@bieberkit/mail/react-email` makes mail templates (M-02, ADR 0060): `defineMailTemplate` and `createMailTemplates` render a component with its texts in `en`, `vi` and `zh` to a subject, HTML and a text part, fall back to `en` and report it, and keep the subject to one line. Block HTML from the serializer of `@bieberkit/content` goes in through `BlockHtml`. React, `react-dom` and `@react-email/render` are optional peer dependencies: a project that does not use the subpath installs none of them.
+
+### Patch Changes
+
+- Updated dependencies [0e54351]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [156fd37]
+- Updated dependencies [97dc105]
+- Updated dependencies [56df728]
+- Updated dependencies [ea9e5b5]
+  - @bieberkit/core@0.7.0
+  - @bieberkit/queue@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes
