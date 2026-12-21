@@ -43,6 +43,8 @@
 
 - ea9e5b5: The source of realtime signals no longer gives up when Valkey cannot be reached as the web role starts: it logs a warning and subscribes when the connection is ready (RT-02).
 
+- d0b169a: The scheduler of a project with the `sync` queue (the default of `bieberkit dev`) or the `redis` queue never ran a schedule: it takes its lock in the table `bk_locks`, which the migrate role made only for the `database` driver, and a tick that failed was dropped without a word. So `workflows.sweep`, the prune jobs and every other schedule did nothing. The migrate role and `bieberkit migrate` now make the steps of the queue for every driver (Q-07), `createScheduler` takes `onError` to hear a failed tick, and the server logs it as `a tick of the scheduler failed`. A project that exists runs `bieberkit migrate` once to get `bk_locks`.
+
 - Updated dependencies [0e54351]
 - Updated dependencies [f3c55fb]
 - Updated dependencies [601a1ad]

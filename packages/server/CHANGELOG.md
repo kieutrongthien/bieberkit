@@ -49,6 +49,8 @@
 
 - d951fff: `loadProject` and `loadConfig` read `bieberkit.config.ts` again after an edit that falls in the same millisecond as the previous write. The module address now carries a hash of the file instead of its time, so a process that edits and reloads the config (for example `bieberkit plugin add` followed by `remove` in one process) no longer sees the old config.
 
+- d0b169a: The scheduler of a project with the `sync` queue (the default of `bieberkit dev`) or the `redis` queue never ran a schedule: it takes its lock in the table `bk_locks`, which the migrate role made only for the `database` driver, and a tick that failed was dropped without a word. So `workflows.sweep`, the prune jobs and every other schedule did nothing. The migrate role and `bieberkit migrate` now make the steps of the queue for every driver (Q-07), `createScheduler` takes `onError` to hear a failed tick, and the server logs it as `a tick of the scheduler failed`. A project that exists runs `bieberkit migrate` once to get `bk_locks`.
+
 - Updated dependencies [62533dc]
 - Updated dependencies [2f93757]
 - Updated dependencies [04b74cc]
