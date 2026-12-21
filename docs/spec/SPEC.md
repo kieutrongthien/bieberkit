@@ -1380,7 +1380,7 @@ BieberKit targets OWASP ASVS 5.0 Level 2 for generated projects and covers the O
 - **SEC-07** Errors return RFC 9457 problems without stack traces in production. Unexpected exceptions are logged with a trace id and never crash other requests.
 - **SEC-08** Sensitive fields declared `encrypted: true` are encrypted at rest with keys derived from `APP_KEY`, with rotation through `APP_KEY_PREVIOUS`.
 - **SEC-09** Logs redact secrets, tokens, passwords and fields marked `pii: true`.
-- **SEC-10** Rate limits are stored in Valkey or the database so they hold across replicas, and use the client IP resolved through `TRUST_PROXY`.
+- **SEC-10** Rate limits are stored in Valkey or the database so they hold across replicas, and use the client IP resolved through `TRUST_PROXY`. Every request of a generated project is limited per address (1200 a minute) and per person or API key (600 a minute), whether or not the project has a site; the service principal of the site is not limited as a person, because the visitors are limited by their own address (API-12). The key of a limit is a hash, never the address. In production `bieberkit doctor` warns when `TRUST_PROXY` is off, because behind a load balancer every visitor would then share one address.
 
 ### 17.2 Supply chain
 
@@ -1815,6 +1815,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |
 | 0.8.91 | 2026-12-22 | AI-06: the documentation site on Starlight, made from docs/ (M3.3; ADR 0006) |
 | 0.8.90 | 2026-12-22 | MCP-01 to MCP-05: `@bieberkit/mcp` and `bieberkit mcp` (M3.3) |

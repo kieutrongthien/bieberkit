@@ -22,7 +22,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
   authEntities,
@@ -96,6 +95,7 @@ import { allModules, contributed, contributedRecord, entitiesOf } from './module
 import { observe } from './observe.ts';
 import { envOwnersOf, loadProject } from './project.ts';
 import { fragmentCacheOf } from './site.ts';
+import { createRequestLimiters } from './limits.ts';
 import { listenHostsOf } from './listen.ts';
 import { defaultTenantOf } from './tenancy.ts';
 import { registerSystemService } from './system-runtime.ts';
@@ -328,7 +328,9 @@ export async function boot(options: BootOptions): Promise<Running> {
     if (roles.includes('web')) {
       // Sign in with Better Auth under /api/auth, and the session cookie that gives a request its principal (AUTH-01, AUTH-09).
       const { auth } = container.services;
-      const ipCounters = env.SITE_URL === undefined ? undefined : limiterOf(auth)?.storage;
+      // Every request is limited per address and per person or key, on the counters of the auth limiter (section 13.4, SEC-10).
+      const counters = limiterOf(auth)?.storage;
+      const limiters = counters === undefined ? undefined : createRequestLimiters(counters, { logger });
       const authenticator = createAuthenticator(auth, {
         policy: settingsPolicyReader(settingsOf(container.services)),
         restricted: restrictedRoleLookup(db),
@@ -341,20 +343,7 @@ export async function boot(options: BootOptions): Promise<Running> {
         errorReporter: reporter,
         authorizer,
         services: container.services,
-        ...(ipCounters === undefined
-          ? {}
-          : {
-              ipLimiter: {
-                async hit(ip: string) {
-                  const key = createHash('sha256').update(ip).digest('hex');
-                  const result = await ipCounters.consume(`site:ip:${key}`, { max: 1200, window: 60 });
-                  return {
-                    allowed: result.allowed,
-                    ...(result.retryAfter === null ? {} : { retryAfterSeconds: result.retryAfter }),
-                  };
-                },
-              },
-            }),
+        ...(limiters === undefined ? {} : { ipLimiter: limiters.address, userLimiter: limiters.principal }),
         authenticator,
         tenantResolver: createTenantResolver({ db }),
       });

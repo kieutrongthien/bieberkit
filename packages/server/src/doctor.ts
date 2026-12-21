@@ -76,6 +76,22 @@ async function checkDatabase(env: CoreEnv): Promise<Finding> {
   }
 }
 
+/**
+ * Every request is limited per address (SEC-10), and the address is the one that `TRUST_PROXY` resolves. Off, it is the address of the
+ * socket: behind a load balancer that is the balancer, and all visitors share one limit. There is no sure way to tell that a proxy is there,
+ * so production says it once and the person who deploys decides.
+ */
+export function checkTrustProxy(env: Pick<CoreEnv, 'APP_ENV' | 'TRUST_PROXY'>): Finding | undefined {
+  if (env.APP_ENV !== 'production' || env.TRUST_PROXY !== false) return undefined;
+  return {
+    id: 'trust-proxy',
+    level: 'warning',
+    message:
+      'TRUST_PROXY is off, so the limit per address counts the address of the socket. Behind a load balancer that is one address for every visitor.',
+    fix: 'Set TRUST_PROXY to the number of proxies in front of the server (1 for one load balancer), or leave it off if clients connect directly.',
+  };
+}
+
 async function checkMail(env: CoreEnv): Promise<Finding> {
   if (env.MAIL_DRIVER !== 'smtp')
     return { id: 'mail', level: 'ok', message: `MAIL_DRIVER=${env.MAIL_DRIVER}: nothing to reach.` };
@@ -133,8 +149,10 @@ export async function diagnose(options: DoctorOptions = {}): Promise<Finding[]> 
     return [{ id: 'env', level: 'error', message: message(error), fix: 'Run: bieberkit env:check' }];
   }
   const redis = await checkRedisInstances(env);
+  const proxy = checkTrustProxy(env);
   return [
     { id: 'env', level: 'ok', message: 'The environment is valid.' },
+    ...(proxy === undefined ? [] : [proxy]),
     await checkDatabase(env),
     ...redis,
     await checkMail(env),

@@ -639,7 +639,8 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     if (state.principal === undefined && routeStateOf(request)?.def.permission !== undefined) {
       throw new HttpError('HTTP_UNAUTHENTICATED', 401, 'Sign in to do this.', 'Send a valid session or API key.');
     }
-    if (state.principal !== undefined && options.userLimiter !== undefined) {
+    // The service principal of the site speaks for every visitor, and the visitors are limited by their own address (API-12).
+    if (state.principal !== undefined && state.principal.kind !== 'service' && options.userLimiter !== undefined) {
       refuseLimit(await options.userLimiter.hit(state.principal.id));
     }
     state.tenantId = await options.tenantResolver?.resolve(info, state.principal);

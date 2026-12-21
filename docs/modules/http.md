@@ -56,7 +56,7 @@ interface HttpServerOptions {
   tenantResolver?: TenantResolver       // stage 5
   authorizer?: Authorizer               // stage 8
   ipLimiter?: RateLimiter               // stage 2
-  userLimiter?: RateLimiter             // stage 4
+  userLimiter?: RateLimiter             // stage 4: not applied to the `service` principal of the site (SEC-10, API-12)
   bodyLimit?: number                    // bytes, default 1 MiB (API-03)
   requestTimeoutMs?: number             // default 30 000 (API-05)
   keepAliveTimeoutMs?: number           // default 65 000, above a 60 s load balancer idle time

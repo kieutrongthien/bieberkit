@@ -105,6 +105,16 @@ describe('13.4 the stages run in order', () => {
     expect(response.statusCode).toBe(401);
   });
 
+  it('SEC-10 the limit of a person is not applied to the service principal of the site, which speaks for every visitor', async () => {
+    const { server, calls } = recording(() => ({
+      authenticator: { authenticate: async () => ({ id: 'site', kind: 'service', via: 'token' }) },
+    }));
+    const response = await server.inject({ method: 'POST', url: '/api/v1/t/p', payload: { n: 1 } });
+    expect(response.statusCode).toBe(200);
+    expect(calls).not.toContain('userLimiter');
+    expect(calls).toContain('ipLimiter');
+  });
+
   it('REQ-02 a failure stops the pipeline: no later stage runs', async () => {
     const { server, calls } = recording((seen) => ({
       authenticator: {
