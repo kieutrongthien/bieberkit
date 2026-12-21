@@ -63,6 +63,8 @@ afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
 });
 
+const digest = (text: string): string | undefined => /dhi\.io\/node:26@sha256:[0-9a-f]{64}/.exec(text)?.[0];
+
 describe('DEP-01 the image', () => {
   const dockerfile = renderDockerfile('shop', head);
 
@@ -125,7 +127,6 @@ describe('DEP-01 the image', () => {
   });
 
   it('SEC-18 the site and the server take the same hardened image, so that there is one digest to move', () => {
-    const digest = (text: string): string | undefined => /dhi\.io\/node:26@sha256:[0-9a-f]{64}/.exec(text)?.[0];
     expect(digest(dockerfile)).toBeDefined();
     expect(digest(renderSiteDockerfile(head))).toBe(digest(dockerfile));
   });
