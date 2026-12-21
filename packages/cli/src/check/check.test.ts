@@ -559,6 +559,60 @@ describe('SEC-05 the sql rule', () => {
   });
 });
 
+describe('SEC-06 the outbound rule', () => {
+  it('SEC-06 finds a call to fetch, to globalThis.fetch and to the client of node:http or node:https, on the line that makes it', async () => {
+    const body = [
+      'const a = await fetch(url);',
+      'const b = await globalThis.fetch(url, { method: "POST" });',
+      "import { request } from 'node:https';",
+      'const c = https.get(url, handler);',
+      'const d = http.request(options);',
+    ].join('\n');
+    const { violations } = await check(entries(source('apps/server/src/modules/crm/a.ts', body)), ['outbound']);
+    expect(violations.map((entry) => entry.code)).toEqual(Array(5).fill('BK_OUTBOUND_RAW'));
+    expect(violations.map((entry) => entry.line - 10)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('SEC-06 finds an import of a client library that makes its own requests', async () => {
+    const body = [
+      "import axios from 'axios';",
+      "import got from 'got';",
+      "import nodeFetch from 'node-fetch';",
+      "import { request } from 'undici';",
+    ].join('\n');
+    const { codes } = await check(entries(source('apps/server/src/a.ts', body)), ['outbound']);
+    expect(codes).toEqual(Array(4).fill('BK_OUTBOUND_RAW'));
+  });
+
+  it('SEC-06 http.fetch, a method named fetch, text and tests are fine', async () => {
+    const body = [
+      'await http.fetch(url);',
+      'await httpFetch.fetch(url);',
+      'await this.fetch(url);',
+      'const text = "fetch(url)";',
+      '// await fetch(url)',
+      "import { createServer } from 'node:http';",
+    ].join('\n');
+    expect((await check(entries(source('apps/server/src/a.ts', body)), ['outbound'])).codes).toEqual([]);
+    const test = await check(entries(source('apps/server/src/a.test.ts', 'await fetch(url);')), ['outbound']);
+    expect(test.codes).toEqual([]);
+  });
+
+  it('SEC-06 reads the server of the project only: the site and the admin call their own API', async () => {
+    const files = entries(
+      source('apps/site/src/a.ts', 'await fetch(url);'),
+      source('apps/admin/src/a.ts', 'await fetch(url);'),
+    );
+    expect((await check(files, ['outbound'])).codes).toEqual([]);
+  });
+
+  it('SEC-06 a deliberate exception needs its reason', async () => {
+    const body =
+      '// bieberkit-ignore BK_OUTBOUND_RAW: the address is the one of the cache of this project\nawait fetch(url);';
+    expect((await check(entries(source('apps/server/src/a.ts', body)), ['outbound'])).codes).toEqual([]);
+  });
+});
+
 describe('WP-01 the transactions rule', () => {
   it('WP-01 finds an http call, a mail and a queue dispatch inside a transaction, on the line that makes it', async () => {
     const body = [
@@ -710,6 +764,60 @@ import { defineEntity, f } from '@bieberkit/data';
 const Person = defineEntity({ name: 'crm.Person', table: 'crm_people', fields: { id: f.id(), name: f.string({ max: 50${compare} }), note: f.string({ max: 50 }) } });
 export default defineModule({ name: 'crm', entities: [Person] });
 `;
+
+const TENANT_MODULE = `import { defineModule } from '@bieberkit/core';
+import { defineEntity, f } from '@bieberkit/data';
+const Order = defineEntity({ name: 'crm.Order', table: 'crm_orders', tenant: true, fields: { id: f.id(), total: f.string({ max: 50 }) } });
+const Tag = defineEntity({ name: 'crm.Tag', table: 'crm_tags', fields: { id: f.id(), label: f.string({ max: 50 }) } });
+export default defineModule({ name: 'crm', entities: [Order, Tag] });
+`;
+
+describe('DATA-09 the tenant-sql rule', () => {
+  const SERVICE = 'apps/server/src/modules/crm/services/orders.ts';
+  const withCall = (call: string): Record<string, string> => ({
+    'apps/server/src/modules/crm/module.ts': TENANT_MODULE,
+    [SERVICE]: `export async function read(db: unknown, id: string): Promise<void> {\n  ${call}\n}\n`,
+  });
+
+  it('DATA-09 a raw statement on the table of a tenant entity with no tenant_id is a warning on its line', async () => {
+    for (const call of [
+      'await db.execute(sql`select * from crm_orders where id = ${id}`);',
+      "await db.execute('select count(*) from crm_orders');",
+      'await knex.raw("delete from \\"crm_orders\\" where id = 1");',
+    ]) {
+      const { code, violations } = await check(withCall(call), ['tenant-sql']);
+      expect([call, code, violations.map((v) => [v.code, v.file, v.line, v.severity])]).toEqual([
+        call,
+        0,
+        [['BK_SQL_NO_TENANT', SERVICE, 2, 'warning']],
+      ]);
+    }
+  });
+
+  it('DATA-09 a statement that names tenant_id, or reads a table with no tenant, passes', async () => {
+    for (const call of [
+      'await db.execute(sql`select * from crm_orders where tenant_id = ${tenant} and id = ${id}`);',
+      "await db.execute('select count(*) from crm_tags');",
+      "await db.execute('select 1');",
+      'await db.execute(sql`select * from other_crm_orders_archive`);',
+    ]) {
+      const { codes } = await check(withCall(call), ['tenant-sql']);
+      expect([call, codes]).toEqual([call, []]);
+    }
+  });
+
+  it('DATA-09 a reasoned ignore comment lets a statement through, and a project with no raw statement loads nothing', async () => {
+    const ignored = await check(
+      withCall(
+        "// bieberkit-ignore BK_SQL_NO_TENANT: the report is for the whole system\n  await db.execute('select count(*) from crm_orders');",
+      ),
+      ['tenant-sql'],
+    );
+    expect(ignored.codes).toEqual([]);
+    const none = await check({ 'apps/server/src/a.ts': 'export const a = 1;\n' }, ['tenant-sql']);
+    expect([none.code, none.codes]).toEqual([0, []]);
+  });
+});
 
 describe('DATA-21 the shadow-writes rule', () => {
   const SERVICE = 'apps/server/src/modules/crm/services/people.ts';
