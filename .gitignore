@@ -33,6 +33,10 @@ coverage/
 # Generated per project or per run
 .bieberkit/
 playwright-report/
+
+# Made by tools/bundle-docs.ts at build time from docs/, so each tarball carries the text of its own version.
+packages/*/docs/
+plugins/*/docs/
 test-results/
 
 # Secrets. Only the example file is committed.

@@ -272,6 +272,8 @@ Rules:
 - Files marked \`@generated\` are never edited by hand: change their source and run \`bieberkit generate\`.
 - Plugins are dependencies, never copied into the project.
 
+Docs. Each package carries its docs, at the version that is installed, in \`node_modules/@bieberkit/<package>/docs/\`, and \`node_modules/@bieberkit/core/docs/llms.txt\` lists them. The skills of the framework are in \`.agents/skills/\`.
+
 ## Fix small problems without being asked
 
 A small problem that you meet while working is yours to fix: a bug, a warning of the linter, the console or the browser, a deprecated API, a failing or flaky check (also one that your change did not cause), a setting that has no effect, a misleading message, a wrong or stale line of the documentation. Do not leave it as a note, and do not ask first.

@@ -7,7 +7,7 @@
   "author": "Bieber Kieu <kieutrongthien@gmail.com>",
   "type": "module",
   "scripts": {
-    "build": "pnpm manifests:write && turbo run build",
+    "build": "pnpm manifests:write && pnpm docs:bundle && turbo run build",
     "typecheck": "turbo run typecheck && tsc --noEmit -p tsconfig.json && tsc --noEmit -p e2e/fixtures/crm/tsconfig.json",
     "lint": "oxlint --type-aware",
     "format": "oxfmt",
@@ -25,6 +25,7 @@
     "check:agent-docs": "node tools/check-agent-docs.ts",
     "check:workflows": "node tools/check-workflows.ts",
     "check:shared-admin": "node tools/check-shared-admin.ts",
+    "docs:bundle": "node tools/bundle-docs.ts",
     "check:api": "node tools/api-report.ts",
     "api:update": "node tools/api-report.ts --write",
     "check:changeset": "node tools/api-report.ts --changeset-since origin/main",

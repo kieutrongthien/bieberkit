@@ -299,6 +299,8 @@ describe('section 6 the files of a new project', () => {
     await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
     const agents = read(cwd, 'demo/AGENTS.md').replace(/^<!--[\s\S]*?-->\n/, '');
     expect(agents.split('\n').length).toBeLessThan(70);
+    expect(agents).toContain('node_modules/@bieberkit/core/docs/llms.txt');
+    expect(agents).toContain('.agents/skills/');
     const claude = read(cwd, 'demo/CLAUDE.md')
       .replace(/^<!--[\s\S]*?-->\n/, '')
       .trim();
