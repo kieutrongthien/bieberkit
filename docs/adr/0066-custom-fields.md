@@ -24,7 +24,7 @@
 
 # 0066. Custom fields at runtime
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Bieber Kieu
 - Requirements: MOD-10, PLG-06, MOD-13, UI-35, API-13, AUTHZ-02, SEC-01, P1, P8
