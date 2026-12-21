@@ -29,7 +29,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { EnvSource } from "@bieberkit/core";
-import { _ as Failure, a as Prompts, b as usageError, c as GLOBAL_FLAGS, d as parseArgs, f as splitCommand, g as ExitCode, h as DOCS_BASE, i as PromptOption, l as ParsedArgs, m as CliErrorOptions, n as CommandContext, o as TextOptions, p as CliError, r as Outcome, s as FlagDef, t as Command, u as Positional, v as docsLink, y as failureOf } from "./command-DZJ0Ew2X.js";
+import { S as usageError, _ as DOCS_BASE, a as Prompts, b as docsLink, c as createStyle, d as ParsedArgs, f as Positional, g as CliErrorOptions, h as CliError, i as PromptOption, l as FlagDef, m as splitCommand, n as CommandContext, o as TextOptions, p as parseArgs, r as Outcome, s as Style, t as Command, u as GLOBAL_FLAGS, v as ExitCode, x as failureOf, y as Failure } from "./command-DAM3YwSl.js";
 export declare const CANCEL: unique symbol;
 type ScriptedAnswer = string | boolean | readonly string[] | typeof CANCEL;
 interface ScriptedPrompts extends Prompts {
@@ -45,13 +45,16 @@ interface Io {
   readonly cwd: string;
   readonly env?: EnvSource;
   readonly prompts?: Prompts;
+  readonly color?: boolean;
+  readonly columns?: number;
 }
 interface RunnerOptions {
   readonly name: string;
   readonly version: string;
   readonly commands: readonly Command[];
+  readonly groups?: readonly string[];
   readonly single?: string;
 }
 export declare function createRunner(options: RunnerOptions): (argv: readonly string[], io: Io) => Promise<ExitCode>;
-export { CliError, type CliErrorOptions, type Command, type CommandContext, DOCS_BASE, type ExitCode, type Failure, type FlagDef, GLOBAL_FLAGS, type Io, type Outcome, type ParsedArgs, type Positional, type PromptOption, type Prompts, type RunnerOptions, type ScriptedAnswer, type ScriptedPrompts, type TextOptions, docsLink, failureOf, parseArgs, splitCommand, usageError };
+export { CliError, type CliErrorOptions, type Command, type CommandContext, DOCS_BASE, type ExitCode, type Failure, type FlagDef, GLOBAL_FLAGS, type Io, type Outcome, type ParsedArgs, type Positional, type PromptOption, type Prompts, type RunnerOptions, type ScriptedAnswer, type ScriptedPrompts, type Style, type TextOptions, createStyle, docsLink, failureOf, parseArgs, splitCommand, usageError };
 ```

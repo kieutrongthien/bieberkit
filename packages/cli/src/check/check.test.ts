@@ -140,6 +140,34 @@ describe('section 5.2 bieberkit check', () => {
   });
 });
 
+describe('section 5.3 the text of check for a person', () => {
+  const ESC = String.fromCharCode(27);
+  const bad = entries(['apps/server/src/bad.ts', 'export const x = 1;\n']);
+
+  async function text(color: boolean): Promise<{ out: string; code: number }> {
+    const fixture = makeProject({ files: bad });
+    fixtures.push(fixture);
+    const out: string[] = [];
+    const code = await runCli(['check', 'headers'], {
+      stdout: (chunk) => out.push(chunk),
+      stderr: () => undefined,
+      cwd: fixture.root,
+      ...(color ? { color } : {}),
+    });
+    return { out: out.join(''), code };
+  }
+
+  it('5.3 a terminal with colour paints the place, the severity, the fix and the summary, and the words stay the same', async () => {
+    const plain = await text(false);
+    const painted = await text(true);
+    expect(plain.out).not.toContain(ESC);
+    expect(painted.out).toContain(`${ESC}[`);
+    expect(painted.out.replace(new RegExp(`${ESC}\\[[0-9;]*m`, 'g'), '').replace(/[✓✗] /g, '')).toBe(plain.out);
+    expect(painted.code).toBe(plain.code);
+    expect(plain.out).toMatch(/^apps\/server\/src\/bad\.ts:\d+ {2}error\[BK_HEADER_/m);
+  });
+});
+
 describe('GEN-01 what the processes of a project write', () => {
   it('SITE-01 ignores Nitro and TanStack output while checking the site source', async () => {
     const { code, violations } = await check(

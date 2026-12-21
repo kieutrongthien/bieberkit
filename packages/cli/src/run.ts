@@ -45,7 +45,40 @@ import { dbSeedCommand, devCommand, doctorCommand, startCommand, testCommand } f
 
 export type { Io } from 'create-bieberkit/kit';
 
-export const COMMANDS: readonly Command[] = [
+const GROUPS = ['Project', 'Develop', 'Database', 'Make', 'Plugins', 'Tools'] as const;
+
+/** The heading of the help that lists each command. A command that is not here is listed under `Other`. */
+const GROUP_OF: Readonly<Record<string, (typeof GROUPS)[number]>> = {
+  create: 'Project',
+  upgrade: 'Project',
+  dev: 'Develop',
+  start: 'Develop',
+  build: 'Develop',
+  test: 'Develop',
+  check: 'Develop',
+  doctor: 'Develop',
+  migrate: 'Database',
+  'migrate:make': 'Database',
+  'db:seed': 'Database',
+  'backup:verify': 'Database',
+  'audit:prune': 'Database',
+  'make:module': 'Make',
+  'make:entity': 'Make',
+  'make:job': 'Make',
+  'make:plugin': 'Make',
+  plugins: 'Plugins',
+  add: 'Plugins',
+  remove: 'Plugins',
+  generate: 'Tools',
+  'client:generate': 'Tools',
+  openapi: 'Tools',
+  routes: 'Tools',
+  'env:check': 'Tools',
+  'env:example': 'Tools',
+  mcp: 'Tools',
+};
+
+const LISTED: readonly Command[] = [
   createCommand(),
   devCommand(),
   startCommand(),
@@ -86,6 +119,11 @@ export const COMMANDS: readonly Command[] = [
   envExampleCommand,
 ];
 
+export const COMMANDS: readonly Command[] = LISTED.map((command) => {
+  const group = GROUP_OF[command.name];
+  return group === undefined ? command : { ...command, group };
+});
+
 function version(): string {
   const found: unknown = createRequire(import.meta.url)('../package.json');
   const value = typeof found === 'object' && found !== null ? Reflect.get(found, 'version') : undefined;
@@ -97,4 +135,5 @@ export const runCli: ReturnType<typeof createRunner> = createRunner({
   name: 'bieberkit',
   version: version(),
   commands: COMMANDS,
+  groups: GROUPS,
 });

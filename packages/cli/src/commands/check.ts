@@ -65,11 +65,24 @@ export const checkCommand: Command = {
       rules.map(async (rule) => ({ name: rule.name, report: await rule.report?.({ files, config, root, app }) })),
     ).then((all) => all.flatMap(({ name, report }) => (report === undefined ? [] : [{ name, report }])));
     const errors = violations.filter((found) => found.severity === 'error').length;
-    const lines = violations.flatMap((found) => [
-      `${found.file}:${found.line}  ${found.severity === 'error' ? 'error' : 'warning'}[${found.code}]  ${found.message}`,
-      `    fix: ${found.fix}`,
-    ]);
-    const summary = `${errors} error${errors === 1 ? '' : 's'}, ${violations.length - errors} warning${violations.length - errors === 1 ? '' : 's'} in ${files.length} files (${rules.map((rule) => rule.name).join(', ')}).`;
+    const { style } = context;
+    // The place is first and plain in its words, so that a terminal and an editor can open it; only the paint is added.
+    const lines = violations.flatMap((found) => {
+      const paint = (text: string): string => (found.severity === 'error' ? style.red(text) : style.yellow(text));
+      return [
+        `${style.cyan(`${found.file}:${found.line}`)}  ${paint(`${found.severity === 'error' ? 'error' : 'warning'}[${found.code}]`)}  ${found.message}`,
+        `    ${style.green('fix:')} ${found.fix}`,
+      ];
+    });
+    const warnings = violations.length - errors;
+    const words = `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'} in ${files.length} files (${rules.map((rule) => rule.name).join(', ')}).`;
+    const summary = style.enabled
+      ? errors > 0
+        ? style.red(`✗ ${words}`)
+        : warnings > 0
+          ? style.yellow(`✓ ${words}`)
+          : style.green(`✓ ${words}`)
+      : words;
     return {
       data: {
         rules: rules.map((rule) => rule.name),

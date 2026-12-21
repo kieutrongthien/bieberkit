@@ -27,6 +27,8 @@ export type { FlagDef, ParsedArgs, Positional } from './args.ts';
 export type { Command, CommandContext, Outcome, PromptOption, Prompts, TextOptions } from './command.ts';
 export { CANCEL, scriptedPrompts } from './scripted.ts';
 export type { ScriptedAnswer, ScriptedPrompts } from './scripted.ts';
+export { createStyle } from './style.ts';
+export type { Style } from './style.ts';
 export { terminalPrompts } from './terminal.ts';
 export { CliError, DOCS_BASE, docsLink, failureOf, usageError } from './errors.ts';
 export type { CliErrorOptions, ExitCode, Failure } from './errors.ts';

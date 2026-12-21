@@ -25,7 +25,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { MODULES_DIR } from '../app.ts';
-import type { Command } from '../command.ts';
+import type { Command, Style } from '../command.ts';
 import { CliError } from '../errors.ts';
 import {
   checkNames,
@@ -45,9 +45,9 @@ import { realSpawn, supervise } from '../processes.ts';
 import type { Spawn } from '../processes.ts';
 import { wirePlugin } from '../wire-plugin.ts';
 
-const made = (files: readonly string[]): { data: unknown; text: string } => ({
+const made = (files: readonly string[], style: Style): { data: unknown; text: string } => ({
   data: { files },
-  text: files.map((file) => `Wrote ${file}`).join('\n'),
+  text: files.map((file) => `${style.green('Wrote')} ${file}`).join('\n'),
 });
 
 function needModule(root: string, module: string): void {
@@ -70,7 +70,7 @@ export const makeModuleCommand: Command = {
     const { module } = checkNames('module', context.args.positionals[0] ?? '');
     const file = moduleFile(config, module, year());
     writeNew(root, [file]);
-    return made([file.path]);
+    return made([file.path], context.style);
   },
 };
 
@@ -86,7 +86,7 @@ export const makeEntityCommand: Command = {
     const file = entityFile(config, module, name, context.args.flags['tenant'] === true, year());
     writeNew(root, [file]);
     const edited = register(root, module, 'entities', name, `./entities/${file.path.split('/').at(-1) ?? ''}`);
-    return made([file.path, edited]);
+    return made([file.path, edited], context.style);
   },
 };
 
@@ -102,7 +102,7 @@ export const makeJobCommand: Command = {
     writeNew(root, [file]);
     const constant = name.replaceAll(/-(\w)/g, (_match, letter: string) => letter.toUpperCase());
     const edited = register(root, module, 'jobs', constant, `./jobs/${name}.ts`);
-    return made([file.path, edited]);
+    return made([file.path, edited], context.style);
   },
 };
 

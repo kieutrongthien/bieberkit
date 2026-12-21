@@ -60,14 +60,14 @@ export const pluginsCommand: Command = {
         plugin.requiredBy.length === 0 ? '' : `required by ${plugin.requiredBy.join(', ')}`,
         plugin.tables.length === 0 ? '' : `owns ${plugin.tables.join(', ')}`,
       ].filter((part) => part !== '');
-      return `${plugin.name}@${plugin.version}${parts.map((part) => `  ${part}`).join('')}`;
+      return `${context.style.bold(plugin.name)}${context.style.dim(`@${plugin.version}`)}${parts.map((part) => `  ${context.style.dim(part)}`).join('')}`;
     });
     return {
       data: { order: plugins.map((plugin) => plugin.name), plugins, edges },
       text:
         plugins.length === 0
           ? 'No plugins are installed.'
-          : `Boot order:\n${lines.map((line) => `  ${line}`).join('\n')}`,
+          : `${context.style.bold('Boot order:')}\n${lines.map((line) => `  ${line}`).join('\n')}`,
     };
   },
 };

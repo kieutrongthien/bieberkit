@@ -293,7 +293,7 @@ A person at the terminal is asked for every choice that no flag gave, the name i
 
 ### 5.3 Output and exit codes
 
-- Human-readable output by default. `--json` prints one JSON document on stdout and logs on stderr.
+- Human-readable output by default. `--json` prints one JSON document on stdout and logs on stderr. The help groups the commands by what they are for and wraps to the width of the terminal. Colour is used only when stdout and stderr are terminals that have it (`NO_COLOR` and `FORCE_COLOR` are followed), never under `--json`, and the words are the same with and without it.
 - Every error has a stable code (for example `BK_ENV_MISSING`), a one-line cause, the fix, and a docs link.
 - Exit codes: `0` success, `1` failure, `2` usage error, `3` check violations found.
 - The CLI sends no telemetry.
@@ -1819,6 +1819,7 @@ Open questions:
 | --- | --- | --- |
 | 0.8.95 | 2026-12-22 | SEC-23: the handling of uploaded files, and `attachmentOf` for the name in Content-Disposition; `bieberkit check` rules `outbound` (SEC-06) and `tenant-sql` (DATA-09) (review findings A3, A4, B8) |
 | 0.8.96 | 2026-12-22 | Section 6, step 12: the next steps of `create` include `pnpm exec bieberkit generate` when create did not generate the client, so that a project made with `--no-install` passes `bieberkit check` (GEN-01). |
+| 0.8.97 | 2026-12-22 | Section 5.3: colour on a terminal that has it, a help that groups the commands and wraps, and the same words without colour. |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |

@@ -47,6 +47,55 @@ describe('section 5.3 output and exit codes', () => {
     expect(err).toEqual([]);
   });
 
+  it('5.3 the help groups the commands by what they are for, and lists each of them once', async () => {
+    const { io, out } = capture();
+    expect(await runCli([], io)).toBe(0);
+    const text = out.join('');
+    for (const group of ['Project', 'Develop', 'Database', 'Make', 'Plugins', 'Tools'])
+      expect(text).toContain(`${group}\n`);
+    expect(text.indexOf('Develop')).toBeLessThan(text.indexOf('dev '));
+    expect(text.indexOf('dev ')).toBeLessThan(text.indexOf('Database'));
+    expect(text.match(/^ {2}migrate {2}/gm)).toHaveLength(1);
+    expect(text).toContain('bieberkit <command> --help');
+  });
+
+  it('5.3 on a terminal with a width the help wraps a long summary under its own column, and without one it never breaks a line', async () => {
+    const wide = capture();
+    await runCli([], wide.io);
+    const narrow = capture();
+    narrow.io = { ...narrow.io, columns: 80 };
+    await runCli([], narrow.io);
+    const lines = narrow.out.join('').split('\n');
+    expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(80);
+    // The words are the same: only the breaks differ.
+    const words = (text: string): string => text.replace(/\s+/g, ' ');
+    expect(words(narrow.out.join(''))).toBe(words(wide.out.join('')));
+    expect(
+      wide.out
+        .join('')
+        .split('\n')
+        .some((line) => line.length > 100),
+    ).toBe(true);
+  });
+
+  it('5.3 the help and an error have colour only when the terminal has it', async () => {
+    const plain = capture();
+    await runCli([], plain.io);
+    await runCli(['chekc'], plain.io);
+    expect([...plain.out, ...plain.err].join('')).not.toContain(String.fromCharCode(27));
+    const colored = capture();
+    colored.io = { ...colored.io, color: true };
+    await runCli([], colored.io);
+    expect(colored.out.join('')).toContain(`${String.fromCharCode(27)}[`);
+    await runCli(['chekc'], colored.io);
+    const error = colored.err.join('');
+    expect(error).toContain(`${String.fromCharCode(27)}[31m`);
+    // The words are the same with and without colour.
+    const stripped = error.replace(new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g'), '');
+    expect(stripped).toContain('error[BK_USAGE_UNKNOWN_COMMAND]');
+    expect(stripped).toContain('Did you mean check?');
+  });
+
   it('5.3 the help of a command lists its own flags and the flags of every command', async () => {
     const { io, out } = capture();
     expect(await runCli(['env:example', '--help'], io)).toBe(0);

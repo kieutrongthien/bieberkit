@@ -197,10 +197,15 @@ export const doctorCommand: Command = {
   async run(context) {
     const findings = await diagnose({ cwd: context.cwd, ...(context.env === undefined ? {} : { env: context.env }) });
     const failed = findings.filter((finding) => finding.level === 'error');
-    const mark = { ok: 'ok     ', warning: 'warning', error: 'error  ' } as const;
+    const { style } = context;
+    const mark = {
+      ok: style.green('ok     '),
+      warning: style.yellow('warning'),
+      error: style.red('error  '),
+    } as const;
     const lines = findings.flatMap((finding) => [
-      `${mark[finding.level]}  ${finding.id}: ${finding.message}`,
-      ...(finding.fix === undefined ? [] : [`         fix: ${finding.fix}`]),
+      `${mark[finding.level]}  ${style.bold(finding.id)}: ${finding.message}`,
+      ...(finding.fix === undefined ? [] : [`         ${style.green('fix:')} ${finding.fix}`]),
     ]);
     if (failed.length > 0) {
       throw new CliError(

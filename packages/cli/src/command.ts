@@ -22,4 +22,4 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type { Command, CommandContext, Outcome } from 'create-bieberkit/kit';
+export type { Command, CommandContext, Outcome, Style } from 'create-bieberkit/kit';
