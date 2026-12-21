@@ -1,0 +1,136 @@
+# cms
+#
+# @file        compose.prod.yaml
+# @description Single server production: the proxy, the roles of the server, the database, the two Valkeys and the backup (spec section 19.2).
+# @author      Example Author <example@example.com>
+# @copyright   Copyright (c) 2026 Example Author
+# @license     UNLICENSED
+
+# Start with: docker compose --env-file .env.production -f compose.prod.yaml up -d --build
+# The order of a rollout (section 19.5): the migrate role runs once and ends, then web and worker, and the scheduler is stopped before it is started.
+x-app: &app
+  image: ${APP_IMAGE:-cms-server:latest}
+  build: .
+  env_file: [.env.production]
+  environment:
+    # About 75 percent of the memory of the container (PERF-03).
+    NODE_OPTIONS: --max-old-space-size=${APP_HEAP_MB:-768}
+    TRUST_PROXY: ${TRUST_PROXY:-1}
+  mem_limit: ${APP_MEMORY:-1024m}
+  restart: unless-stopped
+  # Longer than the drain (5 s) and the shutdown (20 s) of section 19.4.
+  stop_grace_period: 40s
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  volumes:
+    - storage:/app/storage
+    - data:/app/data
+  depends_on:
+    valkey: { condition: service_started }
+    valkey-cache: { condition: service_started }
+
+services:
+  proxy:
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      ADMIN_ADDRESS: ${ADMIN_ADDRESS:-localhost}
+      ADMIN_PATH: ${ADMIN_PATH:-/admin}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on: [web, site]
+  site:
+    image: ${SITE_IMAGE:-cms-site:latest}
+    build:
+      context: .
+      dockerfile: apps/site/Dockerfile
+    environment:
+      SITE_URL: ${SITE_URL:-https://cms.example.com}
+      SITE_API_URL: http://web:3000
+      SITE_SERVICE_TOKEN: ${SITE_SERVICE_TOKEN:?Set SITE_SERVICE_TOKEN to the shared site API secret}
+      APP_ENV: ${APP_ENV:-production}
+      NODE_OPTIONS: --max-old-space-size=768
+    mem_limit: 1024m
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    stop_grace_period: 40s
+    depends_on:
+      web: { condition: service_healthy }
+      worker: { condition: service_started }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      retries: 6
+
+  migrate:
+    <<: *app
+    command: ['migrate']
+    restart: 'no'
+  web:
+    <<: *app
+    command: ['web']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      retries: 6
+  worker:
+    <<: *app
+    command: ['worker']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  scheduler:
+    <<: *app
+    command: ['scheduler']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    # One scheduler, and never two at once: compose stops the old container before it starts the new one (section 19.5).
+  valkey:
+    image: valkey/valkey:8
+    restart: unless-stopped
+    # The queue must never lose a job to memory pressure (Q-08).
+    command: ['valkey-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - queue-data:/data
+  valkey-cache:
+    image: valkey/valkey:8
+    restart: unless-stopped
+    command: ['valkey-server', '--maxmemory', '256mb', '--maxmemory-policy', 'allkeys-lru']
+  backup:
+    image: node:26-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5
+    restart: unless-stopped
+    user: node
+    command: ['node', '/deploy/backup.mjs']
+    env_file: [.env.production]
+    volumes:
+      - data:/app/data
+      - backups:/backups
+      - ./deploy:/deploy:ro
+    tmpfs: [/tmp]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+  backup-upload:
+    image: rclone/rclone:1
+    restart: unless-stopped
+    # Copies the encrypted dumps to a bucket of their own, once a day. Without BACKUP_S3_ENDPOINT it waits and does nothing.
+    entrypoint: ['sh', '/deploy/upload.sh']
+    env_file: [.env.production]
+    volumes:
+      - backups:/backups:ro
+      - ./deploy:/deploy:ro
+
+volumes:
+  caddy-data:
+  queue-data:
+  storage:
+  backups:
+  data:

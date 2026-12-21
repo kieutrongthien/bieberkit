@@ -30,5 +30,5 @@
       }
     }
   ],
-  "ignorePatterns": ["**/dist/**", "**/coverage/**", "**/.bieberkit/**"]
+  "ignorePatterns": ["**/dist/**", "**/coverage/**", "**/.bieberkit/**", "examples/*/**"]
 }

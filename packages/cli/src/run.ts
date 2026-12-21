@@ -36,6 +36,7 @@ import { auditPruneCommand } from './commands/audit.ts';
 import { migrateCommand, migrateMakeCommand } from './commands/migrate.ts';
 import { makeEntityCommand, makeJobCommand, makeModuleCommand, makePluginCommand } from './commands/make.ts';
 import { addCommand, removeCommand } from './commands/plugin.ts';
+import { upgradeCommand } from './commands/upgrade.ts';
 import { openapiCommand } from './commands/openapi.ts';
 import { pluginsCommand } from './commands/plugins.ts';
 import { routesCommand } from './commands/routes.ts';
@@ -67,6 +68,7 @@ export const COMMANDS: readonly Command[] = [
   pluginsCommand,
   addCommand(),
   removeCommand(),
+  upgradeCommand({ current: version() }),
   envCheckCommand,
   envExampleCommand,
 ];

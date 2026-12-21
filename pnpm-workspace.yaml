@@ -24,8 +24,8 @@ packages:
   - 'packages/*'
   - 'plugins/*'
   - 'templates/*'
-  - 'examples/*'
   - 'registry'
+  # examples/ is not here on purpose: a sample app pins the version of an earlier release, so it must not be linked or installed.
 
 # Supply chain (SEC-11). Do not relax these to make an install pass. Report the failure instead.
 

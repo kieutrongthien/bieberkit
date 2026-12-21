@@ -1,0 +1,30 @@
+{
+  "name": "cms-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@bieberkit/core": "0.5.0",
+    "@bieberkit/data": "0.5.0",
+    "@bieberkit/http": "0.5.0",
+    "@bieberkit/queue": "0.5.0",
+    "@bieberkit/server": "0.5.0",
+    "@bieberkit/auth": "0.5.0",
+    "@bieberkit/plugin-audit-log": "0.5.0",
+    "@bieberkit/plugin-media": "0.5.0",
+    "@bieberkit/plugin-menus": "0.5.0",
+    "@bieberkit/plugin-notifications": "0.5.0",
+    "@bieberkit/plugin-privacy": "0.5.0",
+    "@bieberkit/plugin-redirects": "0.5.0",
+    "@bieberkit/plugin-pages": "0.5.0",
+    "@bieberkit/plugin-categories": "0.5.0",
+    "@bieberkit/plugin-roles": "0.5.0",
+    "@bieberkit/plugin-seo": "0.5.0",
+    "@bieberkit/plugin-settings": "0.5.0",
+    "@bieberkit/plugin-tags": "0.5.0",
+    "@bieberkit/plugin-theme": "0.5.0",
+    "@bieberkit/plugin-users": "0.5.0",
+    "read-excel-file": "9.3.20",
+    "zod": "4.6.7"
+  }
+}

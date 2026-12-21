@@ -287,7 +287,7 @@ A person at the terminal is asked for every choice that no flag gave, the name i
 | `bieberkit openapi` / `client:generate` | Emit `openapi.json` / regenerate the typed client |
 | `bieberkit generate` | Write everything that is generated (`.bieberkit/` and `packages/client`). `--check` writes nothing and exits with 3 when a file is stale |
 | `bieberkit test` | Run tests through Vitest with framework presets |
-| `bieberkit upgrade` | Move all `@bieberkit/*` packages to one version and run codemods |
+| `bieberkit upgrade [--to <version>] [--dry-run] [--no-install]` | Move all `@bieberkit/*` packages to one version and run the codemods of the releases in between (UPG-01 to UPG-04) |
 | `bieberkit mcp` | Start the MCP server for AI agents (development only) |
 | `bieberkit docker:init` / `deploy:helm` | Regenerate Docker files / generate a Helm chart |
 
@@ -538,7 +538,7 @@ MariaDB is best effort and not in CI (ADR 0005). The only MySQL-family dialect v
 ### 9.3 Migrations
 
 - Project modules: `bieberkit migrate:make` diffs project entities against a committed schema snapshot (`migrations/.snapshot-<dialect>.json`), never against a live database, so the output is the same on every machine.
-- **DATA-24** Plugins own their migrations: ordered, versioned steps written with a portable schema builder plus data steps, keyed by plugin version and recorded in a `bk_plugin_migrations` table. `bieberkit add` and `bieberkit upgrade` run each plugin's pending steps in version order, so a rename or a split moves data before anything is dropped. A step is `{ plugin, version, id, kind: 'expand' | 'migrate' | 'contract', after?, up(trx, dialect) }` and runs in its own transaction. The ledger row holds the plugin, step id, version, kind, time and the `deploy_id` of the `bieberkit migrate` run, with `(plugin, step_id)` as primary key. The portable builder is Kysely's schema builder with helpers for UUID columns and `setNotNull` (ADR 0011).
+- **DATA-24** Plugins own their migrations: ordered, versioned steps written with a portable schema builder plus data steps, keyed by plugin version and recorded in a `bk_plugin_migrations` table. `bieberkit add` and `bieberkit migrate` run each plugin's pending steps in version order (`bieberkit upgrade` moves the versions and the source, then names `bieberkit migrate` as the next step, UPG-03), so a rename or a split moves data before anything is dropped. A step is `{ plugin, version, id, kind: 'expand' | 'migrate' | 'contract', after?, up(trx, dialect) }` and runs in its own transaction. The ledger row holds the plugin, step id, version, kind, time and the `deploy_id` of the `bieberkit migrate` run, with `(plugin, step_id)` as primary key. The portable builder is Kysely's schema builder with helpers for UUID columns and `setNotNull` (ADR 0011).
 - **DATA-08** Schema changes follow expand, migrate, contract. Old and new versions run side by side during a rolling deploy, so a column is added first, filled, and only removed or constrained in a later release. A plugin MUST NOT ship an expand and its contract in the same minor release, and the migrate role refuses a contract step whose expand step was applied in the same deploy, so skipping several versions can never merge them. `bieberkit check` flags destructive statements (drop, rename, type narrowing, new non-null column without default). The refusal is `PLG_CONTRACT_SAME_DEPLOY`, and later steps of that plugin wait. A deploy is named by `DEPLOY_ID` (1 to 40 characters, or `bieberkit migrate --deploy-id`), which CI and orchestration set to the id of the release, so that every run of one release, a retry or a second migrate role that waited for the lock included, is one deploy and cannot finish what the first refused. Without it each run gets a random id, which is only right for a release that is run once. A contract step starts with an idempotent backfill, because rows written by the old version between the two deploys can still be incomplete (ADR 0011).
 - Migrations run only in the `migrate` role, once per deploy, never at web start, using `MIGRATE_DATABASE_URL` (DATA-25).
 
@@ -1734,6 +1734,10 @@ BieberKit has one maintainer, Bieber Kieu, who makes final decisions. Process ex
 - Semantic Versioning. Changes are recorded with changesets, and changelogs are generated from them.
 - A public API is deprecated in a minor release before it is removed in the next major. Deprecations log a warning with the replacement.
 - Every breaking change ships a codemod run by `bieberkit upgrade`, tested against `examples/`.
+- **UPG-01** `bieberkit upgrade` sets every pinned `bieberkit` and `@bieberkit/*` dependency of the root, `apps/*` and `packages/*` manifests to one version: the one of the installed framework, or `--to <version>`. It leaves what is not a version (`workspace:`, `catalog:`, `link:`, `file:`, a range) and the community plugins, refuses to go back to an earlier version (`BK_UPGRADE_DOWNGRADE`), and runs `pnpm install` unless `--no-install` is given. `--dry-run` says what would change and writes nothing.
+- **UPG-02** A codemod is `{ id, version, describe, run(root) }`. It runs when the project is on an earlier version than `version` and the target is that version or a later one, in the order of the versions, after the manifests are written. When a codemod or `pnpm install` fails, the manifests are put back and the error says so (`BK_UPGRADE_CODEMOD`, `BK_PNPM_FAILED`).
+- **UPG-03** `bieberkit upgrade` does not open the database: the plugin steps of DATA-24 run with `bieberkit migrate`, after a backup (section 19).
+- **UPG-04** `examples/` has one sample app for each template of `create-bieberkit`, on the release before the current one and outside the workspace. `tools/upgrade-examples.test.ts` upgrades a copy of each, and fails for a template that has none, for a sample app that is not on an earlier release, and for a package that the upgraded sample app uses and a new project of the template does not, unless a codemod explains it.
 - Releases follow SEC-15 to SEC-17.
 
 ### 24.3 Support policy
@@ -1802,6 +1806,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.88 | 2026-12-21 | UPG-01 to UPG-04: `bieberkit upgrade` moves every `@bieberkit/*` pin to one version and runs the codemods in between, and `examples/` holds one sample app for each template that the upgrade is tested on (M2.7); DATA-24 says that `bieberkit migrate` runs the plugin steps |
 | 0.8.87 | 2026-12-21 | TST-04: `BK_TEST_DIALECT` and `pnpm test:matrix` run the suite on each dialect, `describeEntityPermissions` generates the permission matrix per entity, and `actingWith` calls with exact permissions (M2.7) |
 | 0.8.86 | 2026-12-21 | REG-01 to REG-08 and section 16.8: the registry is bundled with the CLI and `bieberkit add <app>/<name>` installs a block as owned source (UI-09, SITE-08, section 23.7; ADR 0067) |
 | 0.8.85 | 2026-12-18 | MOD-10 and CF-01 to CF-07: the plugin `@bieberkit/plugin-custom-fields` adds runtime custom fields that are checked against definitions of the tenant (section 15.11; ADR 0066) |

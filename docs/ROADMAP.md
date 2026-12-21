@@ -41,12 +41,12 @@ Legend: **[M]** maintainer only, **[D]** maintainer-designed area, `ID` a spec r
 
 ## Status
 
-| Phase                    | Gate                     | State                                                                                                                                                                             |
-| ------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0. Foundations           | ADRs accepted            | Done on 2026-12-17, confirmed by the maintainer                                                                                                                                   |
-| 1. Core MVP              | Pilot live in production | Built. Open: the pilot, deferred until after Phase 2                                                                                                                              |
-| 2. Plugins and templates | All three dialects green | In progress: M2.1 and M2.3 done, M2.2 waits on realtime and a CI job; M2.6 done; M2.7 waits only on the upgrade tests, which need the M2.5 templates and M3.4; M2.4 and M2.5 open |
-| 3. Hardening and 1.0     | 1.0 released             | Not started                                                                                                                                                                       |
+| Phase                    | Gate                     | State                                                                                                                                                  |
+| ------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0. Foundations           | ADRs accepted            | Done on 2026-12-17, confirmed by the maintainer                                                                                                        |
+| 1. Core MVP              | Pilot live in production | Built. Open: the pilot, deferred until after Phase 2                                                                                                   |
+| 2. Plugins and templates | All three dialects green | In progress: M2.1 and M2.3 done, M2.2 waits on realtime and a CI job; M2.6 done; M2.7 done, and only the maintainer ticks the gate; M2.4 and M2.5 open |
+| 3. Hardening and 1.0     | 1.0 released             | Not started                                                                                                                                            |
 
 Order inside Phase 1 follows the package layers (PKG-01): foundation, contracts, product, tools. Each milestone only depends on earlier ones.
 
@@ -439,7 +439,7 @@ The identity, the frame and the account screens:
 - [x] Full suite, generated permission and tenant tests green on PostgreSQL for every first-party plugin. `BK_TEST_DIALECT=postgres` runs every test app on it, `describeEntityPermissions` generates the permission matrix, and `tools/plugin-permissions-coverage.test.ts` fails when a plugin with a generated API lacks it (TST-04); the other plugins have hand-written routes, covered by their own tests and by `tools/tenant-isolation.test.ts`
 - [x] Same on MySQL 8.4 (`BK_TEST_DIALECT=mysql`, 7607 tests passed on 8.4.7)
 - [x] Same on SQLite (no load tests). `pnpm test:matrix` runs the three in turn and refuses to skip one
-- [ ] Upgrade tests on `examples/` apps for each template (§21). Blocked: `examples/` is empty until the first release candidate, `bieberkit upgrade` is M3.4, and the `crm` and `saas` templates are M2.5
+- [x] Upgrade tests on `examples/` apps for each template (§21). `examples/blank` and `examples/cms` pin 0.5.0, and `tools/upgrade-examples.test.ts` upgrades a copy of each with `bieberkit upgrade` (UPG-01 to UPG-04); it fails for a template without a sample app, so `crm` and `saas` (M2.5) cannot ship without theirs. The sample apps stand for the previous minor only: the previous major comes with 1.0, and no codemod exists yet because no release has broken a project
 
 ### Phase 2 gate **[M]**
 
@@ -475,7 +475,7 @@ Goal: security review, documentation and upgrade path. No estimate until Phase 2
 
 - [ ] `bieberkit deploy:helm` chart with probes, preStop, migrate job, autoscaling (§19.2)
 - [ ] `bieberkit docker:init`
-- [ ] `bieberkit upgrade` moves all `@bieberkit/*` to one version and runs codemods, tested on `examples/` from the previous minor and major (P11, §24.2)
+- [ ] `bieberkit upgrade` moves all `@bieberkit/*` to one version and runs codemods, tested on `examples/` from the previous minor and major (P11, §24.2). The command, the codemod mechanism and the test on the previous minor came with M2.7; open: the previous major, and the codemods that the first breaking release brings
 - [ ] Deployment guide with recovery figures and bucket versioning notes (DEP-08, DEP-10)
 
 ### M3.5 Release 1.0

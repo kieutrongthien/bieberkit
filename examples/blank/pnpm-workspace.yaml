@@ -1,0 +1,26 @@
+# blank
+#
+# @file        pnpm-workspace.yaml
+# @description The workspace and the supply chain settings of the project (SEC-11).
+# @author      Example Author <example@example.com>
+# @copyright   Copyright (c) 2026 Example Author
+# @license     UNLICENSED
+
+packages:
+  - 'apps/*'
+  - 'packages/*'
+  - 'plugins/*'
+
+# A plugin that the server and the admin both use is installed for each with what it asks for: joined, the server would carry the
+# React and the Ant Design of the screens into its image.
+dedupePeerDependents: false
+
+# New versions become installable 7 days after publication. Do not relax these to make an install pass: report the failure.
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictDepBuilds: true
+allowBuilds:
+  better-sqlite3: true
+  msgpackr-extract: false
+saveExact: true

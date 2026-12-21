@@ -1,0 +1,23 @@
+# cms
+#
+# @file        .gitignore
+# @description What git leaves out: installed packages, builds, the environment, and what is generated and not committed.
+# @author      Example Author <example@example.com>
+# @copyright   Copyright (c) 2026 Example Author
+# @license     UNLICENSED
+
+node_modules
+dist
+coverage
+.env
+.env.*
+!.env.example
+!.env.production.example
+.bieberkit
+storage
+data/*.db
+data/admin-assets
+.turbo
+.output
+.tanstack
+apps/site/src/routeTree.gen.ts

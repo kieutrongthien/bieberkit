@@ -57,6 +57,11 @@ interface Violation {
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', '.turbo', 'coverage', '.bieberkit', 'build', '.codegraph']);
+/**
+ * A sample app of `examples/<name>/` is frozen output of an earlier release (spec section 21): its headers are those that
+ * create-bieberkit wrote for a project of its own, which `bieberkit check` reads there, so the header of this repository does not apply.
+ */
+const isSampleApp = (rel: string): boolean => rel.startsWith('examples/') && rel.split('/').length > 2;
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith('--')));
 const fileArgs = args.filter((a) => !a.startsWith('--'));
@@ -232,7 +237,7 @@ function claudeHook(): void {
   }
   if (filePath === undefined) return;
   const rel = toRel(filePath);
-  if (rel.startsWith('..') || rel.split('/').some((part) => SKIP_DIRS.has(part))) return;
+  if (rel.startsWith('..') || isSampleApp(rel) || rel.split('/').some((part) => SKIP_DIRS.has(part))) return;
   const violations = checkFile(rel);
   if (violations.length === 0) return;
   for (const v of violations) process.stderr.write(`${v.file} ${v.code} ${v.message} Fix: ${v.fix}\n`);
@@ -245,7 +250,7 @@ function main(): void {
     claudeHook();
     return;
   }
-  const files = listFiles().filter((f) => !f.split('/').some((part) => SKIP_DIRS.has(part)));
+  const files = listFiles().filter((f) => !isSampleApp(f) && !f.split('/').some((part) => SKIP_DIRS.has(part)));
   const violations = files.flatMap(checkFile);
   if (JSON_OUT) {
     process.stdout.write(

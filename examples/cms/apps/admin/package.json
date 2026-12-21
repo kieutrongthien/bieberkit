@@ -1,0 +1,35 @@
+{
+  "name": "cms-admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@bieberkit/admin-antd": "0.5.0",
+    "@bieberkit/admin-core": "0.5.0",
+    "@bieberkit/plugin-audit-log": "0.5.0",
+    "@bieberkit/plugin-categories": "0.5.0",
+    "@bieberkit/plugin-media": "0.5.0",
+    "@bieberkit/plugin-menus": "0.5.0",
+    "@bieberkit/plugin-notifications": "0.5.0",
+    "@bieberkit/plugin-pages": "0.5.0",
+    "@bieberkit/plugin-privacy": "0.5.0",
+    "@bieberkit/plugin-redirects": "0.5.0",
+    "@bieberkit/plugin-roles": "0.5.0",
+    "@bieberkit/plugin-seo": "0.5.0",
+    "@bieberkit/plugin-settings": "0.5.0",
+    "@bieberkit/plugin-tags": "0.5.0",
+    "@bieberkit/plugin-theme": "0.5.0",
+    "@bieberkit/plugin-users": "0.5.0",
+    "@tanstack/react-query": "5.108.0",
+    "antd": "6.7.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "bieberkit": "0.5.0",
+    "vite": "8.3.8"
+  }
+}
