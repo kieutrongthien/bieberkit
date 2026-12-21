@@ -57,9 +57,9 @@ export interface MigrationsOptions {
   readonly deployId?: string;
 }
 
-/** The steps of the framework, then of the plugins, and the plugins in the order that they run. */
+/** The steps of the framework, then of the plugins, and the plugins in the order that they run. Every queue driver has the steps of the queue; `_env` stays for the callers that pass it. */
 export function stepsOf(
-  env: Pick<CoreEnv, 'QUEUE_DRIVER'>,
+  _env: Pick<CoreEnv, 'QUEUE_DRIVER'>,
   pluginSteps: readonly PluginMigrationStep[],
   plugins: readonly string[],
 ): { steps: PluginMigrationStep[]; order: string[] } {
@@ -72,10 +72,9 @@ export function stepsOf(
     ...documentsMigrationSteps,
   ];
   const order = [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN, SEARCH_PLUGIN, WORKFLOWS_PLUGIN, DOCUMENTS_PLUGIN];
-  if (env.QUEUE_DRIVER === 'database') {
-    steps.push(...queueMigrationSteps);
-    order.push(QUEUE_PLUGIN);
-  }
+  // Every driver needs the table of the locks: the scheduler takes the lock of a tick in the database (Q-07).
+  steps.push(...queueMigrationSteps);
+  order.push(QUEUE_PLUGIN);
   steps.push(...pluginSteps);
   order.push(...plugins);
   return { steps, order };

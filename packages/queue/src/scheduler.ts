@@ -55,6 +55,8 @@ export interface SchedulerOptions {
   /** How long the lock of a tick is held, in milliseconds. It must be shorter than a minute. Defaults to 50 000. */
   readonly lockMs?: number;
   readonly now?: () => number;
+  /** Hears a tick that failed, for example because the database is down. The scheduler goes on with the next minute. Without it a failed tick is not told. */
+  readonly onError?: (error: unknown) => void;
 }
 
 /**
@@ -130,7 +132,15 @@ export async function createScheduler(
         const minute = Math.floor(clock() / 60_000);
         if (minute === last) return;
         last = minute;
-        loop = loop.then(() => tick()).catch(() => undefined);
+        loop = loop
+          .then(() => tick())
+          .catch((error: unknown) => {
+            try {
+              options.onError?.(error);
+            } catch {
+              // A listener that throws must not stop the clock.
+            }
+          });
       }, 1000);
     },
     async stop() {

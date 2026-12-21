@@ -446,7 +446,13 @@ export async function boot(options: BootOptions): Promise<Running> {
       const scheduler = await createScheduler(
         queue,
         [...schedulesOf(modules), ...transfers.schedules, ...documents.schedules, ...workflows.schedules],
-        { db },
+        {
+          db,
+          onError: (error) =>
+            logger.error('a tick of the scheduler failed', {
+              reason: error instanceof Error ? error.message : String(error),
+            }),
+        },
       );
       lifecycle.onBoot('scheduler', () => scheduler.start());
       lifecycle.onShutdown('scheduler', () => scheduler.stop());

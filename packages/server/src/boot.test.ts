@@ -214,6 +214,14 @@ describe('section 7.1 the roles', () => {
     for (const table of ['crm_people', 'bk_outbox', 'bk_audit_log', 'bk_auth_roles']) expect(names).toContain(table);
   });
 
+  it('Q-07 the migrate role makes bk_locks with the sync queue, for the scheduler of every driver', async () => {
+    const { one } = await start('migrate');
+    const rows = await one.database.orm.em
+      .getConnection()
+      .execute("select name from sqlite_master where type = 'table'");
+    expect(rows.map((row: unknown) => String(Object(row).name))).toContain('bk_locks');
+  });
+
   it('DATA-25 the migrate role in production runs the files of the project on MIGRATE_DATABASE_URL, and makes no table from the entities', async () => {
     const fixture = makeProject();
     fixtures.push(fixture);

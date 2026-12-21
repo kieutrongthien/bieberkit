@@ -91,7 +91,7 @@ interface MigrationsOptions {
   readonly env?: EnvSource;
   readonly deployId?: string;
 }
-export declare function stepsOf(env: Pick<CoreEnv, "QUEUE_DRIVER">, pluginSteps: readonly PluginMigrationStep[], plugins: readonly string[]): {
+export declare function stepsOf(_env: Pick<CoreEnv, "QUEUE_DRIVER">, pluginSteps: readonly PluginMigrationStep[], plugins: readonly string[]): {
   steps: PluginMigrationStep[];
   order: string[];
 };

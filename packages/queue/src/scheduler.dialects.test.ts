@@ -23,8 +23,9 @@
  */
 
 import * as z from 'zod/mini';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { rawKysely } from '@bieberkit/data/orm';
+import { sql } from 'kysely';
 import { defineJob } from './contract.ts';
 import { createQueue } from './queue.ts';
 import { createScheduler } from './scheduler.ts';
@@ -90,6 +91,26 @@ describeDialects('Q-07 the scheduler', ({ open }) => {
     });
     expect(await other.tick(new Date(START + 10_000))).toEqual([]);
     expect(await other.tick(new Date(START + MINUTE))).toEqual(['lock']);
+  });
+
+  it('Q-07 a tick that fails is given to onError, and the scheduler goes on', async () => {
+    const db = await open([]);
+    const queue = await createQueue({ driver: 'database', jobs: [job], db });
+    await sql`drop table ${sql.table(LOCKS_TABLE)}`.execute(await rawKysely(db));
+    const failures: unknown[] = [];
+    const scheduler = await createScheduler(queue, [{ name: 'down', cron: '* * * * *', job, input: {} }], {
+      db,
+      onError: (error) => failures.push(error),
+    });
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      scheduler.start();
+      await vi.advanceTimersByTimeAsync(1000);
+      await vi.waitFor(() => expect(failures).toHaveLength(1));
+    } finally {
+      await scheduler.stop();
+      vi.useRealTimers();
+    }
   });
 
   it('Q-07 a tick that was missed is skipped and not replayed', async () => {

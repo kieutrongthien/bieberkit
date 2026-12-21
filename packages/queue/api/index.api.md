@@ -99,6 +99,7 @@ interface SchedulerOptions {
   readonly owner?: string;
   readonly lockMs?: number;
   readonly now?: () => number;
+  readonly onError?: (error: unknown) => void;
 }
 export declare function createScheduler(queue: Queue, schedules: readonly Schedule[], options: SchedulerOptions): Promise<Scheduler>;
 interface ScheduleContribution<Input = unknown> {

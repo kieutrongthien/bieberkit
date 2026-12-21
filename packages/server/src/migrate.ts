@@ -63,10 +63,9 @@ export async function migrate(
     ...documentsMigrationSteps,
   ];
   const order = [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN, SEARCH_PLUGIN, WORKFLOWS_PLUGIN, DOCUMENTS_PLUGIN];
-  if (env.QUEUE_DRIVER === 'database') {
-    steps.push(...queueMigrationSteps);
-    order.push(QUEUE_PLUGIN);
-  }
+  // Every driver needs the table of the locks: the scheduler takes the lock of a tick in the database (Q-07).
+  steps.push(...queueMigrationSteps);
+  order.push(QUEUE_PLUGIN);
   const run = await applyPluginMigrations(db, steps, {
     pluginOrder: order,
     ...(env.DEPLOY_ID === undefined ? {} : { deployId: env.DEPLOY_ID }),
