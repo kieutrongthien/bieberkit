@@ -453,8 +453,8 @@ Goal: security review, documentation and upgrade path. No estimate until Phase 2
 
 ### M3.1 Security
 
-- [ ] **[M]** Review against §17 and OWASP ASVS 5.0 Level 2; findings fixed or recorded. The author's evidence map is in `docs/audits/2026-12-22-security-review-pack.md`; it is not the review
-- [ ] **[M]** Independent review of tenant isolation, authorization and release pipeline. Questions for the reviewer: section 4 of `docs/audits/2026-12-22-security-review-pack.md`
+- [ ] **[M]** Review against §17 and OWASP ASVS 5.0 Level 2; findings fixed or recorded. The author's evidence map is in `docs/audits/2026-12-22-security-review-pack.md`. An agent's review at the maintainer's request is in `docs/audits/2026-12-22-security-review.md` (findings fixed, recorded or refused); it is not independent, so the item stays for the maintainer to tick
+- [ ] **[M]** Independent review of tenant isolation, authorization and release pipeline. Questions for the reviewer: section 4 of `docs/audits/2026-12-22-security-review-pack.md`. An agent's review at the maintainer's request is in `docs/audits/2026-12-22-security-review.md` (sections 2 and 4); it is not independent, and the host settings of its section 4 were not seen
 - [x] Supply-chain audit of dependency list, licenses and ADR lines for each runtime dependency (P9). [docs/audits/2026-12-22-supply-chain.md](audits/2026-12-22-supply-chain.md): 42 direct dependencies and 409 packages in the tree, all with licenses that Apache-2.0 takes and no advisory in a published package; `pnpm check` keeps it so (SEC-22). Two findings wait for the maintainer, the font in `dependencies` against ADR 0039 and the registry blocks
 - [ ] `SECURITY.md` process exercised once with a test report (SEC-20). Half done: [docs/security-response.md](security-response.md) is the runbook, and a tabletop with a synthetic report found three gaps that it closed and three that are the maintainer's. Open: a test report through the real channel, which needs private reporting switched on and a second account
 
