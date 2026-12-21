@@ -29,7 +29,7 @@ A plugin is one package with two sides. The backend adds tables, routes and perm
 ## Start
 
 ```sh
-pnpm create bieberkit my-proj
+pnpm create bieberkit@beta my-proj
 cd my-proj
 pnpm bieberkit make:plugin bieberkit-plugin-notes
 pnpm bieberkit migrate:make

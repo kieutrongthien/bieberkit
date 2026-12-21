@@ -151,7 +151,7 @@ Driver libraries (BullMQ, BentoCache, FlyDrive, mail transports) are imported on
 | Runtime and tooling      | `server`, `testing`, `cli` (`bieberkit`), `create` (`create-bieberkit`)                             | Built                         |
 | Admin                    | `admin-core`, `admin-antd`                                                                          | Built, some items open (M2.2) |
 | Content and public site  | `content`, `site-kit`, `tokens`                                                                     | In progress (Phase 2)         |
-| Search and agents        | `search`, `mcp`                                                                                     | Planned                       |
+| Search and agents        | `search`, `mcp`                                                                                     | Built, some items open        |
 
 | Plugin (`plugins/`)     | What it gives a project                                       | State         |
 | ----------------------- | ------------------------------------------------------------- | ------------- |
