@@ -553,6 +553,9 @@ declare const en: {
   readonly "verb.export": "export";
   readonly "error.updated": "The application was updated. Reload the page to continue.";
   readonly "error.reload": "Reload";
+  readonly "error.notFound": "This page was not found";
+  readonly "error.notFoundHelp": "The address may be wrong, or the page was moved.";
+  readonly "error.home": "Go to the start";
   readonly "form.leave": "You have unsaved changes. Leave this page?";
   readonly "form.draftFound": "A draft of this form was found on this browser.";
   readonly "form.draftRestore": "Restore the draft";

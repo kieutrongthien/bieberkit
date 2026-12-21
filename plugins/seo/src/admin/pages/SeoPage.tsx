@@ -25,6 +25,7 @@
 import {
   EmptyState,
   FormSection,
+  LanguageInput,
   PageHeader,
   Refusal,
   useAdminClient,
@@ -188,7 +189,7 @@ export default function SeoPage(): JSX.Element {
             }}
           >
             <Form.Item name="locale" label={text('seo.locale')} rules={[{ required: true, whitespace: true }]}>
-              <Input maxLength={32} placeholder="en, vi, zh" />
+              <LanguageInput />
             </Form.Item>
             <Button htmlType="submit">{text('seo.changeLanguage')}</Button>
           </Form>

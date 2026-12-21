@@ -168,3 +168,28 @@ test('CMS-UX-06 cancelling an SEO target change keeps the current preview title'
   await expect(preview).not.toContainText('Welcome to your CMS');
   await expect(page.getByLabel('Description', { exact: true })).toHaveValue('Keep this SEO draft');
 });
+
+test('CMS-UX-01 the closed menu of a phone does not stretch the page, and a long menu name wraps on a wide screen', async ({
+  page,
+}) => {
+  await signIn(page, '198.51.100.183');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/admin/publications');
+  await expect(page.getByRole('heading', { name: 'Publications' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(1500);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const labels = page.locator('.bk-rail .ant-menu-title-content');
+  const cut = await labels.evaluateAll((nodes) => nodes.filter((node) => node.scrollWidth > node.clientWidth).length);
+  expect(cut).toBe(0);
+});
+
+test('CMS-UX-01 an address that no screen has is told in the language of the admin, with a way back', async ({
+  page,
+}) => {
+  await signIn(page, '198.51.100.184');
+  await page.goto('/admin/nothing-is-here');
+  await expect(page.getByText('This page was not found', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Go to the start' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome', exact: true })).toBeVisible();
+});

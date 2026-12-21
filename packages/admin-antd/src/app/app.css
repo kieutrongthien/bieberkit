@@ -158,6 +158,8 @@ h1.bk-title.ant-typography {
 }
 
 .bk-rail-inner {
+  /* The rail of a narrow screen has no width, and a label that wraps in no width is one letter a line, thousands of pixels high. */
+  min-inline-size: 248px;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -187,8 +189,9 @@ h1.bk-title.ant-typography {
   flex: 1;
   min-width: 0;
   margin-inline-start: 12px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* A long label wraps to a second line and is not cut: the name of a screen is how a person finds it. */
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .bk-rail .ant-menu .ant-menu-item-group-title {
@@ -201,9 +204,12 @@ h1.bk-title.ant-typography {
   display: flex;
   align-items: center;
   width: auto;
-  height: 44px;
+  height: auto;
+  min-height: 44px;
   margin: 2px 12px;
+  padding-block: 7px;
   padding-inline: 12px !important;
+  line-height: 1.35;
   border-radius: 12px;
   color: var(--bk-chrome-frame-text);
 }
@@ -561,6 +567,11 @@ h1.bk-title.ant-typography {
 
 .bk-home-block {
   height: 100%;
+}
+
+/* The link under a list of the first screen has room from the last line. */
+.bk-home-more {
+  margin: 12px 0 0;
 }
 
 .bk-home-block h2 {

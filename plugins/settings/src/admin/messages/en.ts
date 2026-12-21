@@ -29,7 +29,7 @@ export const en = {
   'settings.group.general': 'General',
   'settings.group.security': 'Security',
   'settings.group.appearance': 'Appearance',
-  'settings.group.appearance.help': 'The name, the logo, the color and the language that people see.',
+  'settings.group.appearance.help': 'The name, the logo, the colour and the language that people see.',
   'settings.group.media': 'Files',
   'settings.group.media.help': 'What may be uploaded to the library, and how it is kept.',
   'settings.group.users': 'People',
