@@ -123,6 +123,11 @@ describe('section 6 the files of a new project', () => {
     expect(code).toBe(0);
     expect(listing(join(cwd, 'demo'))).toEqual(
       [
+        '.agents/skills/bieberkit-add-entity/SKILL.md',
+        '.agents/skills/bieberkit-add-module/SKILL.md',
+        '.agents/skills/bieberkit-add-workflow/SKILL.md',
+        '.agents/skills/bieberkit-upgrade/SKILL.md',
+        '.agents/skills/bieberkit-write-tests/SKILL.md',
         '.dockerignore',
         '.env',
         '.env.example',
@@ -156,7 +161,7 @@ describe('section 6 the files of a new project', () => {
       name: 'demo',
       dialect: 'sqlite',
       template: 'blank',
-      files: 27,
+      files: 32,
       installed: false,
       git: 'skipped',
       next: ['cd demo', 'pnpm install', 'pnpm dev'],
@@ -287,6 +292,31 @@ describe('section 6 the files of a new project', () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
     expect(read(cwd, 'demo/pnpm-workspace.yaml')).toContain('\ndedupePeerDependents: false\n');
+  });
+
+  it('AI-01 AGENTS.md of a new project is short, and CLAUDE.md is one line that points to it', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
+    const agents = read(cwd, 'demo/AGENTS.md').replace(/^<!--[\s\S]*?-->\n/, '');
+    expect(agents.split('\n').length).toBeLessThan(70);
+    const claude = read(cwd, 'demo/CLAUDE.md')
+      .replace(/^<!--[\s\S]*?-->\n/, '')
+      .trim();
+    expect(claude).toBe('@AGENTS.md');
+  });
+
+  it('22.1 a new project has the five skills of the framework, with the header of the project after the front matter', async () => {
+    const cwd = workdir();
+    await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
+    const names = ['add-entity', 'add-module', 'add-workflow', 'upgrade', 'write-tests'];
+    for (const name of names) {
+      const text = read(cwd, `demo/.agents/skills/bieberkit-${name}/SKILL.md`);
+      expect(text.startsWith(`---\nname: bieberkit-${name}\ndescription: `)).toBe(true);
+      const afterFront = text.slice(text.indexOf('\n---\n') + 5).trimStart();
+      expect(afterFront.startsWith('<!--\n  demo\n')).toBe(true);
+      expect(afterFront).toContain(`@file        .agents/skills/bieberkit-${name}/SKILL.md`);
+      expect(afterFront).not.toContain('Bieber Kieu');
+    }
   });
 
   it('MOD-19 AGENTS.md of a new project says where the files of a module and of a plugin go, and how to make them', async () => {

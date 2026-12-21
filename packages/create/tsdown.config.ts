@@ -31,5 +31,7 @@ export default defineConfig({
   target: 'node24.12',
   dts: true,
   fixedExtension: false,
+  // The skills of section 22.1 travel in the package, beside the scaffolder that copies them into a new project.
+  copy: [{ from: '../../skills', to: 'dist' }],
   clean: true,
 });

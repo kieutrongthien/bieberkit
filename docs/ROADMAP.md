@@ -466,7 +466,7 @@ Goal: security review, documentation and upgrade path. No estimate until Phase 2
 ### M3.3 Developer experience for agents and humans
 
 - [ ] `@bieberkit/mcp` and `bieberkit mcp`: localhost only, off in production (AI-04, §22.1)
-- [ ] Shipped skills: `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade` (§22.1)
+- [x] Shipped skills: `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade` (§22.1). Written in `skills/`, bundled in `create-bieberkit` and copied into `.agents/skills/` of each new project
 - [ ] Bundled docs in each package and `llms.txt`, matching the installed version (§22.1)
 - [ ] Short hand-written `AGENTS.md` and one-line `CLAUDE.md` in generated projects (AI-01)
 - [ ] User documentation site on the chosen generator (§26)

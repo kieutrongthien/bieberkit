@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readSkills } from './skills.ts';
 import { adminFiles } from './admin.ts';
 import { siteFiles } from './site.ts';
 import { siteFormFiles } from './site-forms.ts';
@@ -392,6 +393,13 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
     { path: '.env.example', content: example },
     { path: 'compose.yaml', content: renderCompose(choices, plan) },
     { path: 'AGENTS.md', content: renderAgents(choices, plan) },
+    ...readSkills().map((skill) => {
+      const path = `.agents/skills/${skill.name}/SKILL.md`;
+      return {
+        path,
+        content: `${skill.frontMatter}\n${header('html', choices, plan, path, skill.description)}${skill.body}`,
+      };
+    }),
     {
       path: 'CLAUDE.md',
       content: `${header('html', choices, plan, 'CLAUDE.md', 'Points Claude Code at AGENTS.md.')}@AGENTS.md\n`,
