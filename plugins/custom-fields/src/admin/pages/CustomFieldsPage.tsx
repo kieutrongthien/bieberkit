@@ -216,7 +216,7 @@ export default function CustomFieldsPage(): JSX.Element {
         width={640}
         closable={!busy}
         keyboard={!busy}
-        maskClosable={!busy}
+        mask={{ closable: !busy }}
       >
         {editing !== undefined && entity !== undefined && (
           <DefinitionForm

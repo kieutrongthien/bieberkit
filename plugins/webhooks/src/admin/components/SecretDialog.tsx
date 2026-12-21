@@ -41,7 +41,7 @@ export function SecretDialog({
       title={text('webhooks.secretTitle')}
       onCancel={onClose}
       destroyOnHidden
-      maskClosable={false}
+      mask={{ closable: false }}
       footer={
         <Button type="primary" onClick={onClose}>
           {text('webhooks.secretDone')}

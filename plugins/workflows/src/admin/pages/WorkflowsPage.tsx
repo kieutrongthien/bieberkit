@@ -168,7 +168,7 @@ export default function WorkflowsPage(): JSX.Element {
       ) : null}
       <Drawer
         open={shown !== undefined}
-        width={720}
+        size={720}
         title={shown === undefined ? '' : `${shown.workflow} · ${text(`workflows.status.${shown.status}`)}`}
         onClose={() => setShown(undefined)}
         destroyOnHidden

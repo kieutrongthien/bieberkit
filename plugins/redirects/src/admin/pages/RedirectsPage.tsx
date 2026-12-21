@@ -202,7 +202,7 @@ export default function RedirectsPage(): JSX.Element {
         width={720}
         closable={!busy}
         keyboard={!busy}
-        maskClosable={!busy}
+        mask={{ closable: !busy }}
       >
         {editing !== undefined && (
           <RedirectForm
