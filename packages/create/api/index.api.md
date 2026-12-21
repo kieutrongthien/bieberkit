@@ -118,6 +118,7 @@ interface Scaffolded {
   readonly root: string;
   readonly files: number;
   readonly installed: boolean;
+  readonly generated: boolean;
   readonly git: "committed" | "initialized" | "skipped" | "failed";
   readonly problems: readonly string[];
 }

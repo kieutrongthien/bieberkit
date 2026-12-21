@@ -328,7 +328,7 @@ The scaffolder resolves every choice into a valid plugin graph before it writes 
 9. **Services.** Generate `compose.yaml` with the chosen database and Valkey, so `bieberkit dev` can start them.
 10. **Database setup.** On the first `bieberkit dev`, generate the initial migration, apply it, and seed one administrator account with credentials asked for interactively or printed once.
 11. **Git.** Initialize a repository and create the first commit.
-12. **Next steps.** Print the commands to run next and the URLs of the API, the admin UI and the docs. A person sees steps 6, 8 and 11 under a spinner, and the output of a step only when it fails.
+12. **Next steps.** Print the commands to run next and the URLs of the API, the admin UI and the docs. When step 8 did not install, or the `bieberkit generate` that follows it did not run or failed, the commands include `pnpm install` and `pnpm exec bieberkit generate`, so that a new project passes `bieberkit check` (GEN-01). A person sees steps 6, 8 and 11 under a spinner, and the output of a step only when it fails.
 
 Development defaults written to `.env`:
 
@@ -1818,6 +1818,7 @@ Open questions:
 | Version | Date | Changes |
 | --- | --- | --- |
 | 0.8.95 | 2026-12-22 | SEC-23: the handling of uploaded files, and `attachmentOf` for the name in Content-Disposition; `bieberkit check` rules `outbound` (SEC-06) and `tenant-sql` (DATA-09) (review findings A3, A4, B8) |
+| 0.8.96 | 2026-12-22 | Section 6, step 12: the next steps of `create` include `pnpm exec bieberkit generate` when create did not generate the client, so that a project made with `--no-install` passes `bieberkit check` (GEN-01). |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |

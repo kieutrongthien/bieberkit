@@ -91,6 +91,8 @@ export function createCommand(deps: CreateDeps = {}): Command {
       const next = [
         `cd ${choices.project.folder}`,
         ...(result.installed ? [] : ['pnpm install']),
+        // Without the generated client a new project fails bieberkit check (GEN-01).
+        ...(result.generated ? [] : ['pnpm exec bieberkit generate']),
         ...(choices.template.seed === undefined
           ? []
           : ['pnpm exec bieberkit migrate:make', 'pnpm exec bieberkit migrate', 'pnpm exec bieberkit db:seed']),
@@ -105,6 +107,7 @@ export function createCommand(deps: CreateDeps = {}): Command {
         plugins: planned.plan.plugins.map((plugin) => plugin.name),
         files: result.files,
         installed: result.installed,
+        generated: result.generated,
         git: result.git,
         problems: result.problems,
         notes: planned.notes,

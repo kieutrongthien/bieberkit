@@ -164,7 +164,7 @@ describe('section 6 the files of a new project', () => {
       files: 32,
       installed: false,
       git: 'skipped',
-      next: ['cd demo', 'pnpm install', 'pnpm dev'],
+      next: ['cd demo', 'pnpm install', 'pnpm exec bieberkit generate', 'pnpm dev'],
     });
     expect(out).toContain('"ok":true');
   });
@@ -1123,6 +1123,17 @@ describe('section 6 steps 8 and 11: install and the first commit', () => {
     expect(data.problems[0]).toContain('bieberkit generate failed: the config cannot be read');
     const skipped = await create(workdir(), ['demo', '--yes', '--no-install', '--no-git', '--json']);
     expect(skipped.calls).toEqual([]);
+  });
+
+  it('GEN-01 the next steps generate the client whenever create did not, so that bieberkit check passes', async () => {
+    const skipped = await create(workdir(), ['demo', '--yes', '--no-install', '--no-git', '--json']);
+    expect(skipped.data.next).toContain('pnpm exec bieberkit generate');
+    const failed = await create(workdir(), ['demo', '--yes', '--no-git', '--json'], {
+      deps: { exec: failingGenerate },
+    });
+    expect(failed.data.next).toEqual(['cd demo', 'pnpm exec bieberkit generate', 'pnpm dev']);
+    const done = await create(workdir(), ['demo', '--yes', '--no-git', '--json']);
+    expect(done.data.next).toEqual(['cd demo', 'pnpm dev']);
   });
 
   it('6 a git that fails is a problem, and does not remove the files', async () => {
