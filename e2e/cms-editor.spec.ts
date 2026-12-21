@@ -163,6 +163,18 @@ test('CMS-UX-04 undo and redo restore the edited document', async () => {
   await expect(redo).toBeDisabled();
 });
 
+test('CMS-UX-04 an empty editor says what it is for, and the words go when something is written', async () => {
+  const editor = await openArticle();
+  await expect(editor.locator('[data-placeholder]')).toHaveCount(0);
+  await editor.press('Control+a');
+  await editor.press('Backspace');
+  const hint = editor.locator('p[data-placeholder]');
+  await expect(hint).toHaveAttribute('data-placeholder', 'Start writing, or choose a block to insert.');
+  await page.keyboard.insertText('x');
+  await expect(editor.locator('[data-placeholder]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+});
+
 test('CMS-UX-04 an empty editor accepts focus across the writing surface on a phone', async () => {
   const editor = await openArticle();
   const desktop = page.viewportSize();

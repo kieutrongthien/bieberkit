@@ -1974,6 +1974,15 @@ input.bk-code-input {
   line-height: 1.25;
 }
 
+.bk-editor-content .bk-editor-empty::before {
+  float: inline-start;
+  block-size: 0;
+  color: var(--bk-color-text-secondary);
+  content: attr(data-placeholder);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
 .bk-editor-content > :first-child {
   margin-block-start: 0;
 }

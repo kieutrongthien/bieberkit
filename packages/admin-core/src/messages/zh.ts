@@ -124,6 +124,7 @@ export const zh: Dictionary = {
   'content.video': '视频',
   'content.cta': '行动按钮',
   'content.preview': '预览',
+  'content.placeholder': '开始写作，或选择要插入的内容块。',
   'content.counts': '{words} 词 · {characters} 个字符',
   'content.format': '格式',
   'content.lists': '列表和引用',

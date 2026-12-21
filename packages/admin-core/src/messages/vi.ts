@@ -124,6 +124,7 @@ export const vi: Dictionary = {
   'content.video': 'Video',
   'content.cta': 'Nút kêu gọi hành động',
   'content.preview': 'Xem trước',
+  'content.placeholder': 'Bắt đầu viết, hoặc chọn một khối để chèn.',
   'content.counts': '{words} từ · {characters} ký tự',
   'content.format': 'Định dạng',
   'content.lists': 'Danh sách và trích dẫn',

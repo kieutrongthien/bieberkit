@@ -37,7 +37,7 @@ import { useT } from '../lib/language.tsx';
 import { useContentBlocks } from '../lib/content-blocks.ts';
 import { countText, fromEditor, toEditor } from './content-document.ts';
 import { EditorIcon } from './content-icons.tsx';
-import { contentBlock, contentExtensions, insertContentTable } from './content-extensions.ts';
+import { contentBlock, contentExtensions, contentPlaceholder, insertContentTable } from './content-extensions.ts';
 
 const standardContent = createContent();
 const emptyDocument: ContentDocument = { version: 1, blocks: [] };
@@ -380,9 +380,15 @@ export function ContentEditor({
     setDialog(position === undefined ? { kind: block.type, selection } : { kind: block.type, selection, position });
   }
 
+  // The words of the empty editor, in the language that is on when it is drawn.
+  const placeholder = useRef(t('content.placeholder'));
+  useEffect(() => {
+    placeholder.current = t('content.placeholder');
+  });
+
   const extensions = useMemo(
-    () =>
-      contentExtensions(
+    () => [
+      ...contentExtensions(
         contentBlock.extend({
           addNodeView() {
             return ReactNodeViewRenderer(function ContentBlockView(props: NodeViewProps) {
@@ -409,6 +415,8 @@ export function ContentEditor({
           },
         }),
       ),
+      contentPlaceholder(() => placeholder.current),
+    ],
     [content, renderOptions],
   );
 

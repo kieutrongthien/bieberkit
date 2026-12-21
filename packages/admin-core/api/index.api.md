@@ -367,6 +367,7 @@ declare const en: {
   readonly "content.video": "Video";
   readonly "content.cta": "Call to action";
   readonly "content.preview": "Preview";
+  readonly "content.placeholder": "Start writing, or choose a block to insert.";
   readonly "content.counts": "{words} words · {characters} characters";
   readonly "content.format": "Formatting";
   readonly "content.lists": "Lists and quotes";

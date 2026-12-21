@@ -26,7 +26,7 @@ import { contentFieldOptions, createContent, defineBlock } from '@bieberkit/cont
 import { getSchema } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 import { countText, fromEditor, toEditor } from './content-document.ts';
-import { contentExtensions } from './content-extensions.ts';
+import { contentExtensions, isBlankDocument } from './content-extensions.ts';
 
 const content = createContent();
 
@@ -128,5 +128,17 @@ describe('CMS-UX-04 the count under the editor', () => {
   it('CMS-UX-04 a character is a code point, and a line break is not a character', () => {
     expect(countText('a\nb').characters).toBe(2);
     expect(countText('😀😀').characters).toBe(2);
+  });
+});
+
+describe('CMS-UX-04 the empty editor says what it is for', () => {
+  const schema = getSchema(contentExtensions());
+  const doc = (children: unknown[]) => schema.nodeFromJSON({ type: 'doc', content: children });
+
+  it('is blank for one empty paragraph and for nothing else', () => {
+    expect(isBlankDocument(doc([{ type: 'paragraph' }]))).toBe(true);
+    expect(isBlankDocument(doc([{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }]))).toBe(false);
+    expect(isBlankDocument(doc([{ type: 'paragraph' }, { type: 'paragraph' }]))).toBe(false);
+    expect(isBlankDocument(doc([{ type: 'heading', attrs: { level: 2 } }]))).toBe(false);
   });
 });
