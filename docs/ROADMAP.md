@@ -41,12 +41,12 @@ Legend: **[M]** maintainer only, **[D]** maintainer-designed area, `ID` a spec r
 
 ## Status
 
-| Phase                    | Gate                     | State                                                                                   |
-| ------------------------ | ------------------------ | --------------------------------------------------------------------------------------- |
-| 0. Foundations           | ADRs accepted            | Done on 2026-12-17, confirmed by the maintainer                                         |
-| 1. Core MVP              | Pilot live in production | Built. Open: the pilot, deferred until after Phase 2                                    |
-| 2. Plugins and templates | All three dialects green | In progress: M2.1 and M2.3 done, M2.2 waits on realtime and a CI job; M2.4 to M2.7 open |
-| 3. Hardening and 1.0     | 1.0 released             | Not started                                                                             |
+| Phase                    | Gate                     | State                                                                                                     |
+| ------------------------ | ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| 0. Foundations           | ADRs accepted            | Done on 2026-12-17, confirmed by the maintainer                                                           |
+| 1. Core MVP              | Pilot live in production | Built. Open: the pilot, deferred until after Phase 2                                                      |
+| 2. Plugins and templates | All three dialects green | In progress: M2.1 and M2.3 done, M2.2 waits on realtime and a CI job; M2.6 done; M2.4, M2.5 and M2.7 open |
+| 3. Hardening and 1.0     | 1.0 released             | Not started                                                                                               |
 
 Order inside Phase 1 follows the package layers (PKG-01): foundation, contracts, product, tools. Each milestone only depends on earlier ones.
 
@@ -431,8 +431,8 @@ The identity, the frame and the account screens:
 
 ### M2.6 Registry
 
-- [ ] `registry/` with dashboards, approval forms, import wizard, shadcn/ui site components, module recipes (UI-09, SITE-08)
-- [ ] `bieberkit add` installs registry blocks as owned source with the BieberKit header kept (§23.7)
+- [x] `registry/` with dashboards, approval forms, import wizard, shadcn/ui site components, module recipes (UI-09, SITE-08). Done (ADR 0067, `docs/modules/registry.md`): three admin blocks, the module `approvals`, and the site components on Base UI with Tailwind CSS 4
+- [x] `bieberkit add` installs registry blocks as owned source with the BieberKit header kept (§23.7). Done (REG-01 to REG-08): `bieberkit add <app>/<name>`, `--list`, `--dry-run`, `--overwrite`
 
 ### M2.7 Dialect matrix
 

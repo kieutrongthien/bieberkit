@@ -37,10 +37,14 @@ import { CONFIG_FILE, loadConfig, loadProject } from '../project.ts';
 import type { Project } from '../project.ts';
 import type { Spawn } from '../processes.ts';
 import { projectHeader } from '../make.ts';
+import { installBlock, listRegistry } from './add-block.ts';
+import { isBlockName } from '../registry.ts';
 
 export interface PluginDeps {
   readonly spawn?: Spawn;
   readonly now?: () => Date;
+  /** The folder of the registry of blocks. A test gives its own. */
+  readonly registry?: string;
 }
 
 const SERVER = 'apps/server';
@@ -91,10 +95,37 @@ export function addCommand(deps: PluginDeps = {}): Command {
   const spawn = deps.spawn ?? realSpawn;
   return {
     name: 'add',
-    summary: 'Install a plugin, list it in the config, and add its environment keys.',
-    positionals: [{ name: 'plugin', required: true }],
+    summary:
+      'Install a plugin, list it in the config and add its environment keys, or copy a registry block (<app>/<name>) into the project.',
+    positionals: [{ name: 'plugin or block' }],
+    flags: [
+      { name: 'list', type: 'boolean', description: 'List the blocks of the registry.' },
+      { name: 'dry-run', type: 'boolean', description: 'For a block: say what would be written, and write nothing.' },
+      {
+        name: 'overwrite',
+        type: 'boolean',
+        description: 'For a block: replace a file that is there with other content.',
+      },
+    ],
     async run(context) {
+      if (context.args.flags['list'] === true) return listRegistry(deps.registry);
       const name = context.args.positionals[0] ?? '';
+      if (name === '') {
+        throw usageError(
+          'BK_USAGE_ADD_NAME',
+          'Say what to add: a plugin, or a block of the registry.',
+          'bieberkit add @bieberkit/plugin-pages, or bieberkit add admin/import-page. bieberkit add --list shows the blocks.',
+        );
+      }
+      if (isBlockName(name)) {
+        return installBlock(name, {
+          spawn,
+          registry: deps.registry,
+          overwrite: context.args.flags['overwrite'] === true,
+          dryRun: context.args.flags['dry-run'] === true,
+          cwd: context.cwd,
+        });
+      }
       if (!PLUGIN_NAME.test(name)) {
         throw usageError(
           'BK_USAGE_PLUGIN_NAME',

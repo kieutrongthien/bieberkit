@@ -30,6 +30,14 @@ export default defineConfig({
   platform: 'node',
   target: 'node24.12',
   dts: true,
+  // The registry of copy-in blocks travels in the package, beside the code that reads it (REG-02): the descriptors and the sources of
+  // each app, and not its tests or its workspace files.
+  copy: [
+    { from: '../../registry/blocks', to: 'dist/registry' },
+    { from: '../../registry/admin/src', to: 'dist/registry/admin' },
+    { from: '../../registry/site/src', to: 'dist/registry/site' },
+    { from: '../../registry/server/src', to: 'dist/registry/server' },
+  ],
   fixedExtension: false,
   clean: true,
 });
