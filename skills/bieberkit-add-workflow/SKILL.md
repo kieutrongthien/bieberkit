@@ -36,7 +36,7 @@ A workflow is a list of named steps. Its state is saved after each step, so a cr
 1. Write the file `workflows/<name>.ts` of the module. Name it `<module>.<workflow>`.
 2. Declare it:
    `defineWorkflow({ name: 'orders.fulfil', input, steps: [...] })`. `input` is a Zod schema. A step is `{ name, run(ctx), compensate?(ctx), attempts?, backoffMs? }`. Step names are unique in the workflow.
-3. `ctx` has `input`, `outputs` (what the finished steps returned), `runId`, `idempotencyKey`, `tenantId` and `log`. A step must be safe to run twice: use `idempotencyKey` for what is external.
+3. `ctx` has `input`, `outputs` (what the finished steps returned), `runId`, `idempotencyKey`, `tenantId` and `log`. `tenantId` is as that of a route: none in a project with one tenant, so do not require it. A step must be safe to run twice: use `idempotencyKey` for what is external.
 4. To wait without holding a worker: `waitForTimer({ name, ms })`, `waitForEvent({ name, event, match?, timeoutMs? })`, or `waitForTransition({ name, entity, transition, recordId })`. An approval is a transition of an entity, never an `if` in the workflow.
 5. Put it in the module: `defineModule({ ..., workflows: [fulfil] })`.
 6. Start it from a service: `services.workflows.start(fulfil, input)`. Retry or cancel a run with `retry(runId)` and `cancel(runId)`; the admin shows the runs.

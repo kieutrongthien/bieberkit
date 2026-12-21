@@ -24,14 +24,16 @@
 
 import * as z from 'zod/mini';
 import { expect, it, vi } from 'vitest';
-import { defineModule } from '@bieberkit/core';
+import { defineModule, requestContext } from '@bieberkit/core';
 import { defineEntity, f } from '@bieberkit/data';
 import {
+  DEFAULT_TENANT,
   emitEvent,
   entityEventName,
   entityOfSchema,
   runAsTenant,
   runInTransaction,
+  setDefaultTenant,
   transition,
 } from '@bieberkit/data/orm';
 import {
@@ -136,6 +138,23 @@ async function move(app: TestApp, orderId: string, name: 'submit' | 'approve'): 
 
 async function orderOf(app: TestApp): Promise<string> {
   return String((await app.factory(Order).create())['id']);
+}
+
+/** A workflow of one step, which keeps the tenant of its request and that of its context. */
+function whereAmI(seen: unknown[]) {
+  return defineWorkflow({
+    name: 'shop.where',
+    input: NoInput,
+    steps: [
+      {
+        name: 'look',
+        run: (context) => {
+          seen.push({ request: requestContext.get()?.tenantId, context: context.tenantId });
+          return null;
+        },
+      },
+    ],
+  });
 }
 
 describeDialects('WF-02 to WF-05 the workflow engine', ({ open }) => {
@@ -597,6 +616,36 @@ describeDialects('WF-02 to WF-05 the workflow engine', ({ open }) => {
   });
 
   // ---- DATA-09: tenants
+
+  it('DATA-09 CFG-11 with a default tenant, a run of it names no tenant and a run of another runs as that one', async () => {
+    const seen: unknown[] = [];
+    const flow = whereAmI(seen);
+    const app = await boot(flow);
+    const restore = setDefaultTenant(DEFAULT_TENANT);
+    try {
+      // Named on purpose, so the job of the step carries the tenant: the step must not take it from there.
+      await runAsTenant(DEFAULT_TENANT, () => wf(app).start(flow, {}));
+      await app.queue.settle();
+      await start(app, flow, {});
+      expect(seen).toEqual([
+        { request: undefined, context: undefined },
+        { request: app.tenant, context: app.tenant },
+      ]);
+    } finally {
+      restore();
+      await app.close();
+    }
+  });
+
+  it('DATA-09 with no default tenant, a run of the tenant that has that id runs as it', async () => {
+    const seen: unknown[] = [];
+    const flow = whereAmI(seen);
+    const app = await boot(flow);
+    await runAsTenant(DEFAULT_TENANT, () => wf(app).start(flow, {}));
+    await app.queue.settle();
+    expect(seen).toEqual([{ request: DEFAULT_TENANT, context: DEFAULT_TENANT }]);
+    await app.close();
+  });
 
   it('DATA-09 an event of another tenant wakes nothing, and another tenant does not see the run', async () => {
     const flow = defineWorkflow({

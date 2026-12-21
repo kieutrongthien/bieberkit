@@ -23,6 +23,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { requestContext } from '@bieberkit/core';
 import type { Logger } from '@bieberkit/core';
 import { uuid7 } from '@bieberkit/data';
 import type { SchemaValue } from '@bieberkit/data';
@@ -167,8 +168,25 @@ function summaryOf(row: RunRow): WorkflowRunSummary {
 
 const tenantOfCaller = (): string => currentTenantId() ?? '';
 
-const asTenantOf = <T>(row: RunRow, fn: () => Promise<T>): Promise<T> =>
-  row.tenantId === '' ? fn() : runAsTenant(row.tenantId, fn);
+/** The tenant that this process uses where none is named: the default one of a project with one tenant (CFG-11), else none. */
+const processTenant = (): string | undefined => requestContext.run({ requestId: uuid7() }, currentTenantId);
+
+/** The tenant that a run names to its steps: none for a run with none, nor for one of the default tenant of the process. */
+const namedTenantOf = (row: RunRow): string | undefined =>
+  row.tenantId === '' || row.tenantId === processTenant() ? undefined : row.tenantId;
+
+/**
+ * Runs `fn` as the run. A run of the default tenant names no tenant, as a request of such a project does, so that it has the roles and
+ * the settings of that request, however its job was queued (ADR 0041). The data layer uses the default tenant all the same.
+ */
+const asTenantOf = <T>(row: RunRow, fn: () => Promise<T>): Promise<T> => {
+  // A run with no tenant keeps what its job carries.
+  if (row.tenantId === '') return fn();
+  const named = namedTenantOf(row);
+  if (named !== undefined) return runAsTenant(named, fn);
+  const { tenantId: _default, ...unnamed } = requestContext.get() ?? { requestId: uuid7() };
+  return requestContext.run(unnamed, fn);
+};
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -298,15 +316,18 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
     );
   }
 
-  const contextOf = (row: RunRow, step: Step<never>): StepContext<never> => ({
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    input: parse(row.input) as never,
-    outputs: objectOf(row.outputs),
-    runId: row.id,
-    idempotencyKey: `${row.id}:${step.name}`,
-    ...(row.tenantId === '' ? {} : { tenantId: row.tenantId }),
-    log: options.logger.child({ workflow: row.workflow, run: row.id, step: step.name }),
-  });
+  const contextOf = (row: RunRow, step: Step<never>): StepContext<never> => {
+    const tenantId = namedTenantOf(row);
+    return {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      input: parse(row.input) as never,
+      outputs: objectOf(row.outputs),
+      runId: row.id,
+      idempotencyKey: `${row.id}:${step.name}`,
+      ...(tenantId === undefined ? {} : { tenantId }),
+      log: options.logger.child({ workflow: row.workflow, run: row.id, step: step.name }),
+    };
+  };
 
   /** The step is done: keep its output and go to the next step, or complete the run. */
   async function succeed(row: RunRow, def: WorkflowDef<never>, step: Step<never>, output: unknown): Promise<void> {

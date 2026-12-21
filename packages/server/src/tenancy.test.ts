@@ -25,7 +25,15 @@
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { currentTenantId, DEFAULT_TENANT, runAsTenant, runInUnitOfWork } from '@bieberkit/data/orm';
+import {
+  currentTenantId,
+  DEFAULT_TENANT,
+  emitEvent,
+  entityEventName,
+  runAsTenant,
+  runInTransaction,
+  runInUnitOfWork,
+} from '@bieberkit/data/orm';
 import { afterEach, describe, expect, inject, it } from 'vitest';
 import { boot } from './boot.ts';
 import type { Running } from './boot.ts';
@@ -174,9 +182,10 @@ describe('CFG-11 a project with one tenant', () => {
 
 /** An entity with a tenant and a transition, a workflow that waits for that transition, and a public route that starts a run. */
 const SALES = `import * as z from 'zod/mini';
-import { defineModule } from '@bieberkit/core';
+import { defineModule, requestContext } from '@bieberkit/core';
 import { defineEntity, f } from '@bieberkit/data';
 import { defineWorkflow, waitForTransition } from '@bieberkit/workflows';
+import { loadGrants } from '@bieberkit/auth';
 
 const Deal = defineEntity({
   name: 'sales.Deal',
@@ -194,16 +203,37 @@ const Deal = defineEntity({
   api: { list: true, get: true, create: true },
 });
 
+const approved = waitForTransition({
+  name: 'approved',
+  entity: 'sales.Deal',
+  transition: 'approve',
+  recordId: (context) => context.input.dealId,
+});
+
 const approval = defineWorkflow({
   name: 'sales.approval',
   input: z.object({ dealId: z.string() }),
+  steps: [approved],
+});
+
+/** A step has no services, so the route that starts the run keeps the database for it. */
+let database;
+
+/** After the wait, a step reads the roles of a person as the rights of a request and as project code would. */
+const review = defineWorkflow({
+  name: 'sales.review',
+  input: z.object({ dealId: z.string(), userId: z.string() }),
   steps: [
-    waitForTransition({
-      name: 'approved',
-      entity: 'sales.Deal',
-      transition: 'approve',
-      recordId: (context) => context.input.dealId,
-    }),
+    approved,
+    {
+      name: 'look',
+      run: async (context) => ({
+        request: requestContext.get()?.tenantId ?? null,
+        context: context.tenantId ?? null,
+        ofRequest: (await loadGrants(database, requestContext.get()?.tenantId, context.input.userId)).roles,
+        ofContext: (await loadGrants(database, context.tenantId, context.input.userId)).roles,
+      }),
+    },
   ],
 });
 
@@ -215,7 +245,23 @@ const start = {
   handler: async (ctx) => ctx.services.workflows.start(approval, { dealId: ctx.params.dealId }),
 };
 
-export default defineModule({ name: 'sales', entities: [Deal], workflows: [approval], routes: [start] });
+const startReview = {
+  method: 'GET',
+  url: '/api/v1/sales/review/:dealId/:userId',
+  public: true,
+  schema: { response: { 200: { type: 'object', additionalProperties: true } } },
+  handler: async (ctx) => {
+    database = ctx.services.database;
+    return ctx.services.workflows.start(review, { dealId: ctx.params.dealId, userId: ctx.params.userId });
+  },
+};
+
+export default defineModule({
+  name: 'sales',
+  entities: [Deal],
+  workflows: [approval, review],
+  routes: [start, startReview],
+});
 `;
 
 /** What `db:seed` does in a project: the role is made outside any request, so it is of the nil tenant. */
@@ -281,6 +327,50 @@ describe('CFG-11 the events of a project with one tenant', () => {
     expect(approved.status).toBe(200);
     await expect.poll(statusOf, { timeout: 10_000 }).toBe('completed');
   }, 60_000);
+
+  it.each(['a request makes the transition', 'an event names the default tenant'] as const)(
+    'DATA-09 CFG-11 a step has the roles of a request of the project when %s',
+    async (wake) => {
+      const { one, person } = await salesProject();
+      const deal = await createDeal(person);
+      const started = await fetch(`${person.base}/api/v1/sales/review/${deal.id}/${person.userId}`);
+      expect(started.status).toBe(200);
+      const runId = String(pick(await started.json(), 'runId'));
+      const runOf = async (): Promise<{ status: string; outputs: string } | undefined> => {
+        const rows: { status: string; outputs: string }[] = await one.database.orm.em
+          .getConnection()
+          .execute('select status, outputs from bk_workflow_runs where id = ?', [runId]);
+        return rows[0];
+      };
+      await expect.poll(async () => (await runOf())?.status, { timeout: 10_000 }).toBe('waiting');
+      const emitted = async (): Promise<number> => {
+        await runAsTenant(DEFAULT_TENANT, () =>
+          runInTransaction(one.database, async (em) => {
+            emitEvent(em, { name: entityEventName('sales.Deal', 'approve'), payload: { id: deal.id } });
+          }),
+        );
+        return 200;
+      };
+      const requested = async (): Promise<number> => {
+        const answer = await fetch(`${person.base}/api/v1/sales/deals/${deal.id}/actions/approve`, {
+          method: 'POST',
+          headers: { ...person.headers, 'if-match': String(deal.version) },
+          body: '{}',
+        });
+        return answer.status;
+      };
+      expect(await (wake === 'an event names the default tenant' ? emitted : requested)()).toBe(200);
+      await expect.poll(async () => (await runOf())?.status, { timeout: 10_000 }).toBe('completed');
+      const outputs: unknown = JSON.parse(String((await runOf())?.outputs));
+      expect(pick(outputs, 'look')).toEqual({
+        request: null,
+        context: null,
+        ofRequest: ['sales'],
+        ofContext: ['sales'],
+      });
+    },
+    60_000,
+  );
 
   // Needs a Valkey (QUEUE_TEST_REDIS_URL), like the other tests of the stream: without one it is skipped.
   const valkey = inject('queueRedisUrl');
