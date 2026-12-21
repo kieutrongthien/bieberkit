@@ -123,6 +123,7 @@
 - `bieberkit/admin-vite` is the Vite plugin of `apps/admin`: it lists the admin parts in the boot order of the plugins, reads them with a module runner of the Vite of the project, stops on every mistake of a part (`BK_ADMIN_PART_INVALID`) and on two copies of a shared package (`BK_ADMIN_TWO_COPIES`). `bieberkit check` lets only a `vite.config` file import it.
 - `bieberkit make:plugin` makes a plugin with an admin part when the project has `apps/admin`, asks for the versions that the project has, adds it to the workspace, `apps/server`, `apps/admin` and the config, and runs `pnpm install` (`--no-install` skips it). It lists what it could not do. How to write one: [writing-a-plugin.md](../guides/writing-a-plugin.md).
 - `bieberkit add` and `remove` install in `apps/server` and in `apps/admin`.
+- `bieberkit add <app>/<name>` copies a block of the registry into `apps/<app>` as owned source: the bytes as they are, the header kept, the dependencies at their exact versions, and an undo when pnpm fails (REG-03 to REG-07). `docs/modules/registry.md` has it.
 - `migrate:make` writes its file with the header of the project.
 
 `pnpm test:acceptance` (after `pnpm build`) proves this from the packed packages in a project outside the repository: `make:plugin`, `dev` with an edit of the screen and of the backend, `build`, the web role and the folder of the image.

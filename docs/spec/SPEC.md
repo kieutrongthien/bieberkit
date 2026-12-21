@@ -277,7 +277,7 @@ A person at the terminal is asked for every choice that no flag gave, the name i
 | `bieberkit backup:verify` | Restore the newest backup into a throwaway database and check that nothing is left to migrate (DEP-09) |
 | `bieberkit audit:prune --before <date> [--yes]` | Count the audit entries before a date and, with `--yes`, delete them on `MIGRATE_DATABASE_URL`, except those under a legal hold, whose number it prints (AUD-06, AUD-09) |
 | `bieberkit make:entity`, `make:module`, `make:plugin`, `make:job` | Generate code from the official recipes. `make:plugin <name>` makes a plugin with its backend and its admin part, wired into the project when it runs in one (UI-38): a package (a `bieberkit-plugin-<name>` or `@scope/bieberkit-plugin-<name>` name, PLG-05) with one entity, its permissions, a test and its static manifest, so that `bieberkit build --check` passes at once; it needs no application |
-| `bieberkit add <plugin>` / `remove <plugin>` | Install or uninstall a plugin and update config, env schema and migrations |
+| `bieberkit add <plugin>` / `remove <plugin>` | Install or uninstall a plugin and update config, env schema and migrations. `add <app>/<name>` copies a block of the registry into the project as owned source (REG-03, section 16.8); `add --list` prints the blocks |
 | `bieberkit plugins` | List installed plugins in boot order, with versions, the graph (what each requires, with the range, and what requires it) and what each owns (tables, routes); `--json` gives the same graph with its edges |
 | `bieberkit env:check` | Validate the current environment against the merged schema |
 | `bieberkit env:example` | Regenerate `.env.example` |
@@ -1352,6 +1352,19 @@ apps/site/src/
 - **META-04** It never contains data rows, secrets or fields the user cannot read. This covers inline lines: a collection and a line field that the user cannot read are left out, and one that the user cannot write is read-only. A relation to an entity that the user cannot read says `target.readable: false`, so that a screen does not ask to include it.
 - **META-05** Its JSON Schema is published with every release, so third-party adapters and tools can validate against it.
 
+### 16.8 Registry
+
+The registry holds code that a project copies in and owns: blocks of the admin (UI-09), the shadcn/ui components of the site (SITE-08) and recipes of modules. Decision: ADR 0067. Design: `docs/modules/registry.md`.
+
+- **REG-01** `registry/` mirrors the app that a block installs into (`admin`, `site` or `server`, that is `apps/<app>/`), so a file has the same relative imports in the repository and in a project. A block is described by `registry/blocks/<app>/<name>.json`, and the blocks are type-checked and tested with the framework.
+- **REG-02** The registry is bundled in the `bieberkit` package and read from disk. `bieberkit add` makes no network call to find or fetch a block.
+- **REG-03** `bieberkit add <app>/<name>` installs a block. A plugin name has no `/` unless it begins with `@`, so one command installs both and no name is ambiguous. `bieberkit add --list` prints the blocks.
+- **REG-04** The files are copied byte for byte, so the BieberKit header stays (section 23.7). A file that exists with the same content is skipped. A file that exists with other content stops the command with `BK_ADD_FILE_EXISTS`, and nothing is written, until `--overwrite` is given.
+- **REG-05** The dependencies of a block are exact versions that are installed with `pnpm add` in the app. The supply-chain settings are never relaxed (SEC-11). When pnpm fails, the files that the run wrote are removed.
+- **REG-06** A block that needs a plugin the config does not list is `BK_ADD_REQUIRES_PLUGIN`, and one for an app that the project does not have is `BK_ADD_APP_MISSING`. Both stop before anything is written.
+- **REG-07** The blocks that depend on others install them first. The install says what it wrote and what the person does by hand (for example the line of `part.ts`).
+- **REG-08** A person who changes an installed file adds a `@modified-by` line below its header. The framework never overwrites an installed file by itself, and `bieberkit upgrade` does not touch it.
+
 ## 17. Security requirements
 
 BieberKit targets OWASP ASVS 5.0 Level 2 for generated projects and covers the OWASP Top 10:2025, including the new categories for software supply chain failures and mishandled exceptional conditions. Each requirement below is tested in CI or checked by `bieberkit check`.
@@ -1788,6 +1801,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.86 | 2026-12-21 | REG-01 to REG-08 and section 16.8: the registry is bundled with the CLI and `bieberkit add <app>/<name>` installs a block as owned source (UI-09, SITE-08, section 23.7; ADR 0067) |
 | 0.8.85 | 2026-12-18 | MOD-10 and CF-01 to CF-07: the plugin `@bieberkit/plugin-custom-fields` adds runtime custom fields that are checked against definitions of the tenant (section 15.11; ADR 0066) |
 | 0.8.84 | 2026-12-18 | MOD-14 and DOC-01 to DOC-08: the package `@bieberkit/documents` renders PDF documents in the worker as the person who asked, with `DOCUMENTS_RETENTION_HOURS` (sections 4.1, 9, 10.5, 15.10; ADR 0065) |
 | 0.8.83 | 2026-12-17 | SEC-18, SEC-19, DEP-04: the server image runs on `dhi.io/node:26` by digest as user 1000, its SBOM and provenance come from BuildKit, and the job `image` of the CI scans it with Trivy (ADR 0058) |
