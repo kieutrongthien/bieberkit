@@ -28,7 +28,7 @@ import { BUILTIN_PLUGIN_INDEX, BUILTIN_TEMPLATES } from '../packages/create/src/
 import { COLLECTORS } from '../packages/server/src/index.ts';
 import audit from '../plugins/audit-log/src/index.ts';
 import categories from '../plugins/categories/src/index.ts';
-import customFields from '../plugins/custom-fields/src/index.ts';
+import customFieldsPlugin from '../plugins/custom-fields/src/index.ts';
 import media from '../plugins/media/src/index.ts';
 import menus from '../plugins/menus/src/index.ts';
 import notifications from '../plugins/notifications/src/index.ts';
@@ -49,7 +49,7 @@ const BASE_PLUGINS = [audit, media, notifications, roles, settings, users];
 const PLUGINS = [
   ...BASE_PLUGINS,
   categories,
-  customFields,
+  customFieldsPlugin,
   menus,
   pages,
   privacy,
