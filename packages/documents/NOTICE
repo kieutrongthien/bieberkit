@@ -1,0 +1,9 @@
+BieberKit
+Copyright 2026 Bieber Kieu <kieutrongthien@gmail.com>
+
+This product includes software developed by Bieber Kieu.
+
+The subpath @bieberkit/documents/react-pdf bundles the font Noto Sans (regular and bold),
+Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic),
+licensed under the SIL Open Font License, Version 1.1. The license is in
+src/adapters/react-pdf/fonts/LICENSE and is shipped as fonts/LICENSE.

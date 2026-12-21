@@ -52,6 +52,7 @@ export {
   formatDateTime,
   formatMoney,
   formatNumber,
+  languageName,
   LOCALES,
   localeOf,
   loadMessages,
@@ -87,6 +88,8 @@ export type {
   Row,
   SessionUser,
 } from './types.ts';
+export { keysOf, openSignals, openSignalsFor } from './realtime.ts';
+export type { Signal, SignalOptions, SignalStream, SignalStreamConstructor } from './realtime.ts';
 export { backoffMs, chunkReload, connection, isChunkError, isNetworkFailure, shouldRetry } from './resilience.ts';
 export type { Connection, ConnectionEvent } from './resilience.ts';
 export { clearDraft, draftKey, isDirty, loadDraft, reapply, saveDraft } from './drafts.ts';
@@ -95,6 +98,8 @@ export { shortcutOf } from './shortcuts.ts';
 export type { KeyPress, Shortcut } from './shortcuts.ts';
 export { dedupe, errorReport, ratingOf, routeShape, sampled, vitalReport } from './reporting.ts';
 export type { ErrorReport, Vital, VitalReport } from './reporting.ts';
+export { askDocument, cancelDocument, documentProblem, listDocuments, readDocument } from './documents.ts';
+export type { DocumentAnswer, PrintableDocument, PrintedFile } from './documents.ts';
 export { askExport, cancelExport, exportProblem, MOST_CHOSEN, pollDelay, readExport } from './transfers.ts';
 export {
   checkImport,

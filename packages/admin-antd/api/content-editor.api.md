@@ -29,8 +29,17 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { Content, ContentDocument } from "@bieberkit/content";
-import { JSX } from "react";
+import { JSX, ReactNode } from "react";
 import { ReactRenderOptions } from "@bieberkit/content/react";
+export interface PickedImage {
+  readonly src: string;
+  readonly alt: string;
+}
+export interface ImagePickerProps {
+  readonly onPick: (image: PickedImage) => void;
+  readonly onClose: () => void;
+}
+export type ImagePicker = (props: ImagePickerProps) => ReactNode;
 export interface ContentEditorProps {
   readonly value?: unknown;
   readonly id?: string | undefined;
@@ -40,6 +49,7 @@ export interface ContentEditorProps {
   readonly onValidityChange?: (valid: boolean) => void;
   readonly content?: Content;
   readonly renderOptions?: ReactRenderOptions;
+  readonly imagePicker?: ImagePicker;
 }
-export declare function ContentEditor({ value, id, label, onChange, disabled, onValidityChange, content: suppliedContent, renderOptions }: ContentEditorProps): JSX.Element;
+export declare function ContentEditor({ value, id, label, onChange, disabled, onValidityChange, content: suppliedContent, renderOptions, imagePicker }: ContentEditorProps): JSX.Element;
 ```

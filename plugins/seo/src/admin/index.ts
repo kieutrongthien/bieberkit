@@ -27,7 +27,7 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-seo',
-  menu: [{ page: '/site-seo', group: 'content', permission: 'seo.read' }],
+  menu: [{ page: '/site-seo', icon: 'search', group: 'content', permission: 'seo.read' }],
   pages: [
     {
       path: '/site-seo',

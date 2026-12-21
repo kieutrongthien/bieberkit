@@ -1,0 +1,16 @@
+# blank
+#
+# @file        deploy/Caddyfile
+# @description The proxy of the single server setup: TLS, compression, and everything to the web role. The metrics port is never routed (OBS-04). The admin may have a host of its own, which is routed to the same web role.
+# @author      Example Author <example@example.com>
+# @copyright   Copyright (c) 2026 Example Author
+# @license     UNLICENSED
+
+# SITE_ADDRESS is the host of the application. ADMIN_ADDRESS is the host of the admin when it has one of its own (ADMIN_URL), and localhost when it has not.
+{$SITE_ADDRESS:localhost}, {$ADMIN_ADDRESS:localhost} {
+	encode zstd gzip
+	reverse_proxy web:3000 {
+		health_uri /health/ready
+		health_interval 10s
+	}
+}

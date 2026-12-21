@@ -162,8 +162,10 @@ bieberkit/
 │   ├── storage/     @bieberkit/storage   storage contract on FlyDrive
 │   ├── mail/        @bieberkit/mail      mail contract and drivers
 │   ├── search/      @bieberkit/search    search contract and database driver
+│   ├── workflows/   @bieberkit/workflows  persistent workflows with retry, compensation and waits (ADR 0063)
 │   ├── log/         @bieberkit/log       logger contract and pino adapter
 │   ├── transfer/    @bieberkit/transfer  import and export with the rules of the API (ADR 0045)
+│   ├── documents/   @bieberkit/documents  printable documents rendered to PDF in the worker (ADR 0065)
 │   ├── admin-core/  @bieberkit/admin-core  headless admin: metadata, routing, state
 │   ├── admin-antd/  @bieberkit/admin-antd  default UI adapter on Ant Design
 │   ├── tokens/      @bieberkit/tokens    design tokens to Ant Design and CSS variables
@@ -275,23 +277,23 @@ A person at the terminal is asked for every choice that no flag gave, the name i
 | `bieberkit backup:verify` | Restore the newest backup into a throwaway database and check that nothing is left to migrate (DEP-09) |
 | `bieberkit audit:prune --before <date> [--yes]` | Count the audit entries before a date and, with `--yes`, delete them on `MIGRATE_DATABASE_URL`, except those under a legal hold, whose number it prints (AUD-06, AUD-09) |
 | `bieberkit make:entity`, `make:module`, `make:plugin`, `make:job` | Generate code from the official recipes. `make:plugin <name>` makes a plugin with its backend and its admin part, wired into the project when it runs in one (UI-38): a package (a `bieberkit-plugin-<name>` or `@scope/bieberkit-plugin-<name>` name, PLG-05) with one entity, its permissions, a test and its static manifest, so that `bieberkit build --check` passes at once; it needs no application |
-| `bieberkit add <plugin>` / `remove <plugin>` | Install or uninstall a plugin and update config, env schema and migrations |
+| `bieberkit add <plugin>` / `remove <plugin>` | Install or uninstall a plugin and update config, env schema and migrations. `add <app>/<name>` copies a block of the registry into the project as owned source (REG-03, section 16.8); `add --list` prints the blocks |
 | `bieberkit plugins` | List installed plugins in boot order, with versions, the graph (what each requires, with the range, and what requires it) and what each owns (tables, routes); `--json` gives the same graph with its edges |
 | `bieberkit env:check` | Validate the current environment against the merged schema |
 | `bieberkit env:example` | Regenerate `.env.example` |
-| `bieberkit check [rule]` | Run framework rules: headers, env-access, boundaries, orm, sql, transactions, migrations, routes, generated, plugin-steps, plugin-tables, scoped-permissions. `// bieberkit-ignore BK_CODE: reason` lets one violation through |
+| `bieberkit check [rule]` | Run framework rules: headers, env-access, boundaries, orm, sql, transactions, migrations, routes, generated, plugin-steps, plugin-tables, scoped-permissions, layout, shadow-writes. `// bieberkit-ignore BK_CODE: reason` lets one violation through |
 | `bieberkit doctor` | Check connectivity to database, Valkey or Redis, storage and mail |
 | `bieberkit routes` | Print routes with their permissions |
 | `bieberkit openapi` / `client:generate` | Emit `openapi.json` / regenerate the typed client |
 | `bieberkit generate` | Write everything that is generated (`.bieberkit/` and `packages/client`). `--check` writes nothing and exits with 3 when a file is stale |
 | `bieberkit test` | Run tests through Vitest with framework presets |
-| `bieberkit upgrade` | Move all `@bieberkit/*` packages to one version and run codemods |
+| `bieberkit upgrade [--to <version>] [--dry-run] [--no-install]` | Move all `@bieberkit/*` packages to one version and run the codemods of the releases in between (UPG-01 to UPG-04) |
 | `bieberkit mcp` | Start the MCP server for AI agents (development only) |
 | `bieberkit docker:init` / `deploy:helm` | Regenerate Docker files / generate a Helm chart |
 
 ### 5.3 Output and exit codes
 
-- Human-readable output by default. `--json` prints one JSON document on stdout and logs on stderr.
+- Human-readable output by default. `--json` prints one JSON document on stdout and logs on stderr. The help groups the commands by what they are for and wraps to the width of the terminal. Colour is used only when stdout and stderr are terminals that have it (`NO_COLOR` and `FORCE_COLOR` are followed), never under `--json`, and the words are the same with and without it.
 - Every error has a stable code (for example `BK_ENV_MISSING`), a one-line cause, the fix, and a docs link.
 - Exit codes: `0` success, `1` failure, `2` usage error, `3` check violations found.
 - The CLI sends no telemetry.
@@ -326,7 +328,7 @@ The scaffolder resolves every choice into a valid plugin graph before it writes 
 9. **Services.** Generate `compose.yaml` with the chosen database and Valkey, so `bieberkit dev` can start them.
 10. **Database setup.** On the first `bieberkit dev`, generate the initial migration, apply it, and seed one administrator account with credentials asked for interactively or printed once.
 11. **Git.** Initialize a repository and create the first commit.
-12. **Next steps.** Print the commands to run next and the URLs of the API, the admin UI and the docs. A person sees steps 6, 8 and 11 under a spinner, and the output of a step only when it fails.
+12. **Next steps.** Print the commands to run next and the URLs of the API, the admin UI and the docs. When step 8 did not install, or the `bieberkit generate` that follows it did not run or failed, the commands include `pnpm install` and `pnpm exec bieberkit generate`, so that a new project passes `bieberkit check` (GEN-01). A person sees steps 6, 8 and 11 under a spinner, and the output of a step only when it fails.
 
 Development defaults written to `.env`:
 
@@ -407,7 +409,7 @@ A write commits exactly once, in one transaction that also records the audit ent
 Writes commit once, and every side effect runs after the commit.
 
 - In the request: HTTP request (pipeline stages 1 to 8), then service (business rules), then transaction (data, audit, outbox), then commit (cache purge, response).
-- After commit, in the worker role: outbox dispatcher (batches, versioned), then subscribers and jobs (idempotent, retried), then side effects (realtime events, webhooks, search index, mail).
+- After commit, in the worker role: outbox dispatcher (batches, versioned), then subscribers and jobs (idempotent, retried), then side effects (realtime signals, which the dispatcher sends itself after the queue took the row, webhooks, search index, mail).
 
 The request only waits for the transaction and the cache purge. Realtime events, webhooks, search indexing and mail follow from the outbox within moments.
 
@@ -456,6 +458,7 @@ All runtime configuration comes from environment variables, validated once at bo
 | `TRANSFER_MAX_FILE_MB` | integer | `10` | Largest file of an import, in MB (IO-05) |
 | `TRANSFER_MAX_ROWS` | integer | `50000` | Most rows of one export or import (IO-05) |
 | `TRANSFER_RETENTION_HOURS` | integer | `24` | Hours that an exported file is kept (IO-05) |
+| `DOCUMENTS_RETENTION_HOURS` | integer | `24` | Hours that a rendered PDF is kept, from 1 to 168 (DOC-07) |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` | strings | empty | `S3_ENDPOINT` for R2 and MinIO |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | strings | empty | Secrets |
 | `S3_FORCE_PATH_STYLE` | boolean | `false` | MinIO |
@@ -535,14 +538,14 @@ MariaDB is best effort and not in CI (ADR 0005). The only MySQL-family dialect v
 ### 9.3 Migrations
 
 - Project modules: `bieberkit migrate:make` diffs project entities against a committed schema snapshot (`migrations/.snapshot-<dialect>.json`), never against a live database, so the output is the same on every machine.
-- **DATA-24** Plugins own their migrations: ordered, versioned steps written with a portable schema builder plus data steps, keyed by plugin version and recorded in a `bk_plugin_migrations` table. `bieberkit add` and `bieberkit upgrade` run each plugin's pending steps in version order, so a rename or a split moves data before anything is dropped. A step is `{ plugin, version, id, kind: 'expand' | 'migrate' | 'contract', after?, up(trx, dialect) }` and runs in its own transaction. The ledger row holds the plugin, step id, version, kind, time and the `deploy_id` of the `bieberkit migrate` run, with `(plugin, step_id)` as primary key. The portable builder is Kysely's schema builder with helpers for UUID columns and `setNotNull` (ADR 0011).
+- **DATA-24** Plugins own their migrations: ordered, versioned steps written with a portable schema builder plus data steps, keyed by plugin version and recorded in a `bk_plugin_migrations` table. `bieberkit add` and `bieberkit migrate` run each plugin's pending steps in version order (`bieberkit upgrade` moves the versions and the source, then names `bieberkit migrate` as the next step, UPG-03), so a rename or a split moves data before anything is dropped. A step is `{ plugin, version, id, kind: 'expand' | 'migrate' | 'contract', after?, up(trx, dialect) }` and runs in its own transaction. The ledger row holds the plugin, step id, version, kind, time and the `deploy_id` of the `bieberkit migrate` run, with `(plugin, step_id)` as primary key. The portable builder is Kysely's schema builder with helpers for UUID columns and `setNotNull` (ADR 0011).
 - **DATA-08** Schema changes follow expand, migrate, contract. Old and new versions run side by side during a rolling deploy, so a column is added first, filled, and only removed or constrained in a later release. A plugin MUST NOT ship an expand and its contract in the same minor release, and the migrate role refuses a contract step whose expand step was applied in the same deploy, so skipping several versions can never merge them. `bieberkit check` flags destructive statements (drop, rename, type narrowing, new non-null column without default). The refusal is `PLG_CONTRACT_SAME_DEPLOY`, and later steps of that plugin wait. A deploy is named by `DEPLOY_ID` (1 to 40 characters, or `bieberkit migrate --deploy-id`), which CI and orchestration set to the id of the release, so that every run of one release, a retry or a second migrate role that waited for the lock included, is one deploy and cannot finish what the first refused. Without it each run gets a random id, which is only right for a release that is run once. A contract step starts with an idempotent backfill, because rows written by the old version between the two deploys can still be incomplete (ADR 0011).
 - Migrations run only in the `migrate` role, once per deploy, never at web start, using `MIGRATE_DATABASE_URL` (DATA-25).
 
 ### 9.4 Multi-tenancy
 
 - Model: shared schema, one `tenant_id` column on every tenant-scoped table (`tenant: true` in `defineEntity`).
-- **DATA-09** Tenant isolation is enforced by a MikroORM global filter that is on by default and cannot be disabled inside request handlers. Disabling it requires the explicit `asSystem()` scope, which is audit-logged.
+- **DATA-09** Tenant isolation is enforced by a MikroORM global filter that is on by default and cannot be disabled inside request handlers. Disabling it requires the explicit `asSystem()` scope, which is audit-logged. A raw statement does not pass the filter: `bieberkit check` warns (`tenant-sql`, `BK_SQL_NO_TENANT`) when one names the table of a tenant entity and not the tenant.
 - On PostgreSQL, row-level security MAY be enabled as a second layer. Tenant context is then set per transaction with `set_config('app.tenant_id', $1, true)`, tables use `FORCE ROW LEVEL SECURITY`, and the application role has no `BYPASSRLS`.
 - Schema-per-tenant and database-per-tenant are out of scope for version 1.
 
@@ -620,6 +623,8 @@ export const Customer: EntityDef<'crm.Customer'> = defineEntity({
 
 `importKey` names the natural key that an import matches rows by (IO-03): one field with `.unique()` of the kind `string`, `email` or `int`, that is not encrypted, computed or localized; another is refused at once with `DATA_ENTITY_IMPORT_KEY`.
 
+`retention: { after: '24 months', from: 'updatedAt', action: 'anonymize' }` says how long rows are kept (PDP-04): `after` is a whole number of `days`, `months` or `years`, `from` is a date field, `createdAt` or `updatedAt` (the default), and `action` is `anonymize` or `delete`. `subjectField: 'email'` names the `pii` field of the kind `string` or `email` that finds the rows of a person (PDP-03). A period that is not one, a `from` that is not a date, an entity that anonymizes with no `pii` field, and a required `pii` field of a kind with no placeholder are `DATA_ENTITY_INVALID`. An entity that anonymizes, by `retention` or by `subjectField`, has a column `anonymized_at`.
+
 `f.oneOf` produces a string union type. TypeScript enums are not used anywhere (P3). The type annotation on the exported constant is required by `isolatedDeclarations`. Row, create and update types come from the generated registry (SCH-04), not from the annotation.
 
 ### 10.2 What is derived
@@ -691,14 +696,14 @@ export const PurchaseOrder: EntityDef<'purchasing.PurchaseOrder'> = defineEntity
 - **MOD-07** Transitions are validated on the server. A record can only change state through its declared transitions, never through a plain update.
 - **MOD-08** Computed fields are calculated on save and stored when `stored: true`, so they can be filtered and sorted. Otherwise they are calculated on read.
 - **MOD-09** `.inline()` child collections are edited inside the parent form and saved in the parent's transaction. They are read and written as their own entity says (AUTHZ-02, AUTHZ-03): a caller who may not read the line entity, or not read the record, gets no key for the collection, never an empty list; only the lines in the rows of the caller are answered, changed or removed, and the others stay; a masked field is left out of an answer and refused in a body, whatever its value; a new or changed line passes the rows of the caller, and a line that is sent as it is needs no right to change it.
-- **MOD-10** Runtime custom fields (fields added by administrators without code) are provided by an optional `custom-fields` plugin that stores values in a JSON column validated by a runtime schema. Filtering on them is limited to equality.
+- **MOD-10** Runtime custom fields (fields added by administrators without code) are provided by an optional `custom-fields` plugin. The owner of an entity opts it in with `customFields({ entity })` under `extends`; the values are one JSON object that travels with the record and is checked on every write against the definitions of the tenant. Filtering on them is limited to equality, through a route of the plugin (CF-01 to CF-07, section 15.11, ADR 0066).
 
 ### 10.5 Domain helpers
 
 - **MOD-11** Money uses `f.money({ currency })`: stored as an integer in the currency's minor unit plus a currency code, never as a float. Rounding follows the currency's minor unit (0 decimals for VND, 2 for USD) and is applied once, on save. The amount must stay within the safe integer range (DATA-22).
 - **MOD-12** Document numbers (for example `PO-2026-00042`) come from `f.sequence({ pattern, resetEvery })`. Numbers are allocated per tenant inside the saving transaction, so they are unique and gap-free even with many concurrent writers.
 - **MOD-13** Any entity can enable shared record features with `features: ['attachments', 'comments', 'timeline', 'tags']`. They are stored once in generic tables, carry the record's permissions, and appear as tabs in the admin detail screen.
-- **MOD-14** Printable documents (invoices, purchase orders, delivery notes) are React templates rendered to PDF in the worker role (Q-09). Each template declares the entity it prints and the permission needed.
+- **MOD-14** Printable documents (invoices, purchase orders, delivery notes) are React templates rendered to PDF in the worker role (Q-09). A module declares each with `defineDocument`: the entity it prints, the permission needed and the template. The PDF is made as the person who asked and given by a signed link (DOC-01 to DOC-08, section 15.10, ADR 0065).
 
 ### 10.6 Schema pipeline
 
@@ -725,10 +730,10 @@ The field DSL (`f.*`) is the single source of truth, and it belongs to BieberKit
 
 ### 10.7 Workflows
 
-- **WF-01** A workflow is a list of named steps declared with `defineWorkflow`, each with `run` and `compensate`. Workflows run in the worker role.
+- **WF-01** A workflow is a list of named steps declared with `defineWorkflow`, each with `run` and `compensate`. A module contributes its workflows as `workflows`; a name is `<module>.<workflow>`, and a name declared twice stops the boot. Workflows run in the worker role.
 - **WF-02** Workflow state (current step, input, outputs of finished steps) is saved to the database after every step, so a crash resumes from the last finished step instead of starting over.
-- **WF-03** Steps are idempotent and retried with backoff. When a step fails for good, the compensations of finished steps run in reverse order, and the workflow ends as `compensated`, or as `failed` for manual review.
-- **WF-04** A workflow MAY wait for an event or a timer (payment confirmed, three days passed) without holding a worker.
+- **WF-03** Steps are idempotent and retried with backoff. When a step fails for good, the compensations of finished steps run in reverse order, and the workflow ends as `compensated`, or as `failed` for manual review, from where `retry` goes on. Cancelling a running or waiting workflow runs the same compensations, after the step that is running ends, and ends it as `cancelled`.
+- **WF-04** A workflow MAY wait for an event or a timer (payment confirmed, three days passed) without holding a worker. An event wakes only the runs of its own tenant, and a run does not see an event that came before its wait began. A timer and the backoff of a retry are served by a sweep every minute.
 - **WF-05** Human approvals are entity state transitions (section 10.4). A workflow waits for the transition event, so approval rules never hide inside workflow code.
 - **WF-06** Running, waiting and failed workflows are visible in the admin UI with retry and cancel actions.
 
@@ -1098,8 +1103,8 @@ await queue.dispatch(sendInvoice, { invoiceId })
 - **Q-03** Named queues `critical`, `default` and `reports` exist by default, so long jobs never block urgent ones. Workers choose queues with `--queues`.
 - **Q-04** Failed jobs land in a dead-letter list visible in the admin UI, with retry and discard actions.
 - **Q-05** The `database` driver claims jobs with `SELECT ... FOR UPDATE SKIP LOCKED` on PostgreSQL, MySQL 8.4 and MariaDB. On SQLite it claims inside a `BEGIN IMMEDIATE` transaction, provided by the driver override of ADR 0008, which is safe because SQLite has a single writer.
-- **Q-06** Jobs dispatched inside a database transaction are enqueued only after commit (outbox), so a rollback never leaves an orphan job.
-- **Q-07** Schedules run only in the `scheduler` role and take a distributed lock per tick, so a second scheduler cannot run the same tick twice. On Valkey the lock is `SET key owner NX PX ttl` per tick. With the `database` driver it is a row in `bk_locks`, taken by an `UPDATE ... WHERE until < now` followed by a read of the owner (ADR 0010).
+- **Q-06** Jobs dispatched inside a database transaction are enqueued only after commit (outbox), so a rollback never leaves an orphan job. An outbox event may have several jobs, and a subscription to `*` is every event; the same job twice for one event is `QUEUE_SUBSCRIPTION_DUPLICATE`.
+- **Q-07** Schedules run only in the `scheduler` role and take a distributed lock per tick, so a second scheduler cannot run the same tick twice. With every queue driver (`sync`, `database` and `redis`) the lock is a row in `bk_locks` of the database of the project, taken by an `UPDATE ... WHERE until < now` followed by a read of the owner, so the migrate role makes that table for each driver. A tick that fails is reported to the log and the next minute is ticked again (ADR 0010 named a Valkey lock for the `redis` driver; this replaces it).
 - **Q-08** Valkey or Redis used for queues MUST run with `maxmemory-policy noeviction`. `bieberkit doctor` checks it. Cache data lives on a separate instance (CACHE\_REDIS\_URL) with an eviction policy and a TTL on every key, because Valkey applies one memory policy per instance and a full cache must never block jobs, sessions or rate limits.
 
 * **Q-10** Every job carries the `tenantId` and the acting user or system actor of the code that dispatched it. Workers restore that context before running, so tenant filters, permission checks and audit entries behave exactly as in the original request.
@@ -1130,7 +1135,7 @@ await queue.dispatch(sendInvoice, { invoiceId })
 ### 15.4 Mail
 
 - **M-01** Mail is sent through the queue by default, so a slow SMTP server never delays a request.
-- **M-02** Templates are React Email components with vi, en and zh variants. Block content renders into emails through the HTML serializer (CNT-05).
+- **M-02** Templates are React Email components with vi, en and zh variants, rendered by `@bieberkit/mail/react-email`. A language that a template lacks falls back to en and is reported. Block content renders into emails through the HTML serializer (CNT-05), given to the template as HTML (ADR 0060).
 - **M-03** A message is checked when it is sent: addresses, names and the subject cannot hold a line break (no header injection), there are at most 50 recipients and 1 MiB for each part. A server that refuses a message for good is logged and reported and the job is not retried, and every other failure is retried with a backoff (ADR 0018).
 - **M-04** The `log` driver writes no address and no body in production. In production a plain `smtp://` URL to a host that is not the loopback address is refused at boot unless it asks for TLS.
 
@@ -1141,23 +1146,23 @@ await queue.dispatch(sendInvoice, { invoiceId })
 
 ### 15.6 Realtime
 
-- **RT-01** The web role offers Server-Sent Events at `/api/v1/events`, filtered by the user's permissions and tenant.
-- **RT-02** Events fan out across replicas through Valkey pub/sub. Without Valkey, realtime is off and the admin UI falls back to polling.
-- **RT-03** The admin UI uses these events to refresh lists, show notifications and invalidate TanStack Query caches.
+- **RT-01** The web role offers Server-Sent Events at `/api/v1/events`, filtered by the user's permissions and tenant. The stream carries signals, never data: that an entity or a record changed (a record signal, sent to the people who may read that entity in that tenant, with the right checked again for each signal) or that something is for one person (a person signal, from `emitEvent(..., { realtime: { toUser } })`). The person reads the data through the API, which checks its own rights. An event with neither a record nor a target reaches no browser (ADR 0059).
+- **RT-02** Events fan out across replicas through Valkey pub/sub, sent by the outbox dispatcher of the worker role after the queue took the row. The fan-out is best effort: it never fails or slows the dispatcher, a signal that is lost is not replayed, and the client reads again after a connect or a `reset`. Without Valkey, realtime is off (`404 REALTIME_OFF`, `realtime: false` in `/api/v1/_meta`) and the admin UI falls back to polling.
+- **RT-03** The admin UI uses these signals to refresh lists, show notifications and invalidate TanStack Query caches.
 
 * **RT-04** Event streams disable proxy buffering and send a heartbeat every 25 s so load balancers keep them open. HTTP/2 at the load balancer (API-11) avoids the browser limit of six HTTP/1.1 connections per origin.
 * **RT-05** On shutdown, open streams are closed with a retry hint right after step 1 of section 19.4, so clients reconnect to another replica instead of holding the old one until the timeout.
 
 ### 15.7 Search
 
-- **SR-01** Search is a contract with a `database` driver by default (per-word prefix matching on a normalized copy of each searchable field: NFC, lowercase, Vietnamese diacritics removed, đ mapped to d. "nguyen lan" therefore finds "Nguyễn Thị Lan". Words are kept in a token table with a plain index, which works on every dialect. An optional pg\_trgm driver adds fuzzy matching on PostgreSQL).
-- **SR-02** Dedicated engines are plugins with their own drivers. Fields marked `searchable()` are indexed by a job on every write event.
+- **SR-01** Search is a contract (`SearchEngine`: `index`, `remove`, `query`) with a `database` driver by default (per-word prefix matching on a normalized copy of each searchable field: NFC, lowercase, Vietnamese diacritics removed, đ mapped to d. "nguyen lan" therefore finds "Nguyễn Thị Lan". A word is letters and digits, at most 64 characters; a record keeps at most 200 words and a query uses its first 8. Words are kept in the table `bk_search_tokens` with a plain index, which works on every dialect. A query reads the rows of the tenant and of the entities that have no tenant, only the entities that the caller names, and answers the newest records first: the data of a hit is read through the read path of its entity. A run of Chinese, Japanese or Thai text is one word. An optional pg\_trgm driver adds fuzzy matching on PostgreSQL). The filter `q` of a list is another feature (UI-11): the start of the whole text of one field (ADR 0061).
+- **SR-02** Dedicated engines are plugins with their own drivers, which give the same `SearchEngine`. Fields marked `searchable()` (a string, an email or a text that is not encrypted) are indexed by the job `search.index` on every `created`, `updated` and `deleted` event of their entity. The job reads the record as it is now, so a job that runs again or out of order ends in the same words, and a record that is gone or soft-deleted loses its words. `reindex(entity)` indexes the rows that exist (ADR 0061).
 
 ### 15.8 Webhooks and integrations
 
-- **WH-01** The `webhooks` plugin delivers selected events to external URLs, signed with HMAC-SHA256 and a timestamp, retried through the queue with exponential backoff, and logged per delivery.
+- **WH-01** The `webhooks` plugin delivers selected events to external URLs, signed with HMAC-SHA256 and a timestamp, retried through the queue with exponential backoff, and logged per delivery. An endpoint belongs to a tenant and lists patterns (`*`, a name, or `x.*`); the call is a POST of JSON with `X-BieberKit-Event`, `X-BieberKit-Delivery` (the same on every attempt) and `X-BieberKit-Signature: t=<unix seconds>,v1=<hex>` over `<t>.<body>`. There are 8 attempts, waiting 10 s and doubling to an hour, a row of the log for each, and the eighth failure is dead. The secret is encrypted, shown once and never read back.
 - **WH-02** Outbound webhook calls use the SSRF-guarded `http.fetch` helper (SEC-06).
-- **WH-03** Inbound integrations (ERP, payment, e-invoice providers) are plugins that verify signatures and enqueue work instead of processing inside the request.
+- **WH-03** Inbound integrations (ERP, payment, e-invoice providers) are plugins that verify signatures and enqueue work instead of processing inside the request. `@bieberkit/plugin-webhooks` exports `verifySignature` for them: a time outside the tolerance, a wrong secret or a changed body is refused, in constant time.
 
 * **WH-04** `http.fetch` applies default timeouts (5 s to connect, 30 s in total), retries only idempotent requests, and opens a circuit breaker per host after repeated failures.
 
@@ -1169,6 +1174,27 @@ await queue.dispatch(sendInvoice, { invoiceId })
 - **IO-04** Exported spreadsheet cells that start with `=`, `+`, `-` or `@` are escaped to prevent formula injection.
 - **IO-05** An export runs in the worker as the person who asked, in their tenant. Their account, the permission, the rows and the fields are checked again then, so a right that was taken away while it waited ends it. A transfer is read only by that person in that tenant; for anyone else it does not exist. A link to its file is signed, lives 5 minutes, and is given only while the caller may still read every column and row of it; a caller with an API key gets only a file that a key with no more permissions made. Files are private and are removed with the record after `TRANSFER_RETENTION_HOURS`. The audit log says who exported which kind of data, how many rows and by which filters, and holds no value of a row or of a filter. At most `TRANSFER_MAX_ROWS` rows leave in one export. An export is CSV or XLSX, with headers in the language that is asked for; XLSX is written and read on a thread with its own memory (Q-09), and a file that someone sends is unpacked within a budget and only as far as its zip says. The query of an export is that of the list, checked when it is asked for (`docs/modules/transfer.md`). An import is held to the same rules, and its owner's rights are asked again as it runs, after every 100 rows at least. The file that was checked is the file that runs: it is moved away from the name that the upload link writes to, and its SHA-256 is compared. A file of an import is at most `TRANSFER_MAX_FILE_MB`, and a person has at most 5 imports that are not done. The limits are also the `global` settings `transfer.max-rows`, `transfer.max-file-mb` and `transfer.retention-hours` of the group `transfer`, declared by `@bieberkit/transfer` and registered by the server beside those of security: each starts from its variable and keeps its bounds (SET-05), and what is stored holds from the next import or export.
 - **IO-06** The people of the `users` plugin are imported by name, email (the key), roles by their names and groups. There is no column of a password. Nobody gives more than they have (ROL-08), a manager of some groups reaches and makes people of those only (ROL-09), an email of somebody outside the reach of the caller fails its row, and an overwrite changes the name and adds roles and groups without taking any away. A new person waits for their invitation: the job `users.send-invitations` sends at most `USERS_IMPORT_INVITES_PER_MINUTE` (30) a minute for the whole deployment, and drops one whose person no longer waits or whose importer has no open account with `users.manage` in that tenant. These do not count in the limit of invitations of one administrator (OPS-02). How many of them are sent each minute is the setting `users.import.invites-per-minute`, which starts from `USERS_IMPORT_INVITES_PER_MINUTE` (SET-05).
+
+### 15.10 Documents
+
+- **DOC-01** A document is declared with `defineDocument` and contributed as `documents` by a module. A name is `<module>.<what>`, a label has at least English, and a template is a `file:` URL of a `.ts`, `.js` or `.mjs` module (a `.tsx` is refused: a thread cannot load it). A name declared twice, an entity that no module declares or an entity with no `api.get` stops the boot with `DOCUMENT_DEF_INVALID`. The permission of a document is added to the permissions of the app, so that the roles can hold it.
+- **DOC-02** A request needs the permission of the document and a right to read the record, in the tenant of the request. A record that the caller does not reach does not exist for them (404, as in an entity route). A caller without the permission gets 403.
+- **DOC-03** A render is a row of the table `bk_document_renders` (owner, tenant, document, record id, language, state, error code, file, expiry). It is made in the transaction of the request, and the job is queued after the commit through the outbox (MOD-16, never inside it).
+- **DOC-04** The job runs on the queue `reports` as the person who asked: their account must still be open, and the permission, the record and the fields are asked again, so a right taken away while it waited ends it as `DOCUMENT_FORBIDDEN` (IO-05). The record is read with only the fields that they may read.
+- **DOC-05** The PDF is rendered on a Q-09 thread, never on the event loop of the web or the worker role. It times out after 60 seconds; a template that throws, or a text with a character that no registered font holds, ends the render as `failed` with a stable code (`DOCUMENT_RENDER_FAILED`, `DOCUMENT_GLYPH_MISSING`). The stack goes to the log and never to the caller.
+- **DOC-06** The file is `documents/<id>.pdf`, private, in the folder of the tenant. A render is read only by its owner in that tenant. The link is signed, lives 5 minutes, and is given only while the owner still holds the permission and reaches the record. A person has at most 5 renders that are not done; a PDF is at most 20 MB.
+- **DOC-07** A render and its file are removed after `documents.retention-hours` (default 24, a `global` setting of the group `documents`, SET-05), by an hourly job. The file is removed first.
+- **DOC-08** The audit log says who printed which document of which record, in which tenant, and holds no value of the record.
+
+### 15.11 Custom fields
+
+- **CF-01** An entity opts in with `customFields({ entity })` under `extends`. A name that is not `<module>.<Entity>` or a table over 40 characters is `DATA_EXTENSION_INVALID`; an entity that no module declares and a second opt-in of the same entity stop the boot. A record with no value reads `customFields` as `null`. A definition for an entity that did not opt in is `CUSTOM_FIELD_ENTITY_UNKNOWN` (422).
+- **CF-02** A definition has a `key` (camelCase, 1 to 40 characters, not a field of the entity), a `label` by language (English needed), a `type` (`text`, `number`, `date`, `boolean`, `select`), `options` (1 to 50 values, `select` only), `required` and `position`. The pair entity and key is unique in a tenant, and a tenant sees only its definitions.
+- **CF-03** A write of `customFields` through a record route, a bulk call or an import is checked against the active definitions of the tenant: an unknown key, a value of the wrong type and a `required` key with no value are refused with 400 and an issue at `body.customFields.<key>`. The check runs on a field that is sent.
+- **CF-04** The rights are those of the record. The `read` and `update` permissions that `customFields` takes close the field in the answer, in a write and in the filter route.
+- **CF-05** The filter is equality on one key of an active definition, through `GET /api/v1/custom-fields/:entity/records`, and answers the rows of the entity list with its rights. A match of more than 1000 records is `CUSTOM_FIELD_FILTER_TOO_WIDE`; any other operator, key or value is `CUSTOM_FIELD_FILTER_UNSUPPORTED`.
+- **CF-06** Removing a definition archives it: the stored values stay and a value that is sent for the key must still fit its type. A purge removes the key from the values of the tenant in batches of 200, each in its own transaction, then deletes the definition, and is one audit entry with the entity, the key and the count, and no value.
+- **CF-07** The admin has a definitions screen and the control of the widget `custom-fields`, with texts in en, vi and zh.
 
 ## 16. Admin UI and public site
 
@@ -1326,6 +1352,19 @@ apps/site/src/
 - **META-04** It never contains data rows, secrets or fields the user cannot read. This covers inline lines: a collection and a line field that the user cannot read are left out, and one that the user cannot write is read-only. A relation to an entity that the user cannot read says `target.readable: false`, so that a screen does not ask to include it.
 - **META-05** Its JSON Schema is published with every release, so third-party adapters and tools can validate against it.
 
+### 16.8 Registry
+
+The registry holds code that a project copies in and owns: blocks of the admin (UI-09), the shadcn/ui components of the site (SITE-08) and recipes of modules. Decision: ADR 0067. Design: `docs/modules/registry.md`.
+
+- **REG-01** `registry/` mirrors the app that a block installs into (`admin`, `site` or `server`, that is `apps/<app>/`), so a file has the same relative imports in the repository and in a project. A block is described by `registry/blocks/<app>/<name>.json`, and the blocks are type-checked and tested with the framework.
+- **REG-02** The registry is bundled in the `bieberkit` package and read from disk. `bieberkit add` makes no network call to find or fetch a block.
+- **REG-03** `bieberkit add <app>/<name>` installs a block. A plugin name has no `/` unless it begins with `@`, so one command installs both and no name is ambiguous. `bieberkit add --list` prints the blocks.
+- **REG-04** The files are copied byte for byte, so the BieberKit header stays (section 23.7). A file that exists with the same content is skipped. A file that exists with other content stops the command with `BK_ADD_FILE_EXISTS`, and nothing is written, until `--overwrite` is given.
+- **REG-05** The dependencies of a block are exact versions that are installed with `pnpm add` in the app. The supply-chain settings are never relaxed (SEC-11). When pnpm fails, the files that the run wrote are removed.
+- **REG-06** A block that needs a plugin the config does not list is `BK_ADD_REQUIRES_PLUGIN`, and one for an app that the project does not have is `BK_ADD_APP_MISSING`. Both stop before anything is written.
+- **REG-07** The blocks that depend on others install them first. The install says what it wrote and what the person does by hand (for example the line of `part.ts`).
+- **REG-08** A person who changes an installed file adds a `@modified-by` line below its header. The framework never overwrites an installed file by itself, and `bieberkit upgrade` does not touch it.
+
 ## 17. Security requirements
 
 BieberKit targets OWASP ASVS 5.0 Level 2 for generated projects and covers the OWASP Top 10:2025, including the new categories for software supply chain failures and mishandled exceptional conditions. Each requirement below is tested in CI or checked by `bieberkit check`.
@@ -1337,11 +1376,13 @@ BieberKit targets OWASP ASVS 5.0 Level 2 for generated projects and covers the O
 - **SEC-03** CSRF protection for cookie sessions: Fetch Metadata (`Sec-Fetch-Site`) as the primary check and a signed double-submit token bound to the session. State never changes through `GET`.
 - **SEC-04** All input is validated by schema. Unknown fields are rejected on write.
 - **SEC-05** Queries are built only through the ORM or parameterized SQL. String-built SQL is reported by `bieberkit check`.
-- **SEC-06** A built-in `http.fetch` helper for outbound calls blocks private, loopback and metadata IP ranges unless an allowlist permits them (SSRF).
+- **SEC-06** A built-in `http.fetch` helper for outbound calls blocks private, loopback and metadata IP ranges unless an allowlist permits them (SSRF). `bieberkit check` reports a raw `fetch`, `node:http` client or HTTP client library in the server of a project (rule `outbound`, `BK_OUTBOUND_RAW`).
 - **SEC-07** Errors return RFC 9457 problems without stack traces in production. Unexpected exceptions are logged with a trace id and never crash other requests.
 - **SEC-08** Sensitive fields declared `encrypted: true` are encrypted at rest with keys derived from `APP_KEY`, with rotation through `APP_KEY_PREVIOUS`.
 - **SEC-09** Logs redact secrets, tokens, passwords and fields marked `pii: true`.
-- **SEC-10** Rate limits are stored in Valkey or the database so they hold across replicas, and use the client IP resolved through `TRUST_PROXY`.
+- **SEC-10** Rate limits are stored in Valkey or the database so they hold across replicas, and use the client IP resolved through `TRUST_PROXY`. Every request of a generated project is limited per address (1200 a minute) and per person or API key (600 a minute), whether or not the project has a site; the service principal of the site is not limited as a person, because the visitors are limited by their own address (API-12), and a file that the server serves besides its API, such as a script of the admin, counts for the address only. The key of a limit is a hash, never the address. In production `bieberkit doctor` warns when `TRUST_PROXY` is off, because behind a load balancer every visitor would then share one address.
+
+- **SEC-23** Files that people upload are handled as hostile. The type of a file is checked against an allow list when the record is made, again before the upload URL is signed, and the content against the extension (MED-07, S-02). The size and the quota of a tenant have limits. The name of a file is limited to letters, digits, `_`, `.`, `-` and single spaces, and ends with an extension, so it cannot carry a path, a quote or a line break. A file is served as a download (`attachment`) with `X-Content-Type-Options: nosniff`, and the local disk adds `Content-Security-Policy: sandbox; default-src 'none'`. The name in `Content-Disposition` is written by `attachmentOf` of `@bieberkit/storage`, which keeps any other name inside one value, so a caller that passes a name of its own cannot end the quotes or add a parameter.
 
 ### 17.2 Supply chain
 
@@ -1356,7 +1397,8 @@ BieberKit targets OWASP ASVS 5.0 Level 2 for generated projects and covers the O
 - **SEC-16** The release workflow runs only on protected tags, never on `pull_request_target`, shares no cache with pull request workflows, grants `id-token: write` to the publish job only, and waits for manual approval in a protected environment. The publish job runs in the environment `release`, whose required reviewer is the maintainer and which accepts only `v*` tags, and its `setup-node` step has no `registry-url` (that would set `NODE_AUTH_TOKEN` and override the OIDC exchange).
 - **SEC-17** These rules come from the May 2026 TanStack incident, where a poisoned Actions cache let an attacker publish through a legitimate trusted publisher without stealing a long-lived token: attacker code ran in the release workflow through a poisoned Actions cache and extracted the short-lived OIDC token from runner memory.
 
-- **SEC-21** No job that holds `id-token: write` runs dependency installs, builds or tests. The publish job only downloads artifacts that earlier jobs built and checksummed (npm adds provenance when it publishes), and the only actions it may use are `actions/download-artifact` and `actions/setup-node`. `actionlint`, `zizmor` and `tools/check-workflows.ts` run in `pnpm check` and enforce SEC-13, SEC-15, SEC-16 and SEC-21 (ADR 0014).
+- **SEC-21** No job that holds `id-token: write` runs dependency installs, builds or tests. The publish job only downloads artifacts that earlier jobs built and checksummed (npm adds provenance when it publishes), and the only actions it may use are `actions/download-artifact` and `actions/setup-node`. `actionlint`, `zizmor` and `tools/check-workflows.ts` run in `pnpm check` and enforce SEC-12 (the flag of `pnpm install`, in the checker), SEC-13, SEC-15, SEC-16 and SEC-21 (ADR 0014). The publish job checks the hash of the list of checksums against the one that the build job hands over as an output, so that a changed tarball with a changed list is refused. A tag suffix of `latest` is refused by the verify job.
+- **SEC-22** `pnpm check` runs `tools/check-dependencies.ts`: each runtime dependency of a published package has a license that Apache-2.0 takes and a line in an ADR that names it (P9). The audit of 2026-12-22 is in `docs/audits/`.
 
 ### 17.4 Containers
 
@@ -1371,13 +1413,13 @@ BieberKit targets OWASP ASVS 5.0 Level 2 for generated projects and covers the O
 
 Vietnam's Personal Data Protection Law (No. 91/2025/QH15) and Decree 356/2025/ND-CP took effect on 2026-01-01 and give people the right to know, consent, access, correct and request deletion of their data. BieberKit gives projects the technical building blocks. Legal compliance stays the responsibility of each project owner.
 
-- **PDP-01** Fields holding personal data are marked `pii: true`. `bieberkit check` produces a data inventory of every such field, the entity holding it and its retention rule.
+- **PDP-01** Fields holding personal data are marked `pii: true`. `bieberkit check` produces a data inventory of every such field, the entity holding it and its retention rule: one line for each field, and `data.reports.privacy` in the JSON output.
 - **PDP-02** The `privacy` plugin records consent per purpose with time and source, and supports withdrawal.
-- **PDP-03** Data subject requests (access, correction, deletion) are tracked as records with due dates. Access produces a machine-readable export. Deletion anonymizes `pii` fields and keeps the audit trail.
-- **PDP-04** Entities MAY declare `retention` (for example 24 months after last activity). A scheduled job anonymizes or deletes expired records.
-- **PDP-05** Access to `pii` fields is audit-logged, and the audit log can be exported to support breach investigation and notification.
+- **PDP-03** Data subject requests (access, correction, deletion) are tracked as records with due dates, and move only open, in progress, completed or rejected. Access produces a machine-readable export (a JSON file of the rows of the person, with the fields that the officer may read) from every entity that names a `subjectField`, and lists the entities that it left out. Deletion anonymizes `pii` fields, in the transaction that completes the request, spares a record under a legal hold and keeps the audit trail.
+- **PDP-04** Entities MAY declare `retention: { after, from, action }` (for example `'24 months'` after `updatedAt`, `anonymize`). A scheduled job anonymizes or deletes expired records in every tenant, in batches, spares a record under a legal hold, and a second run changes nothing.
+- **PDP-05** Access to `pii` fields is audit-logged (one `<entity>.pii.read` entry for each request and entity that returns such a value, with the fields, the count and the ids and never a value), and the audit log can be exported to support breach investigation and notification.
 
-- **PDP-06** Audit diffs never keep personal data in clear text. Values of `pii` fields are encrypted with a per-person key, and a deletion request destroys that key, so old audit rows become unreadable without being edited (crypto-shredding). The rest of each audit entry stays intact.
+- **PDP-06** Audit diffs never keep personal data in clear text. Values of `pii` fields are replaced by `[redacted]` before an entry is written, so a deletion request needs no edit of old audit rows and the rest of each entry stays intact. A per-person key (crypto-shredding) was considered and not chosen: a breach investigation sees which fields changed and who changed them, not the old values (ADR 0064).
 
 ## 18. Performance and scalability requirements
 
@@ -1450,7 +1492,7 @@ CMD ["web"]
 - **DEP-01** `pnpm fetch` runs before the source copy, so dependency layers stay cached until the lockfile changes.
 - **DEP-02** `pnpm deploy --prod` produces a self-contained folder without devDependencies or TypeScript sources. The server package lists dist in its files field, so a gitignored build output is still included.
 - **DEP-03** The entrypoint calls `node` directly, never `pnpm start` or `npm start`, so SIGTERM reaches the application.
-- **DEP-04** Build caches are shared only between trusted builds (SEC-16). Base images are pinned by digest (SEC-18). The generated Dockerfile uses `node:26-slim` by digest until the hardened `dhi.io/node:26` can be pulled without a login, and the layout of the image is `/app/apps/server` (the deployed server app) with `bieberkit.config.ts` and `migrations/` beside it (ADR 0026).
+- **DEP-04** Build caches are shared only between trusted builds (SEC-16). Base images are pinned by digest (SEC-18). The generated Dockerfile builds on `node:26-slim` and runs on `dhi.io/node:26`, both by digest, as user 1000. The runtime image has no shell, so its stage has no `RUN`: the folders of the volumes are made in the build stage and copied with their owner (ADR 0058). The layout of the image is `/app/apps/server` (the deployed server app) with `bieberkit.config.ts` and `migrations/` beside it (ADR 0026).
 - **DEP-05** The role is the container command: `web`, `worker --queues=critical,default`, `scheduler`, `migrate`.
 
 * **DEP-06** The admin build output (`apps/admin/dist`) is copied into the server image under `public/admin`, so the web role can serve it when no CDN is used.
@@ -1543,8 +1585,9 @@ Tests run against real databases in containers, and a large share of tests is ge
 | Accessibility and SEO | Playwright with axe, Lighthouse CI | Generic admin screens against WCAG 2.2 AA (UI-07), cms site pages against SEO-09 | Pull requests to main |
 
 - **TST-01** Coverage targets: 90% lines for `@bieberkit/core`, `data`, `http` and `auth`. 80% for other packages and first-party plugins.
-- **TST-02** `@bieberkit/testing` provides `createTestApp({ modules })`, entity factories, `actingAs(user, roles)` and `withTenant(tenant)`. Its platform services use memory and a sync queue; `mailbox` exposes sent messages, and `runOutbox()` delivers one committed batch and returns the number of rows claimed (BPL-02).
+- **TST-02** `@bieberkit/testing` provides `createTestApp({ modules })`, entity factories, `actingAs(user, roles)`, `actingWith(user, permissions)` and `withTenant(tenant)`. Its platform services use memory and a sync queue; `mailbox` exposes sent messages, and `runOutbox()` delivers one committed batch and returns the number of rows claimed (BPL-02).
 - **TST-03** A test that needs a network call outside the test containers fails, so tests stay deterministic.
+- **TST-04** `BK_TEST_DIALECT=postgres|mysql` runs every test app of the suite on that dialect, and `pnpm test:matrix` runs the whole suite on SQLite, PostgreSQL and MySQL 8.4 in turn, failing when a server is missing. `describeEntityPermissions` registers the permission and tenant matrix of `@bieberkit/auth/testing` for each entity that has a generated API, so each first-party plugin with such an entity runs it on every dialect.
 
 ## 22. AI-assisted development
 
@@ -1558,6 +1601,7 @@ BieberKit is built with AI coding agents and is meant to be used with them. The 
 | `CLAUDE.md` | One line that points to `AGENTS.md` |
 | Agent Skills | `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade`, in the open Agent Skills format |
 | Bundled docs | `node_modules/@bieberkit/core/docs/*.md` and an `llms.txt` index, matching the installed version |
+| Docs site | `docs-site/`: Starlight over `docs/`, with search and its own `llms.txt` (ADR 0006), built by `pnpm docs:site` |
 | `bieberkit mcp` | Development-only MCP server: list modules, entities, fields, permissions, routes and workflows, read recent errors and logs, validate an entity definition, run `bieberkit check` |
 
 ### 22.2 Rules
@@ -1566,6 +1610,13 @@ BieberKit is built with AI coding agents and is meant to be used with them. The 
 - **AI-02** Every CLI error and check violation has a stable code, the fix in one line and a docs link, so an agent can repair its own mistake.
 - **AI-03** Every CLI command supports `--json`.
 - **AI-04** The MCP server is off in production builds and binds only to localhost.
+- **AI-05** Each published package carries its docs in `docs/`, made at build time from `docs/` of the repository and stamped with the version of the package, and `@bieberkit/core` carries `docs/llms.txt`, an index of the docs of every package by the path that they have in `node_modules` (`pnpm docs:bundle`, `tools/bundle-docs.ts`).
+- **MCP-01** `@bieberkit/mcp` speaks MCP (JSON-RPC 2.0) with `initialize`, `ping`, `tools/list` and `tools/call`, over stdio and over HTTP at `POST /mcp`. It has no SDK dependency.
+- **MCP-02** `bieberkit mcp [--port <n>]` serves stdio, or HTTP when a port is given. HTTP listens on the machine itself only and refuses a request whose `Host` or `Origin` is another host (AI-04).
+- **MCP-03** `bieberkit mcp` stops with `BK_MCP_PRODUCTION` when `APP_ENV` is `production` or is not a mode.
+- **MCP-04** The tools are `list_modules`, `list_entities`, `describe_entity`, `list_permissions`, `list_routes`, `list_workflows`, `recent_logs`, `validate_entity` and `run_check`. Their arguments are checked against a schema, and none of them writes a file or a row.
+- **MCP-05** An answer of a tool is cut at 100 000 characters, and says so.
+- **AI-06** The documentation site is built from `docs/` by `tools/docs-site.ts` and Starlight, and every link between its pages leads to a page. The pages that it makes are not committed (`docs-site/README.md`).
 
 ### 22.3 Building BieberKit itself with AI
 
@@ -1694,6 +1745,10 @@ BieberKit has one maintainer, Bieber Kieu, who makes final decisions. Process ex
 - Semantic Versioning. Changes are recorded with changesets, and changelogs are generated from them.
 - A public API is deprecated in a minor release before it is removed in the next major. Deprecations log a warning with the replacement.
 - Every breaking change ships a codemod run by `bieberkit upgrade`, tested against `examples/`.
+- **UPG-01** `bieberkit upgrade` sets every pinned `bieberkit` and `@bieberkit/*` dependency of the root, `apps/*` and `packages/*` manifests to one version: the one of the installed framework, or `--to <version>`. It leaves what is not a version (`workspace:`, `catalog:`, `link:`, `file:`, a range) and the community plugins, refuses to go back to an earlier version (`BK_UPGRADE_DOWNGRADE`), and runs `pnpm install` unless `--no-install` is given. `--dry-run` says what would change and writes nothing.
+- **UPG-02** A codemod is `{ id, version, describe, run(root) }`. It runs when the project is on an earlier version than `version` and the target is that version or a later one, in the order of the versions, after the manifests are written. When a codemod or `pnpm install` fails, the manifests are put back and the error says so (`BK_UPGRADE_CODEMOD`, `BK_PNPM_FAILED`).
+- **UPG-03** `bieberkit upgrade` does not open the database: the plugin steps of DATA-24 run with `bieberkit migrate`, after a backup (section 19).
+- **UPG-04** `examples/` has one sample app for each template of `create-bieberkit`, on the release before the current one and outside the workspace. `tools/upgrade-examples.test.ts` upgrades a copy of each, and fails for a template that has none, for a sample app that is not on an earlier release, and for a package that the upgraded sample app uses and a new project of the template does not, unless a codemod explains it.
 - Releases follow SEC-15 to SEC-17.
 
 ### 24.3 Support policy
@@ -1762,6 +1817,25 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.95 | 2026-12-22 | SEC-23: the handling of uploaded files, and `attachmentOf` for the name in Content-Disposition; `bieberkit check` rules `outbound` (SEC-06) and `tenant-sql` (DATA-09) (review findings A3, A4, B8) |
+| 0.8.96 | 2026-12-22 | Section 6, step 12: the next steps of `create` include `pnpm exec bieberkit generate` when create did not generate the client, so that a project made with `--no-install` passes `bieberkit check` (GEN-01). |
+| 0.8.97 | 2026-12-22 | Section 5.3: colour on a terminal that has it, a help that groups the commands and wraps, and the same words without colour. |
+| 0.8.98 | 2026-12-22 | SEC-10: the limit per person counts the routes of the API only, not the files of the admin, which a browser test of the CMS ran past (600 a minute) |
+| 0.8.99 | 2026-12-22 | CMS-UX-03, CMS-UX-04: the editor of a publication saves a valid change on its own, and an image block chooses a public picture from the media library (module spec `docs/modules/cms-ux.md`) |
+| 0.8.100 | 2026-12-22 | Q-07: the lock of a scheduler tick is a row of `bk_locks` with every queue driver, and the migrate role makes the table for each; before, only the `database` driver had it, so the scheduler of a project with the `sync` or `redis` driver failed every tick without a word. A failed tick goes to the log. |
+| 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
+| 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
+| 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |
+| 0.8.91 | 2026-12-22 | AI-06: the documentation site on Starlight, made from docs/ (M3.3; ADR 0006) |
+| 0.8.90 | 2026-12-22 | MCP-01 to MCP-05: `@bieberkit/mcp` and `bieberkit mcp` (M3.3) |
+| 0.8.89 | 2026-12-22 | AI-05: each package carries its docs and core carries `llms.txt`; the five skills of section 22.1 ship into a new project (M3.3) |
+| 0.8.88 | 2026-12-21 | UPG-01 to UPG-04: `bieberkit upgrade` moves every `@bieberkit/*` pin to one version and runs the codemods in between, and `examples/` holds one sample app for each template that the upgrade is tested on (M2.7); DATA-24 says that `bieberkit migrate` runs the plugin steps |
+| 0.8.87 | 2026-12-21 | TST-04: `BK_TEST_DIALECT` and `pnpm test:matrix` run the suite on each dialect, `describeEntityPermissions` generates the permission matrix per entity, and `actingWith` calls with exact permissions (M2.7) |
+| 0.8.86 | 2026-12-21 | REG-01 to REG-08 and section 16.8: the registry is bundled with the CLI and `bieberkit add <app>/<name>` installs a block as owned source (UI-09, SITE-08, section 23.7; ADR 0067) |
+| 0.8.85 | 2026-12-18 | MOD-10 and CF-01 to CF-07: the plugin `@bieberkit/plugin-custom-fields` adds runtime custom fields that are checked against definitions of the tenant (section 15.11; ADR 0066) |
+| 0.8.84 | 2026-12-18 | MOD-14 and DOC-01 to DOC-08: the package `@bieberkit/documents` renders PDF documents in the worker as the person who asked, with `DOCUMENTS_RETENTION_HOURS` (sections 4.1, 9, 10.5, 15.10; ADR 0065) |
+| 0.8.83 | 2026-12-17 | SEC-18, SEC-19, DEP-04: the server image runs on `dhi.io/node:26` by digest as user 1000, its SBOM and provenance come from BuildKit, and the job `image` of the CI scans it with Trivy (ADR 0058) |
+| 0.8.82 | 2026-12-17 | DATA-21: the rule `shadow-writes` of `bieberkit check` reports a native write that sets a compared field and leaves its shadow column out; the list of rules names `layout` and `shadow-writes` |
 | 0.8.81 | 2026-11-29 | SET-08 and UI-29: the system page, and the settings one group at a time with a search and where each value comes from |
 | 0.8.80 | 2026-11-29 | UI-05, UI-33, UI-35 and SET-07: the name, logo, color, language and appearance that an administrator sets, through the slot `look` |
 | 0.8.79 | 2026-11-29 | IO-05: the limits of imports and exports are settings |

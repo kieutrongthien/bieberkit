@@ -52,7 +52,13 @@ import type { Database, OrmSchema } from '@bieberkit/data/orm';
 import { compositionRoutes, createHttpServer, registerEntityRoutes } from '@bieberkit/http';
 import type { Fragment, HttpServer, Principal, RouteDef } from '@bieberkit/http';
 import { applySubscriptions, createQueue, createWorkerPool } from '@bieberkit/queue';
+import { createDatabaseSearch, createSearchIndexing } from '@bieberkit/search';
+import type { SearchEngine } from '@bieberkit/search';
+import { createWorkflows } from '@bieberkit/workflows';
+import type { WorkflowDef } from '@bieberkit/workflows';
 import { createMemoryDisk, createStorage } from '@bieberkit/storage';
+import { createDocuments, documentsLimits, documentsSettings } from '@bieberkit/documents';
+import type { DocumentDef, DocumentRenderer } from '@bieberkit/documents';
 import { createTransfers, entityTransfers, transferLimits, transferSettings } from '@bieberkit/transfer';
 import type { TransferDef } from '@bieberkit/transfer';
 import { createXlsx } from '@bieberkit/transfer/xlsx';
@@ -60,7 +66,7 @@ import type { MemoryDisk, MemoryDiskOptions } from '@bieberkit/storage';
 import type { JobDef, Queue, QueueSubscription } from '@bieberkit/queue';
 import { createClient, TENANT_HEADER, USER_HEADER } from './client.ts';
 import type { Client } from './client.ts';
-import { openMemoryDatabase } from './database.ts';
+import { openTestDatabase } from './database.ts';
 import type { OpenDatabase } from './database.ts';
 import { testingError } from './errors.ts';
 import { createFactory } from './factory.ts';
@@ -74,6 +80,8 @@ export interface TestUser {
 }
 
 export interface TestAppOptions {
+  /** What makes the PDF of a document. A test gives one that records what it is asked, or `createReactPdf` for the real one. */
+  readonly documents?: { readonly renderer?: DocumentRenderer };
   /** The limits of the imports of the app, and how many rows one turn of one does, so that a test can stop between two. */
   readonly transfers?: {
     readonly rowsPerTurn?: number;
@@ -111,6 +119,8 @@ export interface TestApp {
   readonly server: HttpServer;
   /** The queue of the modules' jobs. It runs a job when it is dispatched (the `sync` driver). */
   readonly queue: Queue;
+  /** The search of the app: the database driver, kept right by the job that every write event starts. */
+  readonly search: SearchEngine;
   /** Messages sent by the in-memory mailer, shared by the tenant views. */
   readonly mailbox: readonly PreparedMessage[];
   /** Dispatches one committed outbox batch and returns the number of rows claimed. */
@@ -133,6 +143,12 @@ export interface TestApp {
    * can do nothing that needs a permission. Calling it again with other roles gives the user those as well.
    */
   actingAs(user: TestUser | string, roles?: readonly string[]): Promise<Client>;
+  /**
+   * A caller that acts as `user` in the tenant of this view with a role that has exactly `permissions`, made the first time and shared
+   * after. For a test that must give a caller one permission or all but one, which a catalog of named roles cannot say in advance
+   * (the generated permission tests, TST-02).
+   */
+  actingWith(user: TestUser | string, permissions: readonly string[]): Promise<Client>;
   /** A caller with no principal. */
   anonymous(): Client;
   /** The same app, with callers and factories in `tenant`. Roles and rows of another tenant stay out of sight. */
@@ -186,7 +202,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
   // The fields that modules add to entities of other modules (PLG-06), as the application sees them.
   const { entities, extensions } = resolveExtensions([...byName.values()], extensionRefsOf(modules));
   const schemas = compileEntities(entities, { extensions });
-  const db = await (options.open ?? openMemoryDatabase)(schemas);
+  const db = await (options.open ?? openTestDatabase)(schemas);
   const acquired: (() => Promise<unknown>)[] = [() => db.close()];
   try {
     const scoped: Record<string, ScopedPermission> = {};
@@ -198,9 +214,11 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     const authorizer = createAuthorizer({ db, entities, schemas, scoped });
     const logger = createMemoryLogger();
     const registry = buildPermissionRegistry(entities);
+    const documentDefs = contributed<DocumentDef>(modules, 'documents');
     const everything = [
       ...new Set([
         ...registry.entries.map((entry) => entry.permission),
+        ...documentDefs.map((def) => def.permission),
         ...contributed<RouteDef>(modules, 'routes').flatMap((route) =>
           route.permission === undefined ? [] : [route.permission],
         ),
@@ -235,15 +253,44 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
       ...transferLimits(settings),
       ...options.transfers,
     });
+    // The documents that the modules declare: a person asks for a PDF of a record and a job makes it as them (MOD-14).
+    const documents = createDocuments({
+      db,
+      authorizer,
+      schemas,
+      definitions: documentDefs,
+      renderer: options.documents?.renderer,
+      services: () => container.services,
+      active: async (principal) => accountOpen(db, principal.id),
+      ...documentsLimits(settings),
+    });
+    // The search of the project: the words of each record are kept right by a job that every write event starts (SR-02).
+    const engine = createDatabaseSearch(db);
+    const indexing = createSearchIndexing({ db, schemas, engine });
+    // The workflows of the modules, carried out by jobs of this queue: a turn of a run, the wake on an event and the sweep (WF-02).
+    const workflows = createWorkflows({ db, workflows: contributed<WorkflowDef<never>>(modules, 'workflows'), logger });
     const queue = await createQueue({
       driver: 'sync',
-      jobs: [...contributed<JobDef>(modules, 'jobs'), ...transfers.jobs, mailer.job],
+      jobs: [
+        ...contributed<JobDef>(modules, 'jobs'),
+        ...transfers.jobs,
+        ...documents.jobs,
+        mailer.job,
+        indexing.job,
+        ...workflows.jobs,
+      ],
       logger,
     });
     acquired.push(() => queue.close());
     queue.subscribe(MAIL_JOB, mailer.job);
     transfers.subscribe(queue);
-    applySubscriptions(queue, contributed<QueueSubscription>(modules, 'subscriptions'));
+    documents.subscribe(queue);
+    applySubscriptions(queue, [
+      ...contributed<QueueSubscription>(modules, 'subscriptions'),
+      ...indexing.subscriptions,
+      ...workflows.subscriptions,
+    ]);
+    workflows.bind(queue);
     const mail = mailer.over(queue);
     const sendAuthMessage = async (message: Message): Promise<void> => {
       const em = currentEntityManager();
@@ -258,6 +305,8 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     const dispatcher = createOutboxDispatcher(db, { publisher: queue.publisher, logger });
     container.register('mail', { scope: 'singleton', create: () => mail });
     container.register('queue', { scope: 'singleton', create: () => queue });
+    container.register('search', { scope: 'singleton', create: () => engine });
+    container.register('workflows', { scope: 'singleton', create: () => workflows.engine });
     container.register('cache', { scope: 'singleton', create: () => cache });
     container.register('content', { scope: 'singleton', create: () => content });
     container.register('config', { scope: 'singleton', create: () => env });
@@ -268,12 +317,13 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     container.register('settingDeclarations', {
       scope: 'singleton',
       // Those of the transfers are declared as the server declares them: the app reads them.
-      create: () => [...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
+      create: () => [...transferSettings, ...documentsSettings, ...contributed<SettingDef>(modules, 'settings')],
     });
     container.register('settingReader', { scope: 'singleton', create: () => settings });
     const { system } = options;
     if (system !== undefined) container.register('system', { scope: 'singleton', create: () => system });
     container.register('database', { scope: 'singleton', create: () => db });
+    container.register('entities', { scope: 'singleton', create: () => entities });
     container.register('auth', {
       scope: 'singleton',
       deps: ['mail'],
@@ -340,6 +390,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     registerEntityRoutes(server, schemas, { db });
     for (const route of contributed<RouteDef>(modules, 'routes')) server.route(route);
     for (const route of transfers.routes) server.route(route);
+    for (const route of documents.routes) server.route(route);
     for (const route of compositionRoutes({
       fragments: contributed<Fragment>(modules, 'fragments'),
       cache: { remember: (key, tags, ttlMs, load) => cache.tags(tags).remember(key, ttlMs, load) },
@@ -391,6 +442,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         db,
         server,
         queue,
+        search: engine,
         mailbox: memory.sent,
         runOutbox: async () => {
           const { claimed } = await dispatcher.dispatchOnce();
@@ -409,6 +461,13 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
         async actingAs(user, roles = []) {
           const userId = typeof user === 'string' ? user : user.id;
           for (const name of roles) await assignRole(db, { tenantId: tenant, userId, roleId: await roleOf(name) });
+          return createClient(server, userId, () => tenant);
+        },
+        async actingWith(user, permissions) {
+          const userId = typeof user === 'string' ? user : user.id;
+          const name = `with:${[...new Set(permissions)].toSorted().join(',')}`;
+          if (!catalog.has(name)) catalog.set(name, [...new Set(permissions)]);
+          await assignRole(db, { tenantId: tenant, userId, roleId: await roleOf(name) });
           return createClient(server, userId, () => tenant);
         },
         anonymous: () => createClient(server, undefined, () => tenant),

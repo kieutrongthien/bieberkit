@@ -42,6 +42,8 @@ export interface DataColumn<T> {
   readonly hidden?: boolean;
   /** What the cell of an exported file holds. */
   readonly text?: (row: T) => string;
+  /** A cell that holds many small things, such as tags: it wraps inside a width, and does not stretch the table. */
+  readonly wrap?: boolean;
 }
 
 export interface RowAction {
@@ -285,7 +287,12 @@ export function DataList<T>(props: {
                           ? ('descend' as const)
                           : null,
                   }),
-              render: (_value: unknown, item: { readonly row: T }) => column.render(item.row),
+              render: (_value: unknown, item: { readonly row: T }) =>
+                column.wrap === true ? (
+                  <div className="bk-cell-wrap">{column.render(item.row)}</div>
+                ) : (
+                  column.render(item.row)
+                ),
             })),
             ...(actions === undefined
               ? []

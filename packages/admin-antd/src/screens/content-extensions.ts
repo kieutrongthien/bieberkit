@@ -22,10 +22,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Node } from '@tiptap/core';
+import { Extension, Node } from '@tiptap/core';
 import type { Editor, Extensions } from '@tiptap/core';
 import { createTable, TableCell, TableHeader, TableKit } from '@tiptap/extension-table';
-import { TextSelection } from '@tiptap/pm/state';
+import type { Node as ProseNode } from '@tiptap/pm/model';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { StarterKit } from '@tiptap/starter-kit';
 
 export const contentBlock: Node = Node.create({
@@ -46,6 +48,41 @@ const quote = Node.create({
   parseHTML: () => [{ tag: 'blockquote' }],
   renderHTML: () => ['blockquote', 0],
 });
+
+/** A document of one empty paragraph: what an editor shows before anything is written. */
+export function isBlankDocument(doc: ProseNode): boolean {
+  const only = doc.childCount === 1 ? doc.firstChild : null;
+  return only !== null && only.type.name === 'paragraph' && only.content.size === 0;
+}
+
+/**
+ * Says what the empty editor is for, in the first paragraph, while a person may write in it. The text is asked when it is drawn, so
+ * that it follows the language of the admin.
+ */
+export function contentPlaceholder(text: () => string): Extension {
+  return Extension.create({
+    name: 'bkPlaceholder',
+    addProseMirrorPlugins() {
+      const { editor } = this;
+      return [
+        new Plugin({
+          key: new PluginKey('bkPlaceholder'),
+          props: {
+            decorations: ({ doc }) =>
+              editor.isEditable && isBlankDocument(doc) && doc.firstChild !== null
+                ? DecorationSet.create(doc, [
+                    Decoration.node(0, doc.firstChild.nodeSize, {
+                      class: 'bk-editor-empty',
+                      'data-placeholder': text(),
+                    }),
+                  ])
+                : null,
+          },
+        }),
+      ];
+    },
+  });
+}
 
 export function contentExtensions(block: Node = contentBlock): Extensions {
   return [

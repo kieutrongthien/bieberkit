@@ -25,7 +25,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { diagnose } from './doctor.ts';
+import { checkTrustProxy, diagnose } from './doctor.ts';
 import { seed } from './seed.ts';
 import { makeProject, testEnv } from './testing/project.ts';
 import type { Fixture } from './testing/project.ts';
@@ -133,6 +133,15 @@ describe('section 5.2 doctor', () => {
       ['storage', 'warning'],
     ]);
     expect(findings[3]?.fix).toContain('first file');
+  });
+
+  it('SEC-10 warns in production that the address limit counts the proxy when TRUST_PROXY is off, and only then', () => {
+    const warned = checkTrustProxy({ APP_ENV: 'production', TRUST_PROXY: false });
+    expect(warned).toMatchObject({ id: 'trust-proxy', level: 'warning' });
+    expect(warned?.fix).toContain('TRUST_PROXY');
+    expect(checkTrustProxy({ APP_ENV: 'production', TRUST_PROXY: 1 })).toBeUndefined();
+    expect(checkTrustProxy({ APP_ENV: 'production', TRUST_PROXY: true })).toBeUndefined();
+    expect(checkTrustProxy({ APP_ENV: 'development', TRUST_PROXY: false })).toBeUndefined();
   });
 
   it('5.2 a database that does not answer is an error with what to do', async () => {

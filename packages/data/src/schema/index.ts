@@ -68,6 +68,8 @@ export { decimalPattern, EMAIL_PATTERN, UTC_INSTANT_PATTERN } from './patterns.t
 export { generateRegistrySource } from './registry.ts';
 export type { CreateInput, EntityRegistry, RegistryOptions, Row, UpdateInput } from './registry.ts';
 export { piiFields, redactPii } from './pii.ts';
+export { cutoffOf, describeRetention, retentionOf } from './retention.ts';
+export type { Retention, RetentionAction, RetentionOptions, RetentionUnit } from './retention.ts';
 export type { PiiField } from './pii.ts';
 export { apiFields } from './shape.ts';
 export type { ApiField, SchemaMode } from './shape.ts';

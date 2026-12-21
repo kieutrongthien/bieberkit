@@ -97,6 +97,16 @@ export function formatNumber(locale: Locale, value: number | string): string {
   return isDecimal(value) ? new Intl.NumberFormat(TAGS[locale], { maximumFractionDigits: 20 }).format(value) : value;
 }
 
+/** The name of a language tag, written in the language of the person: `vi` is Vietnamese to one and Tiếng Việt to another. A tag with no name comes back as it is. */
+export function languageName(tag: string, locale: Locale): string {
+  try {
+    const name = new Intl.DisplayNames([TAGS[locale]], { type: 'language', fallback: 'none' }).of(tag);
+    return name === undefined || name === '' ? tag : name.charAt(0).toLocaleUpperCase(TAGS[locale]) + name.slice(1);
+  } catch {
+    return tag;
+  }
+}
+
 /** A calendar day (`YYYY-MM-DD`) in the language. It has no time, so no zone moves it. */
 export function formatDate(locale: Locale, day: string): string {
   if (!DAY.test(day)) return day;

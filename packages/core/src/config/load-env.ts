@@ -48,6 +48,17 @@ export function loadEnv(options: LoadEnvOptions = {}): CoreEnvResult {
   return result;
 }
 
+/**
+ * The mode that the process runs in, and nothing else: the real variable wins over the file (CFG-03), and a value that is not one of the
+ * three modes counts as `production`, so a tool that only runs in development stays off when the setting is wrong.
+ */
+export function readAppEnv(options: Pick<LoadEnvOptions, 'source' | 'envFile'> = {}): AppEnv {
+  const real = options.source ?? process.env;
+  const file = options.envFile === false ? {} : readEnvFile(resolve(options.envFile ?? '.env'));
+  const value = real['APP_ENV'] ?? file['APP_ENV'] ?? 'development';
+  return value === 'development' || value === 'test' ? value : 'production';
+}
+
 const httpOrigin = env.custom('an HTTP or HTTPS origin without credentials', (value) => {
   if (!URL.canParse(value)) return undefined;
   const url = new URL(value);

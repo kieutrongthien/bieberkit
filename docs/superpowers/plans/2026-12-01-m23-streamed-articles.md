@@ -24,6 +24,8 @@
 
 # Streamed article sections
 
+- Status: Done on 2026-12-01
+
 - [x] Cover related articles and approved public comments for a published locale and verify draft isolation.
 - [x] Add the public section routes and editorial controls for the public comment feed.
 - [x] Connect the routes to separate Suspense boundaries and stream the document-only article shell.

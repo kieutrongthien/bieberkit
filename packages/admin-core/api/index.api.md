@@ -187,6 +187,7 @@ interface Meta {
   readonly schemaVersion: number;
   readonly entities: readonly MetaEntity[];
   readonly permissions: readonly string[];
+  readonly realtime?: boolean;
 }
 type Row = Readonly<Record<string, unknown>>;
 interface Page {
@@ -366,6 +367,8 @@ declare const en: {
   readonly "content.video": "Video";
   readonly "content.cta": "Call to action";
   readonly "content.preview": "Preview";
+  readonly "content.placeholder": "Start writing, or choose a block to insert.";
+  readonly "content.counts": "{words} words · {characters} characters";
   readonly "content.format": "Formatting";
   readonly "content.lists": "Lists and quotes";
   readonly "content.insert": "Insert content";
@@ -375,8 +378,13 @@ declare const en: {
   readonly "content.documentInvalid": "Correct the content before saving. Undo your last edit to return to a valid document.";
   readonly "content.alt": "Alternative text";
   readonly "content.imageUrl": "Image URL";
+  readonly "content.chooseImage": "Choose from the library";
   readonly "content.mediaId": "Media ID";
   readonly "content.caption": "Caption";
+  readonly "content.editBlock": "Edit";
+  readonly "content.altHelp": "Describe the picture for people who cannot see it. Leave it empty for a picture that only decorates.";
+  readonly "content.useMediaId": "Use a media record instead";
+  readonly "content.useAddress": "Use an address instead";
   readonly "content.title": "Title";
   readonly "content.ctaLabel": "Button label";
   readonly "content.ctaText": "Supporting text";
@@ -521,6 +529,16 @@ declare const en: {
   readonly "export.failed.large": "This is too much for an Excel file. Choose CSV, or narrow the filters.";
   readonly "export.failed.query": "These filters cannot be exported. Change them and try again.";
   readonly "export.failed.other": "The file could not be made. Try again in a moment.";
+  readonly "document.print": "Print";
+  readonly "document.preparing": "The document is being made…";
+  readonly "document.slow": "This is taking longer than usual.";
+  readonly "document.ready": "The document is ready.";
+  readonly "document.download": "Download again";
+  readonly "document.failed.forbidden": "You may not print this document.";
+  readonly "document.failed.missing": "This record is no longer there.";
+  readonly "document.failed.glyph": "A character of this record cannot be printed with the fonts of this installation. Ask an administrator to add a font.";
+  readonly "document.failed.many": "You have several documents that are not done. Wait for one to end.";
+  readonly "document.failed.other": "The document could not be made. Try again in a moment.";
   readonly "table.selected": "{count} selected";
   readonly "table.clear": "Clear the choice";
   readonly "table.chooseRow": "Choose {name}";
@@ -540,6 +558,9 @@ declare const en: {
   readonly "verb.export": "export";
   readonly "error.updated": "The application was updated. Reload the page to continue.";
   readonly "error.reload": "Reload";
+  readonly "error.notFound": "This page was not found";
+  readonly "error.notFoundHelp": "The address may be wrong, or the page was moved.";
+  readonly "error.home": "Go to the start";
   readonly "form.leave": "You have unsaved changes. Leave this page?";
   readonly "form.draftFound": "A draft of this form was found on this browser.";
   readonly "form.draftRestore": "Restore the draft";
@@ -562,6 +583,7 @@ export declare function fillText(text: string, values?: Readonly<Record<string, 
 export declare function translator(dictionary?: Dictionary): (key: MessageKey, values?: Readonly<Record<string, string | number>>) => string;
 export declare function localeOf(languages: readonly string[], saved: string | undefined, supported?: readonly Locale[]): Locale;
 export declare function formatNumber(locale: Locale, value: number | string): string;
+export declare function languageName(tag: string, locale: Locale): string;
 export declare function formatDate(locale: Locale, day: string): string;
 export declare function formatDateTime(locale: Locale, instant: string, timeZone?: string): string;
 export declare function formatMoney(locale: Locale, amount: string, currency: string): string;
@@ -695,6 +717,34 @@ export declare function titleOf(entity: MetaEntity | undefined, row: Row, hint?:
 export declare function includeOf(entity: MetaEntity): readonly string[];
 export declare function relationLabel(entities: readonly MetaEntity[], field: MetaField, row: Row): string | undefined;
 export declare function allows(entity: MetaEntity, action: "create" | "update" | "delete"): boolean;
+interface Signal {
+  readonly event: string;
+  readonly entity?: string;
+  readonly id?: string;
+  readonly version?: number;
+}
+interface SignalStream {
+  readonly readyState: number;
+  addEventListener(type: string, listener: (event: {
+    readonly data?: unknown;
+  }) => void): void;
+  close(): void;
+}
+type SignalStreamConstructor = new (url: string, init?: {
+  readonly withCredentials?: boolean;
+}) => SignalStream;
+interface SignalOptions {
+  readonly url: string;
+  readonly eventSource?: SignalStreamConstructor | undefined;
+  onSignal(signal: Signal): void;
+  onUp(first: boolean): void;
+  onDown(): void;
+}
+export declare function openSignals(options: SignalOptions): () => void;
+export declare function openSignalsFor(meta: {
+  readonly realtime?: boolean;
+}, options: SignalOptions): () => void;
+export declare function keysOf(signal: Signal): readonly (readonly unknown[])[];
 export declare const isNetworkFailure: (error: unknown) => boolean;
 export declare function shouldRetry(failures: number, error: unknown): boolean;
 export declare function backoffMs(attempt: number, random?: () => number): number;
@@ -743,6 +793,28 @@ export declare function dedupe(seen: Set<string>, report: {
   readonly message: string;
   readonly route: string;
 }, max?: number): boolean;
+interface PrintableDocument {
+  readonly name: string;
+  readonly label: string;
+}
+interface PrintedFile {
+  readonly url: string;
+  readonly name: string;
+}
+type DocumentAnswer = {
+  readonly state: "rendering";
+} | {
+  readonly state: "done";
+  readonly file: PrintedFile;
+} | {
+  readonly state: "failed";
+  readonly code: string;
+};
+export declare function listDocuments(client: Pick<AdminClient, "request">, entity: string, language: string): Promise<readonly PrintableDocument[]>;
+export declare function askDocument(client: Pick<AdminClient, "request">, document: string, recordId: string, language: string): Promise<string>;
+export declare function readDocument(client: Pick<AdminClient, "request">, id: string): Promise<DocumentAnswer>;
+export declare function cancelDocument(client: Pick<AdminClient, "request">, id: string): Promise<void>;
+export declare function documentProblem(reason: unknown): MessageKey;
 export declare const MOST_CHOSEN = 1e3;
 type ExportFormat = "csv" | "xlsx";
 interface ExportAsked {
@@ -951,5 +1023,5 @@ export declare function currentEntry(groups: readonly MenuGroup[], path: string)
   readonly entry: MenuEntry;
 } | undefined;
 export declare const packageName = "@bieberkit/admin-core";
-export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
+export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DocumentAnswer, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type PrintableDocument, type PrintedFile, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Signal, type SignalOptions, type SignalStream, type SignalStreamConstructor, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
 ```

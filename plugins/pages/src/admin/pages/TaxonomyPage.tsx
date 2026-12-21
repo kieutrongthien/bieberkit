@@ -311,7 +311,7 @@ export function taxonomyPage(module: 'categories' | 'tags'): () => JSX.Element {
           onCancel={close}
           footer={null}
           destroyOnHidden
-          maskClosable={!busy}
+          mask={{ closable: !busy }}
           keyboard={!busy}
           closable={!busy}
           width={760}

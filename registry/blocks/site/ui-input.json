@@ -1,0 +1,11 @@
+{
+  "title": "Input",
+  "description": "The shadcn/ui text input on Base UI, with a visible focus ring and a target of 44 px.",
+  "files": ["src/components/ui/input.tsx"],
+  "dependencies": {
+    "@base-ui/react": "1.9.0"
+  },
+  "registryDependencies": ["site/ui-theme", "site/ui-utils"],
+  "plugins": [],
+  "wiring": []
+}

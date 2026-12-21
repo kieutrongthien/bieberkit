@@ -29,6 +29,8 @@ import type { FlagDef } from './args.ts';
 import type { Command, Prompts } from './command.ts';
 import { failureOf, usageError } from './errors.ts';
 import type { ExitCode, Failure } from './errors.ts';
+import { createStyle } from './style.ts';
+import type { Style } from './style.ts';
 
 /** Where a run reads and writes. A test gives its own, and `bin.ts` gives the real ones. */
 export interface Io {
@@ -39,6 +41,10 @@ export interface Io {
   readonly env?: EnvSource;
   /** Set when a person is at the terminal. A command asks through it, and without it never prompts. */
   readonly prompts?: Prompts;
+  /** Set when the terminal has colour (`bin.ts` asks the stream, which follows NO_COLOR and FORCE_COLOR). Never set under `--json`. */
+  readonly color?: boolean;
+  /** The width of the terminal. With it the help wraps a long line under its own column; without it a line is never broken. */
+  readonly columns?: number;
 }
 
 export interface RunnerOptions {
@@ -46,6 +52,8 @@ export interface RunnerOptions {
   readonly name: string;
   readonly version: string;
   readonly commands: readonly Command[];
+  /** The headings of the help, in the order they are shown. A command is listed under the heading of its `group`. */
+  readonly groups?: readonly string[];
   /** A program that does one thing runs this command whatever it is given first: `create-bieberkit <name>`. */
   readonly single?: string;
 }
@@ -74,51 +82,105 @@ function suggestion(commands: readonly Command[], word: string): string | undefi
   return best !== undefined && best.distance <= 2 ? best.name : undefined;
 }
 
-const flagLine = (flag: FlagDef): string =>
-  `  --${flag.name}${flag.short === undefined ? '' : `, -${flag.short}`}${flag.type === 'string' ? ' <value>' : ''}  ${flag.description}`;
+const flagLine = (flag: FlagDef, style: Style, width: number, columns?: number): string => {
+  const left = `--${flag.name}${flag.short === undefined ? '' : `, -${flag.short}`}${flag.type === 'string' ? ' <value>' : ''}`;
+  const description = columns === undefined ? flag.description : wrap(flag.description, columns - width - 4, width + 4);
+  return `  ${style.cyan(left)}${' '.repeat(Math.max(0, width - left.length))}  ${description}`;
+};
 
-function helpOf(options: RunnerOptions, command: Command | undefined): string {
+const flagLines = (flags: readonly FlagDef[], style: Style, columns?: number): string[] => {
+  const width = Math.max(
+    ...flags.map(
+      (flag) =>
+        `--${flag.name}${flag.short === undefined ? '' : `, -${flag.short}`}${flag.type === 'string' ? ' <value>' : ''}`
+          .length,
+    ),
+  );
+  return flags.map((flag) => flagLine(flag, style, width, columns));
+};
+
+/** `text` in lines of at most `width` characters, the lines after the first indented by `indent`. A word longer than the line stays whole. */
+function wrap(text: string, width: number, indent: number): string {
+  const lines: string[] = [];
+  let line = '';
+  for (const word of text.split(' ')) {
+    const limit = lines.length === 0 ? width : width - indent;
+    if (line !== '' && line.length + 1 + word.length > limit) {
+      lines.push(line);
+      line = word;
+    } else line = line === '' ? word : `${line} ${word}`;
+  }
+  lines.push(line);
+  return lines.join(`\n${' '.repeat(indent)}`);
+}
+
+const OTHER = 'Other';
+
+/** The commands by heading: the headings in the order of the options, then the ones that were not named, then `Other`. */
+function groupsOf(options: RunnerOptions): { title: string; commands: Command[] }[] {
+  const titles = [...(options.groups ?? [])];
+  for (const command of options.commands) {
+    const title = command.group ?? OTHER;
+    if (!titles.includes(title)) titles.push(title);
+  }
+  const ordered = [...titles.filter((title) => title !== OTHER), ...titles.filter((title) => title === OTHER)];
+  return ordered
+    .map((title) => ({ title, commands: options.commands.filter((command) => (command.group ?? OTHER) === title) }))
+    .filter((group) => group.commands.length > 0);
+}
+
+function helpOf(options: RunnerOptions, command: Command | undefined, style: Style, columns?: number): string {
   const usage = (name: string): string => (options.single === undefined ? `${options.name} ${name}` : options.name);
   if (command === undefined) {
     const width = Math.max(...options.commands.map((entry) => entry.name.length));
+    const fit = (text: string): string => (columns === undefined ? text : wrap(text, columns, 0));
+    const groups =
+      options.single === undefined ? groupsOf(options) : [{ title: 'Commands', commands: [...options.commands] }];
     return [
-      `${options.name} ${options.version}`,
+      `${style.bold(options.name)} ${style.dim(options.version)}`,
       '',
-      `Usage: ${options.name} <command> [flags]`,
+      `${style.bold('Usage:')} ${options.name} <command> [flags]`,
       '',
-      'Commands:',
-      ...options.commands.map((entry) => `  ${entry.name.padEnd(width)}  ${entry.summary}`),
+      ...groups.flatMap((group) => [
+        style.bold(group.title),
+        ...group.commands.map(
+          (entry) =>
+            `  ${style.cyan(entry.name)}${' '.repeat(width - entry.name.length)}  ${columns === undefined ? entry.summary : wrap(entry.summary, columns - width - 4, width + 4)}`,
+        ),
+        '',
+      ]),
+      style.bold('Flags of every command'),
+      ...flagLines(GLOBAL_FLAGS, style, columns),
       '',
-      'Flags of every command:',
-      ...GLOBAL_FLAGS.map(flagLine),
-      '',
-      'Exit codes: 0 success, 1 failure, 2 the command was used wrongly, 3 a check found violations.',
+      style.dim(`Run ${options.name} <command> --help for the flags of a command.`),
+      style.dim(fit('Exit codes: 0 success, 1 failure, 2 the command was used wrongly, 3 a check found violations.')),
     ].join('\n');
   }
   const positionals = (command.positionals ?? []).map((entry) =>
     entry.required === true ? `<${entry.name}>` : `[${entry.name}]`,
   );
   return [
-    `Usage: ${[usage(command.name), ...positionals].join(' ')} [flags]`,
+    `${style.bold('Usage:')} ${[usage(command.name), ...positionals].join(' ')} [flags]`,
     '',
     command.summary,
     '',
-    'Flags:',
-    ...[...(command.flags ?? []), ...GLOBAL_FLAGS].map(flagLine),
+    style.bold('Flags'),
+    ...flagLines([...(command.flags ?? []), ...GLOBAL_FLAGS], style, columns),
   ].join('\n');
 }
 
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-function failureText(failure: Failure): string {
+function failureText(failure: Failure, style: Style): string {
   const problems = (failure.problems ?? []).map(
-    (problem) => `  - ${textOf(problem['key']) || textOf(problem['code'])}: ${textOf(problem['message'])}`,
+    (problem) =>
+      `  ${style.dim('-')} ${style.bold(textOf(problem['key']) || textOf(problem['code']))}: ${textOf(problem['message'])}`,
   );
   return [
-    `error[${failure.code}]: ${failure.message.split('\n')[0] ?? ''}`,
+    `${style.red(style.bold('error'))}${style.dim(`[${failure.code}]`)}: ${style.bold(failure.message.split('\n')[0] ?? '')}`,
     ...problems,
-    `  fix: ${failure.fix.split('\n').join('\n       ')}`,
-    `  docs: ${failure.docs}`,
+    `  ${style.green('fix:')} ${failure.fix.split('\n').join('\n       ')}`,
+    `  ${style.dim(`docs: ${failure.docs}`)}`,
   ].join('\n');
 }
 
@@ -135,6 +197,8 @@ export function createRunner(options: RunnerOptions): (argv: readonly string[], 
         ? given
         : [options.single, ...given];
     const json = argv.includes('--json');
+    // A machine reads --json, and a pipe or a log has no colour: the terminal says whether it has.
+    const style = createStyle(io.color === true && !json);
     const name = splitCommand(argv, (flag) =>
       GLOBAL_FLAGS.find((entry) => entry.name === flag || entry.short === flag),
     );
@@ -147,7 +211,7 @@ export function createRunner(options: RunnerOptions): (argv: readonly string[], 
     };
     const fail = (error: unknown): ExitCode => {
       const failure = failureOf(error);
-      answer({ ok: false, command: name ?? null, error: failure }, failureText(failure), 'stderr');
+      answer({ ok: false, command: name ?? null, error: failure }, failureText(failure, style), 'stderr');
       return failure.exit;
     };
     try {
@@ -167,7 +231,7 @@ export function createRunner(options: RunnerOptions): (argv: readonly string[], 
         return 0;
       }
       if (command === undefined || args.flags['help'] === true) {
-        const help = helpOf(options, command);
+        const help = helpOf(options, command, style, io.columns);
         answer({ ok: true, command: command?.name ?? 'help', data: { help } }, help, 'stdout');
         return 0;
       }
@@ -178,6 +242,7 @@ export function createRunner(options: RunnerOptions): (argv: readonly string[], 
         ...(io.prompts === undefined || args.flags['yes'] === true || json ? {} : { prompts: io.prompts }),
         args,
         json,
+        style,
         log: (line) => io.stderr(`${line}\n`),
       });
       const exit = outcome.exit ?? 0;

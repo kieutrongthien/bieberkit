@@ -24,6 +24,8 @@
 
 # Terminal prompts Implementation Plan
 
+- Status: Done on 2026-11-26
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** `pnpm create bieberkit` asks with arrow keys, a summary and spinners, like create-vite, while flags, `--yes` and `--json` behave as before.

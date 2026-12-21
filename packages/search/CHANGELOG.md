@@ -25,6 +25,27 @@
 
 # @bieberkit/search
 
+## 0.7.0
+
+### Minor Changes
+
+- 7c5a932: `@bieberkit/search` is the search contract (SR-01, SR-02, ADR 0061): `SearchEngine`, the `database` driver with the token table `bk_search_tokens` (`createDatabaseSearch`, `searchMigrationSteps`), the words of a text (`tokensOf`), the job `search.index` that every write event of an entity with a searchable field starts, and `reindex`. "nguyen lan" finds "Nguyễn Thị Lan"; a tenant reads its own words and those of entities that have no tenant.
+
+### Patch Changes
+
+- Updated dependencies [0e54351]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [e93728e]
+- Updated dependencies [97dc105]
+- Updated dependencies [56df728]
+- Updated dependencies [ea9e5b5]
+  - @bieberkit/core@0.7.0
+  - @bieberkit/data@0.7.0
+  - @bieberkit/queue@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

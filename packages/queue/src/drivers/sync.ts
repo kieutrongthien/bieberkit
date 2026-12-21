@@ -23,7 +23,6 @@
  */
 
 import type { OutboxPublisher } from '@bieberkit/data/orm';
-import { carry } from '../context.ts';
 import { emptyCounts, queueError } from '../contract.ts';
 import type {
   DeadJob,
@@ -37,7 +36,15 @@ import type {
   JobStatus,
   Worker,
 } from '../contract.ts';
-import { dispatching, prepare, registerSubscription, reportDead, runDelivery, sleep } from '../shared.ts';
+import {
+  dispatching,
+  prepare,
+  prepareSubscribed,
+  registerSubscription,
+  reportDead,
+  runDelivery,
+  sleep,
+} from '../shared.ts';
 import type { Shared } from '../shared.ts';
 
 interface Entry {
@@ -137,19 +144,12 @@ export function createSyncQueue(shared: Shared): Queue {
 
   const publisher: OutboxPublisher = {
     async publish(message) {
-      const subscription = shared.subscriptions.get(message.name);
-      if (subscription === undefined) return;
-      const prepared = await prepare(
-        shared,
-        subscription.job,
-        subscription.map(message),
-        { jobId: message.jobId },
-        carry(message),
-      );
-      // A failure is the record of the job (its status and the reporter), as for a dispatch.
-      const run = new Promise((resolve) => setImmediate(resolve)).then(() => start(prepared)).catch(() => undefined);
-      deferred.add(run);
-      void run.finally(() => deferred.delete(run));
+      for (const prepared of await prepareSubscribed(shared, message)) {
+        // A failure is the record of the job (its status and the reporter), as for a dispatch.
+        const run = new Promise((resolve) => setImmediate(resolve)).then(() => start(prepared)).catch(() => undefined);
+        deferred.add(run);
+        void run.finally(() => deferred.delete(run));
+      }
     },
   };
 

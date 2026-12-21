@@ -30,7 +30,26 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 ```ts
 import { Database } from "@bieberkit/data/orm";
 import { ErrorReporter, Logger, Metrics, Tracer } from "@bieberkit/core";
-import { d as Queue, o as JobDef } from "./contract-ZmIXfWEe.js";
+import { d as Queue, o as JobDef } from "./contract-D1OaT6KD.js";
+import { n as SignalSource, t as SignalSender } from "./realtime-B_YUVhAx.js";
+interface ValkeyLink {
+  on(event: "ready" | "close", listener: () => void): unknown;
+  on(event: "error", listener: (error: Error) => void): unknown;
+  on(event: "message", listener: (channel: string, message: string) => void): unknown;
+  publish(channel: string, message: string): Promise<number>;
+  subscribe(channel: string): Promise<unknown>;
+  quit(): Promise<unknown>;
+}
+interface ValkeyRealtimeOptions {
+  readonly url: string;
+  readonly prefix?: string;
+  readonly logger?: Logger;
+  readonly connect?: (url: string, role: "sender" | "source") => ValkeyLink;
+}
+export declare function createValkeyRealtime(options: ValkeyRealtimeOptions): {
+  sender: SignalSender;
+  source: SignalSource;
+};
 interface RedisQueueOptions {
   readonly url: string;
   readonly jobs: readonly JobDef[];
@@ -56,5 +75,5 @@ export interface QueueFromConfigOptions {
   readonly prefix?: string;
 }
 export declare function createQueueFromConfig(config: QueueConfig, options: QueueFromConfigOptions): Promise<Queue>;
-export type { RedisQueueOptions };
+export type { RedisQueueOptions, ValkeyLink, ValkeyRealtimeOptions };
 ```

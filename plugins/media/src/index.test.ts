@@ -295,6 +295,22 @@ describeDialects('MED the media plugin', ({ open }) => {
     await app.close();
   });
 
+  it('SEC-23 a filename with a quote, a semicolon, a line break or a path is refused when the record is made', async () => {
+    const { app, uploader } = await world({ disk: { signing: false } });
+    for (const filename of [
+      "a\"; filename*=UTF-8''evil.txt",
+      'a;b.txt',
+      'a\r\nb.txt',
+      '../a.txt',
+      'a/b.txt',
+      'a\\b.txt',
+    ]) {
+      const made = await uploader.post(MEDIA, { filename, contentType: 'text/plain', size: TEXT.length });
+      expect([filename, made.status, made.body['code']]).toEqual([filename, 400, 'HTTP_VALIDATION_FAILED']);
+    }
+    await app.close();
+  });
+
   it('MED-03 deleting a record removes its object only after commit, through the outbox', async () => {
     const { app, uploader, manager } = await world();
     const id = await uploaded(app, uploader, { filename: 'logo.png', contentType: 'image/png' }, PNG);

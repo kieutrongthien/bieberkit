@@ -24,6 +24,8 @@
 
 # Localized publication
 
+- Status: Done on 2026-12-01
+
 The requirements and data model are described in ADR 0053.
 
 - [x] Write test cases for private drafts, publishing by locale, transliteration, uniqueness, alternate URLs, XML and a 301 after changing a published slug.

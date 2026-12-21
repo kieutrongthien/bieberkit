@@ -203,4 +203,14 @@ describe('S-05 reading from the local disk', () => {
     const answer = await send(await storage.signedUrl('a/notes.txt', { download: 'my notes.txt' }));
     expect(answer.headers.get('content-disposition')).toBe('attachment; filename="my notes.txt"');
   });
+
+  it('SEC-23 a download name with a quote or a line break cannot reach the header around it', async () => {
+    const { send, storage } = local();
+    await storage.put('a/notes.txt', new TextEncoder().encode('hello\n'));
+    const answer = await send(await storage.signedUrl('a/notes.txt', { download: 'x".html\r\nSet-Cookie: a=b' }));
+    const header = answer.headers.get('content-disposition') ?? '';
+    // The adapter cleans the name that came in the URL, and the header is one value, whatever was left.
+    expect(header).toMatch(/^attachment; filename="[^"\\\r\n]*"(; filename\*=UTF-8''[A-Za-z0-9%._~!$&+-]*)?$/);
+    expect(answer.headers.get('set-cookie')).toBeNull();
+  });
 });

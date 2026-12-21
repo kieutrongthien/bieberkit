@@ -86,7 +86,7 @@ export async function freePort(): Promise<number> {
 export function makeProject(files: Readonly<Record<string, string>> = {}): Fixture {
   const root = mkdtempSync(join(tmpdir(), 'bk-server-'));
   mkdirSync(join(root, 'node_modules/@bieberkit'), { recursive: true });
-  for (const name of ['core', 'data', 'http', 'queue'])
+  for (const name of ['core', 'data', 'http', 'queue', 'workflows'])
     symlinkSync(join(PACKAGES, name), join(root, 'node_modules/@bieberkit', name), 'dir');
   symlinkSync(join(PACKAGES, 'data', 'node_modules', 'zod'), join(root, 'node_modules/zod'), 'dir');
   writeFileSync(join(root, 'bieberkit.config.ts'), CONFIG);

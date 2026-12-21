@@ -30,17 +30,34 @@ import type { Editor, JSONContent } from '@tiptap/core';
 import type { SelectionBookmark } from '@tiptap/pm/state';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react';
 import type { NodeViewProps } from '@tiptap/react';
-import { Alert, Button, Input, Modal, Select, Space } from 'antd';
+import { Alert, Button, Input, Modal, Select } from 'antd';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useT } from '../lib/language.tsx';
 import { useContentBlocks } from '../lib/content-blocks.ts';
-import { fromEditor, toEditor } from './content-document.ts';
-import { contentBlock, contentExtensions, insertContentTable } from './content-extensions.ts';
+import { countText, fromEditor, toEditor } from './content-document.ts';
+import { EditorIcon } from './content-icons.tsx';
+import { contentBlock, contentExtensions, contentPlaceholder, insertContentTable } from './content-extensions.ts';
 
 const standardContent = createContent();
 const emptyDocument: ContentDocument = { version: 1, blocks: [] };
 const ContentReadOnly = createContext(false);
+
+/** What a picture chosen from somewhere else gives the block: the address, and the text that stands for it. */
+export interface PickedImage {
+  readonly src: string;
+  readonly alt: string;
+}
+
+export interface ImagePickerProps {
+  readonly onPick: (image: PickedImage) => void;
+  readonly onClose: () => void;
+}
+
+/** A component that lets a person choose a picture, for example from the media library. It is drawn while the choice is open. */
+export type ImagePicker = (props: ImagePickerProps) => ReactNode;
+
+const ImagePickerContext = createContext<ImagePicker | undefined>(undefined);
 
 export interface ContentEditorProps {
   readonly value?: unknown;
@@ -51,6 +68,8 @@ export interface ContentEditorProps {
   readonly onValidityChange?: (valid: boolean) => void;
   readonly content?: Content;
   readonly renderOptions?: ReactRenderOptions;
+  /** Adds a button that chooses the address of an image from a place that the project has, such as the media library. */
+  readonly imagePicker?: ImagePicker;
 }
 
 function documentOf(value: unknown, content: Content): ContentDocument {
@@ -80,15 +99,15 @@ type Dialog = ({ readonly kind: 'link' } | { readonly kind: AtomType; readonly p
 
 const formatButtons = [
   [
-    { mark: 'bold', label: 'content.bold', symbol: 'B' },
-    { mark: 'italic', label: 'content.italic', symbol: 'I' },
-    { mark: 'strike', label: 'content.strike', symbol: 'S' },
-    { mark: 'code', label: 'content.code', symbol: '</>' },
+    { mark: 'bold', label: 'content.bold' },
+    { mark: 'italic', label: 'content.italic' },
+    { mark: 'strike', label: 'content.strike' },
+    { mark: 'code', label: 'content.code' },
   ],
   [
-    { mark: 'bulletList', label: 'content.bullets', symbol: '•≡' },
-    { mark: 'orderedList', label: 'content.numbered', symbol: '1≡' },
-    { mark: 'blockquote', label: 'content.quote', symbol: '❝' },
+    { mark: 'bulletList', label: 'content.bullets' },
+    { mark: 'orderedList', label: 'content.numbered' },
+    { mark: 'blockquote', label: 'content.quote' },
   ],
 ] as const;
 
@@ -115,17 +134,26 @@ function TextInput({
   label,
   value,
   change,
+  hint,
 }: {
   readonly label: string;
   readonly value: string | undefined;
   readonly change: (next: string) => void;
+  /** What the field is for, under it. */
+  readonly hint?: string;
 }): JSX.Element {
   return (
-    <label>
-      {label}
+    <label className="bk-atom-field">
+      <span className="bk-atom-label">{label}</span>
       <Input value={value ?? ''} onChange={(event) => change(event.target.value)} />
+      {hint === undefined ? null : <span className="bk-atom-hint">{hint}</span>}
     </label>
   );
+}
+
+/** The address of a picture that the page may show, for the preview in the dialog: the same rule as the content format. */
+function previewable(address: string): boolean {
+  return address.startsWith('https://') || (address.startsWith('/') && !address.startsWith('//'));
 }
 
 function ImageInputs({
@@ -136,22 +164,57 @@ function ImageInputs({
   readonly change: (next: ImageRef) => void;
 }): JSX.Element {
   const t = useT();
+  const Picker = useContext(ImagePickerContext);
+  const [choosing, setChoosing] = useState(false);
+  const shown = 'src' in image && previewable(image.src) ? image.src : undefined;
   return (
-    <Space orientation="vertical" style={{ width: '100%' }}>
-      <TextInput label={t('content.alt')} value={image.alt} change={(alt) => change({ ...image, alt })} />
+    <div className="bk-atom-fields">
       {'src' in image ? (
-        <TextInput label={t('content.imageUrl')} value={image.src} change={(src) => change({ ...image, src })} />
+        <>
+          <TextInput label={t('content.imageUrl')} value={image.src} change={(src) => change({ ...image, src })} />
+          {Picker === undefined ? null : (
+            <div>
+              <Button htmlType="button" onClick={() => setChoosing(true)}>
+                {t('content.chooseImage')}
+              </Button>
+            </div>
+          )}
+          {Picker !== undefined && choosing ? (
+            <Picker
+              onClose={() => setChoosing(false)}
+              onPick={(picked) => {
+                setChoosing(false);
+                change({ src: picked.src, alt: image.alt === '' ? picked.alt : image.alt });
+              }}
+            />
+          ) : null}
+        </>
       ) : (
         <TextInput label={t('content.mediaId')} value={image.media} change={(media) => change({ ...image, media })} />
       )}
-      <Button
-        htmlType="button"
-        type="link"
-        onClick={() => change('src' in image ? { alt: image.alt, media: '' } : { alt: image.alt, src: '' })}
-      >
-        {t('src' in image ? 'content.mediaId' : 'content.imageUrl')}
-      </Button>
-    </Space>
+      {shown === undefined ? null : (
+        <div className="bk-atom-preview">
+          <img src={shown} alt="" />
+        </div>
+      )}
+      <TextInput
+        label={t('content.alt')}
+        hint={t('content.altHelp')}
+        value={image.alt}
+        change={(alt) => change({ ...image, alt })}
+      />
+      <div>
+        <Button
+          htmlType="button"
+          type="link"
+          size="small"
+          className="bk-atom-switch"
+          onClick={() => change('src' in image ? { alt: image.alt, media: '' } : { alt: image.alt, src: '' })}
+        >
+          {t('src' in image ? 'content.useMediaId' : 'content.useAddress')}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -166,18 +229,18 @@ function AtomFields({
   switch (block.type) {
     case 'image':
       return (
-        <Space orientation="vertical" style={{ width: '100%' }}>
+        <div className="bk-atom-fields">
           <ImageInputs image={block.image} change={(image) => change({ ...block, image })} />
           <TextInput
             label={t('content.caption')}
             value={block.caption}
             change={(caption) => change({ ...block, caption })}
           />
-        </Space>
+        </div>
       );
     case 'gallery':
       return (
-        <Space orientation="vertical" style={{ width: '100%' }}>
+        <div className="bk-atom-fields">
           {block.images.map((image, index) => (
             <fieldset key={index}>
               <legend>
@@ -215,18 +278,18 @@ function AtomFields({
           >
             {t('content.addImage')}
           </Button>
-        </Space>
+        </div>
       );
     case 'video':
       return (
-        <Space orientation="vertical" style={{ width: '100%' }}>
+        <div className="bk-atom-fields">
           <TextInput label={t('content.link')} value={block.url} change={(url) => change({ ...block, url })} />
           <TextInput label={t('content.title')} value={block.title} change={(title) => change({ ...block, title })} />
-        </Space>
+        </div>
       );
     default:
       return (
-        <Space orientation="vertical" style={{ width: '100%' }}>
+        <div className="bk-atom-fields">
           <TextInput
             label={t('content.ctaLabel')}
             value={block.label}
@@ -234,7 +297,7 @@ function AtomFields({
           />
           <TextInput label={t('content.link')} value={block.href} change={(href) => change({ ...block, href })} />
           <TextInput label={t('content.ctaText')} value={block.text} change={(text) => change({ ...block, text })} />
-        </Space>
+        </div>
       );
   }
 }
@@ -252,14 +315,25 @@ function AtomView({
 }): JSX.Element {
   const t = useT();
   const disabled = useContext(ContentReadOnly);
+  const kind = isEditableAtom(block) ? t(`content.${block.type}`) : block.type;
   return (
-    <NodeViewWrapper contentEditable={false}>
-      {renderContent(content, { version: 1, blocks: [block] }, renderOptions)}
-      {edit !== undefined && (
-        <Button htmlType="button" size="small" disabled={disabled} onClick={edit}>
-          {t('verb.update')}
-        </Button>
-      )}
+    <NodeViewWrapper contentEditable={false} className="bk-atom">
+      <div className="bk-atom-bar">
+        <span className="bk-atom-kind">{kind}</span>
+        {edit !== undefined && (
+          <Button
+            htmlType="button"
+            size="small"
+            disabled={disabled}
+            icon={<EditorIcon name="pencil" />}
+            aria-label={`${t('content.editBlock')}: ${kind}`}
+            onClick={edit}
+          >
+            {t('content.editBlock')}
+          </Button>
+        )}
+      </div>
+      <div className="bk-atom-body">{renderContent(content, { version: 1, blocks: [block] }, renderOptions)}</div>
     </NodeViewWrapper>
   );
 }
@@ -274,6 +348,7 @@ export function ContentEditor({
   onValidityChange,
   content: suppliedContent,
   renderOptions,
+  imagePicker,
 }: ContentEditorProps): JSX.Element {
   const t = useT();
   const blocks = useContentBlocks();
@@ -288,6 +363,7 @@ export function ContentEditor({
   const [atomDraft, setAtomDraft] = useState<AtomicDraft>();
   const [dialogInvalid, setDialogInvalid] = useState(false);
   const emitted = useRef<unknown>(value);
+  const [counts, setCounts] = useState({ words: 0, characters: 0 });
   const [document, setDocument] = useState<ContentDocument>(() => {
     try {
       return documentOf(value, content);
@@ -304,9 +380,15 @@ export function ContentEditor({
     setDialog(position === undefined ? { kind: block.type, selection } : { kind: block.type, selection, position });
   }
 
+  // The words of the empty editor, in the language that is on when it is drawn.
+  const placeholder = useRef(t('content.placeholder'));
+  useEffect(() => {
+    placeholder.current = t('content.placeholder');
+  });
+
   const extensions = useMemo(
-    () =>
-      contentExtensions(
+    () => [
+      ...contentExtensions(
         contentBlock.extend({
           addNodeView() {
             return ReactNodeViewRenderer(function ContentBlockView(props: NodeViewProps) {
@@ -333,11 +415,14 @@ export function ContentEditor({
           },
         }),
       ),
+      contentPlaceholder(() => placeholder.current),
+    ],
     [content, renderOptions],
   );
 
   function emit(editor: Editor): void {
     if (editor.isDestroyed || editor.view.composing) return;
+    setCounts(countText(editor.getText({ blockSeparator: ' ' })));
     try {
       const next = fromEditor(editor.getJSON(), content);
       emitted.current = next;
@@ -370,10 +455,16 @@ export function ContentEditor({
         : {
             heading: levels.find((level) => instance.isActive('heading', { level })) ?? (0 as const),
             active: formatButtons.map((group) => group.map(({ mark }) => instance.isActive(mark))),
+            link: instance.isActive('link'),
             undo: instance.can().undo(),
             redo: instance.can().redo(),
           },
   });
+
+  // The content that an editor starts with makes no transaction, so the count is also read once when the editor is made.
+  useEffect(() => {
+    if (editor !== null) setCounts(countText(editor.getText({ blockSeparator: ' ' })));
+  }, [editor]);
 
   useEffect(() => {
     onValidityChange?.(!invalid && !storedInvalid);
@@ -395,6 +486,7 @@ export function ContentEditor({
         setDocument(next);
         setInvalid(false);
         editor.commands.setContent(editorDocument(next), { emitUpdate: false });
+        setCounts(countText(editor.getText({ blockSeparator: ' ' })));
       }
     } catch (error) {
       if (!(error instanceof ContentError)) throw error;
@@ -473,7 +565,7 @@ export function ContentEditor({
         }}
       >
         {!preview && (
-          <>
+          <div className="bk-editor-tools">
             <div role="group" className="bk-editor-controls" aria-label={t('content.format')}>
               <Select<0 | (typeof levels)[number]>
                 aria-label={t('content.heading')}
@@ -489,7 +581,7 @@ export function ContentEditor({
                   else editor.chain().focus().setHeading({ level }).run();
                 }}
               />
-              {formatButtons[0].map(({ mark, label: message, symbol }, index) => (
+              {formatButtons[0].map(({ mark, label: message }, index) => (
                 <Button
                   key={mark}
                   htmlType="button"
@@ -501,14 +593,12 @@ export function ContentEditor({
                   aria-pressed={toolbar?.active[0]?.[index] ?? false}
                   onClick={() => editor.chain().focus().toggleMark(mark).run()}
                 >
-                  <span aria-hidden="true" className={'bk-editor-' + mark}>
-                    {symbol}
-                  </span>
+                  <EditorIcon name={mark} />
                 </Button>
               ))}
             </div>
             <div role="group" className="bk-editor-controls" aria-label={t('content.lists')}>
-              {formatButtons[1].map(({ mark, label: message, symbol }, index) => (
+              {formatButtons[1].map(({ mark, label: message }, index) => (
                 <Button
                   key={mark}
                   htmlType="button"
@@ -525,7 +615,7 @@ export function ContentEditor({
                     else chain.toggleBlockquote().run();
                   }}
                 >
-                  <span aria-hidden="true">{symbol}</span>
+                  <EditorIcon name={mark} />
                 </Button>
               ))}
             </div>
@@ -533,7 +623,11 @@ export function ContentEditor({
               <Button
                 htmlType="button"
                 type="text"
+                className="bk-editor-icon"
                 disabled={disabled}
+                aria-label={t('content.link')}
+                title={t('content.link')}
+                aria-pressed={toolbar?.link ?? false}
                 onClick={() => {
                   const href: unknown = editor.getAttributes('link')['href'];
                   setLinkDraft(typeof href === 'string' ? href : '');
@@ -541,14 +635,23 @@ export function ContentEditor({
                   setDialog({ kind: 'link', selection: editor.state.selection.getBookmark() });
                 }}
               >
-                {t('content.link')}
+                <EditorIcon name="link" />
               </Button>
-              <Button htmlType="button" type="text" disabled={disabled} onClick={() => insertContentTable(editor)}>
-                {t('content.table')}
+              <Button
+                htmlType="button"
+                type="text"
+                className="bk-editor-icon"
+                disabled={disabled}
+                aria-label={t('content.table')}
+                title={t('content.table')}
+                onClick={() => insertContentTable(editor)}
+              >
+                <EditorIcon name="table" />
               </Button>
               <Select
                 aria-label={t('content.add')}
                 placeholder={t('content.add')}
+                popupMatchSelectWidth={false}
                 value={null}
                 disabled={disabled}
                 options={atomTypes.map((type) => ({ value: type, label: t(`content.${type}`) }))}
@@ -565,7 +668,7 @@ export function ContentEditor({
                 disabled={disabled || toolbar?.undo !== true}
                 onClick={() => editor.chain().focus().undo().run()}
               >
-                <span aria-hidden="true">↶</span>
+                <EditorIcon name="undo" />
               </Button>
               <Button
                 htmlType="button"
@@ -576,13 +679,22 @@ export function ContentEditor({
                 disabled={disabled || toolbar?.redo !== true}
                 onClick={() => editor.chain().focus().redo().run()}
               >
-                <span aria-hidden="true">↷</span>
+                <EditorIcon name="redo" />
               </Button>
             </div>
-          </>
+          </div>
         )}
-        <Button htmlType="button" aria-pressed={preview} disabled={invalid} onClick={() => setPreview(!preview)}>
-          {t('content.preview')}
+        <Button
+          htmlType="button"
+          type="text"
+          className="bk-editor-icon bk-editor-preview"
+          aria-pressed={preview}
+          aria-label={t('content.preview')}
+          title={t('content.preview')}
+          disabled={invalid}
+          onClick={() => setPreview(!preview)}
+        >
+          <EditorIcon name={preview ? 'pencil' : 'eye'} />
         </Button>
       </div>
       <div hidden={preview} onCompositionEnd={() => requestAnimationFrame(() => emit(editor))}>
@@ -595,11 +707,14 @@ export function ContentEditor({
           {renderContent(content, document, renderOptions)}
         </div>
       )}
+      <div className="bk-editor-status">
+        <span>{t('content.counts', counts)}</span>
+      </div>
       {invalid && <Alert type="error" showIcon title={t('content.documentInvalid')} />}
       <Modal
         open={dialog !== undefined}
         title={dialog === undefined ? undefined : t(`content.${dialog.kind}`)}
-        focusTriggerAfterClose={false}
+        focusable={{ focusTriggerAfterClose: false }}
         afterOpenChange={(open) => {
           if (!open && !disabled && !editor.isDestroyed) editor.commands.focus();
         }}
@@ -614,7 +729,11 @@ export function ContentEditor({
             <Input value={linkDraft} onChange={(event) => setLinkDraft(event.target.value)} />
           </label>
         ) : (
-          atomDraft !== undefined && <AtomFields block={atomDraft} change={setAtomDraft} />
+          atomDraft !== undefined && (
+            <ImagePickerContext.Provider value={imagePicker}>
+              <AtomFields block={atomDraft} change={setAtomDraft} />
+            </ImagePickerContext.Provider>
+          )
         )}
         {dialogInvalid && dialog !== undefined && <Alert type="error" showIcon title={t(dialogError[dialog.kind])} />}
       </Modal>

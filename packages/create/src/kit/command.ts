@@ -25,6 +25,7 @@
 import type { EnvSource } from '@bieberkit/core';
 import type { ExitCode } from './errors.ts';
 import type { FlagDef, ParsedArgs, Positional } from './args.ts';
+import type { Style } from './style.ts';
 
 /** One choice of a select or a multiselect: its value, what the person reads, and a hint beside it. */
 export interface PromptOption<T extends string> {
@@ -71,6 +72,8 @@ export interface CommandContext {
   readonly env?: EnvSource;
   readonly args: ParsedArgs;
   readonly json: boolean;
+  /** Paints the text for a person. It gives the text back as it is when the terminal has no colour, and under `--json`. */
+  readonly style: Style;
   /** Asks the person. Set only when a person is at the terminal and neither `--yes` nor `--json` was given. */
   readonly prompts?: Prompts;
   /** A line of progress. It goes to stderr, so that stdout stays the answer (section 5.3). */
@@ -88,6 +91,8 @@ export interface Outcome {
 export interface Command {
   readonly name: string;
   readonly summary: string;
+  /** The heading of the help that lists it. Without one it is listed under `Other`. */
+  readonly group?: string;
   readonly flags?: readonly FlagDef[];
   readonly positionals?: readonly Positional[];
   run(context: CommandContext): Promise<Outcome>;

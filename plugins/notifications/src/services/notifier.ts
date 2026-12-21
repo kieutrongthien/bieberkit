@@ -193,6 +193,8 @@ async function deliver(
         name: 'notifications.created',
         payload: { id, userId, level: note.level, category: note.category },
         record: { entity: Notification.name, id },
+        // Only this person's streams are told that one came, and not what it says (RT-01, ADR 0059).
+        realtime: { toUser: userId },
       });
     }
     const address = emails.get(userId);

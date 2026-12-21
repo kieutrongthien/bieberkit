@@ -2,7 +2,7 @@
   BieberKit
 
   @file        docs/modules/cms-ux.md
-  @description Defines the cohesive CMS authoring and public-site user experience for version 0.6.1.
+  @description Defines the cohesive CMS authoring and public-site user experience for version 0.7.0.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -25,7 +25,7 @@
 # CMS and public site UX
 
 - Packages: `@bieberkit/admin-antd`, `@bieberkit/plugin-pages`, `@bieberkit/plugin-categories`, `@bieberkit/plugin-tags`, `@bieberkit/plugin-menus`, `@bieberkit/plugin-seo`, `@bieberkit/plugin-redirects`, `@bieberkit/plugin-theme`, `create-bieberkit`
-- Release: 0.6.1
+- Release: 0.7.0
 - Roadmap: M2.3 Content and public site; the CMS starter pulled forward from M2.5
 - Requirements: UI-05, UI-07, UI-11, UI-14, UI-16, UI-17, UI-23, UI-36, UI-39, UI-40, CNT-01 to CNT-04, SITE-11, SITE-13 to SITE-17, SEO-01 to SEO-06
 - Status: Design, plan and initial regression tests approved by the maintainer on 2026-12-07; implemented and verified on 2026-12-09, retained on the feature branch for maintainer integration.
@@ -98,11 +98,15 @@ The title, address and excerpt have clear labels and help; content occupies the 
 
 Save validates before sending. While a save is pending the entire editor is read-only and duplicate save/publish requests are prevented. A failed save preserves input. Publish and preview explain that unsaved changes must first be saved; publishing confirms the title and content language because it changes the public site. Successful publication reports the public address from the server. Read-only access never presents controls that appear to accept edits.
 
+A change is saved on its own about two and a half seconds after the last key, when the document is valid, the title is not empty and no call is running; a person can switch this off, and the choice is kept in the browser. A failed automatic save shows its error and is not tried again until the person changes something. The editor says whether the work is saved, is being saved, or waits to be saved.
+
 Opening a cached editor waits for a successful fresh read before initializing its fields. Later refreshes preserve a mounted form and its unsent comment. Local recovery accepts the configured plugin blocks and keeps the same person, record and locale boundaries.
 
 ### CMS-UX-04: A usable block editor
 
 Group text formatting, lists, insertions and history controls. Show current formatting with pressed states and synchronize the paragraph/heading selection with the cursor. Offer Undo and Redo with labels and disabled states. Use a focusable writing surface with comfortable line length, useful minimum height, clear keyboard focus and consistent document typography. Toolbar controls wrap or scroll within their own region at 360 px.
+
+An image or a gallery can be chosen from the media library: the dialog lists the public pictures that are ready, with a search and thumbnails, and puts the address of the one chosen in the block, with its alt text. A person who may not read the library, or a project without the media plugin, sees only the fields for an address.
 
 Preview and editing share content styles: responsive images, galleries, embeds, quotes, tables and calls to action. Wide tables scroll within the document. Opening a link or block dialog preserves the insertion position; cancel restores focus. Dialogs label fields, validate safe values and explain how to correct them. Invalid content cannot be silently saved as the last valid document. Disabled mode forbids toolbar, keyboard and atom edits.
 

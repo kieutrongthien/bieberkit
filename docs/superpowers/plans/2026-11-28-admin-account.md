@@ -24,6 +24,8 @@
 
 # Account screens (UI-26) Implementation Plan
 
+- Status: Done on 2026-11-28
+
 Approved by the maintainer on 2026-11-28. One delivery: all tests, one stop for the maintainer, then all the code. Behavior 17 of the spec was added with this plan.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.

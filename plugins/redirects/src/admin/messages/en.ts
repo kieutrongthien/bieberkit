@@ -43,6 +43,7 @@ export const en: Texts = {
   'redirects.302': 'Found (302)',
   'redirects.307': 'Temporary redirect (307)',
   'redirects.308': 'Permanent redirect (308)',
+  'redirects.codes.module.redirects': 'Redirects',
   'redirects.codes.permission.redirects.manage': 'Manage public redirects',
   'redirects.codes.permission.redirects.read': 'Read public redirects',
   'redirects.help': 'Keep existing links working when a page moves, or tell visitors that it has been removed.',

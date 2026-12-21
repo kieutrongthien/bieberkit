@@ -31,5 +31,7 @@ test('authenticate the CMS fixture', async ({ page }) => {
   await page.getByLabel('Password', { exact: true }).fill('CMS-UX-Passw0rd!');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome', exact: true })).toBeVisible();
+  // The tests edit the shared article and leave without saving: the automatic save would keep what they typed.
+  await page.evaluate(() => window.localStorage.setItem('bk-pages-autosave', 'off'));
   await page.context().storageState({ path: '/tmp/bieberkit-cms-ux-auth.json' });
 });

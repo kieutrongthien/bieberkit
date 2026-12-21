@@ -1,0 +1,19 @@
+{
+  "title": "Dashboard totals",
+  "description": "A block of the home page that shows the total of the records of an entity, and a count for each value of a field, from the aggregate route (API-15).",
+  "files": [
+    "src/blocks/dashboard-counts/tiles.ts",
+    "src/blocks/dashboard-counts/counts.ts",
+    "src/blocks/dashboard-counts/DashboardCounts.tsx",
+    "src/blocks/dashboard-counts/messages.ts"
+  ],
+  "dependencies": {},
+  "registryDependencies": [],
+  "plugins": [],
+  "wiring": [
+    "Make apps/admin/src/part.ts if the project has none: export default defineAdminPlugin({ name: 'app' }) from @bieberkit/admin-core. Its screens and texts are the ones of the part named app.",
+    "Add the block to the part: homeBlocks: [{ id: 'dashboard-counts', title: 'app.dashboardCounts.title', load: () => import('./blocks/dashboard-counts/DashboardCounts.tsx') }].",
+    "In the same part add the texts: messages: { en: async () => ({ default: (await import('./blocks/dashboard-counts/messages.ts')).en }), vi: ... .vi, zh: ... .zh }. When more than one block brings texts, spread them into one object for each language.",
+    "Edit src/blocks/dashboard-counts/tiles.ts to name the entities to count. An entity needs a field declared with .aggregatable() to have the totals route; the module server/approvals has one."
+  ]
+}

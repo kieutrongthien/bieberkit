@@ -211,3 +211,15 @@ export function inboxApi(client: Pick<AdminClient, 'request'>): InboxApi {
     },
   };
 }
+
+/** Without a stream of signals, the count is read again each minute (RT-02). */
+export const UNREAD_EVERY_MS = 60_000;
+
+/** How often the count is read: never while the stream is up, for the stream says when it changes (RT-03). */
+export const unreadPoll = (streamUp: boolean): number | false => (streamUp ? false : UNREAD_EVERY_MS);
+
+/** The event that the notifier emits when a notification is made for a person, and tells the stream of that person (RT-01). */
+export const CREATED_EVENT = 'notifications.created';
+
+/** Whether a signal means that the unread count of this person changed. */
+export const changesUnread = (signal: { readonly event: string }): boolean => signal.event === CREATED_EVENT;

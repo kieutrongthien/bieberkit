@@ -33,13 +33,14 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ENGLISH_RESOURCES, initialLocale, LanguageContext, loadResources, saveLocale } from '../lib/language.tsx';
 import type { Resources } from '../lib/language.tsx';
 import type { JSX } from 'react';
-import { ErrorBoundary, ErrorScreen } from '../shell/ErrorScreens.tsx';
+import { ErrorBoundary, ErrorScreen, NotFoundScreen } from '../shell/ErrorScreens.tsx';
 import { Gate } from '../shell/Gate.tsx';
 import { AppearanceContext, saveAppearance, savedAppearance } from '../lib/appearance.ts';
 import { loadLook, LookContext } from '../lib/look.ts';
 import type { Appearance } from '../lib/appearance.ts';
 import { adminBase } from '../lib/base.ts';
 import { ClientContext } from '../lib/context.ts';
+import { RealtimeProvider } from '../lib/realtime.tsx';
 import { PluginPage } from '../screens/PluginPage.tsx';
 import { RegistryContext, Slot } from '../slots/slots.tsx';
 import type { Registry } from '../slots/slots.tsx';
@@ -112,6 +113,8 @@ export function createApp(admin: Registry): () => JSX.Element {
     defaultPreload: 'intent',
     // Each route has its own boundary with a retry, so one screen that fails does not take the frame with it (UI-19).
     defaultErrorComponent: ({ error, reset }) => <ErrorScreen error={error} reset={reset} />,
+    // An address that no route has is told in the language of the admin, with a way back.
+    defaultNotFoundComponent: NotFoundScreen,
   });
 
   /** The brand tokens that the server wrote in the page from `theme` of the config (UI-06, TOK-02). */
@@ -201,11 +204,13 @@ export function createApp(admin: Registry): () => JSX.Element {
               <LanguageContext.Provider value={{ locale, dictionary, texts, setLocale: change }}>
                 <ClientContext.Provider value={client}>
                   <QueryClientProvider client={queries}>
-                    <RegistryContext.Provider value={admin}>
-                      <ErrorBoundary>
-                        <RouterProvider router={router} />
-                      </ErrorBoundary>
-                    </RegistryContext.Provider>
+                    <RealtimeProvider>
+                      <RegistryContext.Provider value={admin}>
+                        <ErrorBoundary>
+                          <RouterProvider router={router} />
+                        </ErrorBoundary>
+                      </RegistryContext.Provider>
+                    </RealtimeProvider>
                   </QueryClientProvider>
                 </ClientContext.Provider>
               </LanguageContext.Provider>

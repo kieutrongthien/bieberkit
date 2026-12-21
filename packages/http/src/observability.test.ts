@@ -114,7 +114,7 @@ describe('OBS-02 the span of a request', () => {
     ]);
     expect(
       JSON.stringify(spans, (_key, value: unknown) => (typeof value === 'bigint' ? String(value) : value)),
-    ).not.toContain('12345');
+    ).not.toContain('secret');
   });
 
   it('OBS-02 the probes of the server are not traced, and not counted', async () => {

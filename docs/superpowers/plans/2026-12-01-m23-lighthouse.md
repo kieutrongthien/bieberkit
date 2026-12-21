@@ -24,6 +24,8 @@
 
 # Lighthouse checks for the CMS reference site
 
+- Status: Done on 2026-12-02
+
 - [x] Define the routes and thresholds using the published content contract and Lighthouse CI configuration.
 - [x] Scaffold and publish two real records in a disposable SQLite project. Build Nitro and wait for each route to serve its record.
 - [x] Run Lighthouse CI and exercise a real anchor interaction with Chrome Event Timing. Fail the local command when a budget is exceeded.

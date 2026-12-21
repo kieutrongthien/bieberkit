@@ -217,7 +217,7 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'users.filter.verified': 'Xác minh email',
   'users.verified.yes': 'Đã xác minh',
   'users.verified.no': 'Chưa xác minh',
-  'users.filter.added': 'Thêm trong',
+  'users.filter.added': 'Thời gian thêm',
   'users.added.7': '7 ngày qua',
   'users.added.30': '30 ngày qua',
   'users.added.90': '90 ngày qua',

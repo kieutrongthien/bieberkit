@@ -24,6 +24,8 @@
 
 # Data schema (M1.2, slice 2) implementation plan
 
+- Status: Done on 2026-11-22
+
 Design: `docs/modules/data.md`, ADR 0009. The tests are written and wait for the maintainer's review. Implementation follows them, one task per test file, each ending in one signed commit. Gates after every task on Node.js 26: `pnpm check`, `typecheck`, `lint`, `test`.
 
 ## Tasks

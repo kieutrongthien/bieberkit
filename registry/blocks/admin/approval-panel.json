@@ -1,0 +1,18 @@
+{
+  "title": "Approval panel",
+  "description": "A tab of a record that shows its state and the moves of its state machine that the person may make, and asks for a reason before a move that needs one (MOD-06).",
+  "files": [
+    "src/blocks/approval-panel/decision.ts",
+    "src/blocks/approval-panel/ApprovalPanel.tsx",
+    "src/blocks/approval-panel/messages.ts"
+  ],
+  "dependencies": {},
+  "registryDependencies": [],
+  "plugins": [],
+  "wiring": [
+    "Make apps/admin/src/part.ts if the project has none: export default defineAdminPlugin({ name: 'app' }) from @bieberkit/admin-core. Its screens and texts are the ones of the part named app.",
+    "Add the tab to the part, for the entity that has the moves: recordTabs: [{ id: 'approval-panel', entity: 'approvals.ApprovalRequest', title: 'app.approvalPanel.title', load: () => import('./blocks/approval-panel/ApprovalPanel.tsx') }].",
+    "In the same part add the texts: messages: { en: async () => ({ default: (await import('./blocks/approval-panel/messages.ts')).en }), vi: ... .vi, zh: ... .zh }. When more than one block brings texts, spread them into one object for each language.",
+    "The panel works with any entity that has a state field (f.state). The module server/approvals is one."
+  ]
+}

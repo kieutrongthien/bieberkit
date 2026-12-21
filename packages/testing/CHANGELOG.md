@@ -25,6 +25,55 @@
 
 # @bieberkit/testing
 
+## 0.7.0
+
+### Minor Changes
+
+- f3c55fb: `@bieberkit/documents` renders printable documents to PDF in the worker as the person who asked (MOD-14, DOC-01 to DOC-08, ADR 0065): `defineDocument` with the entity, the permission and a template file; `POST /api/v1/documents/:name/:id` makes a render, a job on the queue `reports` asks the permission and the record again, and the PDF is private, given by a link of 5 minutes and removed after `documents.retention-hours`. `@bieberkit/documents/react-pdf` renders with `@react-pdf/renderer` on a thread of the worker pool and bundles Noto Sans for English and Vietnamese; Chinese needs a font of the project. A module contributes `documents`; the server registers the jobs `documents.render` and `documents.prune` and a migration makes the table `bk_document_renders`. A project that declares no document registers no job. Core reads `DOCUMENTS_RETENTION_HOURS` (1 to 168, 24 by default). The admin has a Print button on the form screen of an entity with a document, and `@bieberkit/testing` takes `documents: { renderer }` in `createTestApp`.
+
+- e93728e: `defineEntity` takes `retention: { after, from, action }` (anonymize or delete the rows older than a period, PDP-04) and `subjectField` (the `pii` field that names the person of a row, PDP-03). An entity that anonymizes gets a column `anonymized_at`, so a project that adds `retention` with `anonymize`, or `subjectField`, to an existing entity needs a migration for it. `@bieberkit/data/orm` gives `anonymizeRecord` and `subjectWhere`, `@bieberkit/data/schema` gives `retentionOf`, `describeRetention` and `cutoffOf`, and the container has a service `entities`. `@bieberkit/plugin-privacy` adds the job `privacy.retention` (every day at 02:23), the entity `privacy.Request` with the routes below `/api/v1/privacy/requests` (make, start, complete, reject; an access request writes a JSON file of the rows of the person, a deletion anonymizes them when it is completed and spares a record under a legal hold), the permissions `privacy.requests.read` and `privacy.requests.manage` and the setting `privacy.request.due-days`. `bieberkit check` prints the rule of each entity in the inventory and reports `BK_PII_NO_RETENTION` for a `pii` field whose entity has none: a warning, or an error with `requireRetention: true` in the options of the privacy plugin. The plugin has an admin screen at `/privacy-requests` (list with due dates and overdue marks, new request, start, complete, reject with a reason, and the details with the file and what the answer left out), in English, Vietnamese and Chinese.
+
+- 5988424: `createTestApp` opens its database with the new `openTestDatabase`: SQLite by default, or a database on the PostgreSQL or MySQL server when `BK_TEST_DIALECT=postgres|mysql`, so a whole suite can run on each dialect with no edit. `describeEntityPermissions` registers the permission and tenant matrix of `@bieberkit/auth/testing` for each entity that has a generated API, and `TestApp.actingWith(user, permissions)` calls as a user who holds exactly the permissions given (TST-04).
+
+- 7c5a932: `createTestApp` has the search of the project: `app.search` and the service `search`, kept right by the job that every write event starts. A test makes a write findable with `app.runOutbox()`.
+
+### Patch Changes
+
+- Updated dependencies [0e54351]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [3e3f8d5]
+- Updated dependencies [c0d50a0]
+- Updated dependencies [219af6a]
+- Updated dependencies [e3472ad]
+- Updated dependencies [2484d8e]
+- Updated dependencies [7b23a56]
+- Updated dependencies [f36d2fb]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [0383e04]
+- Updated dependencies [e93728e]
+- Updated dependencies [97dc105]
+- Updated dependencies [56df728]
+- Updated dependencies [ea9e5b5]
+- Updated dependencies [6a20dae]
+- Updated dependencies [7c5a932]
+- Updated dependencies [851ac21]
+- Updated dependencies [40dc40a]
+  - @bieberkit/core@0.7.0
+  - @bieberkit/documents@0.7.0
+  - @bieberkit/data@0.7.0
+  - @bieberkit/auth@0.7.0
+  - @bieberkit/queue@0.7.0
+  - @bieberkit/transfer@0.7.0
+  - @bieberkit/http@0.7.0
+  - @bieberkit/mail@0.7.0
+  - @bieberkit/search@0.7.0
+  - @bieberkit/storage@0.7.0
+  - @bieberkit/workflows@0.7.0
+  - @bieberkit/cache@0.7.0
+  - @bieberkit/content@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

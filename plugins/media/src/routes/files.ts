@@ -23,6 +23,7 @@
  */
 
 import { defineRoute, ValidationFailed } from '@bieberkit/http';
+import { attachmentOf } from '@bieberkit/storage';
 import { SORTS } from '../services/listing.ts';
 import type { RouteDef } from '@bieberkit/http';
 import { KINDS, STATUSES, VISIBILITIES } from '../entities/media.ts';
@@ -286,7 +287,7 @@ export const fileRoutes: readonly RouteDef[] = [
       const found = await ctx.services.media.content(idOf(ctx), widthOf(ctx.query['width']));
       ctx.header('content-type', found.contentType);
       ctx.header('x-content-type-options', 'nosniff');
-      ctx.header('content-disposition', `attachment; filename="${found.filename}"`);
+      ctx.header('content-disposition', attachmentOf(found.filename));
       return found.stream;
     },
   }),

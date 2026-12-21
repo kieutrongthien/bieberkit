@@ -72,7 +72,7 @@ Every new back-office, CMS or CRM project rebuilds the same parts: login, roles,
 
 > **BieberKit is in beta.** The packages are on npm under the tag `beta`. The tag `latest` still points at an empty placeholder, which you should not use. Release notes are in [docs/releases/](docs/releases/), and [docs/releasing.md](docs/releasing.md) says how a release is made.
 
-The [0.6.1 beta release notes](docs/releases/0.6.1-beta.md) cover the CMS UX fixes and the steps for upgrading existing admin and public-site projects.
+The [0.7.0 beta release notes](docs/releases/0.7.0-beta.md) cover the new packages (documents, workflows, custom fields, webhooks), the realtime stream, the privacy rules and the steps for upgrading an existing project.
 
 How versions work:
 
@@ -134,7 +134,7 @@ Imports point downward only, and `pnpm check:layers` enforces it (PKG-01).
 flowchart TB
   tools["<b>Tools</b><br/>bieberkit (CLI) · create-bieberkit · mcp"]
   product["<b>Product</b><br/>admin-core · admin-antd · site-kit · tokens · content · testing"]
-  contracts["<b>Contracts</b><br/>http · data · auth · queue · cache · storage · mail · search · log · transfer"]
+  contracts["<b>Contracts</b><br/>http · data · auth · queue · cache · storage · mail · search · workflows · log · transfer · documents"]
   foundation["<b>Foundation</b><br/>core (Node.js built-ins only, no runtime dependency)"]
   tools --> product --> contracts --> foundation
 ```
@@ -145,13 +145,13 @@ Driver libraries (BullMQ, BentoCache, FlyDrive, mail transports) are imported on
 
 ## What is in the repository
 
-| Area                     | Packages                                                                               | State                         |
-| ------------------------ | -------------------------------------------------------------------------------------- | ----------------------------- |
-| Foundation and contracts | `core`, `data`, `http`, `auth`, `queue`, `cache`, `storage`, `mail`, `log`, `transfer` | Built, tested on 3 dialects   |
-| Runtime and tooling      | `server`, `testing`, `cli` (`bieberkit`), `create` (`create-bieberkit`)                | Built                         |
-| Admin                    | `admin-core`, `admin-antd`                                                             | Built, some items open (M2.2) |
-| Content and public site  | `content`, `site-kit`, `tokens`                                                        | In progress (Phase 2)         |
-| Search and agents        | `search`, `mcp`                                                                        | Planned                       |
+| Area                     | Packages                                                                                            | State                         |
+| ------------------------ | --------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Foundation and contracts | `core`, `data`, `http`, `auth`, `queue`, `cache`, `storage`, `mail`, `log`, `transfer`, `documents` | Built, tested on 3 dialects   |
+| Runtime and tooling      | `server`, `testing`, `cli` (`bieberkit`), `create` (`create-bieberkit`)                             | Built                         |
+| Admin                    | `admin-core`, `admin-antd`                                                                          | Built, some items open (M2.2) |
+| Content and public site  | `content`, `site-kit`, `tokens`                                                                     | In progress (Phase 2)         |
+| Search and agents        | `search`, `mcp`                                                                                     | Planned                       |
 
 | Plugin (`plugins/`)     | What it gives a project                                       | State         |
 | ----------------------- | ------------------------------------------------------------- | ------------- |
@@ -192,6 +192,7 @@ pnpm check                              # headers, layers, env access, skills, w
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
 sh tools/test-services.sh start         # PostgreSQL, MySQL, Valkey and an S3 server for the full suite
 BK_REQUIRE_DIALECTS=all pnpm test       # fail, and not skip, when a dialect is missing
+env $(sh tools/test-services.sh env) pnpm test:matrix # the whole suite on SQLite, PostgreSQL and MySQL in turn
 ```
 
 Only pnpm is used. Every file carries the licence header of [spec section 23](docs/spec/SPEC.md), and `pnpm check:headers --fix` inserts a missing one.

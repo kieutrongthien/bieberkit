@@ -25,6 +25,49 @@
 
 # @bieberkit/plugin-pages
 
+## 0.7.0
+
+### Minor Changes
+
+- 2f93757: The editor of a publication saves a valid change about two and a half seconds after the last key, says whether the work is saved, and has a switch for it that the browser keeps. A block of an image has a button that opens the media library, with a search and thumbnails of the public pictures, and puts the address of the one chosen in the block. `ContentEditor` takes an optional `imagePicker`; the pages plugin gives it to a person who may read the media library.
+
+- 1ef5ddd: The editor of a page or article has the writing on the left, and publish, language, address and summary on the right. Its toolbar uses one set of icons, stays in view, and a count of words and characters sits under it. `LanguageInput` and `languageName` name a language in the language of the person. Menu entries have icons and show their whole name as a title. The roles screen names every area and wraps its tags, and the settings screen names the groups of documents and privacy.
+
+### Patch Changes
+
+- 455bfe0: The blocks of a document (image, gallery, video, call to action) are drawn in a frame with a bar that names them and an Edit button, in place of a small `edit` under them. The dialogs of the blocks put a label over each field with room between them, say what the alternative text is for, and show the picture of an address. The paragraphs, quotes and blocks share one left edge. The preview is an icon that keeps its place at the end of the first line of the toolbar. The list of the blocks to insert is as wide as its names. The frame of the writing surface turns to the colour of the brand and keeps its rounded corners. The line at the switch of the automatic save does not repeat what the bar at the bottom or the message of the save says. The dialog that chooses a picture explains what it lists, and shows no paging when there is one page.
+
+- Updated dependencies [62533dc]
+- Updated dependencies [62533dc]
+- Updated dependencies [2f93757]
+- Updated dependencies [04b74cc]
+- Updated dependencies [1ef5ddd]
+- Updated dependencies [455bfe0]
+- Updated dependencies [0bdd68e]
+- Updated dependencies [0e54351]
+- Updated dependencies [000f0d9]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [3e3f8d5]
+- Updated dependencies [c0d50a0]
+- Updated dependencies [219af6a]
+- Updated dependencies [e3472ad]
+- Updated dependencies [2484d8e]
+- Updated dependencies [7b23a56]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [0383e04]
+- Updated dependencies [e93728e]
+- Updated dependencies [6a20dae]
+  - @bieberkit/admin-antd@0.7.0
+  - @bieberkit/admin-core@0.7.0
+  - @bieberkit/plugin-redirects@0.7.0
+  - @bieberkit/core@0.7.0
+  - @bieberkit/data@0.7.0
+  - @bieberkit/http@0.7.0
+  - @bieberkit/content@0.7.0
+  - @bieberkit/site-kit@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

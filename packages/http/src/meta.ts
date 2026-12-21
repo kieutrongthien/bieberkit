@@ -157,6 +157,8 @@ export const META_SCHEMA: JsonSchema = {
       },
     },
     dashboards: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    // Whether the server sends signals on `/api/v1/events`; when it does not, the admin polls (RT-02, RT-03).
+    realtime: { type: 'boolean' },
     permissions: strings,
   },
   additionalProperties: false,
@@ -406,6 +408,8 @@ export function registerMeta(
      * to draw (UI-36). It hides nothing that the server would give: every route checks its own permission.
      */
     readonly permissions?: readonly string[];
+    /** `true` when `/api/v1/events` sends signals, that is, when the server has a source of them. The admin polls when it is not (RT-03). */
+    readonly realtime?: boolean;
   } = {},
 ): void {
   const prepared = entities
@@ -500,6 +504,7 @@ export function registerMeta(
         schemaVersion: META_SCHEMA_VERSION,
         entities: out,
         dashboards: [],
+        realtime: options.realtime === true,
         permissions: [...answers]
           .filter(([, granted]) => granted)
           .map(([permission]) => permission)

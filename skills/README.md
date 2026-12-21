@@ -26,4 +26,4 @@
 
 Agent Skills that `create-bieberkit` copies into every new project's `.agents/skills/` (spec section 22.1): `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade`.
 
-They are written once the APIs they describe exist. Skills for working on this repository are in `/.agents/skills/` instead.
+`create-bieberkit` carries them in `dist/skills` and writes each with the header of the new project after its front matter. `tools/shipped-skills.test.ts` keeps the list to these five, and each file short and to commands that `bieberkit` has. Skills for working on this repository are in `/.agents/skills/` instead.

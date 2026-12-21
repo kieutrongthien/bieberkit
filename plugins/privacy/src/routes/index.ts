@@ -25,6 +25,7 @@
 import { defineRoute, HttpError } from '@bieberkit/http';
 import type { RouteDef } from '@bieberkit/http';
 import { readConsent, storeConsent } from '../services/consent.ts';
+import { requestRoutes } from './requests.ts';
 import type { ConsentChange } from '../services/consent.ts';
 
 const consent = '/api/v1/privacy/consent';
@@ -106,4 +107,5 @@ export const routes: readonly RouteDef[] = [
       return { data: result.state };
     },
   }),
+  ...requestRoutes,
 ];

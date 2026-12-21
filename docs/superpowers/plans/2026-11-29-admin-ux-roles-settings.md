@@ -24,6 +24,8 @@
 
 # Admin UX, slice 4: Roles and Settings
 
+- Status: Done on 2026-11-29
+
 **Goal:** the screens of Roles and Settings look and behave like the Users pilot, with no code as their main text.
 
 **Spec:** `docs/modules/admin-ux.md` (approved on 2026-11-28): R2 to R7, the rows Roles and Settings of "Screens", "Backend" 1. UI-28, UI-29, UI-39, UI-40.

@@ -24,6 +24,8 @@
 
 # Admin UX, slice 5: Audit log and Notifications
 
+- Status: Done on 2026-11-29
+
 **Goal:** an entry of the audit log reads as a sentence and the screens of notifications are ready for a customer.
 
 **Spec:** `docs/modules/admin-ux.md`: R2 to R7 and the rows Audit log and Notifications of "Screens". UI-30, UI-32, UI-39, UI-40.

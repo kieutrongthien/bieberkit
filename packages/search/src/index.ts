@@ -22,7 +22,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Public API of @bieberkit/search. Implementation starts after the Phase 0 ADRs (docs/adr/README.md).
+import type { SearchEngine as ServiceSearch } from './contract.ts';
+
+declare module '@bieberkit/core' {
+  interface ServiceRegistry {
+    /** The search of the project: the words of the records that have a searchable field (SR-01). */
+    search: ServiceSearch;
+  }
+}
+
+export { createDatabaseSearch } from './drivers/database.ts';
+export type { DatabaseSearchOptions } from './drivers/database.ts';
+export { createSearchIndexing, INDEX_JOB } from './indexing.ts';
+export type { SearchIndexing, SearchIndexingOptions, SearchIndexInput } from './indexing.ts';
+export { SearchError, searchError } from './contract.ts';
+export type { SearchDocument, SearchEngine, SearchHit, SearchQuery, SearchRecord } from './contract.ts';
+export { SEARCH_PLUGIN, TOKENS_TABLE, searchMigrationSteps } from './tables.ts';
+export { MAX_WORD, MAX_WORDS, tokensOf } from './tokens.ts';
 
 /** npm name of this package. */
 export const packageName = '@bieberkit/search';

@@ -70,6 +70,7 @@ export function LinesEditor(props: {
                 <div>
                   <Control
                     field={field}
+                    entity={inline.entity}
                     id={`${inline.name}-${String(line.index)}-${field.key}`}
                     value={toControl(field, line[field.key])}
                     checked={line[field.key] === true}

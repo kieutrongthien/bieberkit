@@ -23,6 +23,7 @@
  */
 
 import { Button, Result } from 'antd';
+import { Link } from '@tanstack/react-router';
 import { Component, useEffect } from 'react';
 import type { ErrorInfo, JSX, ReactNode } from 'react';
 import { reloadForChunk } from '../lib/chunk.ts';
@@ -59,6 +60,23 @@ export function ErrorScreen(props: { readonly error: unknown; readonly reset: ()
         <Button type="primary" onClick={props.reset}>
           {t('error.retry')}
         </Button>
+      }
+    />
+  );
+}
+
+/** What the router shows for an address that no route has, in the language that is on. */
+export function NotFoundScreen(): JSX.Element {
+  const t = useT();
+  return (
+    <Result
+      status="404"
+      title={t('error.notFound')}
+      subTitle={t('error.notFoundHelp')}
+      extra={
+        <Link to="/">
+          <Button type="primary">{t('error.home')}</Button>
+        </Link>
       }
     />
   );

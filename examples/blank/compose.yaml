@@ -1,0 +1,19 @@
+# blank
+#
+# @file        compose.yaml
+# @description The services that bieberkit dev starts: the database and Valkey for development.
+# @author      Example Author <example@example.com>
+# @copyright   Copyright (c) 2026 Example Author
+# @license     UNLICENSED
+
+services:
+  valkey:
+    image: valkey/valkey:8
+    command: ['valkey-server', '--maxmemory-policy', 'noeviction']
+    ports:
+      - '6379:6379'
+  valkey-cache:
+    image: valkey/valkey:8
+    command: ['valkey-server', '--maxmemory', '128mb', '--maxmemory-policy', 'allkeys-lru']
+    ports:
+      - '6380:6379'

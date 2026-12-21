@@ -192,3 +192,12 @@ export function fromEditor(tree: JSONContent, content: Content): ContentDocument
     blocks: (tree.content ?? []).map((block, index) => blockFromEditor(block, 'blocks[' + String(index) + ']')),
   });
 }
+
+const WORDS = new Intl.Segmenter(undefined, { granularity: 'word' });
+
+/** The words and the characters of the text of a document. A character is a code point, and a space or a line break is not one. */
+export function countText(text: string): { readonly words: number; readonly characters: number } {
+  let words = 0;
+  for (const part of WORDS.segment(text)) if (part.isWordLike === true) words += 1;
+  return { words, characters: Array.from(text.replace(/\s/g, '')).length };
+}

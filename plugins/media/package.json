@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-media",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "Media records for files in the storage: a name, a type, a size and a state, confirmed after the upload.",
   "keywords": [
     "bieberkit",
@@ -19,6 +19,7 @@
   },
   "files": [
     "dist",
+    "docs",
     "NOTICE",
     "CHANGELOG.md"
   ],
@@ -61,7 +62,7 @@
     "@bieberkit/http": "workspace:*",
     "@bieberkit/queue": "workspace:*",
     "@bieberkit/storage": "workspace:*",
-    "@mikro-orm/core": "7.2.9",
+    "@mikro-orm/core": "7.2.13",
     "zod": "4.6.7"
   },
   "devDependencies": {

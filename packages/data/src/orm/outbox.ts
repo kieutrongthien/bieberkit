@@ -80,6 +80,11 @@ export interface OutboxEvent {
   readonly record?: { readonly entity: string; readonly id: string; readonly version?: number };
   /** For a side effect that must happen once (WP-02): passed on to the queue and to the outside system. */
   readonly idempotencyKey?: string;
+  /**
+   * A realtime signal for this person only, in the tenant of the event. The event is then not a signal for whoever may read its record
+   * (RT-01, ADR 0059). Without it, an event that has a record is a signal for the people who may read that record.
+   */
+  readonly realtime?: { readonly toUser: string };
 }
 
 /**
@@ -101,6 +106,11 @@ export function emitEvent(em: EntityManager, event: OutboxEvent): void {
   }
   if (payload === undefined)
     invalid(`The payload of ${name} is not JSON.`, 'Put text, numbers, booleans, null, arrays and objects in it.');
+  if (event.realtime !== undefined && !isUuid(event.realtime.toUser))
+    invalid(
+      `The realtime target of ${name} is not the id of a person.`,
+      'Give the id of the person that the signal is for.',
+    );
   const context = requestContext.get();
   em.create(OutboxEntry, {
     event: name,
@@ -117,6 +127,7 @@ export function emitEvent(em: EntityManager, event: OutboxEvent): void {
     recordId: event.record?.id ?? null,
     recordVersion: event.record?.version ?? null,
     idempotencyKey: event.idempotencyKey ?? null,
+    realtimeUserId: event.realtime === undefined ? null : event.realtime.toUser.toLowerCase(),
     createdAt: Date.now(),
     availableAt: 0,
     attempts: 0,
@@ -140,6 +151,8 @@ export interface OutboxMessage {
   readonly recordVersion?: number;
   readonly payload: unknown;
   readonly idempotencyKey?: string;
+  /** The person that a realtime signal is for, when the event named one (`OutboxEvent.realtime`). */
+  readonly realtimeUserId?: string;
   readonly createdAt: Date;
 }
 
@@ -222,6 +235,7 @@ function toMessage(row: Row): OutboxMessage {
     recordId: uuidOf(row['record_id']),
     recordVersion: numberOf(row['record_version']),
     idempotencyKey: textOf(row['idempotency_key']),
+    realtimeUserId: uuidOf(row['realtime_user_id']),
   };
   for (const [key, value] of Object.entries(optional)) if (value !== undefined) message[key] = value;
   // The record is built from the columns above, so its shape is that of OutboxMessage.

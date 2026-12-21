@@ -28,12 +28,15 @@ import type { PluginMigrationStep } from '@bieberkit/data';
 import { applyPluginMigrations, DATA_PLUGIN, dataMigrationSteps } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import { QUEUE_PLUGIN, queueMigrationSteps } from '@bieberkit/queue';
+import { SEARCH_PLUGIN, searchMigrationSteps } from '@bieberkit/search';
+import { DOCUMENTS_PLUGIN, documentsMigrationSteps } from '@bieberkit/documents';
+import { WORKFLOWS_PLUGIN, workflowsMigrationSteps } from '@bieberkit/workflows';
 import { TRANSFER_PLUGIN, transferMigrationSteps } from '@bieberkit/transfer';
 import { ServerError } from './errors.ts';
 
 /** The tables that the steps make. The schema of the entities must not make them a second time. */
 const STEP_TABLES =
-  /\bbk_(?:auth_|audit_|migration|plugin_migrations|outbox|sequences|comments|attachments|timeline|tags|jobs|locks|transfer)/;
+  /\bbk_(?:auth_|audit_|migration|plugin_migrations|outbox|sequences|comments|attachments|timeline|tags|jobs|locks|transfer|search|workflow_|document_)/;
 
 export interface Migrated {
   /** The steps that were applied now. */
@@ -51,12 +54,18 @@ export async function migrate(
   db: Database,
   env: Pick<CoreEnv, 'APP_ENV' | 'QUEUE_DRIVER'> & { readonly DEPLOY_ID?: string | undefined },
 ): Promise<Migrated> {
-  const steps: PluginMigrationStep[] = [...dataMigrationSteps, ...authMigrationSteps, ...transferMigrationSteps];
-  const order = [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN];
-  if (env.QUEUE_DRIVER === 'database') {
-    steps.push(...queueMigrationSteps);
-    order.push(QUEUE_PLUGIN);
-  }
+  const steps: PluginMigrationStep[] = [
+    ...dataMigrationSteps,
+    ...authMigrationSteps,
+    ...transferMigrationSteps,
+    ...searchMigrationSteps,
+    ...workflowsMigrationSteps,
+    ...documentsMigrationSteps,
+  ];
+  const order = [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN, SEARCH_PLUGIN, WORKFLOWS_PLUGIN, DOCUMENTS_PLUGIN];
+  // Every driver needs the table of the locks: the scheduler takes the lock of a tick in the database (Q-07).
+  steps.push(...queueMigrationSteps);
+  order.push(QUEUE_PLUGIN);
   const run = await applyPluginMigrations(db, steps, {
     pluginOrder: order,
     ...(env.DEPLOY_ID === undefined ? {} : { deployId: env.DEPLOY_ID }),

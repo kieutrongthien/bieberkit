@@ -24,6 +24,8 @@
 
 # Plugin-owned admin UI (M2.2) Implementation Plan
 
+- Status: Done on 2026-11-28
+
 Approved by the maintainer on 2026-11-28 in plan mode. The approval delegates the test review stops of the [D] items, and it accepts: no prebuilt admin and a build in every project with an admin; `can` in `_meta`; the session and the sign out stay in the shell; `bieberkit dev` serves the admin with Vite and sets `ADMIN_URL` to it.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.

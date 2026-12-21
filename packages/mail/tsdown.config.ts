@@ -25,7 +25,12 @@
 import { defineConfig } from 'tsdown';
 
 export default defineConfig({
-  entry: { index: 'src/index.ts', nodemailer: 'src/adapters/nodemailer/index.ts', testing: 'src/testing/index.ts' },
+  entry: {
+    index: 'src/index.ts',
+    nodemailer: 'src/adapters/nodemailer/index.ts',
+    'react-email': 'src/adapters/react-email/index.ts',
+    testing: 'src/testing/index.ts',
+  },
   format: 'esm',
   platform: 'node',
   target: 'node24.12',

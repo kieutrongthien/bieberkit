@@ -31,7 +31,7 @@ Closes #
 ## Checklist
 
 - [ ] The linked issue was accepted by the maintainer (GOV-01), or this is a typo or docs fix.
-- [ ] `pnpm check`, `pnpm typecheck`, `pnpm lint` and `pnpm test` pass.
+- [ ] `pnpm gate` (the steps of the `check` job of `ci.yml`) passes.
 - [ ] Every new file has the header from spec section 23.
 - [ ] A changeset is included if a published package changes (`pnpm changeset`).
 - [ ] The spec or an ADR is updated if behavior or design changed.

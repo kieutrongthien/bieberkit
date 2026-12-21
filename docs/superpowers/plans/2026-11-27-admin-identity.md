@@ -24,6 +24,8 @@
 
 # Admin identity and frame Implementation Plan
 
+- Status: Done on 2026-11-27
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** The admin has the approved A+ identity and frame, and a project can set its colors, name, logo and menu.

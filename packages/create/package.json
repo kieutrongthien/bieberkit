@@ -1,6 +1,6 @@
 {
   "name": "create-bieberkit",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "description": "The create-bieberkit project scaffolder.",
   "keywords": [
     "bieberkit"
@@ -21,6 +21,7 @@
   },
   "files": [
     "dist",
+    "docs",
     "NOTICE",
     "CHANGELOG.md"
   ],

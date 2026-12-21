@@ -32,12 +32,17 @@ import { DIALECTS } from '@bieberkit/core';
 import type { Dialect } from '@bieberkit/core';
 import { AUTH_PLUGIN, authEntities, authMigrationSteps } from '@bieberkit/auth';
 import { applyPluginMigrations, createDatabase, DATA_PLUGIN, dataMigrationSteps } from '@bieberkit/data/orm';
+import { SEARCH_PLUGIN, searchMigrationSteps } from '@bieberkit/search';
+import { DOCUMENTS_PLUGIN, documentEntities, documentsMigrationSteps } from '@bieberkit/documents';
+import { WORKFLOWS_PLUGIN, workflowsMigrationSteps } from '@bieberkit/workflows';
 import { TRANSFER_PLUGIN, transferEntities, transferMigrationSteps } from '@bieberkit/transfer';
 import type { Database, DatabaseOptions, OrmSchema } from '@bieberkit/data/orm';
 
 declare module 'vitest' {
   export interface ProvidedContext {
     dialectUrls: { postgres: string; mysql: string; require: string };
+    /** The database of `createTestApp` when a test names none: `sqlite`, `postgres` or `mysql` (BK_TEST_DIALECT, M2.7). */
+    testDialect: string;
   }
 }
 
@@ -64,7 +69,7 @@ const env = (url: string, dialect: Dialect) =>
   }) as const;
 /** The tables that the migration steps make, which the schema must not make a second time. */
 const STEP_TABLES =
-  /\bbk_(?:auth_|audit_|migration|plugin_migrations|outbox|sequences|comments|attachments|timeline|tags|jobs|locks|transfer)/;
+  /\bbk_(?:auth_|audit_|migration|plugin_migrations|outbox|sequences|comments|attachments|timeline|tags|jobs|locks|transfer|search|workflow_|document_)/;
 
 const TEST_APP_KEY = Buffer.alloc(32, 7).toString('base64');
 
@@ -76,15 +81,24 @@ async function prepare(
   options: Pick<DatabaseOptions, 'queryLog'>,
 ): Promise<Database> {
   const database = await createDatabase(env(url, dialect), {
-    entities: [...entities, ...authEntities, ...transferEntities],
+    entities: [...entities, ...authEntities, ...transferEntities, ...documentEntities],
     audit: 'table',
     // A fixed key of the test app, so that encrypted fields, such as secret settings, open (SEC-08).
     encryption: { current: TEST_APP_KEY },
     ...options,
   });
-  await applyPluginMigrations(database, [...dataMigrationSteps, ...authMigrationSteps, ...transferMigrationSteps], {
-    pluginOrder: [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN],
-  });
+  await applyPluginMigrations(
+    database,
+    [
+      ...dataMigrationSteps,
+      ...authMigrationSteps,
+      ...transferMigrationSteps,
+      ...searchMigrationSteps,
+      ...workflowsMigrationSteps,
+      ...documentsMigrationSteps,
+    ],
+    { pluginOrder: [DATA_PLUGIN, AUTH_PLUGIN, TRANSFER_PLUGIN, SEARCH_PLUGIN, WORKFLOWS_PLUGIN, DOCUMENTS_PLUGIN] },
+  );
   const ddl = await database.orm.schema.getCreateSchemaSQL();
   const own = ddl
     .split(';')
@@ -97,6 +111,29 @@ async function prepare(
 /** The default database of a test app: SQLite in memory, one connection, gone when the app closes. */
 export const openMemoryDatabase: OpenDatabase = (entities, options = {}) =>
   prepare(':memory:', 'sqlite', entities, options);
+
+/**
+ * The database of a test app that gives none: SQLite in memory, or a new database on the server of the run when `BK_TEST_DIALECT`
+ * says `postgres` or `mysql`. So the same tests of a plugin run on each dialect with no change (M2.7), and the database is dropped
+ * with the app.
+ */
+export const openTestDatabase: OpenDatabase = async (entities, options = {}) => {
+  const dialect = inject('testDialect');
+  if (dialect !== 'postgres' && dialect !== 'mysql') return openMemoryDatabase(entities, options);
+  const server = inject('dialectUrls')[dialect];
+  if (server === '') {
+    throw new Error(`BK_TEST_DIALECT=${dialect} needs ${ENV_NAME[dialect]}, which is not set.`);
+  }
+  const created = await provision(dialect, server);
+  const database = await prepare(created.url, dialect, entities, options);
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return Object.assign(Object.create(database) as Database, {
+    close: async (): Promise<void> => {
+      await database.close();
+      await created.drop();
+    },
+  });
+};
 
 async function provision(dialect: 'postgres' | 'mysql', serverUrl: string) {
   const name = `bk_test_${randomBytes(6).toString('hex')}`;

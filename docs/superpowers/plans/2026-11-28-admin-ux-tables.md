@@ -24,6 +24,8 @@
 
 # Admin UX, the advanced table
 
+- Status: Done on 2026-11-28
+
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. This session executes it, without subagents, and stops after task 4 for the review of the maintainer.
 
 **Goal:** Sort, columns, saved views, choice of rows with bulk actions, and CSV export, on every table that wants them, shown first on Users.

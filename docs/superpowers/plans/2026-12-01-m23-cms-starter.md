@@ -24,6 +24,8 @@
 
 # CMS starter and Lighthouse
 
+- Status: Done on 2026-12-02
+
 - [x] Add the scaffold contract test for the plugin set, default site, menu configuration and seed.
 - [x] Register the CMS starter under templates, implement the seed with the owning services and attach the theme to generated SSR.
 - [x] Wire localized menu and SEO overlays into the existing page composition response.

@@ -24,6 +24,8 @@
 
 # M1.11 slice S4: media (MED-01..08)
 
+- Status: Done on 2026-11-27
+
 ## Context
 
 S1 to S3 are in local `main` (c90bf7e). S4 has no gate. Today `plugins/media` is one entity with generated list, get, create and delete, plus `upload-url` and `confirm`. It is not tenant-scoped, it keeps a `pending` row when the bytes are refused, and deleting a record leaves its object in the bucket. The design is `docs/modules/base-plugins-complete.md`, section `media`.

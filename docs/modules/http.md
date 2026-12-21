@@ -56,7 +56,7 @@ interface HttpServerOptions {
   tenantResolver?: TenantResolver       // stage 5
   authorizer?: Authorizer               // stage 8
   ipLimiter?: RateLimiter               // stage 2
-  userLimiter?: RateLimiter             // stage 4
+  userLimiter?: RateLimiter             // stage 4: not applied to the `service` principal of the site (SEC-10, API-12)
   bodyLimit?: number                    // bytes, default 1 MiB (API-03)
   requestTimeoutMs?: number             // default 30 000 (API-05)
   keepAliveTimeoutMs?: number           // default 65 000, above a 60 s load balancer idle time
@@ -367,7 +367,7 @@ META_SCHEMA: JsonSchema                                        // the JSON Schem
 
 ### `_meta` (META-01 to META-05, UI-02)
 
-`GET /api/v1/_meta` answers what the admin shell needs, for the caller and the tenant of the request. It is public in the sense of API-02, and the handler answers 401 when nobody is signed in.
+`GET /api/v1/_meta` answers what the admin shell needs, for the caller and the tenant of the request. It is public in the sense of API-02, and the handler answers 401 when nobody is signed in. The answer holds `realtime`, a boolean: `true` when the server sends signals on `/api/v1/events` (`registerMeta(server, entities, { realtime: true })`), `false` otherwise, and an answer without it is read as `false`. The admin listens when it is `true` and polls when it is not (RT-03).
 
 ```jsonc
 {
@@ -608,3 +608,18 @@ Each kind of change asks for the permission of the entity of the lines (`<module
 ## `_meta` and the admin parts of plugins (UI-35, UI-36)
 
 `_meta` is `schemaVersion` 2: the `admin` key of a plugin, its `extensions` and its entries of `menu` are gone with the loader of ADR 0037, for a project builds the admin parts of its plugins into its admin. `registerMeta(server, entities, { permissions })` takes every permission of the project, and the answer lists those that the caller holds. It hides nothing that the server would give: every route checks its own permission. `serveStatic` takes `fallback: false` for a folder of files with no application.
+
+## A streaming route (RT-01, RT-04, ADR 0059)
+
+`server.stream({ url, handler })` adds a `GET` that stays open and writes over time, such as the Server-Sent Events of realtime. It is on the exact path (a path under it is a 404, which a `mount` prefix cannot do: `/p/*` does not match `/p`), goes through the stages of the pipeline that a route does (id, limit by address, authentication, tenant), is not in `routes()` nor in the OpenAPI document, and has no schema. The handler gets `{ principal, tenantId, request, requestId, signal, open }`. A missing principal is the handler's to refuse: it throws an `HttpError` before `open`, and the answer is a problem response like any other.
+
+`open(headers?)` sends `text/event-stream`, `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no` and the headers of the stages (the request id, the security headers) at once, even when nothing is written, and answers a `StreamWriter`: `write(text)` answers `false` when the client is not reading, `end()`, and `closed`, which settles when the stream is closed by whoever. `signal` aborts when the client leaves and when `stop()` begins; `stop()` then ends every stream, so a stream never holds the shutdown until its timeout (section 19.4). The request timeout and the byte limit do not apply: a `GET` has no body. Tests: `stream.test.ts`.
+
+## The realtime hub (RT-01 to RT-05, ADR 0059)
+
+`createRealtimeHub({ source, authorizer, authenticator?, defaultTenant?, limits?, now?, random?, logger? })` makes `GET /api/v1/events` on `server.stream` (`hub.mount(server)`) and gives each stream the signals that its person may have. The source is a port (`RealtimeSource`, the Valkey source of `@bieberkit/queue/redis` fits it), so this package holds no driver. See `docs/modules/realtime.md` for the rules; the ones that this code settles:
+
+- A signal is a frame `{ event, entity?, id?, version? }` and never holds the payload, the tenant or who it is for. The frames are `ready`, `signal`, `reset`, `bye` (with `retry:`) and the comment `: ping`.
+- A record signal goes to the streams of its tenant (an event with none goes to `defaultTenant()`, and to nobody when there is none) whose person may read the entity. The answer of `authorizer.access` is asked once for a person, a tenant and an entity for each signal, on a request context with an id of its own, because the authorizer keeps an ability for the life of a request id. A right with a row condition gets the entity and no id.
+- A person signal goes to the streams of that person in the tenant of the event, with no entity right. A signal with neither a whole record nor a target goes nowhere.
+- Each ping, a quiet stream asks the authenticator again, so a session that ended closes its stream within a ping. A stream that refuses two flushes in a row is closed. A client that is more than 200 signals behind gets one `reset`.

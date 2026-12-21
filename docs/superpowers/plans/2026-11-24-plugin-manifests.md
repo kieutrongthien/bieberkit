@@ -24,6 +24,8 @@
 
 # Static Plugin Manifests Implementation Plan
 
+- Status: Done on 2026-11-25
+
 > **For agentic workers:** Use `superpowers:executing-plans` in this worktree. Work task by task, following `bieberkit-implement-task`. The maintainer reviews the tests before production implementation.
 
 **Goal:** Complete H1 of M2.1: canonical package manifests generated at plugin build, read-only verification, a generated bundled first-party index and package artifact checks.

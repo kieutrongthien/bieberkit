@@ -29,7 +29,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { BkError, ErrorReporter, Lifecycle, Logger, Metrics, ServiceRegistry, Tracer } from "@bieberkit/core";
-import { Database, OrmSchema, emitEvent, runInUnitOfWork } from "@bieberkit/data/orm";
+import { Database, OrmSchema, RealtimeSignal, emitEvent, runInUnitOfWork } from "@bieberkit/data/orm";
 import { EntityDef, JsonSchema } from "@bieberkit/data/schema";
 import { JobDef, Queue } from "@bieberkit/queue";
 import { ValidationIssue } from "@bieberkit/data/build";
@@ -152,6 +152,23 @@ interface RouteDef {
   handler(ctx: RouteContext): unknown;
 }
 export declare function defineRoute(route: RouteDef): RouteDef;
+interface StreamWriter {
+  write(chunk: string): boolean;
+  end(): void;
+  readonly closed: Promise<void>;
+}
+interface StreamContext {
+  readonly principal: Principal | undefined;
+  readonly tenantId: string | undefined;
+  readonly request: RequestInfo;
+  readonly requestId: string;
+  readonly signal: AbortSignal;
+  open(headers?: Readonly<Record<string, string>>): StreamWriter;
+}
+interface StreamDef {
+  readonly url: string;
+  handler(context: StreamContext): void | Promise<void>;
+}
 interface HttpEnv {
   readonly APP_ENV: "development" | "test" | "production";
   readonly APP_PORT: number;
@@ -216,6 +233,7 @@ interface InjectResponse {
 interface HttpServer {
   route(route: RouteDef): void;
   mount(mount: MountDef): void;
+  stream(def: StreamDef): void;
   fallback(handler: (request: Request) => Promise<Response | undefined>): void;
   stage(name: StageName, hook: StageHook): void;
   inject(request: InjectOptions): Promise<InjectResponse>;
@@ -337,9 +355,38 @@ export declare function registerEntityRoutes(server: HttpServer, schemas: readon
   db: Database;
   bulk?: BulkQueue;
 }): void;
+interface RealtimeSource {
+  subscribe(onSignal: (signal: RealtimeSignal) => void, onLost: () => void): Promise<() => Promise<void>>;
+}
+interface RealtimeLimits {
+  readonly perPerson?: number;
+  readonly perProcess?: number;
+  readonly queued?: number;
+  readonly coalesceMs?: number;
+  readonly heartbeatMs?: number;
+}
+interface RealtimeHubOptions {
+  readonly source: RealtimeSource | undefined;
+  readonly authorizer: Authorizer;
+  readonly authenticator?: Authenticator;
+  readonly defaultTenant?: () => string | undefined;
+  readonly limits?: RealtimeLimits;
+  readonly now?: () => number;
+  readonly random?: () => number;
+  readonly logger?: Logger;
+}
+interface RealtimeHub {
+  mount(server: Pick<HttpServer, "stream">): void;
+  readonly ready: Promise<void>;
+  closeStreams(): void;
+  readonly streams: number;
+  close(): Promise<void>;
+}
+export declare function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub;
 export declare const META_SCHEMA: JsonSchema;
 export declare function registerMeta(server: HttpServer, entities: readonly EntityDef<string>[], options?: {
   readonly permissions?: readonly string[];
+  readonly realtime?: boolean;
 }): void;
 interface OpenApiInfo {
   readonly title: string;
@@ -441,5 +488,5 @@ declare module "@bieberkit/core" {
     fragments?: readonly Fragment[];
   }
 }
-export { type AccessAnswer, type Authenticator, type Authorization, type Authorizer, type BulkInput, type BulkJob, type BulkJobOptions, type BulkQueue, type CorsOptions, type CsrfProtection, type Described, type EntityRoutesContext, type EntityWriter, type Fragment, type FragmentCache, type FragmentInput, type FragmentValue, type HttpEnv, type HttpFetch, type HttpFetchInit, type HttpFetchOptions, type HttpServer, type HttpServerOptions, type IdempotencyBegin, type IdempotencyStore, type InjectOptions, type InjectResponse, type MemoryIdempotencyOptions, type Method, type MountDef, type OpenApiDocument, type OpenApiInfo, type Principal, type Problem, type ProblemContext, type RateLimitResult, type RateLimiter, type RegisterHttpOptions, type RequestInfo, type ResolvedAddress, type RouteContext, type RouteDef, type RouteSchema, type StageContext, type StageHook, type StageName, type StaticOptions, type StoredResponse, type TenantResolver, pathOf as entityPath };
+export { type AccessAnswer, type Authenticator, type Authorization, type Authorizer, type BulkInput, type BulkJob, type BulkJobOptions, type BulkQueue, type CorsOptions, type CsrfProtection, type Described, type EntityRoutesContext, type EntityWriter, type Fragment, type FragmentCache, type FragmentInput, type FragmentValue, type HttpEnv, type HttpFetch, type HttpFetchInit, type HttpFetchOptions, type HttpServer, type HttpServerOptions, type IdempotencyBegin, type IdempotencyStore, type InjectOptions, type InjectResponse, type MemoryIdempotencyOptions, type Method, type MountDef, type OpenApiDocument, type OpenApiInfo, type Principal, type Problem, type ProblemContext, type RateLimitResult, type RateLimiter, type RealtimeHub, type RealtimeHubOptions, type RealtimeLimits, type RealtimeSource, type RegisterHttpOptions, type RequestInfo, type ResolvedAddress, type RouteContext, type RouteDef, type RouteSchema, type StageContext, type StageHook, type StageName, type StaticOptions, type StoredResponse, type StreamContext, type StreamDef, type StreamWriter, type TenantResolver, pathOf as entityPath };
 ```

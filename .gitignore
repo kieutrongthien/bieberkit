@@ -33,6 +33,18 @@ coverage/
 # Generated per project or per run
 .bieberkit/
 playwright-report/
+
+# Made by tools/bundle-docs.ts at build time from docs/, so each tarball carries the text of its own version.
+packages/*/docs/
+plugins/*/docs/
+
+# The pages that tools/docs-site.ts makes from docs/ for the documentation site, and its build.
+docs-site/src/content/docs/guides/
+docs-site/src/content/docs/reference/
+docs-site/src/content/docs/decisions/
+docs-site/src/content/docs/releases/
+docs-site/.astro/
+docs-site/dist/
 test-results/
 
 # Secrets. Only the example file is committed.

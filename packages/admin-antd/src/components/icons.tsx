@@ -24,6 +24,8 @@
 
 import type { JSX } from 'react';
 
+const LAYERS = 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5';
+const TAG = 'M3 12V4h8l10 10-8 8zM8.5 8.5h.01';
 const BELL = 'M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4';
 
 const PATHS: Readonly<Record<string, string>> = {
@@ -49,6 +51,18 @@ const PATHS: Readonly<Record<string, string>> = {
   settings: 'M4 7h10M18 7h2M4 17h4M12 17h8M18 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM12 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
   'audit-log': 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM12 7v5l3 2',
   search: 'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0zM15.5 15.5L21 21',
+  article: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7',
+  layers: LAYERS,
+  categories: LAYERS,
+  tag: TAG,
+  tags: TAG,
+  list: 'M4 6h16M4 12h16M4 18h10',
+  redirect: 'M4 18V10a3 3 0 0 1 3-3h13M16 3l4 4-4 4',
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+  pulse: 'M3 12h4l2.5-6 4 12 2.5-6h5',
+  link: 'M10 14a4 4 0 0 1 0-5.7l2.3-2.3a4 4 0 0 1 5.7 5.7l-1.2 1.2M14 10a4 4 0 0 1 0 5.7l-2.3 2.3a4 4 0 0 1-5.7-5.7l1.2-1.2',
+  flow: 'M5 5h5v5H5zM14 14h5v5h-5zM10 7.5h4a2 2 0 0 1 2 2V14',
+  fields: 'M4 7h16M4 12h10M4 17h6M17 14v6M14 17h6',
   plain: 'M6 4h9l4 4v12H6zM15 4v4h4',
 };
 

@@ -132,6 +132,7 @@ interface CoreEnvValues {
   TRANSFER_MAX_FILE_MB: number;
   TRANSFER_MAX_ROWS: number;
   TRANSFER_RETENTION_HOURS: number;
+  DOCUMENTS_RETENTION_HOURS: number;
   S3_BUCKET: string | undefined;
   S3_REGION: string | undefined;
   S3_ENDPOINT: string | undefined;
@@ -177,6 +178,7 @@ interface LoadEnvOptions extends ReadCoreEnvOptions {
   readonly envFile?: string | false;
 }
 export declare function loadEnv(options?: LoadEnvOptions): CoreEnvResult;
+export declare function readAppEnv(options?: Pick<LoadEnvOptions, "source" | "envFile">): AppEnv;
 export declare function loadSiteEnv(options?: Pick<LoadEnvOptions, "source" | "envFile">): {
   readonly SITE_API_URL: string;
   readonly SITE_URL: string | undefined;

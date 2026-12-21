@@ -24,7 +24,7 @@
 
 import { expect, it } from 'vitest';
 import { assignRole, AuthUserRole, createRole } from '@bieberkit/auth';
-import { AuditLog, emitEvent, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
+import { AuditLog, emitEvent, OutboxEntry, runInTransaction, runInUnitOfWork, signalOf } from '@bieberkit/data/orm';
 import { createTestApp, describeDialects } from '@bieberkit/testing';
 import type { TestApp } from '@bieberkit/testing';
 import plugin, { Notification, pruneJob } from './index.ts';
@@ -334,6 +334,32 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
     const { app, notifier } = await world();
     await notifier.send({ to: [app.newUser().id, app.newUser().id], title: 'Hello' });
     expect((await events(app)).filter((event) => event === 'notifications.created')).toHaveLength(2);
+    await app.close();
+  });
+
+  it('RT-01 creating a notification emits an event with realtime.toUser set to the recipient and no text of the notification in the signal', async () => {
+    const { app, notifier } = await world();
+    const user = app.newUser().id;
+    await notifier.send({ to: user, title: 'Secret title', body: 'Secret body' });
+    const rows = await runInUnitOfWork(app.db, (em) => em.find(OutboxEntry, { event: 'notifications.created' }));
+    expect(rows.map((row) => row.realtimeUserId?.toLowerCase())).toEqual([user.toLowerCase()]);
+    const [row] = rows;
+    const signal = signalOf({
+      id: 'e1',
+      jobId: 'ob-e1',
+      name: 'notifications.created',
+      version: 1,
+      payload: JSON.parse(row?.payload ?? '{}'),
+      createdAt: new Date(),
+      ...(row?.realtimeUserId == null ? {} : { realtimeUserId: row.realtimeUserId }),
+      ...(row?.entity == null ? {} : { entity: row.entity }),
+      ...(row?.recordId == null ? {} : { recordId: row.recordId }),
+    });
+    expect(signal?.kind).toBe('person');
+    expect(signal?.toUser?.toLowerCase()).toBe(user.toLowerCase());
+    // The signal says that something came, never what: the person reads the notification from the inbox.
+    expect(JSON.stringify(signal)).not.toContain('Secret');
+    expect(row?.payload).not.toContain('Secret');
     await app.close();
   });
 

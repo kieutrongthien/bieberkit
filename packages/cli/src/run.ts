@@ -36,6 +36,8 @@ import { auditPruneCommand } from './commands/audit.ts';
 import { migrateCommand, migrateMakeCommand } from './commands/migrate.ts';
 import { makeEntityCommand, makeJobCommand, makeModuleCommand, makePluginCommand } from './commands/make.ts';
 import { addCommand, removeCommand } from './commands/plugin.ts';
+import { mcpCommand } from './commands/mcp.ts';
+import { upgradeCommand } from './commands/upgrade.ts';
 import { openapiCommand } from './commands/openapi.ts';
 import { pluginsCommand } from './commands/plugins.ts';
 import { routesCommand } from './commands/routes.ts';
@@ -43,7 +45,40 @@ import { dbSeedCommand, devCommand, doctorCommand, startCommand, testCommand } f
 
 export type { Io } from 'create-bieberkit/kit';
 
-export const COMMANDS: readonly Command[] = [
+const GROUPS = ['Project', 'Develop', 'Database', 'Make', 'Plugins', 'Tools'] as const;
+
+/** The heading of the help that lists each command. A command that is not here is listed under `Other`. */
+const GROUP_OF: Readonly<Record<string, (typeof GROUPS)[number]>> = {
+  create: 'Project',
+  upgrade: 'Project',
+  dev: 'Develop',
+  start: 'Develop',
+  build: 'Develop',
+  test: 'Develop',
+  check: 'Develop',
+  doctor: 'Develop',
+  migrate: 'Database',
+  'migrate:make': 'Database',
+  'db:seed': 'Database',
+  'backup:verify': 'Database',
+  'audit:prune': 'Database',
+  'make:module': 'Make',
+  'make:entity': 'Make',
+  'make:job': 'Make',
+  'make:plugin': 'Make',
+  plugins: 'Plugins',
+  add: 'Plugins',
+  remove: 'Plugins',
+  generate: 'Tools',
+  'client:generate': 'Tools',
+  openapi: 'Tools',
+  routes: 'Tools',
+  'env:check': 'Tools',
+  'env:example': 'Tools',
+  mcp: 'Tools',
+};
+
+const LISTED: readonly Command[] = [
   createCommand(),
   devCommand(),
   startCommand(),
@@ -67,9 +102,27 @@ export const COMMANDS: readonly Command[] = [
   pluginsCommand,
   addCommand(),
   removeCommand(),
+  upgradeCommand({ current: version() }),
+  mcpCommand({
+    // `bieberkit check` answers in the same process, in the document of --json, so an agent reads what a person's CI reads.
+    check: async (cwd, rule) => {
+      const out: string[] = [];
+      await runCli(['check', ...(rule === undefined ? [] : [rule]), '--json'], {
+        stdout: (text) => out.push(text),
+        stderr: () => undefined,
+        cwd,
+      });
+      return JSON.parse(out.join('')) as unknown;
+    },
+  }),
   envCheckCommand,
   envExampleCommand,
 ];
+
+export const COMMANDS: readonly Command[] = LISTED.map((command) => {
+  const group = GROUP_OF[command.name];
+  return group === undefined ? command : { ...command, group };
+});
 
 function version(): string {
   const found: unknown = createRequire(import.meta.url)('../package.json');
@@ -82,4 +135,5 @@ export const runCli: ReturnType<typeof createRunner> = createRunner({
   name: 'bieberkit',
   version: version(),
   commands: COMMANDS,
+  groups: GROUPS,
 });

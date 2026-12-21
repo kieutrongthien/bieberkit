@@ -38,6 +38,7 @@ export const vi: Texts = {
   'menus.saved': 'Đã lưu menu',
   'menus.empty': 'Menu này chưa có liên kết',
   'menus.retry': 'Thử lại',
+  'menus.codes.module.menus': 'Menu',
   'menus.codes.permission.menus.manage': 'Quản lý menu công khai',
   'menus.codes.permission.menus.read': 'Xem menu công khai',
   'menus.description': 'Sắp xếp các liên kết giúp người đọc khám phá website.',

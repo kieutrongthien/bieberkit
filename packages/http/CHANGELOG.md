@@ -25,6 +25,43 @@
 
 # @bieberkit/http
 
+## 0.7.0
+
+### Minor Changes
+
+- c0d50a0: `/api/v1/_meta` has a `realtime` boolean, `true` when the server sends signals on `/api/v1/events` and `false` when it does not, so the admin knows whether to listen or to poll (RT-03). `registerMeta` takes `realtime` in its options, and the published schema holds the property. `schemaVersion` stays 2: an answer without it is read as `false`.
+
+- e3472ad: `createRealtimeHub` makes the stream `GET /api/v1/events` (RT-01 to RT-05, ADR 0059). It sends a person the signals of the entities that they may read in their tenant, with the right checked again for each signal, and the signals that are meant for them, and never the payload. It sends a ping every 25 s, limits the streams for each person and for the process, and tells every stream to go, with a retry hint, when the server stops. Without a source it answers `404 REALTIME_OFF`.
+
+- 7b23a56: `HttpServer.stream({ url, handler })` adds a long-lived `GET` on an exact path, such as a stream of Server-Sent Events (RT-01, ADR 0059). It goes through the stages of the pipeline, sends its headers when the handler opens it, reports a client that leaves, and is ended by `stop()` so that a shutdown does not wait for it. Nothing changes for a project that does not use it.
+
+- 0383e04: `bieberkit check` has a `privacy` rule that lists every `pii` field with its entity, key, whether it is encrypted and its retention rule (PDP-01): one line for each field in the text, and `data.reports.privacy` in `--json`. A rule of `check` can now give a report next to its violations. `@bieberkit/http` writes one `<entity>.pii.read` audit entry for each request and entity whose answer holds a value of a `pii` field, with the field names, the count and the ids and never a value (PDP-05). A project with entities that have `pii` fields gets one more audit row for each list or get that returns such a value.
+
+### Patch Changes
+
+- 3e3f8d5: A person who opened the admin and moved between screens could meet `429 Too Many Requests` on a page, because every script and style of the admin counted against 600 requests a minute. They now count for the address only (1200 a minute).
+
+- 219af6a: `hub.close()` waits for a subscription that is still being made and then stops it. A server that is stopped while Valkey cannot be reached no longer keeps its connection, and so no longer fails to exit (RT-05).
+
+- 2484d8e: The realtime stream of a project with one tenant is of the default tenant, as its events are. A stream that named none matched no event, so nobody was told anything in such a project (RT-01).
+
+- 6a20dae: Every request of a project is now limited per address (1200 a minute) and per person or API key (600 a minute), on the counters of the auth limiter, whether or not the project has a site. Before, only a project with `SITE_URL` had the limit per address, and the limit per person was never on (section 13.4, SEC-10). The service principal of the site is not limited as a person.
+
+  `bieberkit doctor` warns in production when `TRUST_PROXY` is off: behind a load balancer every visitor would share one address and one limit. A project behind a proxy must set `TRUST_PROXY` to the number of proxies before it takes this release.
+
+- Updated dependencies [0e54351]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [e93728e]
+- Updated dependencies [97dc105]
+- Updated dependencies [56df728]
+- Updated dependencies [ea9e5b5]
+  - @bieberkit/core@0.7.0
+  - @bieberkit/data@0.7.0
+  - @bieberkit/queue@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

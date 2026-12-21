@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "esnext"
+    ],
+    "types": [
+      "node"
+    ],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "isolatedDeclarations": true,
+    "declaration": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "bieberkit.config.ts",
+    "apps/**/*.ts",
+    "packages/**/*.ts",
+    "plugins/*/src/**/*.ts",
+    ".bieberkit/types/*.d.ts"
+  ],
+  "exclude": [
+    "apps/admin",
+    "apps/site",
+    "plugins/*/src/admin"
+  ]
+}

@@ -72,6 +72,7 @@ export function RoleList(): JSX.Element {
     {
       key: 'areas',
       title: t('roles.column.areas'),
+      wrap: true,
       render: (role) =>
         role.permissions.length === 0 ? (
           <Typography.Text type="secondary">{t('roles.areas.none')}</Typography.Text>

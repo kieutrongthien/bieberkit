@@ -46,7 +46,9 @@ export function HomeRecent(): JSX.Element {
   return (
     <>
       <EntryList entries={entries.data} />
-      <AdminLink to="/audit-log">{t('audit-log.home.open')}</AdminLink>
+      <p className="bk-home-more">
+        <AdminLink to="/audit-log">{t('audit-log.home.open')}</AdminLink>
+      </p>
     </>
   );
 }

@@ -27,7 +27,8 @@
 Search contract and database driver.
 
 - Contracts layer. Imports only `@bieberkit/core` and other contract packages. Driver libraries live under `src/adapters/<driver>/` (PKG-03).
-- Workspace dependencies: `@bieberkit/core`.
+- Workspace dependencies: `@bieberkit/core`, `@bieberkit/data`, `@bieberkit/queue`.
+- Spec: `docs/modules/search.md`, ADR 0061.
 - Status: placeholder. The design is in [the specification](../../docs/spec/SPEC.md).
 
 ## License

@@ -1,0 +1,38 @@
+# cms
+#
+# @file        deploy/Caddyfile
+# @description Routes the API and admin to web and public pages to the site on the same origin (SITE-03).
+# @author      Example Author <example@example.com>
+# @copyright   Copyright (c) 2026 Example Author
+# @license     UNLICENSED
+
+(bieberkit-web) {
+	reverse_proxy web:3000 {
+		header_up -X-Bk-Site-Token
+		header_up -X-Bk-Visitor-IP
+		health_uri /health/ready
+		health_interval 10s
+	}
+}
+
+{$SITE_ADDRESS:localhost}, {$ADMIN_ADDRESS:localhost} {
+	encode zstd gzip
+	@adminHost not host {$SITE_ADDRESS:localhost}
+	handle @adminHost {
+		import bieberkit-web
+	}
+	@siteApi path /api /api/*
+	header @siteApi >Cache-Control "private, no-store"
+	@web path /api /api/* /health/* {$ADMIN_PATH:/admin} {$ADMIN_PATH:/admin}/*
+	handle @web {
+		import bieberkit-web
+	}
+	handle {
+		reverse_proxy site:3000 {
+			header_up -X-Bk-Site-Token
+			header_up X-Bk-Visitor-IP {client_ip}
+			health_uri /health
+			health_interval 2s
+		}
+	}
+}

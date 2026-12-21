@@ -25,6 +25,49 @@
 
 # @bieberkit/plugin-notifications
 
+## 0.7.0
+
+### Minor Changes
+
+- ca978c5: A created notification now tells its recipient, and only them, over the realtime stream (`realtime.toUser`, RT-01), and the unread count of the bell stops polling while the stream is open and is read again when a `notifications.created` signal comes (RT-03). Without a stream it is read each minute, as before (RT-02).
+
+### Patch Changes
+
+- Updated dependencies [62533dc]
+- Updated dependencies [62533dc]
+- Updated dependencies [2f93757]
+- Updated dependencies [04b74cc]
+- Updated dependencies [1ef5ddd]
+- Updated dependencies [455bfe0]
+- Updated dependencies [0bdd68e]
+- Updated dependencies [0e54351]
+- Updated dependencies [000f0d9]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [3e3f8d5]
+- Updated dependencies [c0d50a0]
+- Updated dependencies [219af6a]
+- Updated dependencies [e3472ad]
+- Updated dependencies [2484d8e]
+- Updated dependencies [7b23a56]
+- Updated dependencies [f36d2fb]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [0383e04]
+- Updated dependencies [e93728e]
+- Updated dependencies [97dc105]
+- Updated dependencies [56df728]
+- Updated dependencies [ea9e5b5]
+- Updated dependencies [6a20dae]
+  - @bieberkit/admin-antd@0.7.0
+  - @bieberkit/admin-core@0.7.0
+  - @bieberkit/core@0.7.0
+  - @bieberkit/data@0.7.0
+  - @bieberkit/auth@0.7.0
+  - @bieberkit/queue@0.7.0
+  - @bieberkit/http@0.7.0
+  - @bieberkit/mail@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

@@ -37,6 +37,8 @@ import { applySubscriptions } from '@bieberkit/queue';
 import type { Queue, QueueSubscription } from '@bieberkit/queue';
 import { createQueueFromConfig } from '@bieberkit/queue/redis';
 import type { QueueFromConfigOptions } from '@bieberkit/queue/redis';
+import type { DocumentDef } from '@bieberkit/documents';
+import type { EntityDef } from '@bieberkit/data';
 import type { Database } from '@bieberkit/data/orm';
 import type { RouteDef } from '@bieberkit/http';
 import type { Storage } from '@bieberkit/storage';
@@ -54,6 +56,7 @@ export function permissionCatalog(project: Pick<Project, 'plugins'>, modules: re
   for (const entry of buildPermissionRegistry(entitiesOf(modules).entities).entries) all.add(entry.permission);
   for (const route of contributed<RouteDef>(modules, 'routes'))
     if (route.permission !== undefined) all.add(route.permission);
+  for (const def of contributed<DocumentDef>(modules, 'documents')) all.add(def.permission);
   for (const { def } of project.plugins) for (const permission of def.permissions) all.add(permission);
   for (const module of modules)
     for (const name of Object.keys(contributedRecord<unknown>([module], 'scopedPermissions'))) all.add(name);
@@ -141,15 +144,19 @@ export function registerRuntimeServices(
     env: CoreEnv;
     extra: Readonly<Record<string, unknown>>;
     db: Database;
+    /** The entities of the project, for the services that read their rules, such as retention. */
+    entities: readonly EntityDef<string>[];
     permissions: readonly string[];
     /** The `settings` contributions of the modules (SET-01). */
     settings: readonly SettingDef[];
     mail: Mail;
     queue: Queue;
     cache: Cache;
+    /** Hears a mail that fell back to `en` (M-02). */
+    logger?: Logger;
   },
 ): void {
-  const { project, env, extra, db, permissions, settings, mail, queue, cache } = input;
+  const { project, env, extra, db, entities, permissions, settings, mail, queue, cache, logger } = input;
   container.register('mail', { scope: 'singleton', create: () => mail });
   container.register('queue', { scope: 'singleton', create: () => queue });
   container.register('cache', { scope: 'singleton', create: () => cache });
@@ -168,6 +175,7 @@ export function registerRuntimeServices(
     create: () => createSettingReader(() => container.services),
   });
   container.register('database', { scope: 'singleton', create: () => db });
+  container.register('entities', { scope: 'singleton', create: () => entities });
   container.register('auth', {
     scope: 'singleton',
     deps: ['mail'],
@@ -178,7 +186,12 @@ export function registerRuntimeServices(
         dialect: db.dialect,
         secret: env.AUTH_SECRET,
         baseUrl: env.APP_URL,
-        mail: authMessages(services.mail, parseSender(env.MAIL_FROM)),
+        mail: authMessages(services.mail, parseSender(env.MAIL_FROM), {
+          locale: project.config.locales.default,
+          ...(logger === undefined
+            ? {}
+            : { onFallback: (info) => logger.warn('a mail was sent in en: its language has no text', { ...info }) }),
+        }),
         ...authOfProject(project, env),
         ...(env.APP_KEY_PREVIOUS === undefined ? {} : { previousSecrets: [env.APP_KEY_PREVIOUS] }),
       }),

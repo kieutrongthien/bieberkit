@@ -43,6 +43,7 @@ export {
   usePluginText as useText,
 } from './lib/hooks.ts';
 export { useRefreshLook } from './lib/look.ts';
+export { useRealtimeUp, useSignals } from './lib/realtime.tsx';
 export { useContentBlocks } from './lib/content-blocks.ts';
 export type { AdminLanguage, AdminNotice, NavigateOptions, Text } from './lib/hooks.ts';
 export { AdminLink } from './components/AdminLink.tsx';
@@ -69,6 +70,7 @@ export type { BackLink } from './components/PageHeader.tsx';
 export { EmptyState } from './components/EmptyState.tsx';
 export { StatusBadge } from './components/StatusBadge.tsx';
 export type { StatusTone } from './components/StatusBadge.tsx';
+export { LanguageInput } from './components/LanguageInput.tsx';
 export { PersonCell } from './components/PersonCell.tsx';
 export { FilterBar } from './components/FilterBar.tsx';
 export type { FilterChoice, FilterSearch } from './components/FilterBar.tsx';

@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { readSkills } from './skills.ts';
 import { adminFiles } from './admin.ts';
 import { siteFiles } from './site.ts';
 import { siteFormFiles } from './site-forms.ts';
@@ -271,6 +272,8 @@ Rules:
 - Files marked \`@generated\` are never edited by hand: change their source and run \`bieberkit generate\`.
 - Plugins are dependencies, never copied into the project.
 
+Docs. Each package carries its docs, at the version that is installed, in \`node_modules/@bieberkit/<package>/docs/\`, and \`node_modules/@bieberkit/core/docs/llms.txt\` lists them. The skills of the framework are in \`.agents/skills/\`.
+
 ## Fix small problems without being asked
 
 A small problem that you meet while working is yours to fix: a bug, a warning of the linter, the console or the browser, a deprecated API, a failing or flaky check (also one that your change did not cause), a setting that has no effect, a misleading message, a wrong or stale line of the documentation. Do not leave it as a note, and do not ask first.
@@ -392,6 +395,13 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
     { path: '.env.example', content: example },
     { path: 'compose.yaml', content: renderCompose(choices, plan) },
     { path: 'AGENTS.md', content: renderAgents(choices, plan) },
+    ...readSkills().map((skill) => {
+      const path = `.agents/skills/${skill.name}/SKILL.md`;
+      return {
+        path,
+        content: `${skill.frontMatter}\n${header('html', choices, plan, path, skill.description)}${skill.body}`,
+      };
+    }),
     {
       path: 'CLAUDE.md',
       content: `${header('html', choices, plan, 'CLAUDE.md', 'Points Claude Code at AGENTS.md.')}@AGENTS.md\n`,

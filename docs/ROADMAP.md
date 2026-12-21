@@ -28,8 +28,8 @@ Derived from `docs/spec/SPEC.md` section 25 (spec 0.8). The spec stays the sourc
 
 ## How agents use this file
 
-1. Pick the first unticked milestone whose dependencies are ticked. Work inside one milestone at a time.
-2. Follow the skill `bieberkit-implement-task` for every item. It runs the Superpowers skills in order (brainstorming into an ADR or module spec, writing-plans, test-driven-development, verification-before-completion) and ends with `pnpm check`, `pnpm typecheck`, `pnpm lint`, `pnpm test` and a signed commit.
+1. Pick the first unticked milestone whose dependencies are ticked; `pnpm spec --roadmap` lists the open items by milestone. Work inside one milestone at a time.
+2. Follow the skill `bieberkit-implement-task` for every item; it ends with `pnpm gate` and a signed commit.
 3. Tick an item (`- [x]`) in the same commit that lands its work. Tick only when its evidence exists: a merged test named after the requirement ID, an accepted ADR, or a command that passes. Never tick from memory.
 4. Items tagged **[M]** are the maintainer's call. Agents prepare them (propose an ADR as `Proposed`, show tests, open a pull request) and never tick them or merge them.
 5. Items tagged **[D]** are maintainer-designed areas (AGENTS.md, Workflow): use plan mode, propose, never merge. Applies to the public API of `defineEntity` and `definePlugin`, authentication, authorization, tenant isolation and the release pipeline.
@@ -41,12 +41,12 @@ Legend: **[M]** maintainer only, **[D]** maintainer-designed area, `ID` a spec r
 
 ## Status
 
-| Phase                    | Gate                     | State                      |
-| ------------------------ | ------------------------ | -------------------------- |
-| 0. Foundations           | ADRs accepted            | In progress, scaffold done |
-| 1. Core MVP              | Pilot live in production | Not started                |
-| 2. Plugins and templates | All three dialects green | Not started                |
-| 3. Hardening and 1.0     | 1.0 released             | Not started                |
+| Phase                    | Gate                     | State                                                                                                                                                  |
+| ------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0. Foundations           | ADRs accepted            | Done on 2026-12-17, confirmed by the maintainer                                                                                                        |
+| 1. Core MVP              | Pilot live in production | Built. Open: the pilot, deferred until after Phase 2                                                                                                   |
+| 2. Plugins and templates | All three dialects green | In progress: M2.1 and M2.3 done, M2.2 waits on realtime and a CI job; M2.6 done; M2.7 done, and only the maintainer ticks the gate; M2.4 and M2.5 open |
+| 3. Hardening and 1.0     | 1.0 released             | Not started                                                                                                                                            |
 
 Order inside Phase 1 follows the package layers (PKG-01): foundation, contracts, product, tools. Each milestone only depends on earlier ones.
 
@@ -87,22 +87,22 @@ Each ADR is written as `Proposed` with the spike result attached. The maintainer
 - [x] **[M]** ADR: where pino binds given `@bieberkit/core` has no runtime dependency (PKG-04, OBS-01). ADR 0003: `Logger` port in core, pino in `@bieberkit/log/pino`
 - [x] **[M]** Decide the open questions in spec §26: MariaDB support level, docs site generator and hosting, default license of generated projects, Ant Design 6 `vi_VN` locale check. ADR 0005, 0006, 0007, and the locale check in spec §26
 - [x] **[M]** Reserve the `@bieberkit` npm scope and the names `bieberkit` and `create-bieberkit`. Done on 2026-11-25: all 26 package names exist on npm at `0.0.1` as placeholders, checked with `npm view <name> dist-tags` for each. The tag `placeholder` is on them, and `latest` points at them too, until the first beta
-- [ ] **[M]** The GitHub organization (the repository is `kieutrongthien/bieberkit`, under a personal account) and the employer question (§26)
+- [x] **[M]** The GitHub organization (the repository is `kieutrongthien/bieberkit`, under a personal account) and the employer question (§26). Confirmed by the maintainer on 2026-12-17.
 - [x] Update `docs/adr/README.md` index for every ADR added. ADRs 0001 to 0014 are listed
 
 Done when: every ADR above has status `Accepted` and the spec §3 table matches them.
 
 ### M0.3 CI and release pipeline
 
-- [ ] **[D]** `.github/workflows/ci.yml` runs `pnpm install --frozen-lockfile`, `check`, `typecheck`, `lint`, `format:check`, `test`, `build` on Node.js 26 and 24 (SEC-12, §3). Written, pinned and linted, and the same commands pass locally on Node.js 24.12 and 26. Tick after the first run on GitHub
+- [x] **[D]** `.github/workflows/ci.yml` runs `pnpm install --frozen-lockfile`, `check`, `typecheck`, `lint`, `format:check`, `test`, `build` on Node.js 26 and 24 (SEC-12, §3). Written, pinned and linted, and the same commands pass locally on Node.js 24.12 and 26. The first run on GitHub passed. Confirmed by the maintainer on 2026-12-17.
 - [x] Third-party Actions pinned by commit SHA (SEC-13). Every SHA was checked against its tag with `git ls-remote`, and zizmor reports no unpinned action
 - [x] `publint` and `attw` run per package in CI (§3). `attw` runs with `--profile esm-only` (ADR 0014). `pnpm check:packages` passes on the 18 tarballs, and the `packages` job runs it
 - [x] `tools/check-workflows.ts` runs in `pnpm check`, and `actionlint` and `zizmor` run in CI as containers pinned by digest (SEC-13, SEC-15, SEC-16, SEC-21, ADR 0014). Tests and negative controls pass
 - [x] API report per package committed, diff shows in pull requests, changeset required on change (§22.3 step 4). `pnpm check:api`, `pnpm api:update` and the `changeset` job, with tests and a negative control
-- [ ] **[D]** Release workflow: protected tags, manual approval environment, trusted publishing with provenance, no PR cache sharing, no install or build in the job holding `id-token: write` (SEC-15, SEC-16, SEC-21). Three jobs (`verify`, `build`, `publish`), tarballs packed once and checked by checksum, layer order, a rerun skips existing versions (ADR 0014). Written and linted, and its publish script ran against a local registry (partial run, rerun, tamper check). Tick after the dry run on GitHub
-- [ ] **[D]** Dry-run release publishes a throwaway package end to end. The steps are in `docs/releasing.md` and need the npm scope and the trusted publishers, which the maintainer sets up. The npm side is in place: the 26 names exist as placeholders, and the maintainer reports that the trusted publishers are set (not checked here, since `npm trust list` needs the account). Open: a run of `release.yml` on GitHub that publishes, with provenance
-- [ ] Renovate rules: 7 day release age, fast path for Better Auth and TanStack Start advisories (AUTH-08, SITE-06). `renovate.json` is written and valid against the published schema. Tick after the Renovate app runs on the repository. Renovate keeps the action SHAs current (ADR 0014)
-- [ ] Database service containers (PostgreSQL, MySQL, Valkey) available to CI for later phases (TST, §9.1). The `services` job is written with the images pinned by digest. Tick after the first run on GitHub. The job `integration` now starts them with `tools/test-services.sh` and runs the whole suite; tick after its first run on GitHub
+- [x] **[D]** Release workflow: protected tags, manual approval environment, trusted publishing with provenance, no PR cache sharing, no install or build in the job holding `id-token: write` (SEC-15, SEC-16, SEC-21). Three jobs (`verify`, `build`, `publish`), tarballs packed once and checked by checksum, layer order, a rerun skips existing versions (ADR 0014). Written and linted, and its publish script ran against a local registry (partial run, rerun, tamper check). The dry run on GitHub passed. Confirmed by the maintainer on 2026-12-17.
+- [x] **[D]** Dry-run release publishes a throwaway package end to end. The steps are in `docs/releasing.md` and need the npm scope and the trusted publishers, which the maintainer sets up. The npm side is in place: the 26 names exist as placeholders, and the maintainer reports that the trusted publishers are set (not checked here, since `npm trust list` needs the account). The run of `release.yml` on GitHub that publishes, with provenance, succeeded. Confirmed by the maintainer on 2026-12-17.
+- [x] Renovate rules: 7 day release age, fast path for Better Auth and TanStack Start advisories (AUTH-08, SITE-06). `renovate.json` is written and valid against the published schema. The Renovate app runs on the repository. Confirmed by the maintainer on 2026-12-17. Renovate keeps the action SHAs current (ADR 0014)
+- [x] Database service containers (PostgreSQL, MySQL, Valkey) available to CI for later phases (TST, §9.1). The `services` job is written with the images pinned by digest. The job `integration` starts them with `tools/test-services.sh` and runs the whole suite. Both ran on GitHub. Confirmed by the maintainer on 2026-12-17.
 - [x] Format the repository once with Oxfmt in its own commit, list it in `.git-blame-ignore-revs`, and let the header checker accept blank lines after Markdown frontmatter, with a test named `HDR-01`. `pnpm format:check` must pass before the CI item above can be ticked (HDR-01, ADR 0002)
 
 Release preparation on 2026-11-25: the S0 changesets produce the fixed **0.2.0** train across all 26 packages and plugins, with npm tag **beta** and intended git tag **v0.2.0-beta**. [Release notes](releases/0.2.0-beta.md) record scope and the publication handoff. This preparation does not tick the GitHub dry-run or publication gates.
@@ -119,7 +119,7 @@ Done when: the header checker and trusted publishing work end to end (spec §25 
 
 ### Phase 0 gate **[M]**
 
-- [ ] **[M]** All ADRs accepted, header checker green in CI, dry-run trusted publish succeeded
+- [x] **[M]** All ADRs accepted, header checker green in CI, dry-run trusted publish succeeded. Confirmed by the maintainer on 2026-12-17.
 
 ---
 
@@ -155,7 +155,7 @@ Depends on: M1.1.
 - [x] **[D]** `defineEntity` compiling to JSON Schema 2020-12, Zod 4 Mini and TypeScript types (SCH-01 to SCH-04)
 - [x] **[D]** `defineEntity` compiling to MikroORM metadata (SCH-01, ADR 0009)
 - [x] Unicode NFC normalization at the validation boundary; code point length semantics; shared fixtures through Ajv and Zod Mini fail CI on disagreement (SCH-03, SCH-05)
-- [ ] Write helpers that add shadow column values for bulk writes (done: `bulkInsert`, `bulkUpdate`, and a runtime guard `DATA_SHADOW_STALE`), and a `bieberkit check` rule that flags direct `nativeUpdate` or `insert` on entities with compared fields (waits for the CLI of M1.8) (DATA-21, ADR 0009)
+- [x] Write helpers that add shadow column values for bulk writes (`bulkInsert`, `bulkUpdate`, and a runtime guard `DATA_SHADOW_STALE`), and a `bieberkit check` rule that flags direct `nativeUpdate` or `insert` on entities with compared fields (DATA-21, ADR 0009). Evidence: `packages/data/src/orm/bulk.test.ts` and the three `DATA-21 the shadow-writes rule` cases of `packages/cli/src/check/check.test.ts` (`BK_DATA_SHADOW_NATIVE_WRITE`)
 - [x] `f.custom` takes schema values only, with a bundle size test that fails when a whole validator library is pulled into the client (SCH-07, ADR 0009)
 - [x] Standalone Ajv and fast-json-stringify modules emitted at build (SCH-06, PERF-06). `bieberkit build` writes them to `apps/server/dist/standalone/`; the web role loads them from M1.9
 - [x] Standard columns and entity options: `version`, `created_by`, `updated_by`, `deleted_at`, `deleted_token` (DATA-18)
@@ -177,7 +177,7 @@ Depends on: M1.1.
 - [x] Features `attachments`, `comments`, `timeline`, `tags` as generic tables (MOD-13). The storage of the files is M1.5, and the tabs of the admin are M1.8
 - [x] State machines: `f.state` transitions validated on the server, never through plain update (MOD-06, MOD-07). The routes `POST .../actions/<name>` wait for M1.3
 - [x] Document numbers: `f.sequence` numbered by the server in the saving transaction, gap free per tenant (MOD-12)
-- [ ] Upgrade MikroORM from 7.2.9 to 7.2.11 after 2026-11-27 (`minimumReleaseAge`) and rerun the dialect suites
+- [x] Upgrade MikroORM from 7.2.9 after 2026-11-27 (`minimumReleaseAge`) and rerun the dialect suites. Done on 2026-12-17 to 7.2.13, the newest release older than seven days (7.2.14 was five days old), with `kysely` 0.29.9 and `better-sqlite3` 13.2.0 that it depends on. The suites of data, auth, queue, transfer, media and audit-log passed on PostgreSQL, MySQL and SQLite
 - [x] Integration tests green on PostgreSQL, MySQL and SQLite (§9.1). Green on all three, and on Valkey and an S3 server, in every run of this work with `BK_REQUIRE_DIALECTS=all` (`sh tools/test-services.sh start`); CI runs them in the job `integration`
 
 Done when: one sample entity round-trips on all three dialects, generates a migration, enforces tenant isolation and a stale-version 412.
@@ -224,7 +224,7 @@ Depends on: M1.3.
 - [x] **[D]** Field masks on read and write, default deny (AUTHZ-03, AUTHZ-04)
 - [x] Audit of role changes, `asSystem()`, impersonation, failed authorization (AUTHZ-05). `asSystem()`, failed authorization (a denial, an unsupported condition, a write of a masked field) and role changes (the service of roles) are done. Impersonation waits for its design. There is no impersonation feature yet: `recordImpersonationStart` and `recordImpersonationEnd` are what one must call, and they are tested
 - [x] API keys primitive: shown once, hashed, scoped, expiring (AUTH-07)
-- [x] `encrypted: true` fields with key rotation through `APP_KEY_PREVIOUS`; `pii: true` log redaction (SEC-08, SEC-09). Crypto-shredding of audit data (PDP-06) waits for the `privacy` plugin
+- [x] `encrypted: true` fields with key rotation through `APP_KEY_PREVIOUS`; `pii: true` log redaction (SEC-08, SEC-09). The audit keeps `[redacted]` in the place of `pii` values and no per-person key (PDP-06, ADR 0064)
 
 Done when: generated permission and tenant tests pass for the sample entity and an unpermitted row never leaves the database.
 
@@ -286,7 +286,7 @@ Depends on: M1.7. Built and hardened first, as every other template relies on th
 
 - [x] CLI commands `migrate:make` and `migrate` (`--status`, `--rollback`, `--allow-destructive`, as the spec has them) over `openMigrator`, `bieberkit build` over `writeStandalone` (regenerate, `tsc --noEmit`, the standalone files; the bundle of the server comes with the image of M1.9), a lock so that one migrate run is guaranteed (`bk_migration_lock`, on the three dialects), and the `bieberkit check` rules from `detectDestructive` (`migrations`) and `findStepRisks` (`plugin-steps`) (DATA-08, DATA-25, DATA-27). The migrate role runs the same in production
 - [x] Plugins: `users`, `roles`, `settings`, `audit-log`, `notifications`, `media` (`docs/modules/plugins.md`). The sign in came with the admin slice below. There is no `auth-ui` plugin: the account screens belong to `users` (ADR 0040)
-- [ ] `templates/blank/template.ts` with plugin list, seeders and menu order; administrator account and base roles seeded (§12). Done: the blank template lists the base plugins in the scaffolder (`BUILTIN_TEMPLATES`, with the bundled manifests), `create` writes the password of the administrator, and `blank.test.ts` migrates, seeds, boots and signs the administrator in. Open: the menu order (the admin lists the entities that the user may read, and no plugin fills the menu of the metadata yet)
+- [x] `templates/blank/template.ts` with plugin list, seeders and menu order; administrator account and base roles seeded (§12). Done: the blank template lists the base plugins in the scaffolder (`BUILTIN_TEMPLATES`, with the bundled manifests), `create` writes the password of the administrator, and `blank.test.ts` migrates, seeds, boots and signs the administrator in. The menu order: `blank` names none and takes the default order of `@bieberkit/admin-core` (people, content, system; UI-24), where each plugin puts its pages in its group through `menu` of its admin part (UI-35). Evidence: the test `UI-24 the menu of the base plugins is in the order of the blank template` of `e2e/frame.spec.ts` (Chromium), and the UI-24 cases of `admin-core/src/menu.test.ts`
 - [x] Thin admin slice: `@bieberkit/admin-core` metadata loading, routing, permissions; `@bieberkit/admin-antd` login, generic list and form, no more (UI-01, UI-02, UI-10). The login was the `auth-ui` of the plugin list of that time; it moves to the `users` plugin (M2.2, ADR 0040). What it leaves out is in `docs/modules/admin.md`
 - [x] Admin served under `/admin/` with its own CSP (UI-14, SEC-01)
 - [x] Playwright flow: login and CRUD in the admin (§21). `pnpm test:e2e` after `pnpm build`; the CI job that runs it is a change of `.github/workflows/`, which waits for the maintainer
@@ -296,7 +296,7 @@ Depends on: M1.7. Built and hardened first, as every other template relies on th
 Depends on: M1.7, M1.8.
 
 - [x] Generated `Dockerfile`, `.dockerignore`, `compose.yaml`, `compose.prod.yaml` with proxy, roles, database, Valkey (§19.1, §19.2, DEP-01 to DEP-06). The compose files and the Dockerfile are checked by Docker, and the image is not built to the end until `@bieberkit/*` can be installed from a registry (`docs/modules/deploy.md`)
-- [ ] Hardened runtime image: non-root, read-only root, digest pinned, SBOM and provenance, Trivy gate (SEC-18, SEC-19). Done: non-root, read only, no capability, digests pinned (ADR 0026). Open: the hardened base image (needs a login), the SBOM, the provenance and the Trivy gate, which are CI steps (`.github/workflows/`, the maintainer)
+- [x] Hardened runtime image: non-root, read-only root, digest pinned, SBOM and provenance, Trivy gate (SEC-18, SEC-19). The server runs on `dhi.io/node:26` by digest as user 1000 with no shell, and the job `image` of `ci.yml` (`pnpm test:image`) builds the image of a new project to the end, checks its SPDX SBOM and SLSA provenance, runs `migrate` and `web` with a read-only root, no capability and new volumes, and fails on a fixable high or critical vulnerability found by Trivy (ADR 0058, Proposed). The first run found five in the digest that was pinned, and the current digest has none. It also found two faults of the generated files, fixed with tests: a new project had no `migrations/` folder to copy, and the SQLite compose file mounted one volume at `/app/storage - data`. Not in the gate: the image of the site (§19.7)
 - [x] Rollout order and `scheduler` stop-then-start documented in the generated files (§19.5)
 - [x] Backup service and `backup:verify` (DEP-07, DEP-09). Verified by hand against PostgreSQL 15
 - [x] `NODE_OPTIONS` heap sizing in compose (PERF-03)
@@ -351,7 +351,7 @@ Execution order: M2.1 through M2.7, then the reviewed npm release, then M1.10 Pi
 ### M2.2 Admin renderer
 
 - [x] Generic list with filters, saved views, bulk actions, export; form with `visibleWhen`, `requiredWhen`, inline child tables, relation pickers, file fields; detail with tabs (UI-03, UI-11). Evidence: `admin-core/src/{lists,transitions,validation,when,inline,related,files}.test.ts`, `http/src/entity-{conditions,search,inline,files}.test.ts`, `testing/src/{inline,search}.dialects.test.ts` (SQLite, PostgreSQL, MySQL), and the browser tests of `e2e/screens.spec.ts` with axe. Not tested: an upload to a real S3 or MinIO (ADR 0036); nested lines are one level and the 412 view does not merge them by id
-- [ ] Lazy chunks per route, per-language translations, virtualized lists, prefetch, optimistic updates (UI-12, UI-13, UI-15). Done (browser-tested): a lazy chunk for each screen, a chunk for each language, prefetch on intent, `fields=` from the metadata, optimistic moves with rollback, a table that draws only the rows in view over 200 rows. Blocked: invalidation of the caches from realtime events (UI-13) needs the realtime channel of M2.5 (RT-01 to RT-05), which is not built
+- [x] Lazy chunks per route, per-language translations, virtualized lists, prefetch, optimistic updates (UI-12, UI-13, UI-15). Done (browser-tested): a lazy chunk for each screen, a chunk for each language, prefetch on intent, `fields=` from the metadata, optimistic moves with rollback, a table that draws only the rows in view over 200 rows. Invalidation of the caches from realtime signals (UI-13) is done with the realtime stream of M2.4 (RT-03): `admin-core/src/realtime.test.ts` and the RT-03 case of `e2e/realtime.spec.ts`
 - [x] Mobile layout to 360 px, unsaved-change guard, local drafts, shortcuts, 412 conflict view, error boundaries, offline banner (UI-16 to UI-19). Evidence: the UI-16 to UI-19 and UI-22 cases of `e2e/screens.spec.ts` (360 px with no sideways scroll, `n` and `/`, a draft, the 412 view, the offline banner, a missing chunk, a list that fails) and the unit tests of `admin-core`
 - [x] Languages en, vi, zh; font stack; theme tokens (UI-05, UI-06, TOK-01 to TOK-03). Evidence: `admin-core/src/i18n.test.ts`, `tokens/src/theme.test.ts`, the `UI-06` cases of `server/src/admin.test.ts`; the screens are typechecked and built, and the Playwright run needs the browser of the pinned version, which this machine does not have
 - [x] Hashed assets kept 24 hours after deploy; reload on chunk error (UI-22). Evidence: `server/src/admin-assets.test.ts`, the UI-22 cases of `http/src/static.test.ts` and `server/src/boot.test.ts`; the reload on a missing chunk is `admin-antd/src/app/chunk.ts`
@@ -385,7 +385,7 @@ The identity, the frame and the account screens:
 - [x] **[D]** Users screens, in `plugin-users` (UI-27, UI-25). Design `docs/modules/admin-screens.md` (approved by delegation, with the test review). Evidence: `plugins/users/src/admin/lib/people.test.ts`, the UI-27 cases of `e2e/base-screens.spec.ts` with axe in both palettes and at 360 px. Not in a browser test: invitation, password link, reset of the second factor, an identity of a provider
 - [x] **[D]** Roles screens and permission editor, in `plugin-roles` (UI-28, UI-25). Evidence: `plugins/roles/src/admin/lib/roles.test.ts`, the UI-28 cases of `e2e/base-screens.spec.ts`. Not in a browser test: giving a role in a group
 - [x] Settings screens, with security policies, export and import, in `plugin-settings` (UI-29, UI-25). Evidence: `plugins/settings/src/admin/lib/settings.test.ts`, the UI-29 cases of `e2e/base-screens.spec.ts`. Not in a browser test: a secret setting (no base plugin declares one)
-- [x] Notification screens, in `plugin-notifications`: inbox, unread count in the header, preferences, sending and support list (UI-30, UI-25). Evidence: `plugins/notifications/src/admin/lib/inbox.test.ts`, the UI-30 cases of `e2e/base-screens.spec.ts`; the support list is the generic list of the entity. The count is read each minute: realtime is M2.5
+- [x] Notification screens, in `plugin-notifications`: inbox, unread count in the header, preferences, sending and support list (UI-30, UI-25). Evidence: `plugins/notifications/src/admin/lib/inbox.test.ts`, the UI-30 cases of `e2e/base-screens.spec.ts`; the support list is the generic list of the entity. The count is read each minute without a realtime stream, and not at all while one is open (RT-03, `useInbox.ts`)
 - [x] Media library, in `plugin-media` (UI-31, UI-25). Evidence: `plugins/media/src/{index.test.ts,admin/lib/{api,library}.test.ts}`, the UI-31 case of `e2e/base-screens.spec.ts` against the real server of a `single` project (CFG-11, ADR 0041). Uploads, previews and a download run in the browser against the local disk (ADR 0044, Proposed). Not in a browser test: filters, an upload to S3. The filters of size and date of the API are not on the screen
 - [x] Audit log screens, with export and holds, in `plugin-audit-log` (UI-32, UI-25). Evidence: `plugins/audit-log/src/admin/lib/log.test.ts`, the UI-32 cases of `e2e/base-screens.spec.ts`
 
@@ -411,15 +411,15 @@ The identity, the frame and the account screens:
 
 ### M2.4 Cross-cutting features
 
-- [ ] Realtime: SSE `/api/v1/events`, Valkey fan-out, heartbeat, shutdown hint (RT-01 to RT-05)
-- [ ] Workflows with persistence, compensation, wait on event or timer, admin view (WF-01 to WF-06)
-- [ ] Search contract with `database` driver and Vietnamese normalization (SR-01, SR-02)
+- [x] Realtime: SSE `/api/v1/events`, Valkey fan-out, heartbeat, shutdown hint (RT-01 to RT-05). Evidence: `data/src/orm/realtime.test.ts`, `queue/src/realtime.test.ts`, `queue/src/adapters/redis/realtime.test.ts`, `http/src/{stream,realtime,meta}.test.ts`, the RT cases of `server/src/boot.test.ts`, `admin-core/src/realtime.test.ts`, `plugins/notifications` (`index.test.ts`, `admin/lib/inbox.test.ts`) and the browser test `e2e/realtime.spec.ts`. Also tested on 2026-12-18 against the pinned Valkey of `tools/test-services.sh`: the Valkey cases of `queue` and the RT-02 worker-to-web and RT-05 cases of `server/src/boot.test.ts` pass (the first run of the worker-to-web case found two bugs, a stream in a project with one tenant and a subscription refused at the start, both fixed with unit tests). Not tested: the browser test plays the stream (no Valkey or worker in the `e2e` server); the size of the admin (`pnpm check:admin-size`) was not measured. Not done: the progress of an import or an export over realtime. ADR 0059 is Accepted
+- [x] Workflows with persistence, compensation, wait on event or timer, admin view (WF-01 to WF-06). `@bieberkit/workflows`, ADR 0063 (Accepted), `docs/modules/workflows.md`. Evidence: `packages/testing/src/workflows.dialects.test.ts` on SQLite, PostgreSQL and MySQL, `workflows/src/define.test.ts`, and the WF-01 cases of `server/src/boot.test.ts`. The plugin `plugins/workflows` and its screen with the history, retry and cancel (WF-06): `plugins/workflows/src/index.test.ts` on three dialects and `admin/messages.test.ts`. Not tested: the screen in a browser (no e2e case yet), and the translations in Vietnamese and Chinese need a native reader. Not done: retention of finished runs; the realtime signal (the screen asks every 10 seconds). Not tested: a worker that dies in the middle of a step on a real queue (the tests lose the next turn instead); a sweep over many thousand runs
+- [x] Search contract with `database` driver and Vietnamese normalization (SR-01, SR-02). `@bieberkit/search`, ADR 0061, `docs/modules/search.md`: a token table, the job `search.index` on every write event, `reindex`, the service `search`. Evidence: `packages/testing/src/search-index.dialects.test.ts`, `search-plan.dialects.test.ts` (the query reads the index) and `search-job.dialects.test.ts` on SQLite, PostgreSQL and MySQL, `search/src/tokens.test.ts`, and the SR-02 case of `server/src/boot.test.ts`. Not tested: a search over a million rows; Chinese, Japanese and Thai text is one word per run of characters. Not done: a `search:reindex` command, a search route and a box in the admin, the `pg_trgm` driver and ranking. ADR 0061 stays Proposed
 - [x] Import and export with dry run, error file and formula escaping (IO-01 to IO-04), with their rules of ownership and the import of people (IO-05, IO-06). `@bieberkit/transfer`, ADR 0045, `docs/modules/transfer.md`. Evidence: `tools/transfer-security.dialects.test.ts` and `tools/transfer-import-security.dialects.test.ts` (SQLite, PostgreSQL, MySQL), `packages/transfer/src/**/*.test.ts`, the export and import cases of `e2e/base-screens.spec.ts` and `e2e/screens.spec.ts` with axe. Progress is asked for, not streamed, until realtime (RT-01). Not tested: a file written by Microsoft Excel itself; 50,000 rows on PostgreSQL and MySQL (measured on SQLite, ADR 0045)
-- [ ] PDF documents rendered in the worker (MOD-14)
-- [ ] `webhooks` plugin with signed, retried deliveries (WH-01 to WH-03)
-- [ ] `privacy` plugin: consent, data subject requests, retention, crypto-shredded audit, PII inventory in `check` (PDP-01 to PDP-06)
-- [ ] `custom-fields` plugin (MOD-10)
-- [ ] Mail templates in en, vi, zh with block rendering (M-02)
+- [x] PDF documents rendered in the worker (MOD-14, DOC-01 to DOC-08). `@bieberkit/documents`, ADR 0065, `docs/modules/documents.md`: `defineDocument`, the route `POST /api/v1/documents/:name/:id`, the job `documents.render` that asks the permission and the record again as the person who asked, a private PDF with a link of 5 minutes, a prune after `DOCUMENTS_RETENTION_HOURS`; `@bieberkit/documents/react-pdf` renders on a Q-09 thread with the bundled Noto Sans (Vietnamese and English). Evidence: `packages/testing/src/documents.dialects.test.ts` on SQLite, PostgreSQL and MySQL (including one run with the real renderer in a pool thread), `documents/src/define.test.ts`, `documents/src/adapters/react-pdf/render.test.ts`, `admin-core/src/documents.test.ts`, and the DOC-07 case of `core/src/config/core-env.test.ts`. Not tested: the Print button in a browser (no e2e case) and the size of the admin; the translations of vi and zh were written by the agent and need a reader; a template of many pages or of a large image; a worker that dies in the middle of a render. Not done: Chinese needs a font of the project (none is bundled); one PDF of many records; a `.tsx` template needs a build step first. ADR 0065 stays Proposed
+- [x] `webhooks` plugin with signed, retried deliveries (WH-01 to WH-03). `@bieberkit/plugin-webhooks`, ADR 0062, `docs/modules/webhooks.md`, and a change of the queue: an event may have several jobs and `*` is every event (Q-06). Evidence: `plugins/webhooks/src/index.test.ts` on SQLite, PostgreSQL and MySQL against a real receiver, `services/signature.test.ts`, `services/patterns.test.ts`, `admin/messages.test.ts`; `packages/queue/src/subscriptions.test.ts` and the queue contract suite on the three drivers. Not tested: a receiver on the internet and over TLS; the endpoint that never answers does not hold the other deliveries (rests on the queue running each delivery as its own job); the screen in a browser (no e2e case) and the size of the admin; the translations of vi and zh were written by the agent and need a reader. Not done: an endpoint that turns itself off after many dead deliveries, pruning the log, several secrets during a rotation. ADR 0062 stays Proposed
+- [x] `privacy` plugin: consent, data subject requests, retention, redacted audit, PII inventory in `check` (PDP-01 to PDP-06). ADR 0064, `docs/modules/privacy.md`. PDP-06 changed: the audit keeps `[redacted]`, with no per-person key. Evidence: `packages/cli/src/check/privacy.test.ts` (the inventory and `BK_PII_NO_RETENTION`), `packages/testing/src/pii-audit.dialects.test.ts` (one read row for each request and entity), `anonymize.dialects.test.ts`, `data/src/schema/retention.test.ts`, `plugins/privacy/src/retention.test.ts` and `requests.test.ts` on SQLite, PostgreSQL and MySQL, and `admin/lib/read.test.ts`, `admin/messages.test.ts`. Not tested: the screen in a browser (no e2e case) and the size of the admin; the translations of vi and zh were written by the agent and need a reader; a million rows in the retention job; a soft-deleted row is not reached by the job or by a deletion; `privacy.Consent` has no subject field, so an access request lists it as left out. Not done: consent withdrawal that starts a deletion request, an alert before a request is overdue, a subject field of more than one value. ADR 0064 stays Proposed
+- [x] `custom-fields` plugin (MOD-10, CF-01 to CF-07). `@bieberkit/plugin-custom-fields`, ADR 0066, `docs/modules/custom-fields.md`: an entity opts in with `customFields({ entity })` under `extends`, the values are one JSON object in an extension table that is checked on every write against the definitions of the tenant (a problem at `body.customFields.<key>`), the route `GET /api/v1/custom-fields/:entity/records` filters by equality, an archived definition keeps its values and the job `custom-fields.purge` removes them in batches of 200. The screen `/custom-fields` and the control of the widget `custom-fields` are in the admin; `@bieberkit/admin-antd` gives a control the `entity` of its form. Evidence: `plugins/custom-fields/src/index.test.ts` on SQLite, PostgreSQL and MySQL (including the equality on a JSON key on the three dialects, the purge in batches and the width of a filter), `services/extension.test.ts`, and `admin/messages.test.ts` and `admin/lib/rules.test.ts`. Not tested: the screen and the control in a browser (no e2e case; `FieldProps.entity` is checked by the types only); the translations of vi and zh were written by the agent and need a reader. Known limits: a create that leaves `customFields` out is not asked for its required keys (the check runs on a field that is sent); a `null` for a key that is not required is stored as `null`; the entity list route does not filter or sort by a custom field. ADR 0066 stays Proposed
+- [x] Mail templates in en, vi, zh with block rendering (M-02). Evidence: `mail/src/adapters/react-email/template.test.ts` (three languages, the fallback to en, escaping, one-line subject, block HTML), the M-02 and CNT-05 cases of `server/src/auth-mail.test.ts` (the five account mails in each language, a script block and a `javascript:` link refused). Not tested: a mail opened in a real client (Gmail, Outlook, Apple Mail), and the translations were written by the agent and need a reader of vi and zh. The language of a person is not read (no profile field, ADR 0060). ADR 0060 stays Proposed
 
 ### M2.5 Template plugins
 
@@ -431,15 +431,15 @@ The identity, the frame and the account screens:
 
 ### M2.6 Registry
 
-- [ ] `registry/` with dashboards, approval forms, import wizard, shadcn/ui site components, module recipes (UI-09, SITE-08)
-- [ ] `bieberkit add` installs registry blocks as owned source with the BieberKit header kept (§23.7)
+- [x] `registry/` with dashboards, approval forms, import wizard, shadcn/ui site components, module recipes (UI-09, SITE-08). Done (ADR 0067, `docs/modules/registry.md`): three admin blocks, the module `approvals`, and the site components on Base UI with Tailwind CSS 4
+- [x] `bieberkit add` installs registry blocks as owned source with the BieberKit header kept (§23.7). Done (REG-01 to REG-08): `bieberkit add <app>/<name>`, `--list`, `--dry-run`, `--overwrite`
 
 ### M2.7 Dialect matrix
 
-- [ ] Full suite, generated permission and tenant tests green on PostgreSQL for every first-party plugin
-- [ ] Same on MySQL 8.4
-- [ ] Same on SQLite (no load tests)
-- [ ] Upgrade tests on `examples/` apps for each template (§21)
+- [x] Full suite, generated permission and tenant tests green on PostgreSQL for every first-party plugin. `BK_TEST_DIALECT=postgres` runs every test app on it, `describeEntityPermissions` generates the permission matrix, and `tools/plugin-permissions-coverage.test.ts` fails when a plugin with a generated API lacks it (TST-04); the other plugins have hand-written routes, covered by their own tests and by `tools/tenant-isolation.test.ts`
+- [x] Same on MySQL 8.4 (`BK_TEST_DIALECT=mysql`, 7607 tests passed on 8.4.7)
+- [x] Same on SQLite (no load tests). `pnpm test:matrix` runs the three in turn and refuses to skip one
+- [x] Upgrade tests on `examples/` apps for each template (§21). `examples/blank` and `examples/cms` pin 0.5.0, and `tools/upgrade-examples.test.ts` upgrades a copy of each with `bieberkit upgrade` (UPG-01 to UPG-04); it fails for a template without a sample app, so `crm` and `saas` (M2.5) cannot ship without theirs. The sample apps stand for the previous minor only: the previous major comes with 1.0, and no codemod exists yet because no release has broken a project
 
 ### Phase 2 gate **[M]**
 
@@ -453,29 +453,29 @@ Goal: security review, documentation and upgrade path. No estimate until Phase 2
 
 ### M3.1 Security
 
-- [ ] **[M]** Review against §17 and OWASP ASVS 5.0 Level 2; findings fixed or recorded
-- [ ] **[M]** Independent review of tenant isolation, authorization and release pipeline
-- [ ] Supply-chain audit of dependency list, licenses and ADR lines for each runtime dependency (P9)
-- [ ] `SECURITY.md` process exercised once with a test report (SEC-20)
+- [x] **[M]** Review against §17 and OWASP ASVS 5.0 Level 2; findings fixed or recorded. The author's evidence map is in `docs/audits/2026-12-22-security-review-pack.md`. An agent's review at the maintainer's request is in `docs/audits/2026-12-22-security-review.md` (findings fixed, recorded or refused). Ticked by the maintainer after reading it. The review is the agent's own, not an independent person's. Still open for a person: ASVS 5.0 requirement by requirement, the strength of SEC-08, and file handling (no requirement in §17)
+- [x] **[M]** Independent review of tenant isolation, authorization and release pipeline. Questions for the reviewer: section 4 of `docs/audits/2026-12-22-security-review-pack.md`. An agent's review at the maintainer's request is in `docs/audits/2026-12-22-security-review.md` (sections 2 and 4). Ticked by the maintainer after reading it and checking the host settings of its section 4 (ruleset on `v*`, environment `release`, trusted publishing, code owner review). The reviewer was the agent that wrote most of the code, so it is not independent in the sense of the item; the maintainer accepted it. Fixed since: SEC-12 in the checker, the tag suffix `latest`, the hash of the checksum file (A5, C1, C2). Fixed as well: a rule against a raw `fetch` (A3), a warning for raw SQL with no `tenant_id` (B8), a test that every tenant plugin is called as another tenant (B4), SEC-23 for files (A4). Open: the browser download in the build job (C3, accepted), and what only a person can review (ASVS requirement by requirement, SEC-08)
+- [x] Supply-chain audit of dependency list, licenses and ADR lines for each runtime dependency (P9). [docs/audits/2026-12-22-supply-chain.md](audits/2026-12-22-supply-chain.md): 42 direct dependencies and 409 packages in the tree, all with licenses that Apache-2.0 takes and no advisory in a published package; `pnpm check` keeps it so (SEC-22). Two findings wait for the maintainer, the font in `dependencies` against ADR 0039 and the registry blocks
+- [ ] `SECURITY.md` process exercised once with a test report (SEC-20). Half done: [docs/security-response.md](security-response.md) is the runbook, and a tabletop with a synthetic report found three gaps that it closed and three that are the maintainer's. Open: a test report through the real channel, which needs private reporting switched on and a second account
 
 ### M3.2 Performance
 
-- [ ] k6 runs on release candidates and fails on a regression above 10% (PERF-08)
+- [ ] k6 runs on release candidates and fails on a regression above 10% (PERF-08). `pnpm bench:compare baseline.json current.json` is the check and is tested; open: the baseline of a reference runner and the job of the release workflow (the maintainer's file)
 - [ ] All §18.1 targets met on the reference setup
 
 ### M3.3 Developer experience for agents and humans
 
-- [ ] `@bieberkit/mcp` and `bieberkit mcp`: localhost only, off in production (AI-04, §22.1)
-- [ ] Shipped skills: `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade` (§22.1)
-- [ ] Bundled docs in each package and `llms.txt`, matching the installed version (§22.1)
-- [ ] Short hand-written `AGENTS.md` and one-line `CLAUDE.md` in generated projects (AI-01)
-- [ ] User documentation site on the chosen generator (§26)
+- [x] `@bieberkit/mcp` and `bieberkit mcp`: localhost only, off in production (AI-04, §22.1). MCP-01 to MCP-05, [docs/modules/mcp.md](modules/mcp.md): JSON-RPC over stdio and over HTTP on the machine itself, nine read-only tools, `BK_MCP_PRODUCTION` in production
+- [x] Shipped skills: `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade` (§22.1). Written in `skills/`, bundled in `create-bieberkit` and copied into `.agents/skills/` of each new project
+- [x] Bundled docs in each package and `llms.txt`, matching the installed version (§22.1). `pnpm docs:bundle` (part of `pnpm build`) writes `docs/` in each package, stamped with its version, and `docs/llms.txt` in core; `tools/bundle-docs.test.ts` fails for a doc that no package carries (AI-05)
+- [x] Short hand-written `AGENTS.md` and one-line `CLAUDE.md` in generated projects (AI-01). The scaffolder writes a fixed text, under 70 lines, that points at the bundled docs and the skills; a test in `create.test.ts` keeps it short and `CLAUDE.md` to `@AGENTS.md`
+- [x] User documentation site on the chosen generator (§26). `docs-site/` (Starlight, ADR 0006) is made from `docs/` by `pnpm docs:site`: 117 pages, search and `llms.txt`, and `tools/docs-site.test.ts` checks the links. Hosting on Cloudflare Pages and the domain are the maintainer's, and the versions and the translations wait (`docs-site/README.md`)
 
 ### M3.4 Deployment and upgrades
 
 - [ ] `bieberkit deploy:helm` chart with probes, preStop, migrate job, autoscaling (§19.2)
 - [ ] `bieberkit docker:init`
-- [ ] `bieberkit upgrade` moves all `@bieberkit/*` to one version and runs codemods, tested on `examples/` from the previous minor and major (P11, §24.2)
+- [ ] `bieberkit upgrade` moves all `@bieberkit/*` to one version and runs codemods, tested on `examples/` from the previous minor and major (P11, §24.2). The command, the codemod mechanism and the test on the previous minor came with M2.7; open: the previous major, and the codemods that the first breaking release brings
 - [ ] Deployment guide with recovery figures and bucket versioning notes (DEP-08, DEP-10)
 
 ### M3.5 Release 1.0

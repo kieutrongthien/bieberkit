@@ -30,15 +30,15 @@
 
 ## What `create` writes
 
-| File                                      | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Dockerfile`, `.dockerignore`             | One image for the four roles. Two stages on `node:26-slim` by digest: `pnpm fetch` before the source (DEP-01), `bieberkit build`, the build of each plugin of `plugins/`, `pnpm deploy --prod` into `/out/apps/server` (DEP-02), the config and the migrations beside it, and `node deploy/image.mjs /out`. It runs as `node` (not root), with `ENTRYPOINT ["node", "apps/server/src/main.ts"]` and `CMD ["web"]` (DEP-03, DEP-05)                                                     |
-| `deploy/image.mjs`                        | What `pnpm deploy` does not do (UI-38): the config and the migrations at the root of the image see the `node_modules` of the server, and each plugin of `plugins/` exports its build in the place of its source, as the published package does, for Node.js runs no TypeScript from `node_modules`. `pnpm test:acceptance` runs the same steps without Docker and serves the admin from that folder. Until 2026-11-28 the image could not start: its config found no `@bieberkit/core` |
-| `compose.prod.yaml`                       | The proxy, the roles (`migrate`, `web`, `worker`, `scheduler`), the database for PostgreSQL and MySQL, the two Valkeys, the backup and the upload. `web`, `worker` and `scheduler` wait for `migrate` to end well (section 19.5). Each role has a read only filesystem, no capability, `no-new-privileges`, `mem_limit` of 1024 MB, `--max-old-space-size=768` (PERF-03) and 40 seconds to stop. No port of a database or a Valkey is published                                        |
-| `.env.production.example`                 | What production reads, with `change-me` where a person must choose                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `deploy/Caddyfile`                        | TLS, compression, and everything to the web role. The metrics port is never routed (OBS-04)                                                                                                                                                                                                                                                                                                                                                                                            |
-| `deploy/backup.sh` or `deploy/backup.mjs` | A dump every day, encrypted (AES-256-CBC, PBKDF2, the format of `openssl enc`), kept 7 daily, 4 weekly and 6 monthly (DEP-07). The scripts fail when the dump fails and refuse an empty one. `BACKUP_ONCE=1` makes one dump and ends, for a cron or a test                                                                                                                                                                                                                             |
-| `deploy/upload.sh`                        | `rclone sync` of the dumps to a bucket of their own, when `BACKUP_S3_ENDPOINT` is set                                                                                                                                                                                                                                                                                                                                                                                                  |
+| File                                      | What it is                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Dockerfile`, `.dockerignore`             | One image for the four roles. Two stages, built on `node:26-slim` and run on `dhi.io/node:26`, both by digest (ADR 0058): `pnpm fetch` before the source (DEP-01), `bieberkit build`, the build of each plugin of `plugins/`, `pnpm deploy --prod` into `/out/apps/server` (DEP-02), the config and the migrations beside it, and `node deploy/image.mjs /out`. The runtime image has no shell, so the folders of the volumes are made in the build stage and copied with `--chown=1000:1000`; it runs as user 1000 (not root), with `ENTRYPOINT ["node", "apps/server/src/main.ts"]` and `CMD ["web"]` (DEP-03, DEP-05) |
+| `deploy/image.mjs`                        | What `pnpm deploy` does not do (UI-38): the config and the migrations at the root of the image see the `node_modules` of the server, and each plugin of `plugins/` exports its build in the place of its source, as the published package does, for Node.js runs no TypeScript from `node_modules`. `pnpm test:acceptance` runs the same steps without Docker and serves the admin from that folder. Until 2026-11-28 the image could not start: its config found no `@bieberkit/core`                                                                                                                                   |
+| `compose.prod.yaml`                       | The proxy, the roles (`migrate`, `web`, `worker`, `scheduler`), the database for PostgreSQL and MySQL, the two Valkeys, the backup and the upload. `web`, `worker` and `scheduler` wait for `migrate` to end well (section 19.5). Each role has a read only filesystem, no capability, `no-new-privileges`, `mem_limit` of 1024 MB, `--max-old-space-size=768` (PERF-03) and 40 seconds to stop. No port of a database or a Valkey is published                                                                                                                                                                          |
+| `.env.production.example`                 | What production reads, with `change-me` where a person must choose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `deploy/Caddyfile`                        | TLS, compression, and everything to the web role. The metrics port is never routed (OBS-04)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `deploy/backup.sh` or `deploy/backup.mjs` | A dump every day, encrypted (AES-256-CBC, PBKDF2, the format of `openssl enc`), kept 7 daily, 4 weekly and 6 monthly (DEP-07). The scripts fail when the dump fails and refuse an empty one. `BACKUP_ONCE=1` makes one dump and ends, for a cron or a test                                                                                                                                                                                                                                                                                                                                                               |
+| `deploy/upload.sh`                        | `rclone sync` of the dumps to a bucket of their own, when `BACKUP_S3_ENDPOINT` is set                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 The scripts of `deploy/` run in their own containers, so `bieberkit check env-access` does not read them.
 
@@ -61,6 +61,59 @@ Takes the newest `*.dump.enc`, decrypts it, restores it into a throwaway databas
 ## Benchmarks (PERF-08)
 
 `pnpm build`, then `pnpm bench` (Docker, for PostgreSQL and for k6; `VUS` and `DURATION` change the load). It makes a blank project on a PostgreSQL container, migrates and seeds it, starts the web role, and measures the cold start, the memory at rest, the size of the admin, and with k6 the p95 of the list of 25 rows and of the get of one row as the administrator, with a route that has no authentication and no query as the floor. `benchmarks/entity.k6.js` carries the targets of section 18.1 as thresholds.
+
+### Regression on a release candidate (PERF-08)
+
+`pnpm bench` prints one JSON object. Keep the one of the last release as the baseline, run the benchmark on the release candidate on the **same machine**, and compare:
+
+```sh
+pnpm bench > current.json
+pnpm bench:compare baseline.json current.json          # --threshold 5 for another percentage
+```
+
+The tool (`tools/bench-compare.ts`) exits with 1 when any of these is more than 10% worse than the baseline: the p95 of the list, of the get and of the floor, the throughput (lower is worse), the cold start, the memory at rest and the size of the admin. A rise from a baseline of zero fails, a measure that one file lacks fails (a gap is not a pass), and a failed-request rate above 0.001 fails whatever the baseline says. A result that is better or the same never fails. Exit code 2 is a usage error, such as a file that is not the output of `pnpm bench`.
+
+What is not in the repository: the baseline of the reference setup (the numbers below come from a laptop and must not serve as one), and the job of the release workflow that runs both commands on a release candidate. The workflow is the maintainer's file; the job needs a runner with Docker and the same machine for both runs.
+
+#### Draft of the job (not installed, not run)
+
+For the maintainer to review and copy to `.github/workflows/bench.yml`. It was written by an agent that may not edit workflows and has no Docker here, so **nobody has run it**; `pnpm check` (`actionlint`, `zizmor`, `tools/check-workflows.ts`) is the first check it must pass. The action pins are the ones of `ci.yml`. It holds no `id-token`, no cache and no secret (SEC-16, SEC-21), and it runs on a runner that you name, because a result is only worth comparing with one from the same machine. The first run of a release line has no baseline: it uploads its result, and the next run compares against it.
+
+```yaml
+name: Benchmark
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest # replace with the reference runner of section 18.1
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@26
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm bench > current.json
+      # The baseline is the result of the last release, kept in the repository as `benchmarks/baseline.json` once the maintainer
+      # has made it on the reference runner. Without the file the job only records.
+      - run: |
+          if [ -f benchmarks/baseline.json ]; then
+            pnpm bench:compare benchmarks/baseline.json current.json
+          else
+            echo "No baseline: recording only."
+          fi
+      - uses: actions/upload-artifact@<sha of the pinned version> # vX.Y.Z
+        with:
+          name: bench-result
+          path: current.json
+```
 
 ### First results (2026-11-24)
 
@@ -87,8 +140,13 @@ Neither target was relaxed: section 18.1 keeps them. The two that were missed ar
 
 ## Not done
 
-- **The image has not been built to the end.** `@bieberkit/*` is not published, so `pnpm install` inside a build has nothing to fetch. The Dockerfile passes `docker build --check`, and each compose file passes `docker compose config`. A local registry (Verdaccio) or the first release closes this.
-- **The hardened image, the SBOM, the provenance and the Trivy gate (SEC-18, SEC-19)**: the base image is `node:26-slim` by digest (ADR 0026), and the gates are steps of the CI, in `.github/workflows/`, which waits for the maintainer. So is a k6 run on every release candidate (PERF-08).
+- **The image of the site (§19.7)** is not part of the gate of `pnpm test:image`, which builds the image of the server.
+- **Signing and pushing an image** are the project's own pipeline. The attestations are made when the build is asked for them, and the compose files do not ask, because the classic image store of an older engine refuses them:
+
+  ```sh
+  docker buildx build --sbom=true --provenance=mode=max --tag registry.example.com/app:1.0.0 --push .
+  ```
+
 - **`worker --queues=critical,default`** (DEP-05): the role takes no list of queues yet, and the file says `worker`.
 - **The Helm chart** (`bieberkit deploy:helm`, section 19.2) remains open.
 - **MySQL `backup:verify`** was tested with a fake Docker and not against a real dump. **The upload** (`rclone`) was not run against a bucket.
@@ -96,3 +154,7 @@ Neither target was relaxed: section 18.1 keeps them. The two that were missed ar
 ## Tests
 
 `packages/create/src/deploy.test.ts` (the image, the compose file of each dialect, the proxy, the production environment, and the backup, which runs for real: the retention function on a folder of dumps, the script with a failing dump, and the SQLite script on a database, whose output is decrypted and read), `packages/cli/src/backup.test.ts` (a real SQLite restore, a wrong passphrase, no dump, a database that is not migrated, and the PostgreSQL container sequence with a fake Docker, including that it is always removed). By hand on this machine, once: the real backup script against PostgreSQL 15, and `backup:verify` of its dump (1 migration and 38 steps in place, nothing left to run).
+
+## The image gate (SEC-18, SEC-19, ADR 0058)
+
+`pnpm test:image` (the job `image` of `ci.yml`) packs every package, makes a SQLite project outside the repository, builds its image on a builder of its own with `--sbom=true --provenance=mode=max`, checks the two attestations, runs `migrate` and `web` as production runs them, and scans the image with Trivy. It fails on a fixable HIGH or CRITICAL vulnerability. When it fails on the base image, move the digest of `IMAGES.nodeRuntime` in `packages/create/src/scaffold/deploy.ts` to the current one of `dhi.io/node:26` and run it again.

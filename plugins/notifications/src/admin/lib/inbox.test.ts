@@ -24,7 +24,20 @@
 
 import { createAdminClient } from '@bieberkit/admin-core';
 import { describe, expect, it } from 'vitest';
-import { categoriesOf, countText, inboxApi, isOn, readNote, safeLink, toneOf, toSend, mailAllowed } from './inbox.ts';
+import {
+  categoriesOf,
+  countText,
+  inboxApi,
+  isOn,
+  readNote,
+  safeLink,
+  toneOf,
+  toSend,
+  mailAllowed,
+  UNREAD_EVERY_MS,
+  unreadPoll,
+  changesUnread,
+} from './inbox.ts';
 
 const json = (body: unknown, status = 200): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), {
@@ -205,5 +218,18 @@ describe('SET-07 UI-30 whether a notification may go by mail', () => {
       throw new Error('404');
     });
     expect(await mailAllowed(refused)).toBe(true);
+  });
+});
+
+describe('RT-03 the unread count and the stream', () => {
+  it('RT-03 while the stream is up the unread count is not polled, and a notifications signal makes it stale', () => {
+    expect(unreadPoll(true)).toBe(false);
+    expect(changesUnread({ event: 'notifications.created' })).toBe(true);
+    expect(changesUnread({ event: 'crm.deal.won', entity: 'crm.Deal', id: 'd1' })).toBe(false);
+  });
+
+  it('RT-02 without a stream the count is read each minute as before', () => {
+    expect(UNREAD_EVERY_MS).toBe(60_000);
+    expect(unreadPoll(false)).toBe(60_000);
   });
 });

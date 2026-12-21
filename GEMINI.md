@@ -26,4 +26,4 @@
 
 - `.gemini/settings.json` loads `AGENTS.md` together with this file. AGENTS.md has all the project rules.
 - Skills for this repository are in `.agents/skills/`.
-- Run `pnpm check` after you change files. It prints a one-line fix for every problem.
+- Run `pnpm gate` (the steps of the `check` job of `ci.yml`) before you say work is done. `pnpm check` prints a one-line fix for every problem.

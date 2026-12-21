@@ -29,12 +29,12 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { ConnectionType, EntityData, EntityManager, EntityName, EntityProperty, EntitySchema, FilterOptions, FilterQuery, FindOneOptions, FindOptions, LoggingOptions, NativeInsertUpdateOptions, Platform, Primary, RequiredEntityData, Type, UpdateOptions } from "@mikro-orm/core";
-import { D as TransitionDef, a as EntityDef, w as ResetEvery } from "./define-entity-DMosWQnH.js";
 import { Dialect, Logger } from "@bieberkit/core";
 import { Kysely, RawBuilder, SqliteDialect, Transaction } from "kysely";
+import { P as TransitionDef, a as EntityDef, j as ResetEvery } from "./define-entity-CRPvCWiB.js";
 import { QueryBuilder, SqlEntityManager } from "@mikro-orm/sql";
 import { _ as setDefaultTenant, a as ResolvedConnection, b as PluginMigrationStep, c as currentEntityManager, d as runInUnitOfWork, f as AuditSink, g as runAsTenant, h as currentTenantId, i as Orm, k as DestructiveFinding, l as resolveConnection, m as SystemScopeEntry, n as DatabaseEnv, o as afterCommit, p as DEFAULT_TENANT, r as DatabaseOptions, s as createDatabase, t as Database, u as runInTransaction, v as ReferenceVisibility, x as StepDatabase, y as EncryptionKeys } from "./connect-CuWjAVO1.js";
-import { o as ResolvedExtension } from "./extend-BgH0o8Xh.js";
+import { o as ResolvedExtension } from "./extend-CET8C0sJ.js";
 export declare function useEncryptionKeys(keys: EncryptionKeys | undefined): void;
 type OrmSchema = EntitySchema<Record<string, unknown>>;
 interface CompileOptions {
@@ -67,6 +67,8 @@ interface AggregateResult {
   readonly rows: AggregateRow[];
 }
 export declare function aggregate(em: EntityManager, schema: OrmSchema, options?: AggregateOptions): Promise<AggregateResult>;
+export declare function anonymizeRecord(em: EntityManager, entity: EntityDef<string>, row: object): boolean;
+export declare function subjectWhere(entity: EntityDef<string>, subject: string): Record<string, string>;
 interface AuditEntry {
   readonly action: string;
   readonly entity?: string;
@@ -104,6 +106,7 @@ interface OutboxEntryRow {
   requestId?: string | null;
   traceparent?: string | null;
   userId?: string | null;
+  realtimeUserId?: string | null;
   createdAt: number | string;
   availableAt: number | string;
   attempts: number;
@@ -283,6 +286,9 @@ interface OutboxEvent {
     readonly version?: number;
   };
   readonly idempotencyKey?: string;
+  readonly realtime?: {
+    readonly toUser: string;
+  };
 }
 export declare function emitEvent(em: EntityManager, event: OutboxEvent): void;
 interface OutboxMessage {
@@ -299,6 +305,7 @@ interface OutboxMessage {
   readonly recordVersion?: number;
   readonly payload: unknown;
   readonly idempotencyKey?: string;
+  readonly realtimeUserId?: string;
   readonly createdAt: Date;
 }
 interface OutboxPublisher {
@@ -340,6 +347,16 @@ interface PurgeOptions {
   readonly now?: () => number;
 }
 export declare function purgeProcessed(db: Database, options?: PurgeOptions): Promise<number>;
+interface RealtimeSignal {
+  readonly kind: "record" | "person";
+  readonly event: string;
+  readonly tenantId?: string;
+  readonly entity?: string;
+  readonly id?: string;
+  readonly version?: number;
+  readonly toUser?: string;
+}
+export declare function signalOf(message: OutboxMessage): RealtimeSignal | undefined;
 type Row$6 = Record<string, unknown>;
 export declare function bulkInsert(em: EntityManager, schema: OrmSchema, rows: readonly Row$6[]): Promise<void>;
 export declare function bulkUpdate(em: EntityManager, schema: OrmSchema, where: Row$6, data: Row$6): Promise<number>;
@@ -517,5 +534,5 @@ export declare function setTranslation(em: EntityManager, schema: OrmSchema, rec
 type Row = Record<string, unknown>;
 export declare function toApiRow(schema: OrmSchema, row: Row): Row;
 export declare function toOrmData(schema: OrmSchema, input: Row, _mode: "create" | "update"): Row;
-export { type AggregateOptions, type AggregateResult, type AggregateRow, type AttachmentInput, type AttachmentRow, type AuditEntry, type AuditHoldRow, type AuditLogRow, type AuditPrune, type AuditPruneOptions, type AuditSink, type AvailableTransition, type CommentRow, type CompileOptions, DEFAULT_TENANT, type Database, type DatabaseEnv, type DatabaseOptions, type DispatchResult, type EncryptionKeys, type ExtensionWrite, type FeaturePage, type ListOptions, type MadeMigration, type MemoryReadYourWritesOptions, type MigrationEnv, type MigrationLockOptions, type MigrationStatus, type Migrator, type MigratorOptions, type Orm, type OrmSchema, type OutboxDispatcher, type OutboxDispatcherOptions, type OutboxEntryRow, type OutboxEvent, type OutboxLag, type OutboxMessage, type OutboxProcessedRow, type OutboxPublisher, type Page, type PageRequest, type PluginRefusal, type PluginRun, type PluginRunOptions, type PluginStatus, type PurgeOptions, type ReadYourWrites, type ReencryptOptions, type ReencryptResult, type ReferenceVisibility, type RequestKysely, type ResolvedConnection, type SequenceKey, type SequenceOptions, type SequenceRow, type SortOption, type SqliteOptions, type StoredExtension, type SystemScopeEntry, type TagRow, type TimelineInput, type TimelineRow, type TransitionResult, type UpOptions, afterCommit, createDatabase, currentEntityManager, currentTenantId, resolveConnection, runAsTenant, runInTransaction, runInUnitOfWork, setDefaultTenant };
+export { type AggregateOptions, type AggregateResult, type AggregateRow, type AttachmentInput, type AttachmentRow, type AuditEntry, type AuditHoldRow, type AuditLogRow, type AuditPrune, type AuditPruneOptions, type AuditSink, type AvailableTransition, type CommentRow, type CompileOptions, DEFAULT_TENANT, type Database, type DatabaseEnv, type DatabaseOptions, type DispatchResult, type EncryptionKeys, type ExtensionWrite, type FeaturePage, type ListOptions, type MadeMigration, type MemoryReadYourWritesOptions, type MigrationEnv, type MigrationLockOptions, type MigrationStatus, type Migrator, type MigratorOptions, type Orm, type OrmSchema, type OutboxDispatcher, type OutboxDispatcherOptions, type OutboxEntryRow, type OutboxEvent, type OutboxLag, type OutboxMessage, type OutboxProcessedRow, type OutboxPublisher, type Page, type PageRequest, type PluginRefusal, type PluginRun, type PluginRunOptions, type PluginStatus, type PurgeOptions, type ReadYourWrites, type RealtimeSignal, type ReencryptOptions, type ReencryptResult, type ReferenceVisibility, type RequestKysely, type ResolvedConnection, type SequenceKey, type SequenceOptions, type SequenceRow, type SortOption, type SqliteOptions, type StoredExtension, type SystemScopeEntry, type TagRow, type TimelineInput, type TimelineRow, type TransitionResult, type UpOptions, afterCommit, createDatabase, currentEntityManager, currentTenantId, resolveConnection, runAsTenant, runInTransaction, runInUnitOfWork, setDefaultTenant };
 ```

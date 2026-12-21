@@ -90,6 +90,16 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0055](0055-public-site-shutdown.md) | Drain the public site before closing its listener | Proposed |
 | [0056](0056-plugin-content-blocks.md) | Register a plugin's content blocks in each application | Accepted |
 | [0057](0057-cms-starter.md) | Compose a CMS starter from editorial plugins | Accepted |
+| [0058](0058-hardened-server-image.md) | Run the server image on the hardened Node image, with attestations and a Trivy gate | Proposed |
+| [0059](0059-realtime-signals.md) | Realtime sends signals, not data, from the outbox through Valkey to SSE | Proposed |
+| [0060](0060-mail-templates.md) | Mail templates are React Email components under a subpath of `mail`, with en, vi and zh | Proposed |
+| [0061](0061-search-token-table.md)| Search: a contract with a token table | Proposed |
+| [0062](0062-webhooks.md) | Webhooks: a plugin, and a queue that fans an event out | Proposed |
+| [0063](0063-workflows.md) | Workflows: a package with persistent runs, waits and compensation | Accepted |
+| [0064](0064-privacy-retention-and-requests.md) | Privacy: retention, data subject requests, the inventory and the audit of reads | Proposed |
+| [0065](0065-pdf-documents.md) | PDF documents rendered in the worker with react-pdf, in `@bieberkit/documents` | Proposed |
+| [0066](0066-custom-fields.md) | Custom fields at runtime: an extension with one JSON column, checked against definitions of the tenant, in `plugins/custom-fields` | Proposed |
+| [0067](0067-registry.md) | The registry: copy-in blocks for the admin, the site and the server, bundled with the CLI | Proposed |
 
 ## Needed for the Phase 0 gate
 

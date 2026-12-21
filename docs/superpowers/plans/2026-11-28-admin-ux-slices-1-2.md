@@ -24,6 +24,8 @@
 
 # Admin UX, slices 1 and 2
 
+- Status: Done on 2026-11-28
+
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. This session executes it, without subagents, and stops after task 6.
 
 **Goal:** The admin opens light with a choice of appearance and a frame that fits a phone, and the Users screens show the quality of the whole overhaul.

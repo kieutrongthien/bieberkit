@@ -40,11 +40,13 @@ sh tools/bootstrap.sh
 
 The script checks Node.js and pnpm versions, sets the git hooks path to `.githooks/`, installs dependencies and runs `pnpm check`.
 
+With an AI agent, install the Superpowers plugin (`superpowers@claude-plugins-official` in Claude Code). `AGENTS.md` and the skills in `.agents/skills/` assume it.
+
 ## Making a change
 
 - Write tests first, from the spec. Name tests after the requirement they prove.
 - Every new file needs the header from spec section 23. `pnpm check:headers --fix` inserts it, you write the description.
-- Run `pnpm check`, `pnpm typecheck`, `pnpm lint` and `pnpm test` before pushing.
+- Run `pnpm gate` (the steps of the `check` job of `ci.yml`) before pushing.
 - A change to a published package needs a changeset: `pnpm changeset`.
 
 ## Commits

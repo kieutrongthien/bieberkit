@@ -70,6 +70,17 @@ interface ParsedArgs {
 }
 declare function splitCommand(argv: readonly string[], known: (flag: string) => FlagDef | undefined): string | undefined;
 declare function parseArgs(argv: readonly string[], flags: readonly FlagDef[], positionals?: readonly Positional[]): ParsedArgs;
+interface Style {
+  readonly enabled: boolean;
+  bold(text: string): string;
+  dim(text: string): string;
+  red(text: string): string;
+  green(text: string): string;
+  yellow(text: string): string;
+  cyan(text: string): string;
+  plain(text: string): string;
+}
+declare function createStyle(enabled: boolean): Style;
 interface PromptOption<T extends string> {
   readonly value: T;
   readonly label: string;
@@ -96,6 +107,7 @@ interface CommandContext {
   readonly env?: EnvSource;
   readonly args: ParsedArgs;
   readonly json: boolean;
+  readonly style: Style;
   readonly prompts?: Prompts;
   log(line: string): void;
 }
@@ -107,9 +119,10 @@ interface Outcome {
 interface Command {
   readonly name: string;
   readonly summary: string;
+  readonly group?: string;
   readonly flags?: readonly FlagDef[];
   readonly positionals?: readonly Positional[];
   run(context: CommandContext): Promise<Outcome>;
 }
-export { Failure as _, Prompts as a, usageError as b, GLOBAL_FLAGS as c, parseArgs as d, splitCommand as f, ExitCode as g, DOCS_BASE as h, PromptOption as i, ParsedArgs as l, CliErrorOptions as m, CommandContext as n, TextOptions as o, CliError as p, Outcome as r, FlagDef as s, Command as t, Positional as u, docsLink as v, failureOf as y };
+export { usageError as S, DOCS_BASE as _, Prompts as a, docsLink as b, createStyle as c, ParsedArgs as d, Positional as f, CliErrorOptions as g, CliError as h, PromptOption as i, FlagDef as l, splitCommand as m, CommandContext as n, TextOptions as o, parseArgs as p, Outcome as r, Style as s, Command as t, GLOBAL_FLAGS as u, ExitCode as v, failureOf as x, Failure as y };
 ```

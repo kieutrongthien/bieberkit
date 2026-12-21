@@ -23,6 +23,7 @@
  */
 
 import { securitySettings } from '@bieberkit/auth';
+import { documentsSettings } from '@bieberkit/documents';
 import { transferSettings } from '@bieberkit/transfer';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -88,10 +89,16 @@ export async function seed(options: SeedOptions = {}): Promise<Seeded> {
       env,
       extra,
       db,
+      entities: entitiesOf(modules).entities,
       ...platform,
       permissions: permissionCatalog(project, modules),
       // As the server declares them, so that a seed that asks for one of the framework is answered.
-      settings: [...securitySettings, ...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
+      settings: [
+        ...securitySettings,
+        ...transferSettings,
+        ...documentsSettings,
+        ...contributed<SettingDef>(modules, 'settings'),
+      ],
     });
     for (const module of modules) registerModule(container, module);
     await container.boot();

@@ -1,0 +1,12 @@
+{
+  "title": "Button",
+  "description": "The shadcn/ui button on Base UI: default, secondary, outline, ghost and destructive variants, three sizes, a visible focus ring.",
+  "files": ["src/components/ui/button.tsx"],
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "class-variance-authority": "0.7.1"
+  },
+  "registryDependencies": ["site/ui-theme", "site/ui-utils"],
+  "plugins": [],
+  "wiring": []
+}

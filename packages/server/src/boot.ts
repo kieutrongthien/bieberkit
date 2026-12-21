@@ -22,7 +22,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import {
   authEntities,
@@ -47,17 +46,12 @@ import {
   createSettingReader,
 } from '@bieberkit/core';
 import type { EnvSource, Role, SettingDef } from '@bieberkit/core';
-import {
-  compileEntities,
-  createDatabase,
-  createOutboxDispatcher,
-  runInUnitOfWork,
-  setDefaultTenant,
-} from '@bieberkit/data/orm';
+import { compileEntities, createDatabase, runInUnitOfWork, setDefaultTenant } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import {
   compositionRoutes,
   createHttpServer,
+  createRealtimeHub,
   registerEntityRoutes,
   registerJobRoutes,
   createBulkJob,
@@ -65,9 +59,15 @@ import {
   registerOpenApi,
 } from '@bieberkit/http';
 import type { Fragment, HttpServer, RouteDef } from '@bieberkit/http';
-import { createScheduler, createWorkerPool, schedulesOf } from '@bieberkit/queue';
+import { createScheduler, createWorkerPool, registerOutbox, schedulesOf } from '@bieberkit/queue';
 import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
+import { createValkeyRealtime } from '@bieberkit/queue/redis';
+import { createDatabaseSearch, createSearchIndexing } from '@bieberkit/search';
+import { createDocuments, documentEntities, documentsLimits, documentsSettings } from '@bieberkit/documents';
+import type { DocumentDef, DocumentRenderer } from '@bieberkit/documents';
+import { createWorkflows } from '@bieberkit/workflows';
+import type { WorkflowDef } from '@bieberkit/workflows';
 import { registerClientReports } from './client-reports.ts';
 import {
   createTransfers,
@@ -95,6 +95,7 @@ import { allModules, contributed, contributedRecord, entitiesOf } from './module
 import { observe } from './observe.ts';
 import { envOwnersOf, loadProject } from './project.ts';
 import { fragmentCacheOf } from './site.ts';
+import { createRequestLimiters } from './limits.ts';
 import { listenHostsOf } from './listen.ts';
 import { defaultTenantOf } from './tenancy.ts';
 import { registerSystemService } from './system-runtime.ts';
@@ -121,6 +122,9 @@ export interface Running {
   /** Runs the shutdown of section 19.4 and answers the exit code: 0, or 1 after a timeout or a failed hook. */
   stop(): Promise<number>;
 }
+
+/** The memory of the thread that renders a PDF, in MB. */
+const PDF_HEAP_MB = 512;
 
 /** The memory of the thread of a sheet, in MB. Measured with 50,000 rows of 20 columns (ADR 0045). */
 const SHEET_HEAP_MB = 512;
@@ -173,7 +177,7 @@ export async function boot(options: BootOptions): Promise<Running> {
   lifecycle.onShutdown('tenancy', restoreTenant);
   try {
     const db = await createDatabase(env, {
-      entities: [...schemas, ...authEntities, ...transferEntities],
+      entities: [...schemas, ...authEntities, ...transferEntities, ...documentEntities],
       audit: 'table',
       // The audit-log plugin copies each entry to the log after commit when it is asked to (AUD-07).
       auditMirror: extra['AUDIT_LOG_MIRROR'] === true,
@@ -231,10 +235,50 @@ export async function boot(options: BootOptions): Promise<Running> {
       },
       ...transferLimits(createSettingReader(() => container.services)),
     });
+    // The documents that the modules declare are rendered on a thread of their own, as the sheets are (MOD-14, Q-09). The renderer
+    // is read when there is a document, so a project that prints none needs neither react-pdf nor a thread.
+    const documentDefs = contributed<DocumentDef>(modules, 'documents');
+    let renderer: DocumentRenderer | undefined;
+    if (documentDefs.length > 0) {
+      const pages = createWorkerPool({ size: 1, maxHeapMb: PDF_HEAP_MB, logger });
+      lifecycle.onShutdown('documents', () => pages.close());
+      const { createReactPdf } = await import('@bieberkit/documents/react-pdf');
+      renderer = createReactPdf({ pool: pages, logger, fonts: documentDefs.flatMap((def) => def.fonts ?? []) });
+    }
+    const documents = createDocuments({
+      db,
+      authorizer,
+      schemas,
+      definitions: documentDefs,
+      renderer,
+      services: () => container.services,
+      active: async (principal) => {
+        if (principal.kind === 'service') return true;
+        const user = await runInUnitOfWork(db, (em) => em.findOne(AuthUser, { id: principal.id }));
+        return user !== null && user.deletedAt == null && user.disabledAt == null;
+      },
+      ...documentsLimits(createSettingReader(() => container.services)),
+    });
     const fragments = contributed<Fragment>(modules, 'fragments');
+    // The words of each record are kept right by a job that every write event of an entity with a searchable field starts (SR-02).
+    const search = createDatabaseSearch(db);
+    const indexing = createSearchIndexing({ db, schemas, engine: search });
+    // The runs of the workflows that the modules declare live in the database, and these jobs carry them out (WF-02, WF-04).
+    const workflows = createWorkflows({ db, workflows: contributed<WorkflowDef<never>>(modules, 'workflows'), logger });
     const platform = await createRuntimePlatform(env, {
-      jobs: [...contributed<JobDef>(modules, 'jobs'), bulk.job, ...transfers.jobs],
-      subscriptions: contributed<QueueSubscription>(modules, 'subscriptions'),
+      jobs: [
+        ...contributed<JobDef>(modules, 'jobs'),
+        bulk.job,
+        ...transfers.jobs,
+        ...documents.jobs,
+        indexing.job,
+        ...workflows.jobs,
+      ],
+      subscriptions: [
+        ...contributed<QueueSubscription>(modules, 'subscriptions'),
+        ...indexing.subscriptions,
+        ...workflows.subscriptions,
+      ],
       db,
       logger,
       errorReporter: reporter,
@@ -244,16 +288,30 @@ export async function boot(options: BootOptions): Promise<Running> {
     });
     const { queue } = platform;
     lifecycle.onShutdown('platform', () => platform.close());
+    // With Valkey, the worker sends a signal for each event that has someone to tell and each web replica hears it (RT-02, ADR 0059).
+    // Without it there is no stream: the admin polls.
+    const realtime = env.REDIS_URL === undefined ? undefined : createValkeyRealtime({ url: env.REDIS_URL, logger });
     transfers.subscribe(queue);
+    documents.subscribe(queue);
+    workflows.bind(queue);
+    container.register('search', { scope: 'singleton', create: () => search });
+    container.register('workflows', { scope: 'singleton', create: () => workflows.engine });
     registerRuntimeServices(container, {
       project,
       env,
       extra,
       db,
+      entities,
       ...platform,
+      logger,
       permissions: permissionCatalog(project, modules),
       // The policies of the authenticator are declared by `@bieberkit/auth`, which is not a module (ADR 0031).
-      settings: [...securitySettings, ...transferSettings, ...contributed<SettingDef>(modules, 'settings')],
+      settings: [
+        ...securitySettings,
+        ...transferSettings,
+        ...documentsSettings,
+        ...contributed<SettingDef>(modules, 'settings'),
+      ],
     });
     registerSystemService(container, { project, env, extra, db, roles, secrets: seen.secrets });
     for (const module of modules) registerModule(container, module);
@@ -270,7 +328,14 @@ export async function boot(options: BootOptions): Promise<Running> {
     if (roles.includes('web')) {
       // Sign in with Better Auth under /api/auth, and the session cookie that gives a request its principal (AUTH-01, AUTH-09).
       const { auth } = container.services;
-      const ipCounters = env.SITE_URL === undefined ? undefined : limiterOf(auth)?.storage;
+      // Every request is limited per address and per person or key, on the counters of the auth limiter (section 13.4, SEC-10).
+      const counters = limiterOf(auth)?.storage;
+      const limiters = counters === undefined ? undefined : createRequestLimiters(counters, { logger });
+      const authenticator = createAuthenticator(auth, {
+        policy: settingsPolicyReader(settingsOf(container.services)),
+        restricted: restrictedRoleLookup(db),
+        onDenied: auditNetworkDenied(db),
+      });
       server = createHttpServer(env, {
         logger,
         tracer,
@@ -278,25 +343,8 @@ export async function boot(options: BootOptions): Promise<Running> {
         errorReporter: reporter,
         authorizer,
         services: container.services,
-        ...(ipCounters === undefined
-          ? {}
-          : {
-              ipLimiter: {
-                async hit(ip: string) {
-                  const key = createHash('sha256').update(ip).digest('hex');
-                  const result = await ipCounters.consume(`site:ip:${key}`, { max: 1200, window: 60 });
-                  return {
-                    allowed: result.allowed,
-                    ...(result.retryAfter === null ? {} : { retryAfterSeconds: result.retryAfter }),
-                  };
-                },
-              },
-            }),
-        authenticator: createAuthenticator(auth, {
-          policy: settingsPolicyReader(settingsOf(container.services)),
-          restricted: restrictedRoleLookup(db),
-          onDenied: auditNetworkDenied(db),
-        }),
+        ...(limiters === undefined ? {} : { ipLimiter: limiters.address, userLimiter: limiters.principal }),
+        authenticator,
         tenantResolver: createTenantResolver({ db }),
       });
       authorizer.install(server);
@@ -304,8 +352,24 @@ export async function boot(options: BootOptions): Promise<Running> {
       registerEntityRoutes(server, schemas, { db, bulk: bulk.over(queue) });
       registerJobRoutes(server, { queue });
       for (const route of transfers.routes) server.route(route);
+      for (const route of documents.routes) server.route(route);
       // What the admin reads to draw its menu, its lists and its forms (UI-02).
-      registerMeta(server, entities, { permissions: permissionCatalog(project, modules) });
+      registerMeta(server, entities, {
+        permissions: permissionCatalog(project, modules),
+        realtime: realtime !== undefined,
+      });
+      // The stream of signals: the same authorizer decides who is told what, and the session is asked again at each ping (RT-01, RT-03).
+      // Without Valkey it answers REALTIME_OFF, and the admin polls.
+      const hub = createRealtimeHub({
+        source: realtime?.source,
+        authorizer,
+        authenticator,
+        defaultTenant: () => defaultTenantOf(project),
+        logger,
+      });
+      hub.mount(server);
+      // Registered before the hook of the server: the hooks of a shutdown run last to first, so the hub closes after the server stopped.
+      lifecycle.onShutdown('realtime', () => hub.close());
       // What the admin tells about itself: its errors and its Core Web Vitals (UI-21).
       registerClientReports(server, { reporter, metrics });
       for (const route of contributed<RouteDef>(modules, 'routes')) server.route(route);
@@ -347,6 +411,8 @@ export async function boot(options: BootOptions): Promise<Running> {
       lifecycle.onShutdown('http', async () => {
         // Section 19.4: ready says 503 while the requests that run are finished, and a timeout is a failure of the hook.
         // Behind a load balancer the pause lets it see the 503. A developer's machine has none, so it does not wait (section 19.4).
+        // The streams are told to go first, with a retry hint, so that the server does not wait for them (RT-05).
+        hub.closeStreams();
         if ((await web.stop({ drainMs: env.APP_ENV === 'production' ? 5_000 : 0 })).timedOut) {
           throw new ServerError('Requests were still running when the shutdown timeout passed.', {
             code: 'BK_SHUTDOWN_TIMEOUT',
@@ -358,7 +424,13 @@ export async function boot(options: BootOptions): Promise<Running> {
 
     if (roles.includes('worker')) {
       const worker = queue.createWorker();
-      const dispatcher = createOutboxDispatcher(db, { publisher: queue.publisher, logger });
+      // After the queue took a row, a signal goes to the browsers that may see it (RT-02). It never fails the dispatch.
+      const dispatcher = registerOutbox(db, queue, {
+        logger,
+        ...(realtime === undefined ? {} : { signals: realtime.sender }),
+      });
+      // Registered before the hook of the worker, so that it closes after the dispatcher stopped.
+      if (realtime !== undefined) lifecycle.onShutdown('realtime-signals', () => realtime.sender.close());
       lifecycle.onBoot('worker', () => {
         worker.start();
         dispatcher.start();
@@ -371,7 +443,17 @@ export async function boot(options: BootOptions): Promise<Running> {
 
     if (roles.includes('scheduler')) {
       // The schedules of the modules, ticked under the lock of Q-07, so only one scheduler runs each tick.
-      const scheduler = await createScheduler(queue, [...schedulesOf(modules), ...transfers.schedules], { db });
+      const scheduler = await createScheduler(
+        queue,
+        [...schedulesOf(modules), ...transfers.schedules, ...documents.schedules, ...workflows.schedules],
+        {
+          db,
+          onError: (error) =>
+            logger.error('a tick of the scheduler failed', {
+              reason: error instanceof Error ? error.message : String(error),
+            }),
+        },
+      );
       lifecycle.onBoot('scheduler', () => scheduler.start());
       lifecycle.onShutdown('scheduler', () => scheduler.stop());
     }

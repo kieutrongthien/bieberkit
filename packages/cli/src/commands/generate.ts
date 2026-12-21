@@ -56,7 +56,7 @@ function generator(name: string, summary: string, pick: (files: GeneratedFile[])
       const result = writeFiles(root, files);
       return {
         data: result,
-        text: `Wrote ${result.written.length} files, ${result.unchanged.length} were already current.${result.written.map((path) => `\n  ${path}`).join('')}`,
+        text: `${context.style.green('Wrote')} ${result.written.length} files, ${result.unchanged.length} were already current.${result.written.map((path) => `\n  ${context.style.dim(path)}`).join('')}`,
       };
     },
   };

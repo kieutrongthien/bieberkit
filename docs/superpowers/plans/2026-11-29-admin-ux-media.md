@@ -24,6 +24,8 @@
 
 # Admin UX, slice 6: Media
 
+- Status: Done on 2026-11-29
+
 **Goal:** the library shows pictures as pictures, takes files dropped anywhere on it, and acts on many files at once.
 
 **Spec:** `docs/modules/admin-ux.md`: R2 to R7, the row Media of "Screens" and "Backend" 2. UI-31, UI-39, UI-40.

@@ -25,6 +25,19 @@
 
 # @bieberkit/mcp
 
+## 0.7.0
+
+### Minor Changes
+
+- 156fd37: `@bieberkit/mcp` serves MCP over stdio and over HTTP on the machine itself, with no SDK. `bieberkit mcp [--port <n>]` offers nine read-only tools to an agent (modules, entities, fields, permissions, routes, workflows, the log of `bieberkit dev`, a check of an entity file and `bieberkit check`) and stops with `BK_MCP_PRODUCTION` in production. `bieberkit dev` keeps what the server prints in `.bieberkit/dev.log`. `@bieberkit/core` exports `readAppEnv`, which reads only the mode of the process (AI-04, MCP-01 to MCP-05).
+
+### Patch Changes
+
+- Updated dependencies [0e54351]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [156fd37]
+  - @bieberkit/core@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

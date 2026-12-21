@@ -34,5 +34,8 @@ process.exitCode = await run(process.argv.slice(2), {
   stdout: (text) => void process.stdout.write(text),
   stderr: (text) => void process.stderr.write(text),
   cwd: process.cwd(),
+  // The streams follow NO_COLOR and FORCE_COLOR, and a pipe or a log has no colour.
+  color: process.stdout.isTTY && process.stderr.isTTY && process.stdout.hasColors() && process.stderr.hasColors(),
+  ...(process.stdout.isTTY && process.stdout.columns >= 40 ? { columns: process.stdout.columns } : {}),
   ...(process.stdin.isTTY ? { prompts: terminalPrompts() } : {}),
 });

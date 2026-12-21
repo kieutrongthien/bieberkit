@@ -87,18 +87,19 @@ interface Meta {
   menu: { label: Record<string, string>; path: string }[];
   dashboards: unknown[];
   permissions: string[];
+  realtime: boolean;
 }
 
 const DEFS = [Person, Account, Note, Hidden];
 
-async function metaApp(options: HttpServerOptions = {}) {
+async function metaApp(options: HttpServerOptions = {}, realtime?: boolean) {
   const app = await entityApp(options);
-  registerMeta(app.server, DEFS);
+  registerMeta(app.server, DEFS, realtime === undefined ? {} : { realtime });
   return app;
 }
 
-async function fetchMeta(options: HttpServerOptions = {}): Promise<Meta> {
-  const app = await metaApp(options);
+async function fetchMeta(options: HttpServerOptions = {}, realtime?: boolean): Promise<Meta> {
+  const app = await metaApp(options, realtime);
   const response = await app.server.inject({ method: 'GET', url: '/api/v1/_meta' });
   expect(response.statusCode).toBe(200);
   return JSON.parse(response.body);
@@ -128,8 +129,18 @@ describe('META-01 the shape', () => {
       'dashboards',
       'entities',
       'permissions',
+      'realtime',
       'schemaVersion',
     ]);
+  });
+
+  it('RT-03 the metadata holds realtime as a boolean, false unless the server says so, and the schema accepts it', async () => {
+    const validate = createAjv().compile(META_SCHEMA);
+    const off = await fetchMeta();
+    const on = await fetchMeta({}, true);
+    expect([off.realtime, on.realtime]).toEqual([false, true]);
+    expect([validate(off), validate(on)]).toEqual([true, true]);
+    expect(validate({ ...on, realtime: 'yes' })).toBe(false);
   });
 
   it('META-05 the answer is valid against the published JSON Schema', async () => {

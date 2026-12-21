@@ -45,6 +45,8 @@ export type {
 export { parseCron } from './cron.ts';
 export type { Cron } from './cron.ts';
 export { registerOutbox } from './outbox.ts';
+export { withSignals } from './realtime.ts';
+export type { SignalSender, SignalSource } from './realtime.ts';
 export { applySubscriptions } from './subscriptions.ts';
 export type { QueueSubscription } from './subscriptions.ts';
 import type { QueueSubscription } from './subscriptions.ts';

@@ -25,6 +25,39 @@
 
 # @bieberkit/admin-antd
 
+## 0.7.0
+
+### Minor Changes
+
+- 62533dc: The admin opens one stream of signals when the metadata says that the server has one, and makes the lists and rows of an entity stale when a signal names it. `useRealtimeUp()` tells a screen that polls to stop while the stream is open, and `useSignals(listener)` calls a listener for each signal (RT-03). After a lost stream or a `reset` every active query is read again.
+
+- 2f93757: The editor of a publication saves a valid change about two and a half seconds after the last key, says whether the work is saved, and has a switch for it that the browser keeps. A block of an image has a button that opens the media library, with a search and thumbnails of the public pictures, and puts the address of the one chosen in the block. `ContentEditor` takes an optional `imagePicker`; the pages plugin gives it to a person who may read the media library.
+
+- 1ef5ddd: The editor of a page or article has the writing on the left, and publish, language, address and summary on the right. Its toolbar uses one set of icons, stays in view, and a count of words and characters sits under it. `LanguageInput` and `languageName` name a language in the language of the person. Menu entries have icons and show their whole name as a title. The roles screen names every area and wraps its tags, and the settings screen names the groups of documents and privacy.
+
+- 000f0d9: `@bieberkit/plugin-custom-fields` lets an administrator add fields to a kind of record at runtime (MOD-10, CF-01 to CF-07, ADR 0066): a module opts an entity in with `customFields({ entity })` under `extends`, the values are one JSON object in an extension table, and every write is checked against the definitions of the tenant (text, number, date, yes or no, one of a list, needed or not) with a problem at `body.customFields.<key>`. An archived definition keeps the stored values and a purge removes them in batches of 200; `GET /api/v1/custom-fields/:entity/records?filter[key][eq]=v` finds the records whose key equals a value. It adds the admin screen at `/custom-fields`, the control of the widget `custom-fields`, the table `bk_custom_field_definitions` and the permissions `custom-fields.read` and `custom-fields.manage`. `@bieberkit/admin-antd` gives `FieldProps` and the control of a field the new optional `entity`, the name of the entity whose form draws it.
+
+- f3c55fb: `@bieberkit/documents` renders printable documents to PDF in the worker as the person who asked (MOD-14, DOC-01 to DOC-08, ADR 0065): `defineDocument` with the entity, the permission and a template file; `POST /api/v1/documents/:name/:id` makes a render, a job on the queue `reports` asks the permission and the record again, and the PDF is private, given by a link of 5 minutes and removed after `documents.retention-hours`. `@bieberkit/documents/react-pdf` renders with `@react-pdf/renderer` on a thread of the worker pool and bundles Noto Sans for English and Vietnamese; Chinese needs a font of the project. A module contributes `documents`; the server registers the jobs `documents.render` and `documents.prune` and a migration makes the table `bk_document_renders`. A project that declares no document registers no job. Core reads `DOCUMENTS_RETENTION_HOURS` (1 to 168, 24 by default). The admin has a Print button on the form screen of an entity with a document, and `@bieberkit/testing` takes `documents: { renderer }` in `createTestApp`.
+
+### Patch Changes
+
+- 04b74cc: An editor with nothing written shows "Start writing, or choose a block to insert." in its first line, in the language of the admin, and the words go as soon as something is written. It is a decoration of the editor itself, with no new package.
+
+- 455bfe0: The blocks of a document (image, gallery, video, call to action) are drawn in a frame with a bar that names them and an Edit button, in place of a small `edit` under them. The dialogs of the blocks put a label over each field with room between them, say what the alternative text is for, and show the picture of an address. The paragraphs, quotes and blocks share one left edge. The preview is an icon that keeps its place at the end of the first line of the toolbar. The list of the blocks to insert is as wide as its names. The frame of the writing surface turns to the colour of the brand and keeps its rounded corners. The line at the switch of the automatic save does not repeat what the bar at the bottom or the message of the save says. The dialog that chooses a picture explains what it lists, and shows no paging when there is one page.
+
+- 0bdd68e: An address that no screen has shows a page in the language of the admin, with a way back to the start. A long name in the menu wraps to a second line and is not cut. The menu of a narrow screen no longer stretches the page. The language of the content in the search metadata is chosen from the list that names each language, as in the menus. The link under the recent changes has room, the English text says colour as the rest does, and the filter of the date a person was added is worded better in Vietnamese.
+
+- Updated dependencies [62533dc]
+- Updated dependencies [2f93757]
+- Updated dependencies [04b74cc]
+- Updated dependencies [1ef5ddd]
+- Updated dependencies [455bfe0]
+- Updated dependencies [0bdd68e]
+- Updated dependencies [f3c55fb]
+  - @bieberkit/admin-core@0.7.0
+  - @bieberkit/content@0.7.0
+  - @bieberkit/tokens@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

@@ -55,7 +55,7 @@ Non-goals (each has its own milestone or needs its own design):
 
 - Admin screens for these plugins (M2.2: each in its own plugin, UI-34, [plugin-admin.md](plugin-admin.md)).
 - Impersonation, and the OAuth, OIDC, SAML and SCIM providers themselves (an own design, `[D]`). The hooks that they will plug into are in this work (IDN-01 to IDN-03).
-- Realtime push of notifications (M2.4, RT-01 to RT-03). This work only emits the event.
+- Realtime push of notifications. This work only emits the event; the push is done in M2.4 (RT-01 to RT-03, `docs/modules/realtime.md`).
 - `privacy` features: consent, data requests, crypto-shredded audit (M2.4, PDP).
 - Image variants and `srcset` (M2.3, SEO-08), and any image library (P9 needs an ADR).
 - A hash chain over the audit log (parking lot). The mirror of AUD-07 gives an enterprise an immutable copy outside the database in the meantime.
@@ -147,7 +147,7 @@ Permissions: `settings.read`, `settings.manage`.
 - **NTF-03** The routes of the signed-in person: `GET .../notifications/me` (filter `unread`, `category`), `GET .../me/unread-count`, `POST .../me/:id/read`, `POST .../me/read-all` and `DELETE .../me/:id`. They use the scoped permissions `notifications.read-own`, `.update-own` and a new `.delete-own`, so nobody reads another person's.
 - **NTF-04** Preferences: `GET` and `PUT .../me/preferences` for each `category` and `channel` (`in-app`, `mail`). A table `bk_notification_preferences`. The default is on. A `mail` channel is sent through the queue (M-01) and only if the preference allows it.
 - **NTF-05** A scheduled job deletes read notifications older than `NOTIFICATIONS_RETENTION_DAYS` (default 90) and every expired one.
-- **NTF-06** Each send emits the event `notifications.created` on the bus, so the realtime layer of M2.4 can push it. Until then clients poll `unread-count` (RT-02).
+- **NTF-06** Each send emits the event `notifications.created` on the bus, and tells its recipient over the realtime stream (`realtime.toUser`, RT-01). Without a stream (no Valkey) clients poll `unread-count` (RT-02).
 - **NTF-07** The entity routes keep only `list`, `get` and `delete` for `notifications.manage` (support). Creating goes through the service route `POST .../notifications/send` with its own permission `notifications.send` (P1): at the level of a route, a scoped permission of the same entity action (`delete-own`) would cover `notifications.manage`.
 
 ## `media` (slice S4)

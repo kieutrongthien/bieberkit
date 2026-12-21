@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { availableParallelism } from 'node:os';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -36,11 +37,21 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['packages/*/src/**/*.test.{ts,tsx}', 'plugins/*/src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'],
+    include: [
+      'packages/*/src/**/*.test.{ts,tsx}',
+      'plugins/*/src/**/*.test.{ts,tsx}',
+      'registry/tests/**/*.test.{ts,tsx}',
+      'tools/**/*.test.ts',
+    ],
     // Artifact checks require built output and run explicitly through pnpm test:artifacts.
     // These pack the packages and install them in projects of their own, after a build: `pnpm test:artifacts`.
     exclude: ['tools/lib/plugin-artifacts.test.ts', 'tools/lib/admin-library.test.ts'],
     passWithNoTests: true,
+    // The dialect suites share one PostgreSQL and one MySQL in containers. With a worker for each core of a large machine (28 here)
+    // the MySQL of the containers is so busy that 560 tests time out; with 6 the whole run passes. A runner of 4 cores keeps 4.
+    maxWorkers: Math.min(availableParallelism(), 6),
+    // The console output of a passing test is noise in a run of thousands of tests. A failed test still shows its own.
+    silent: 'passed-only',
     // The plugins that tests write into the `node_modules` of a temporary `bk-*` project go through Vite like the rest. Without
     // this, Node imports them itself, follows `@bieberkit/source` into `packages/*/src` and strips the types: V8 then has two
     // scripts with one URL and different offsets, and the coverage report puts hits on the wrong lines.
@@ -51,6 +62,8 @@ export default defineConfig({
     // them, and locally they point at throwaway containers. With BK_REQUIRE_DIALECTS=all a missing URL fails the run.
     // This file is the one place where tests read the environment, as a config file (P8 covers application code).
     provide: {
+      // The database that the test apps of the plugins use: `sqlite` (in memory), `postgres` or `mysql`. `pnpm test:matrix` runs each.
+      testDialect: process.env['BK_TEST_DIALECT'] ?? 'sqlite',
       dialectUrls: {
         postgres: process.env['DATABASE_URL_POSTGRES'] ?? '',
         mysql: process.env['DATABASE_URL_MYSQL'] ?? '',

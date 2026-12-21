@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Readable, Transform } from 'node:stream';
+import { PassThrough, Readable, Transform } from 'node:stream';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
 import Fastify, { LogController } from 'fastify';
@@ -52,6 +52,7 @@ import { METHODS } from './route.ts';
 import type { RouteContext, RouteDef } from './route.ts';
 import { fastifyLogger } from './log-adapter.ts';
 import { requestIdOf, traceOf } from './trace.ts';
+import type { StreamContext, StreamDef, StreamWriter } from './stream.ts';
 
 export interface HttpEnv {
   readonly APP_ENV: 'development' | 'test' | 'production';
@@ -154,6 +155,12 @@ export interface HttpServer {
    * A mounted prefix has no schema and no permission, so it is not in `routes()` nor in the OpenAPI document.
    */
   mount(mount: MountDef): void;
+  /**
+   * A GET that stays open and writes over time, such as a stream of Server-Sent Events (RT-01). It goes through the stages of the
+   * pipeline (id, limit by address, authentication, tenant) on its exact path, and its handler decides what a missing principal means.
+   * It is not in `routes()` nor in the OpenAPI document. `stop()` aborts `signal` of every open stream.
+   */
+  stream(def: StreamDef): void;
   /**
    * Answers a GET or a HEAD that no route matched, before the 404: a page that lives at the root of a host, such as an admin on its own
    * subdomain, and has no prefix to mount. The handler answers `undefined` for a request that is not its own, and the 404 follows.
@@ -632,7 +639,16 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     if (state.principal === undefined && routeStateOf(request)?.def.permission !== undefined) {
       throw new HttpError('HTTP_UNAUTHENTICATED', 401, 'Sign in to do this.', 'Send a valid session or API key.');
     }
-    if (state.principal !== undefined && options.userLimiter !== undefined) {
+    // The service principal of the site speaks for every visitor, and the visitors are limited by their own address (API-12). A file that
+    // the server serves with no route of the API, such as a script of the admin, is limited by the address only: a page loads dozens.
+    const route = routeStateOf(request);
+    if (
+      state.principal !== undefined &&
+      state.principal.kind !== 'service' &&
+      route !== undefined &&
+      route.mounted !== true &&
+      options.userLimiter !== undefined
+    ) {
       refuseLimit(await options.userLimiter.hit(state.principal.id));
     }
     state.tenantId = await options.tenantResolver?.resolve(info, state.principal);
@@ -1037,6 +1053,90 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     });
   };
 
+  // The streams that are open: how to end each, so that a stop never waits for a client that is only listening.
+  const openStreams = new Map<AbortController, () => void>();
+  const registerStream = (def: StreamDef): void => {
+    const stub = { method: 'GET', url: def.url } as const;
+    if (started) invalidRoute(stub, 'it was added after the server started.');
+    if (!def.url.startsWith('/') || def.url.includes('*'))
+      invalidRoute(stub, 'a stream has an exact path that starts with a slash.');
+    if (known.has(`GET ${def.url}`)) invalidRoute(stub, 'it is already registered.');
+    known.add(`GET ${def.url}`);
+    const state: RouteState = {
+      def: { ...stub, public: true, schema: { response: {} }, handler: () => undefined },
+      internal: false,
+      mounted: true,
+      params: undefined,
+      query: undefined,
+      body: undefined,
+      statuses: new Set([200, 204]),
+    };
+    app.route({
+      method: 'GET',
+      url: def.url,
+      config: { bk: state },
+      handler: async (request, reply) => {
+        const current = stateOf(requests, request);
+        const controller = new AbortController();
+        const body = new PassThrough();
+        let opened = false;
+        const { promise: closed, resolve: settle } = Promise.withResolvers<void>();
+        const writer: StreamWriter = {
+          write: (chunk) => !body.destroyed && !body.writableEnded && body.write(chunk),
+          end: () => {
+            if (!body.destroyed && !body.writableEnded) body.end();
+          },
+          closed,
+        };
+        openStreams.set(controller, () => writer.end());
+        const finish = (): void => {
+          openStreams.delete(controller);
+          controller.abort();
+          settle();
+        };
+        body.once('close', finish);
+        // The response closes when the client leaves and when the answer ends. `request.raw` closes as soon as the request was read.
+        reply.raw.once('close', () => body.destroy());
+        const context: StreamContext = {
+          principal: current.principal,
+          tenantId: current.tenantId,
+          request: pickInfo(request, current.ip),
+          requestId: request.id,
+          signal: controller.signal,
+          open: (headers = {}) => {
+            if (opened) throw new Error('The stream is open already.');
+            opened = true;
+            void reply
+              .header('content-type', 'text/event-stream')
+              .header('cache-control', 'no-cache, no-transform')
+              .header('x-accel-buffering', 'no');
+            for (const [name, value] of Object.entries(headers)) void reply.header(name, value);
+            // Fastify sets the headers of a stream when it pipes it, and Node writes them with the first data. A stream that is quiet
+            // must still show its headers, so they are written as soon as the pipe is made.
+            reply.raw.once('pipe', () => reply.raw.flushHeaders());
+            void reply.send(body);
+            return writer;
+          },
+        };
+        try {
+          await def.handler(context);
+        } catch (error) {
+          if (!opened) {
+            finish();
+            throw error;
+          }
+          logger.error('a stream handler failed', { reason: error instanceof Error ? error.message : String(error) });
+          writer.end();
+        }
+        if (!opened) {
+          finish();
+          void reply.code(204).send();
+        }
+        return reply;
+      },
+    });
+  };
+
   const mounted = new Set<string>();
   const MOUNT_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
   const mountPrefix = (mount: MountDef): void => {
@@ -1126,6 +1226,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
   return {
     route: (route) => register(route, false),
     mount: mountPrefix,
+    stream: registerStream,
     fallback: (handler) => {
       if (started) invalidRoute({ method: 'GET', url: '/*' }, 'the fallback was set after the server started.');
       if (fallbackHandler !== undefined) invalidRoute({ method: 'GET', url: '/*' }, 'a fallback is set already.');
@@ -1172,6 +1273,11 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       if (stopped) return { timedOut: false };
       stopped = true;
       draining = true;
+      // A stream is a request that never ends by itself: it is told to go, with the time to say so, and is ended after that.
+      for (const [controller, end] of openStreams) {
+        controller.abort();
+        end();
+      }
       await sleep(stopOptions.drainMs ?? 5000);
       const closing = app.close().then(() => 'closed' as const);
       // A connection that goes idle after the close began is not closed by Node, so the idle ones are swept until the close is done.

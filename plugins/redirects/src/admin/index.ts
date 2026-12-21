@@ -27,7 +27,7 @@ import type { AdminPart, AdminView } from '@bieberkit/admin-core';
 
 const part: AdminPart<AdminView> = defineAdminPlugin({
   name: '@bieberkit/plugin-redirects',
-  menu: [{ page: '/site-redirects', group: 'content', permission: 'redirects.read' }],
+  menu: [{ page: '/site-redirects', icon: 'redirect', group: 'content', permission: 'redirects.read' }],
   pages: [
     {
       path: '/site-redirects',

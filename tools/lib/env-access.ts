@@ -38,6 +38,9 @@ export const PATTERN_FILES: readonly string[] = [
   'packages/create/src/scaffold/deploy.ts',
 ];
 
+/** The backup script of a sample app (`examples/<name>/deploy/`): it is the script that create-bieberkit wrote, and it runs in its own container. */
+const SAMPLE_DEPLOY = /^examples\/[^/]+\/deploy\//;
+
 /** Top-level folders that hold framework or project code. `tools/` is covered by the lint rule `node/no-process-env`. */
 export const SCANNED_ROOTS: readonly string[] = ['packages', 'plugins', 'templates', 'examples'];
 
@@ -75,7 +78,12 @@ function isComment(line: string): boolean {
 
 /** Returns one violation per line that reads the environment. `file` is relative to the repository root, with `/`. */
 export function findEnvAccess(file: string, source: string): EnvAccessViolation[] {
-  if (file.startsWith(ALLOWED_PREFIX) || PATTERN_FILES.some((prefix) => file.startsWith(prefix))) return [];
+  if (
+    file.startsWith(ALLOWED_PREFIX) ||
+    SAMPLE_DEPLOY.test(file) ||
+    PATTERN_FILES.some((prefix) => file.startsWith(prefix))
+  )
+    return [];
   const found: EnvAccessViolation[] = [];
   const lines = source.split('\n');
   for (const [index, text] of lines.entries()) {

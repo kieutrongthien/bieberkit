@@ -1,0 +1,97 @@
+{
+  "name": "@bieberkit/documents",
+  "version": "0.7.0",
+  "description": "Printable documents: React templates rendered to PDF in the worker, as the person who asked.",
+  "keywords": [
+    "bieberkit"
+  ],
+  "homepage": "https://github.com/kieutrongthien/bieberkit#readme",
+  "bugs": {
+    "url": "https://github.com/kieutrongthien/bieberkit/issues"
+  },
+  "license": "Apache-2.0",
+  "author": "Bieber Kieu <kieutrongthien@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kieutrongthien/bieberkit.git",
+    "directory": "packages/documents"
+  },
+  "files": [
+    "dist",
+    "docs",
+    "NOTICE",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "@bieberkit/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react-pdf": {
+      "@bieberkit/source": "./src/adapters/react-pdf/index.ts",
+      "types": "./dist/react-pdf.d.ts",
+      "default": "./dist/react-pdf.js"
+    },
+    "./testing": {
+      "@bieberkit/source": "./src/testing/pdf-text.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./react-pdf": {
+        "types": "./dist/react-pdf.d.ts",
+        "default": "./dist/react-pdf.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "default": "./dist/testing.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@bieberkit/core": "workspace:*",
+    "@bieberkit/data": "workspace:*",
+    "@bieberkit/http": "workspace:*",
+    "@bieberkit/queue": "workspace:*",
+    "@bieberkit/storage": "workspace:*",
+    "@mikro-orm/core": "7.2.13",
+    "kysely": "0.29.9",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@react-pdf/renderer": "4.9.2",
+    "@types/react": "19.3.0",
+    "react": "19.3.1"
+  },
+  "peerDependencies": {
+    "@react-pdf/renderer": "^4.3.0",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@react-pdf/renderer": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=24.12"
+  }
+}

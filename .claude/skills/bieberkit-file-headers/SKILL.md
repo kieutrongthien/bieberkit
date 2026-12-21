@@ -47,12 +47,11 @@ Files written by Superpowers skills need it too: plans in `docs/superpowers/plan
 
 ## Steps
 
-1. Copy the header from an existing file with the same style.
-2. Set `@file` to the path from the repository root, for example `packages/core/src/kernel.ts`.
-3. Write `@description` as one sentence saying what the file does. Not "This file...", just the action: "Boots modules and plugins and manages the application lifecycle."
-4. Keep the year of creation in `@copyright`. Never bump it on edits.
-5. Keep Bieber Kieu as the first `@author`. Generated files add `@generated <command>` after the authors.
-6. Run `pnpm check:headers`. For a renamed or moved file, `pnpm check:headers --fix` corrects `@file`.
+1. Run `pnpm check:headers --fix`. It inserts a missing header in the style of the file, sets `@file` to the path from the repository root (for example `packages/core/src/lifecycle/lifecycle.ts`) and repairs the layout and the first author.
+2. Write `@description` as one sentence saying what the file does. Not "This file...", just what it holds or does: "Boot and shutdown hooks with ordered phases and a shutdown timeout."
+3. Run `pnpm check:headers`. It must print no HDR code.
+
+Rules the fix keeps and you must not undo: the year of creation stays in `@copyright` (never bump it on edits), Bieber Kieu stays the first `@author`, and a generated file adds `@generated <command>` after the authors.
 
 ## Error codes
 

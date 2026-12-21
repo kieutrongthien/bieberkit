@@ -25,6 +25,35 @@
 
 # @bieberkit/queue
 
+## 0.7.0
+
+### Minor Changes
+
+- 97dc105: An outbox event may have several jobs (`queue.subscribe(event, job)` once for each job), and `queue.subscribe('*', job)` gives a job every event (Q-06, ADR 0062). With one job the id stays `ob-<id>`; with several each has `ob-<id>:<job name>`. The same job twice for one event or for `*` is still `QUEUE_SUBSCRIPTION_DUPLICATE`.
+
+- 56df728: `withSignals`, `SignalSender` and `SignalSource` send a realtime signal for each outbox row after the queue took it, and `registerOutbox` takes a `signals` option (RT-02, ADR 0059). `createValkeyRealtime` in `@bieberkit/queue/redis` carries the signals on a pub/sub channel and never fails the dispatcher. Nothing changes for a project that does not pass `signals`.
+
+### Patch Changes
+
+- 601a1ad: Move MikroORM from 7.2.9 to 7.2.13, with `kysely` 0.29.9 and `better-sqlite3` 13.2.0 that it depends on. A project that pins `@mikro-orm/*`, `kysely` or `better-sqlite3` itself must use the same versions, so that there is one copy of each.
+
+  Add the rule `shadow-writes` to `bieberkit check`: a native write (`nativeUpdate`, `nativeInsert`, `insert`, `insertMany`) that sets a compared field and leaves its shadow column out is `BK_DATA_SHADOW_NATIVE_WRITE`, an error (DATA-21). Use `bulkInsert` and `bulkUpdate`, or a `bieberkit-ignore` comment with the reason. A project whose code has such a call now fails `bieberkit check` until it is fixed.
+
+  Run the server image of a new project on `dhi.io/node:26`, pinned by digest, as user 1000 and with no shell (SEC-18). The folders of the volumes are now made in the build stage and copied with their owner, and the Dockerfile no longer fails on a project that has no `migrations/` folder yet. The SQLite `compose.prod.yaml` mounts its data volume at `/app/data` again: it was read as one volume at `/app/storage - data`. A project that exists must copy the new `Dockerfile` and fix the `volumes` of `x-app` in its `compose.prod.yaml`, as `create-bieberkit` writes them now.
+
+- ea9e5b5: The source of realtime signals no longer gives up when Valkey cannot be reached as the web role starts: it logs a warning and subscribes when the connection is ready (RT-02).
+
+- d0b169a: The scheduler of a project with the `sync` queue (the default of `bieberkit dev`) or the `redis` queue never ran a schedule: it takes its lock in the table `bk_locks`, which the migrate role made only for the `database` driver, and a tick that failed was dropped without a word. So `workflows.sweep`, the prune jobs and every other schedule did nothing. The migrate role and `bieberkit migrate` now make the steps of the queue for every driver (Q-07), `createScheduler` takes `onError` to hear a failed tick, and the server logs it as `a tick of the scheduler failed`. A project that exists runs `bieberkit migrate` once to get `bk_locks`.
+
+- Updated dependencies [0e54351]
+- Updated dependencies [f3c55fb]
+- Updated dependencies [601a1ad]
+- Updated dependencies [156fd37]
+- Updated dependencies [1477a26]
+- Updated dependencies [e93728e]
+  - @bieberkit/core@0.7.0
+  - @bieberkit/data@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

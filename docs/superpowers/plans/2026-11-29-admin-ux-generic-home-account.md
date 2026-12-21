@@ -24,6 +24,8 @@
 
 # Admin UX, slice 7: generic screens, home, sign in and My account
 
+- Status: Done on 2026-11-29
+
 **Goal:** the entities of a project get the same screens as the base plugins, the home page says what the person can do, and signing in and "My account" are ready for a customer.
 
 **Spec:** `docs/modules/admin-ux.md`: R2 to R7, "The frame" (home, names of lists) and the rows "Generic list and form" and "Sign in ... My account". UI-03, UI-11, UI-17, UI-24, UI-40.

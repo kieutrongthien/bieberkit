@@ -113,9 +113,12 @@ describeDialects('DATA-21 bulk writes', ({ open }) => {
         before['updatedAt'] instanceof Date &&
         after['updatedAt'] > before['updatedAt'],
     ).toBe(true);
+    // One row for each tenant: A changed and B did not. They are told apart by their values, because the two rows can share a created_at.
     expect(
-      (await rows(db, "select name_cmp as n from crm_customers where code = 'C1' order by created_at"))[0]?.['n'],
-    ).toBe('duong moi');
+      (await rows(db, "select name_cmp as n from crm_customers where code = 'C1' order by name_cmp")).map(
+        (row) => row['n'],
+      ),
+    ).toEqual(['cu', 'duong moi']);
     expect((await inTenant(db, TENANT_B, (em) => em.findOneOrFail(schemas.Customer, { code: 'C1' })))['name']).toBe(
       'Cũ',
     );

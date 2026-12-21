@@ -29,6 +29,8 @@ import type { JobDef, Queue } from '../../contract.ts';
 import { createQueue } from '../../queue.ts';
 import { createRedisQueue } from './queue.ts';
 
+export { createValkeyRealtime } from './realtime.ts';
+export type { ValkeyLink, ValkeyRealtimeOptions } from './realtime.ts';
 export { createRedisQueue } from './queue.ts';
 export type { RedisQueueOptions } from './queue.ts';
 

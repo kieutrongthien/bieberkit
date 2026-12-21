@@ -186,7 +186,7 @@ function Asking(props: {
             valuePropName={field.widget === 'switch' ? 'checked' : 'value'}
             rules={rulesOf(field, t)}
           >
-            <Control field={field} />
+            <Control field={field} entity={props.entity} />
           </Form.Item>
         ))}
       </Form>

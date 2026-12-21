@@ -30,7 +30,7 @@ import { parse } from 'yaml';
 export interface Violation {
   file: string;
   job: string;
-  rule: 'SEC-15' | 'SEC-16' | 'SEC-21';
+  rule: 'SEC-12' | 'SEC-15' | 'SEC-16' | 'SEC-21';
   detail: string;
   fix: string;
 }
@@ -46,6 +46,10 @@ const INSTALL_OR_BUILD =
   /\b(pnpm|npm|yarn|bun)\s+(i|install|ci|add|run|test|build|exec|dlx)\b|\b(pnpm|npm)\s+-r\b|\bnode-gyp\b|\bmake\b|\btsc\b|\bvitest\b|\bturbo\b/;
 const stripPublish = (line: string): string => line.replace(/\bnpm (publish|view)\b/g, '');
 
+/** A `pnpm install`, which must keep the lockfile (SEC-12). */
+const PNPM_INSTALL = /\bpnpm\s+(i|install)\b/;
+const KEEPS_LOCKFILE = /(^|\s)--frozen-lockfile(\s|$)/;
+
 /** The only actions a job that holds id-token: write may use (SEC-21). */
 export const ID_TOKEN_JOB_ALLOWED_ACTIONS: readonly string[] = ['actions/download-artifact', 'actions/setup-node'];
 
@@ -60,7 +64,7 @@ function triggerNames(on: unknown): string[] {
   return Object.keys(asObj(on));
 }
 
-/** Returns every violation of SEC-15, SEC-16 and SEC-21 in one workflow file. An empty list means the file is fine. */
+/** Returns every violation of SEC-12, SEC-15, SEC-16 and SEC-21 in one workflow file. An empty list means the file is fine. */
 export function checkWorkflow(file: string, text: string): Violation[] {
   const wf = asObj(parse(text));
   const out: Violation[] = [];
@@ -102,6 +106,15 @@ export function checkWorkflow(file: string, text: string): Violation[] {
       const action = uses.split('@')[0] ?? '';
       const withs = asObj(step['with']);
       const run = str(step['run']);
+      const loose = run.split('\n').find((line) => PNPM_INSTALL.test(line) && !KEEPS_LOCKFILE.test(line));
+      if (loose !== undefined) {
+        add(
+          name,
+          'SEC-12',
+          `"${loose.trim().slice(0, 60)}" installs without --frozen-lockfile`,
+          'Use `pnpm install --frozen-lockfile`, so that CI installs what the lockfile says and nothing newer.',
+        );
+      }
       if (idToken) {
         const bad = run.split('\n').find((l) => INSTALL_OR_BUILD.test(stripPublish(l)));
         if (bad !== undefined) {

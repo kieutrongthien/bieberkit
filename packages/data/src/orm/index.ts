@@ -24,6 +24,7 @@
 
 export { aggregate } from './aggregate.ts';
 export type { AggregateOptions, AggregateResult, AggregateRow } from './aggregate.ts';
+export { anonymizeRecord, subjectWhere } from './anonymize.ts';
 export { AUDIT_RECORDED_EVENT, auditTableSink, mirrorAudit, pruneAuditLog, recordAudit } from './audit.ts';
 export type { AuditEntry, AuditPrune, AuditPruneOptions } from './audit.ts';
 export {
@@ -88,6 +89,8 @@ export type {
   OutboxPublisher,
   PurgeOptions,
 } from './outbox.ts';
+export { signalOf } from './realtime.ts';
+export type { RealtimeSignal } from './realtime.ts';
 export { bulkInsert, bulkUpdate } from './bulk.ts';
 export { compileEntities, entityOfSchema, extensionsOfSchema } from './compile.ts';
 export {

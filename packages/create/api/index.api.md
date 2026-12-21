@@ -29,7 +29,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 
 ```ts
 import { Dialect, EnvDescription, Manifest } from "@bieberkit/core";
-import { a as Prompts, l as ParsedArgs, t as Command } from "./command-DZJ0Ew2X.js";
+import { a as Prompts, d as ParsedArgs, t as Command } from "./command-DAM3YwSl.js";
 interface ProjectName {
   readonly name: string;
   readonly folder: string;
@@ -118,6 +118,7 @@ interface Scaffolded {
   readonly root: string;
   readonly files: number;
   readonly installed: boolean;
+  readonly generated: boolean;
   readonly git: "committed" | "initialized" | "skipped" | "failed";
   readonly problems: readonly string[];
 }

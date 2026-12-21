@@ -48,6 +48,8 @@ export interface FieldProps {
   readonly onChange?: ((value: unknown) => void) | undefined;
   /** The name that a screen reader gives the control when no label points at it, as in a table. */
   readonly label?: string | undefined;
+  /** The entity whose form draws the control, such as `sales.Invoice`. */
+  readonly entity?: string | undefined;
 }
 
 /** The replacement of a generic list or form (UI-04). A list has no row. */

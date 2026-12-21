@@ -25,42 +25,21 @@
 // Usage: pnpm test:acceptance (after pnpm build). Needs pnpm, Chromium of Playwright, and the ports 4610 to 4613.
 // ACCEPTANCE_KEEP=1 keeps the temporary folder, to look at what was made.
 //
-// The tarballs stand for the registry. Only in the two temporary projects made here, `blockExoticSubdeps` is false, so that a
-// dependency may name a file; the release delay stays as `create` writes it, and no build script is allowed that it does not allow.
+// The tarballs stand for the registry (see lib.mjs).
 
-import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium } from '@playwright/test';
+import { check, overridesOf, packAll, run, scaffold, step } from './lib.mjs';
 
-const REPOSITORY = resolve(import.meta.dirname, '..', '..');
 const WORK = mkdtempSync(join(tmpdir(), 'bk-acceptance-'));
 const PLUGIN = 'bieberkit-plugin-notes';
 const APP_PORT = 4610;
 const METRICS_PORT = 4611;
 const ADMIN_PORT = 4612;
 const WEB = `http://127.0.0.1:${APP_PORT}`;
-
-const step = (text) => process.stdout.write(`\n== ${text}\n`);
-const check = (condition, text) => {
-  if (!condition) throw new Error(`Failed: ${text}`);
-  process.stdout.write(`ok  ${text}\n`);
-};
-
-/** Runs a program to its end. A failure shows what it printed. */
-function run(file, args, cwd, env = {}) {
-  try {
-    return execFileSync(file, args, {
-      cwd,
-      encoding: 'utf8',
-      env: { ...process.env, ...env },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-  } catch (error) {
-    throw new Error(`${file} ${args.join(' ')} failed in ${cwd}:\n${error.stdout}\n${error.stderr}`, { cause: error });
-  }
-}
 
 const running = new Set();
 
@@ -98,49 +77,9 @@ async function waitFor(what, probe, program, seconds = 90) {
 
 const answers = (url) => async () => (await fetch(url)).ok;
 
-/** Every package that the repository publishes, packed, by name. */
-function packAll() {
-  const found = new Map();
-  for (const top of ['packages', 'plugins']) {
-    for (const entry of readdirSync(join(REPOSITORY, top), { withFileTypes: true })) {
-      const folder = join(REPOSITORY, top, entry.name);
-      if (!entry.isDirectory() || !existsSync(join(folder, 'package.json'))) continue;
-      const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
-      if (manifest.private === true) continue;
-      const destination = join(WORK, 'packs', entry.name);
-      mkdirSync(destination, { recursive: true });
-      run('pnpm', ['pack', '--pack-destination', destination], folder);
-      found.set(manifest.name, `file:${join(destination, readdirSync(destination)[0])}`);
-    }
-  }
-  return found;
-}
-
-const overridesOf = (packs) => `overrides:\n${[...packs].map(([name, file]) => `  '${name}': '${file}'\n`).join('')}`;
-
 /** The project that `create` makes from the packed scaffolder, with the tarballs in the place of the registry. */
 function makeProject(packs) {
-  const creator = join(WORK, 'creator');
-  mkdirSync(creator);
-  writeFileSync(
-    join(creator, 'package.json'),
-    JSON.stringify({
-      name: 'creator',
-      private: true,
-      dependencies: { 'create-bieberkit': packs.get('create-bieberkit') },
-    }),
-  );
-  writeFileSync(
-    join(creator, 'pnpm-workspace.yaml'),
-    `packages: []\nminimumReleaseAge: 10080\nblockExoticSubdeps: false\n${overridesOf(packs)}`,
-  );
-  run('pnpm', ['install', '--reporter=silent'], creator);
-  run(
-    join(creator, 'node_modules', '.bin', 'create-bieberkit'),
-    ['demo', '--yes', '--no-install', '--no-git', '--author', 'Test <test@example.com>'],
-    WORK,
-  );
-  const root = join(WORK, 'demo');
+  const root = scaffold(WORK, packs, ['--yes', '--no-install', '--no-git', '--author', 'Test <test@example.com>']);
   const workspace = join(root, 'pnpm-workspace.yaml');
   const written = readFileSync(workspace, 'utf8');
   check(written.includes("- 'plugins/*'"), 'the new workspace holds plugins/*');
@@ -287,10 +226,9 @@ function imageFolder(root) {
   cpSync(join(root, 'migrations'), join(out, 'migrations'), { recursive: true });
   run(process.execPath, ['deploy/image.mjs', out], root);
   // The server holds no package of the screens, although the plugin of the project asks for them as optional peers.
+  // React itself is not one of them: the server renders the account mails with it (ADR 0060).
   const installed = readdirSync(join(out, 'apps/server/node_modules/.pnpm'));
-  const screens = installed.filter((folder) =>
-    /^(react|react-dom|antd|@tanstack\+react-query|@bieberkit\+admin-antd)@/.test(folder),
-  );
+  const screens = installed.filter((folder) => /^(antd|@tanstack\+react-query|@bieberkit\+admin-antd)@/.test(folder));
   check(screens.length === 0, `the server of the image holds no package of the screens: ${screens.join(', ')}`);
   cpSync(join(root, 'apps/admin/dist'), join(out, 'public/admin'), { recursive: true });
   return out;
@@ -300,7 +238,7 @@ async function main() {
   let browser;
   try {
     step('pack every package');
-    const packs = packAll();
+    const packs = packAll(WORK);
     check(packs.size > 20, `${packs.size} packages packed`);
     step(`create a project outside the repository, in ${WORK}`);
     const root = makeProject(packs);

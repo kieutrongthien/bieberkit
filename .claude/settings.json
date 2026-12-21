@@ -7,16 +7,27 @@
   },
   "permissions": {
     "allow": [
+      "Bash(pnpm gate)",
       "Bash(pnpm check)",
+      "Bash(pnpm format:*)",
+      "Bash(pnpm lint:*)",
+      "Bash(pnpm typecheck:*)",
+      "Bash(pnpm test)",
+      "Bash(pnpm build:*)",
+      "Bash(pnpm api:update)",
+      "Bash(pnpm exec oxlint:*)",
+      "Bash(pnpm exec oxfmt:*)",
+      "Bash(pnpm exec vitest:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git grep:*)",
       "Bash(pnpm check:*)",
       "Bash(pnpm sync:skills)",
-      "Bash(pnpm typecheck)",
-      "Bash(pnpm lint)",
-      "Bash(pnpm format)",
-      "Bash(pnpm format:check)",
-      "Bash(pnpm test)",
+      "Bash(node tools/spec.ts:*)",
+      "Bash(pnpm spec:*)",
       "Bash(pnpm test:*)",
-      "Bash(pnpm build)",
       "Bash(pnpm --filter:*)"
     ],
     "deny": [
@@ -26,7 +37,10 @@
       "Read(./.env.production)",
       "Bash(pnpm publish:*)",
       "Bash(npm publish:*)",
-      "Bash(git push --force:*)"
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git push origin HEAD:main:*)"
     ]
   },
   "hooks": {
@@ -37,6 +51,10 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tools/check-headers.ts\" --claude-hook"
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tools/format-hook.ts\""
           }
         ]
       }

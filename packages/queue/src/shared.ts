@@ -26,7 +26,7 @@ import { randomUUID } from 'node:crypto';
 import { createNoopMetrics, parseTraceparent, reportError } from '@bieberkit/core';
 import type { ErrorReporter, Histogram, Logger, Metrics, Span, Tracer } from '@bieberkit/core';
 import type { OutboxMessage } from '@bieberkit/data/orm';
-import { captureContext, checkInput, runAs } from './context.ts';
+import { captureContext, carry, checkInput, runAs } from './context.ts';
 import type { CarriedContext } from './context.ts';
 import { QUEUE_NAMES, queueError } from './contract.ts';
 import type { DispatchOptions, JobContext, JobDef, Queue, QueueName } from './contract.ts';
@@ -38,7 +38,8 @@ export interface Subscription {
 
 export interface Shared {
   readonly jobs: ReadonlyMap<string, JobDef>;
-  readonly subscriptions: Map<string, Subscription>;
+  /** The jobs of each event, in the order they were subscribed. The event `*` is every event. */
+  readonly subscriptions: Map<string, Subscription[]>;
   readonly logger: Logger;
   /** Receives a job that failed for good (OBS-06). */
   readonly reporter: ErrorReporter;
@@ -49,19 +50,20 @@ export interface Shared {
   readonly jobDuration: Histogram;
 }
 
-/** One event has one job; a second owner is a configuration error rather than an overwrite. */
+/** An event may have several jobs, and the event `*` is every event. The same job twice for one event is a configuration error. */
 export function registerSubscription<Input>(
   shared: Shared,
   event: string,
   job: JobDef<Input>,
   map?: (message: OutboxMessage) => Input,
 ): void {
-  if (shared.subscriptions.has(event)) {
+  const taken = shared.subscriptions.get(event) ?? [];
+  if (taken.some((subscription) => subscription.job.name === job.name)) {
     throw queueError(
       'QUEUE_SUBSCRIPTION_DUPLICATE',
       500,
-      `The event ${event} has a subscription already.`,
-      'Register one job for each event.',
+      `The event ${event} has a subscription of the job ${job.name} already.`,
+      'Subscribe a job to an event once.',
     );
   }
   if (!shared.jobs.has(job.name)) {
@@ -72,7 +74,28 @@ export function registerSubscription<Input>(
       'Contribute the job before subscribing to its event.',
     );
   }
-  shared.subscriptions.set(event, { job, map: map ?? ((message) => message.payload) });
+  shared.subscriptions.set(event, [...taken, { job, map: map ?? ((message) => message.payload) }]);
+}
+
+/**
+ * The jobs that a message from the outbox starts, checked and ready: those of its event, then those of `*`, each job once. A message with
+ * one job keeps the id of its row, so the id does not change for a project that has one subscriber. With several, each job has the id of
+ * the row and its own name, so that they are deduplicated apart (Q-01).
+ */
+export async function prepareSubscribed(shared: Shared, message: OutboxMessage): Promise<Prepared[]> {
+  const found: Subscription[] = [];
+  for (const subscription of [
+    ...(shared.subscriptions.get(message.name) ?? []),
+    ...(shared.subscriptions.get('*') ?? []),
+  ]) {
+    if (!found.some((one) => one.job.name === subscription.job.name)) found.push(subscription);
+  }
+  const prepared: Prepared[] = [];
+  for (const { job, map } of found) {
+    const jobId = found.length === 1 ? message.jobId : `${message.jobId}:${job.name}`;
+    prepared.push(await prepare(shared, job, map(message), { jobId }, carry(message)));
+  }
+  return prepared;
 }
 
 /** The registry that `bk_job_duration_seconds` and the depth of the queues are counted in. */

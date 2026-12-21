@@ -1,0 +1,28 @@
+{
+  "name": "blank",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "author": "Example Author <example@example.com>",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev": "bieberkit dev",
+    "build": "bieberkit build",
+    "start": "bieberkit start",
+    "check": "bieberkit check",
+    "test": "bieberkit test"
+  },
+  "devDependencies": {
+    "bieberkit": "0.5.0",
+    "@bieberkit/core": "0.5.0",
+    "@bieberkit/data": "0.5.0",
+    "@bieberkit/testing": "0.5.0",
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2",
+    "vitest": "4.1.12"
+  },
+  "engines": {
+    "node": ">=24.12"
+  }
+}

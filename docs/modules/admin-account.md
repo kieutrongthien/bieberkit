@@ -184,7 +184,7 @@ The browser tests make TOTP codes from the secret on the screen, as `auth/src/te
 ## Later
 
 - **Passkeys and magic link** need a config key, and their own design. **Magic link must not be turned on before this is solved:** Better Auth 1.7.25 asks for the second factor only after `/sign-in/email`, `/sign-in/username` and `/sign-in/phone-number`, while the authenticator sets `mfa: true` for every session of a user who has TOTP on. A session from a magic link would pass `requireMfa` without a code. This comes from reading both sources, and no test shows it yet.
-- The mails stay in English until M-02 (M2.4).
+- The language of a person for the mails: the account mails are templates in en, vi and zh (M-02, ADR 0060) and go in the default locale of the project, until the profile has a language.
 
 ## Found while building
 

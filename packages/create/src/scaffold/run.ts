@@ -58,6 +58,8 @@ export interface Scaffolded {
   readonly root: string;
   readonly files: number;
   readonly installed: boolean;
+  /** The client of the project is generated and committed (GEN-01). When it is not, bieberkit check fails until `bieberkit generate` runs. */
+  readonly generated: boolean;
   readonly git: 'committed' | 'initialized' | 'skipped' | 'failed';
   readonly problems: readonly string[];
 }
@@ -105,11 +107,13 @@ export async function scaffold(
     }
   }
   // The client of the project is generated and committed: without it a new project fails bieberkit check (GEN-01).
+  let generated = false;
   if (installed) {
     try {
       await step('Generating the client', 'Client generated', (signal) =>
         exec('pnpm', ['exec', 'bieberkit', 'generate'], planned.target, signal),
       );
+      generated = true;
     } catch (error) {
       problems.push(
         `bieberkit generate failed: ${failureOf(error)}\nRun pnpm exec bieberkit generate in the folder of the project.`,
@@ -149,5 +153,5 @@ export async function scaffold(
       problems.push(`git: ${failureOf(error)}`);
     }
   }
-  return { root: planned.target, files: planned.files.length, installed, git: state.git, problems };
+  return { root: planned.target, files: planned.files.length, installed, generated, git: state.git, problems };
 }

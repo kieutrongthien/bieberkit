@@ -32,11 +32,14 @@ import { AccessAuthorizer } from "@bieberkit/auth";
 import { ApiField } from "@bieberkit/data/schema";
 import { BkError, Dialect, LogFields, Logger, ModuleDef, ServiceRegistry, SystemService } from "@bieberkit/core";
 import { Database, DatabaseOptions, OrmSchema } from "@bieberkit/data/orm";
+import { DocumentRenderer } from "@bieberkit/documents";
 import { EntityDef } from "@bieberkit/data";
 import { HttpServer } from "@bieberkit/http";
+import { MatrixOptions } from "@bieberkit/auth/testing";
 import { MemoryDisk, MemoryDiskOptions } from "@bieberkit/storage";
 import { PreparedMessage } from "@bieberkit/mail";
 import { Queue } from "@bieberkit/queue";
+import { SearchEngine } from "@bieberkit/search";
 interface Reply {
   readonly status: number;
   readonly headers: Readonly<Record<string, string | string[] | number | undefined>>;
@@ -59,6 +62,7 @@ declare module "vitest" {
       mysql: string;
       require: string;
     };
+    testDialect: string;
   }
 }
 type OpenDatabase = (entities: readonly OrmSchema[], options?: Pick<DatabaseOptions, "queryLog">) => Promise<Database>;
@@ -67,6 +71,7 @@ interface DialectContext {
   readonly open: OpenDatabase;
 }
 export declare const openMemoryDatabase: OpenDatabase;
+export declare const openTestDatabase: OpenDatabase;
 export declare function describeDialects(name: string, suite: (context: DialectContext) => void): void;
 type Overrides = Readonly<Record<string, unknown>>;
 interface Factory {
@@ -95,6 +100,9 @@ interface TestUser {
   readonly id: string;
 }
 interface TestAppOptions {
+  readonly documents?: {
+    readonly renderer?: DocumentRenderer;
+  };
   readonly transfers?: {
     readonly rowsPerTurn?: number;
     readonly maxFileBytes?: number;
@@ -114,6 +122,7 @@ interface TestApp {
   readonly db: Database;
   readonly server: HttpServer;
   readonly queue: Queue;
+  readonly search: SearchEngine;
   readonly mailbox: readonly PreparedMessage[];
   runOutbox(): Promise<number>;
   readonly schemas: readonly OrmSchema[];
@@ -125,6 +134,7 @@ interface TestApp {
   readonly tenant: string;
   newUser(): TestUser;
   actingAs(user: TestUser | string, roles?: readonly string[]): Promise<Client>;
+  actingWith(user: TestUser | string, permissions: readonly string[]): Promise<Client>;
   anonymous(): Client;
   withTenant(tenant: string): TestApp;
   factory(entity: EntityDef<string>): Factory;
@@ -155,6 +165,16 @@ interface EntityContractOptions {
   readonly only?: readonly string[];
 }
 export declare function describeEntityContracts(options: EntityContractOptions): void;
+interface EntityPermissionOptions {
+  readonly modules: readonly ModuleDef[];
+  readonly open?: OpenDatabase;
+  readonly values?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly only?: readonly string[];
+  readonly skip?: Readonly<Record<string, string>>;
+  readonly tenants?: Readonly<Record<string, readonly [string, string]>>;
+  readonly matrix?: Readonly<Record<string, MatrixOptions>>;
+}
+export declare function describeEntityPermissions(options: EntityPermissionOptions): void;
 export declare function planOf(db: Database, logged: string): Promise<string[]>;
 export declare function fullScans(plan: readonly string[], dialect: Dialect): string[];
 export declare function analyze(db: Database, table: string): Promise<void>;
@@ -166,5 +186,5 @@ export declare function isLocalHost(host: string): boolean;
 export declare function installNetworkGuard(options?: NetworkGuardOptions): () => void;
 export declare function sampleOf(entity: string, field: ApiField, n: number): unknown;
 export declare const packageName = "@bieberkit/testing";
-export type { Client, DialectContext, EntityContractOptions, Factory, FactoryContext, InvalidCase, LoggedLine, MemoryLogger, NetworkGuardOptions, OpenDatabase, Overrides, PageCase, Reply, TestApp, TestAppOptions, TestUser };
+export type { Client, DialectContext, EntityContractOptions, EntityPermissionOptions, Factory, FactoryContext, InvalidCase, LoggedLine, MemoryLogger, NetworkGuardOptions, OpenDatabase, Overrides, PageCase, Reply, TestApp, TestAppOptions, TestUser };
 ```

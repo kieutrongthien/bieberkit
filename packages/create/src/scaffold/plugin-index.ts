@@ -27,7 +27,7 @@ import type { PluginIndex } from './templates.ts';
 
 export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
   '@bieberkit/plugin-audit-log': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -69,7 +69,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-categories': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -90,8 +90,29 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       admin: [],
     },
   },
+  '@bieberkit/plugin-custom-fields': {
+    version: '0.7.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: ['bk_custom_field_definitions'],
+      routes: [
+        'DELETE /api/v1/custom-fields/definitions/:id',
+        'GET /api/v1/custom-fields/:entity/records',
+        'GET /api/v1/custom-fields/definitions',
+        'PATCH /api/v1/custom-fields/definitions/:id',
+        'POST /api/v1/custom-fields/definitions',
+        'POST /api/v1/custom-fields/definitions/:id/purge',
+      ],
+      permissions: ['custom-fields.manage', 'custom-fields.read'],
+      admin: [],
+    },
+  },
   '@bieberkit/plugin-media': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -193,7 +214,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-menus': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -207,7 +228,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-notifications': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -240,7 +261,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-pages': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -269,21 +290,30 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-privacy': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
       requires: {},
       conflicts: [],
       env: [],
-      tables: ['bk_privacy_consents'],
-      routes: ['GET /api/v1/privacy/consent', 'POST /api/v1/privacy/consent'],
-      permissions: [],
+      tables: ['bk_privacy_consents', 'bk_privacy_requests'],
+      routes: [
+        'GET /api/v1/privacy/consent',
+        'GET /api/v1/privacy/requests',
+        'GET /api/v1/privacy/requests/:id',
+        'POST /api/v1/privacy/consent',
+        'POST /api/v1/privacy/requests',
+        'POST /api/v1/privacy/requests/:id/actions/complete',
+        'POST /api/v1/privacy/requests/:id/actions/reject',
+        'POST /api/v1/privacy/requests/:id/actions/start',
+      ],
+      permissions: ['privacy.requests.manage', 'privacy.requests.read'],
       admin: [],
     },
   },
   '@bieberkit/plugin-redirects': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -302,7 +332,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-roles': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -327,7 +357,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-seo': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -343,7 +373,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-settings': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -369,7 +399,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-tags': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -391,7 +421,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-theme': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -405,7 +435,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-users': {
-    version: '0.6.1',
+    version: '0.7.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -476,5 +506,66 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         description: 'Most invitations of imported people that are sent in a minute (IO-06)',
       },
     ],
+  },
+  '@bieberkit/plugin-webhooks': {
+    version: '0.7.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: ['WEBHOOKS_ALLOW_HOSTS', 'WEBHOOKS_TIMEOUT_MS'],
+      tables: ['bk_webhook_deliveries', 'bk_webhook_endpoints'],
+      routes: [
+        'DELETE /api/v1/webhooks/endpoints/:id',
+        'GET /api/v1/webhooks/deliveries',
+        'GET /api/v1/webhooks/endpoints',
+        'GET /api/v1/webhooks/endpoints/:id',
+        'PATCH /api/v1/webhooks/endpoints/:id',
+        'POST /api/v1/webhooks/endpoints',
+        'POST /api/v1/webhooks/endpoints/:id/rotate-secret',
+      ],
+      permissions: ['webhooks.manage', 'webhooks.read'],
+      admin: [],
+    },
+    envRows: [
+      {
+        key: 'WEBHOOKS_ALLOW_HOSTS',
+        type: 'custom',
+        required: false,
+        default: '',
+        secret: false,
+        description:
+          'Hosts, addresses and ranges that endpoints may call although they are private, and hosts that may be called over http (WH-02)',
+        expected: 'a comma-separated list of host names, addresses and ranges',
+      },
+      {
+        key: 'WEBHOOKS_TIMEOUT_MS',
+        type: 'int',
+        required: false,
+        default: '15000',
+        secret: false,
+        description: 'Milliseconds that one call to an endpoint may take, before it is a failed attempt (WH-04)',
+      },
+    ],
+  },
+  '@bieberkit/plugin-workflows': {
+    version: '0.7.0',
+    manifest: {
+      core: '*',
+      dialects: ['mysql', 'postgres', 'sqlite'],
+      requires: {},
+      conflicts: [],
+      env: [],
+      tables: [],
+      routes: [
+        'GET /api/v1/workflows/runs',
+        'GET /api/v1/workflows/runs/:id',
+        'POST /api/v1/workflows/runs/:id/cancel',
+        'POST /api/v1/workflows/runs/:id/retry',
+      ],
+      permissions: ['workflows.manage', 'workflows.read'],
+      admin: [],
+    },
   },
 };

@@ -26,6 +26,8 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { recordOf, settle } from './support.ts';
 
+const words = (text: string): number => Number(/^(\d+) words/.exec(text)?.[1]);
+
 let page: Page;
 
 test.beforeAll(async ({ browser }, { project, workerIndex }) => {
@@ -88,6 +90,60 @@ test('CMS-UX-04 formatting follows selected text and the current heading', async
   await expect(formatting.getByText('Paragraph', { exact: true })).toBeVisible();
 });
 
+test('CMS-UX-04 the count of words and characters is right when the editor opens and follows what is typed', async () => {
+  const editor = await openArticle();
+  const count = page.locator('.bk-editor-status');
+  const before = await count.innerText();
+  expect(words(before)).toBeGreaterThan(0);
+  await editor.locator('p').first().click();
+  await editor.press('End');
+  await page.keyboard.type(' plus three words');
+  await expect.poll(async () => words(await count.innerText())).toBe(words(before) + 3);
+});
+
+test('CMS-UX-03 the language of the content is picked from a list that names each language, and the side column holds publish and address', async () => {
+  await openArticle();
+  const language = page.getByRole('combobox', { name: 'Content language', exact: true });
+  await expect(language).toHaveValue('en');
+  await expect(page.locator('.bk-editor-language .bk-language-name')).toHaveText('English');
+  await language.click();
+  const list = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
+  await expect(list.getByText(/^vi\s+·\s+Vietnamese$/)).toBeVisible();
+  const aside = page.locator('.bk-editor-aside');
+  await expect(aside.getByRole('region', { name: 'Preview and publish' })).toBeVisible();
+  await expect(aside.getByLabel('Public address', { exact: true })).toBeVisible();
+});
+
+test('CMS-UX-03 a change is saved on its own after a moment, and the switch stops it', async () => {
+  await openArticle();
+  const summary = page.getByRole('textbox', { name: 'Summary', exact: true });
+  const automatic = page.getByRole('switch', { name: 'Save automatically' });
+  const status = page.locator('.bk-editor-aside [aria-live="polite"]');
+  await expect(automatic).not.toBeChecked();
+  const original = await summary.inputValue();
+  const saves: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && /\/drafts\//.test(request.url())) saves.push(request.url());
+  });
+  try {
+    await summary.fill(original + ' (a)');
+    await page.waitForTimeout(3500);
+    expect(saves).toHaveLength(0);
+    await expect(status).toHaveText('');
+
+    await automatic.click();
+    await expect(status).toHaveText('Changes are saved automatically in a moment.');
+    await expect(status).toHaveText(/^Saved at /, { timeout: 10_000 });
+    expect(saves).toHaveLength(1);
+    await expect(page.getByRole('button', { name: 'Discard' })).toBeHidden();
+  } finally {
+    await summary.fill(original);
+    await expect(status).toHaveText(/^Saved at /, { timeout: 10_000 });
+    await automatic.click();
+    await expect(automatic).not.toBeChecked();
+  }
+});
+
 test('CMS-UX-04 undo and redo restore the edited document', async () => {
   const editor = await openArticle();
   const undo = page.getByRole('button', { name: 'Undo', exact: true });
@@ -105,6 +161,18 @@ test('CMS-UX-04 undo and redo restore the edited document', async () => {
   await redo.click();
   await expect(editor).toContainText('A history entry.');
   await expect(redo).toBeDisabled();
+});
+
+test('CMS-UX-04 an empty editor says what it is for, and the words go when something is written', async () => {
+  const editor = await openArticle();
+  await expect(editor.locator('[data-placeholder]')).toHaveCount(0);
+  await editor.press('Control+a');
+  await editor.press('Backspace');
+  const hint = editor.locator('p[data-placeholder]');
+  await expect(hint).toHaveAttribute('data-placeholder', 'Start writing, or choose a block to insert.');
+  await page.keyboard.insertText('x');
+  await expect(editor.locator('[data-placeholder]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
 });
 
 test('CMS-UX-04 an empty editor accepts focus across the writing surface on a phone', async () => {
@@ -204,7 +272,7 @@ test('CMS-UX-04 read-only access blocks typing, paste and editing content atoms'
     element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
   });
   await expect(editor).toHaveText(before ?? '');
-  const atomEdit = editor.getByRole('button', { name: 'edit', exact: true });
+  const atomEdit = editor.getByRole('button', { name: /^Edit:/ });
   if ((await atomEdit.count()) > 0) await expect(atomEdit.first()).toBeDisabled();
 });
 
@@ -250,6 +318,47 @@ test('CMS-UX-04 video validation explains the required address and title and pre
     'title',
     'Editor demonstration',
   );
+});
+
+test('CMS-UX-04 an image is chosen from the media library, with its address and alt text', async () => {
+  const picture = {
+    id: '7f1d9b0e-5d3a-4c1e-8a52-0f6f4b6f6a11',
+    kind: 'image',
+    status: 'ready',
+    visibility: 'public',
+    filename: 'harbour.png',
+    alt: 'A harbour at dawn',
+  };
+  const searches: string[] = [];
+  await page.route('**/api/v1/media/media?*', async (route) => {
+    searches.push(new URL(route.request().url()).searchParams.get('q') ?? '');
+    await route.fulfill({ json: { data: [picture], nextCursor: null } });
+  });
+  await page.route('**/api/v1/media/media/thumbnails?*', (route) =>
+    route.fulfill({ json: { data: [{ id: picture.id, url: '/admin/favicon.svg', expiresAt: null }] } }),
+  );
+  await page.route(`**/api/v1/media/media/${picture.id}/url`, (route) =>
+    route.fulfill({ json: { url: '/media/harbour.png' } }),
+  );
+  const editor = await openArticle();
+  await editor.locator('p').first().click();
+  await editor.press('End');
+  await page.getByRole('combobox', { name: 'Insert block', exact: true }).click();
+  await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)').getByTitle('Image').click();
+  const dialog = page.getByRole('dialog', { name: 'Image', exact: true });
+  await dialog.getByRole('button', { name: 'Choose from the library' }).click();
+
+  const library = page.getByRole('dialog', { name: 'Choose a picture' });
+  await library.getByRole('searchbox', { name: 'Search pictures by name' }).fill('harbour');
+  await library.getByRole('searchbox', { name: 'Search pictures by name' }).press('Enter');
+  await expect.poll(() => searches.at(-1)).toBe('harbour');
+  await library.getByRole('button', { name: 'harbour.png' }).click();
+  await expect(library).toBeHidden();
+  await expect(dialog.getByRole('textbox', { name: 'Image URL' })).toHaveValue('/media/harbour.png');
+  await expect(dialog.getByRole('textbox', { name: 'Alternative text' })).toHaveValue('A harbour at dawn');
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(editor.locator('img[src="/media/harbour.png"]')).toHaveAttribute('alt', 'A harbour at dawn');
 });
 
 test('CMS-UX-04 saving from a block dialog preserves its unsent fields and does not save the outer draft', async () => {

@@ -129,6 +129,13 @@ export default defineModule({
     expect(second.steps.applied).toEqual([]);
   });
 
+  it('Q-07 makes the table of the scheduler locks with the sync queue too, because every driver is ticked under it', async () => {
+    const fixture = project();
+    const opts = await options(fixture);
+    const done = await runMigrations(opts);
+    expect(done.steps.applied).toContain('@bieberkit/queue/locks-create');
+  });
+
   it('DATA-24 runs the steps that a plugin contributes, after the framework and in the boot order', async () => {
     const fixture = withPlugin();
     const done = await runMigrations(await options(fixture));
