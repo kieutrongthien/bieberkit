@@ -637,7 +637,9 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
 
     async wake(event) {
       if (!awaited.has(event.name)) return 0;
-      const tenant = event.tenantId ?? '';
+      // A request that names no tenant records none in its event. In a project with one tenant that event is of the default one, as the
+      // runs that such a request starts are (CFG-11, ADR 0041).
+      const tenant = event.tenantId ?? tenantOfCaller();
       const rows = (
         await (
           await kysely()
