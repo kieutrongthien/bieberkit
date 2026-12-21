@@ -25,6 +25,14 @@
 
 # @bieberkit/admin-antd
 
+## 0.7.1
+
+### Patch Changes
+
+- @bieberkit/admin-core@0.7.1
+  - @bieberkit/content@0.7.1
+  - @bieberkit/tokens@0.7.1
+
 ## 0.7.0
 
 ### Minor Changes

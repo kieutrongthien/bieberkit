@@ -25,6 +25,18 @@
 
 # @bieberkit/plugin-custom-fields
 
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [99006d9]
+  - @bieberkit/http@0.7.1
+  - @bieberkit/admin-antd@0.7.1
+  - @bieberkit/admin-core@0.7.1
+  - @bieberkit/core@0.7.1
+  - @bieberkit/data@0.7.1
+  - @bieberkit/queue@0.7.1
+
 ## 0.7.0
 
 ### Minor Changes

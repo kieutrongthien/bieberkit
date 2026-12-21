@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-workflows",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Shows the runs of the workflows in the admin, with their history, and retries or cancels a run.",
   "keywords": [
     "bieberkit",

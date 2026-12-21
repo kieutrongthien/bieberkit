@@ -25,6 +25,14 @@
 
 # @bieberkit/plugin-tags
 
+## 0.7.1
+
+### Patch Changes
+
+- @bieberkit/plugin-pages@0.7.1
+  - @bieberkit/core@0.7.1
+  - @bieberkit/data@0.7.1
+
 ## 0.7.0
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/cache",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Cache contract, locks and tags.",
   "keywords": [
     "bieberkit"

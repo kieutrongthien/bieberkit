@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-webhooks",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Delivers selected events to external URLs, signed, retried with a backoff and logged for each attempt.",
   "keywords": [
     "bieberkit",
