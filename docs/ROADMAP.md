@@ -455,7 +455,7 @@ Goal: security review, documentation and upgrade path. No estimate until Phase 2
 
 - [ ] **[M]** Review against §17 and OWASP ASVS 5.0 Level 2; findings fixed or recorded
 - [ ] **[M]** Independent review of tenant isolation, authorization and release pipeline
-- [ ] Supply-chain audit of dependency list, licenses and ADR lines for each runtime dependency (P9)
+- [x] Supply-chain audit of dependency list, licenses and ADR lines for each runtime dependency (P9). [docs/audits/2026-12-22-supply-chain.md](audits/2026-12-22-supply-chain.md): 42 direct dependencies and 409 packages in the tree, all with licenses that Apache-2.0 takes and no advisory in a published package; `pnpm check` keeps it so (SEC-22). Two findings wait for the maintainer, the font in `dependencies` against ADR 0039 and the registry blocks
 - [ ] `SECURITY.md` process exercised once with a test report (SEC-20)
 
 ### M3.2 Performance
