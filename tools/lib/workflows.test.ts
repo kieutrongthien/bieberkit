@@ -65,6 +65,36 @@ const rules = (text: string): string[] => checkWorkflow('release.yml', text).map
 const hasDetail = (text: string, part: string): boolean =>
   checkWorkflow('release.yml', text).some((v) => v.detail.includes(part));
 
+const job = (run: string): string => `
+name: CI
+on:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ${run}
+`;
+
+describe('SEC-12 installs keep the lockfile', () => {
+  it('SEC-12 flags a pnpm install with no --frozen-lockfile, in any workflow', () => {
+    expect(rules(job('pnpm install'))).toEqual(['SEC-12']);
+    expect(rules(job('pnpm i'))).toEqual(['SEC-12']);
+    expect(rules(job('pnpm install --no-frozen-lockfile'))).toEqual(['SEC-12']);
+  });
+
+  it('SEC-12 accepts the flag, and a workflow that installs nothing', () => {
+    expect(rules(job('pnpm install --frozen-lockfile'))).toEqual([]);
+    expect(rules(job('pnpm build'))).toEqual([]);
+  });
+
+  it('SEC-12 looks at every line of a script', () => {
+    const text = job('|\n          cd app\n          pnpm install --prod');
+    expect(rules(text)).toEqual(['SEC-12']);
+  });
+});
+
 describe('release workflow rules', () => {
   it('SEC-21 accepts a publish job that only downloads, sets up Node.js and publishes', () => {
     expect(checkWorkflow('release.yml', RELEASE_OK)).toEqual([]);
@@ -73,10 +103,10 @@ describe('release workflow rules', () => {
   it('SEC-21 flags an install step in a job with id-token: write', () => {
     const text = RELEASE_OK.replace(
       '      - uses: actions/setup-node',
-      '      - run: pnpm install\n      - uses: actions/setup-node',
+      '      - run: pnpm install --frozen-lockfile\n      - uses: actions/setup-node',
     );
     expect(rules(text)).toEqual(['SEC-21']);
-    expect(hasDetail(text, 'pnpm install')).toBe(true);
+    expect(hasDetail(text, 'pnpm install --frozen-lockfile')).toBe(true);
   });
 
   it('SEC-21 flags a build and a test step in a job with id-token: write', () => {
@@ -204,7 +234,9 @@ jobs:
     expect(found.filter((r) => r === 'SEC-16').length).toBe(6);
     expect(found.filter((r) => r === 'SEC-21').length).toBe(5);
     expect(found.filter((r) => r === 'SEC-15').length).toBe(2);
-    expect(found.length).toBe(13);
+    // The `pnpm install` of this file has no --frozen-lockfile either.
+    expect(found.filter((r) => r === 'SEC-12').length).toBe(1);
+    expect(found.length).toBe(14);
   });
 
   it('gives every violation a fix that says what to do', () => {

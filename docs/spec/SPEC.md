@@ -1395,7 +1395,7 @@ BieberKit targets OWASP ASVS 5.0 Level 2 for generated projects and covers the O
 - **SEC-16** The release workflow runs only on protected tags, never on `pull_request_target`, shares no cache with pull request workflows, grants `id-token: write` to the publish job only, and waits for manual approval in a protected environment. The publish job runs in the environment `release`, whose required reviewer is the maintainer and which accepts only `v*` tags, and its `setup-node` step has no `registry-url` (that would set `NODE_AUTH_TOKEN` and override the OIDC exchange).
 - **SEC-17** These rules come from the May 2026 TanStack incident, where a poisoned Actions cache let an attacker publish through a legitimate trusted publisher without stealing a long-lived token: attacker code ran in the release workflow through a poisoned Actions cache and extracted the short-lived OIDC token from runner memory.
 
-- **SEC-21** No job that holds `id-token: write` runs dependency installs, builds or tests. The publish job only downloads artifacts that earlier jobs built and checksummed (npm adds provenance when it publishes), and the only actions it may use are `actions/download-artifact` and `actions/setup-node`. `actionlint`, `zizmor` and `tools/check-workflows.ts` run in `pnpm check` and enforce SEC-13, SEC-15, SEC-16 and SEC-21 (ADR 0014).
+- **SEC-21** No job that holds `id-token: write` runs dependency installs, builds or tests. The publish job only downloads artifacts that earlier jobs built and checksummed (npm adds provenance when it publishes), and the only actions it may use are `actions/download-artifact` and `actions/setup-node`. `actionlint`, `zizmor` and `tools/check-workflows.ts` run in `pnpm check` and enforce SEC-12 (the flag of `pnpm install`, in the checker), SEC-13, SEC-15, SEC-16 and SEC-21 (ADR 0014). The publish job checks the hash of the list of checksums against the one that the build job hands over as an output, so that a changed tarball with a changed list is refused. A tag suffix of `latest` is refused by the verify job.
 - **SEC-22** `pnpm check` runs `tools/check-dependencies.ts`: each runtime dependency of a published package has a license that Apache-2.0 takes and a line in an ADR that names it (P9). The audit of 2026-12-22 is in `docs/audits/`.
 
 ### 17.4 Containers
@@ -1815,6 +1815,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |
 | 0.8.91 | 2026-12-22 | AI-06: the documentation site on Starlight, made from docs/ (M3.3; ADR 0006) |

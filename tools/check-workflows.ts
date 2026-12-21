@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        tools/check-workflows.ts
- * @description Checks the workflows in .github/workflows against the release rules SEC-15, SEC-16 and SEC-21.
+ * @description Checks the workflows in .github/workflows against the rules SEC-12, SEC-15, SEC-16 and SEC-21.
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -56,7 +56,7 @@ for (const abs of files) {
   }
 }
 if (problems > 0) {
-  process.stdout.write(`\n${problems} workflow problem(s). Standard: ADR 0014, SEC-15, SEC-16, SEC-21.\n`);
+  process.stdout.write(`\n${problems} workflow problem(s). Standard: ADR 0014, SEC-12, SEC-15, SEC-16, SEC-21.\n`);
   process.exit(1);
 }
 process.stdout.write(`check:workflows ok (${files.length} files)\n`);
