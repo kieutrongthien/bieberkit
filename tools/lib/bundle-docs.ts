@@ -57,6 +57,7 @@ export const PACKAGE_DOCS: Readonly<Record<string, readonly string[]>> = {
   'packages/transfer': ['modules/transfer.md'],
   'packages/workflows': ['modules/workflows.md'],
   'packages/testing': ['modules/testing.md'],
+  'packages/mcp': ['modules/mcp.md'],
   'packages/server': ['modules/server.md'],
   'packages/cli': ['modules/cli.md', 'modules/registry.md'],
   'packages/admin-core': ['modules/admin.md'],

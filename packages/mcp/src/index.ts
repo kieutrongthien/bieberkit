@@ -22,7 +22,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-// Public API of @bieberkit/mcp. Implementation starts after the Phase 0 ADRs (docs/adr/README.md).
+// Public API of @bieberkit/mcp: the MCP protocol, and the stdio and local HTTP transports (AI-04, docs/modules/mcp.md).
 
 /** npm name of this package. */
 export const packageName = '@bieberkit/mcp';
+
+export { createMcpServer, PROTOCOL_VERSIONS, problemWith } from './protocol.ts';
+export type { JsonRpcResponse, McpServer, McpServerOptions, McpTool, ToolSchema } from './protocol.ts';
+export { McpError, serveHttp, serveStdio } from './transports.ts';
+export type { HttpOptions, McpHttp, StdioOptions } from './transports.ts';

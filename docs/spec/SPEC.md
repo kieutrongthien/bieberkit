@@ -1607,6 +1607,11 @@ BieberKit is built with AI coding agents and is meant to be used with them. The 
 - **AI-03** Every CLI command supports `--json`.
 - **AI-04** The MCP server is off in production builds and binds only to localhost.
 - **AI-05** Each published package carries its docs in `docs/`, made at build time from `docs/` of the repository and stamped with the version of the package, and `@bieberkit/core` carries `docs/llms.txt`, an index of the docs of every package by the path that they have in `node_modules` (`pnpm docs:bundle`, `tools/bundle-docs.ts`).
+- **MCP-01** `@bieberkit/mcp` speaks MCP (JSON-RPC 2.0) with `initialize`, `ping`, `tools/list` and `tools/call`, over stdio and over HTTP at `POST /mcp`. It has no SDK dependency.
+- **MCP-02** `bieberkit mcp [--port <n>]` serves stdio, or HTTP when a port is given. HTTP listens on the machine itself only and refuses a request whose `Host` or `Origin` is another host (AI-04).
+- **MCP-03** `bieberkit mcp` stops with `BK_MCP_PRODUCTION` when `APP_ENV` is `production` or is not a mode.
+- **MCP-04** The tools are `list_modules`, `list_entities`, `describe_entity`, `list_permissions`, `list_routes`, `list_workflows`, `recent_logs`, `validate_entity` and `run_check`. Their arguments are checked against a schema, and none of them writes a file or a row.
+- **MCP-05** An answer of a tool is cut at 100 000 characters, and says so.
 
 ### 22.3 Building BieberKit itself with AI
 
@@ -1807,6 +1812,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.90 | 2026-12-22 | MCP-01 to MCP-05: `@bieberkit/mcp` and `bieberkit mcp` (M3.3) |
 | 0.8.89 | 2026-12-22 | AI-05: each package carries its docs and core carries `llms.txt`; the five skills of section 22.1 ship into a new project (M3.3) |
 | 0.8.88 | 2026-12-21 | UPG-01 to UPG-04: `bieberkit upgrade` moves every `@bieberkit/*` pin to one version and runs the codemods in between, and `examples/` holds one sample app for each template that the upgrade is tested on (M2.7); DATA-24 says that `bieberkit migrate` runs the plugin steps |
 | 0.8.87 | 2026-12-21 | TST-04: `BK_TEST_DIALECT` and `pnpm test:matrix` run the suite on each dialect, `describeEntityPermissions` generates the permission matrix per entity, and `actingWith` calls with exact permissions (M2.7) |

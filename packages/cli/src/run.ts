@@ -36,6 +36,7 @@ import { auditPruneCommand } from './commands/audit.ts';
 import { migrateCommand, migrateMakeCommand } from './commands/migrate.ts';
 import { makeEntityCommand, makeJobCommand, makeModuleCommand, makePluginCommand } from './commands/make.ts';
 import { addCommand, removeCommand } from './commands/plugin.ts';
+import { mcpCommand } from './commands/mcp.ts';
 import { upgradeCommand } from './commands/upgrade.ts';
 import { openapiCommand } from './commands/openapi.ts';
 import { pluginsCommand } from './commands/plugins.ts';
@@ -69,6 +70,18 @@ export const COMMANDS: readonly Command[] = [
   addCommand(),
   removeCommand(),
   upgradeCommand({ current: version() }),
+  mcpCommand({
+    // `bieberkit check` answers in the same process, in the document of --json, so an agent reads what a person's CI reads.
+    check: async (cwd, rule) => {
+      const out: string[] = [];
+      await runCli(['check', ...(rule === undefined ? [] : [rule]), '--json'], {
+        stdout: (text) => out.push(text),
+        stderr: () => undefined,
+        cwd,
+      });
+      return JSON.parse(out.join('')) as unknown;
+    },
+  }),
   envCheckCommand,
   envExampleCommand,
 ];

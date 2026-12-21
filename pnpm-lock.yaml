@@ -380,6 +380,9 @@ importers:
       '@bieberkit/http':
         specifier: workspace:*
         version: link:../http
+      '@bieberkit/mcp':
+        specifier: workspace:*
+        version: link:../mcp
       '@bieberkit/queue':
         specifier: workspace:*
         version: link:../queue

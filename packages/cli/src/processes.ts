@@ -23,6 +23,8 @@
  */
 
 import { execFile, spawn } from 'node:child_process';
+import { createWriteStream, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 export interface Child {
   /** The exit code of the program. A program that was killed by a signal is 1. */
@@ -34,10 +36,16 @@ export interface Child {
 export type Spawn = (
   file: string,
   args: readonly string[],
-  options: { readonly cwd: string; readonly quiet?: boolean },
+  options: {
+    readonly cwd: string;
+    readonly quiet?: boolean;
+    /** A file that gets a copy of what the program prints, which still goes to the terminal. `bieberkit dev` uses it for `recent_logs`. */
+    readonly tee?: string;
+  },
 ) => Child;
 
 export const realSpawn: Spawn = (file, args, options) => {
+  if (options.tee !== undefined && options.quiet !== true) return teed(file, args, options.cwd, options.tee);
   const child = spawn(file, [...args], { cwd: options.cwd, stdio: options.quiet === true ? 'ignore' : 'inherit' });
   const exit = new Promise<number>((resolve) => {
     child.once('error', () => resolve(1));
@@ -45,6 +53,29 @@ export const realSpawn: Spawn = (file, args, options) => {
   });
   return { exit, kill: (signal) => void child.kill(signal) };
 };
+
+/** Starts a program whose output goes to this terminal and, line for line, to a file that starts empty. */
+function teed(file: string, args: readonly string[], cwd: string, tee: string): Child {
+  mkdirSync(dirname(tee), { recursive: true });
+  const log = createWriteStream(tee, { flags: 'w' });
+  const child = spawn(file, [...args], { cwd, stdio: ['inherit', 'pipe', 'pipe'] });
+  child.stdout.on('data', (chunk: Buffer) => {
+    process.stdout.write(chunk);
+    log.write(chunk);
+  });
+  child.stderr.on('data', (chunk: Buffer) => {
+    process.stderr.write(chunk);
+    log.write(chunk);
+  });
+  const exit = new Promise<number>((resolve) => {
+    child.once('error', () => resolve(1));
+    child.once('close', (code) => {
+      log.end();
+      resolve(code ?? 1);
+    });
+  });
+  return { exit, kill: (signal) => void child.kill(signal) };
+}
 
 /** Runs `child` until it ends, and hands SIGINT and SIGTERM that this process gets to it. */
 export async function supervise(child: Child): Promise<number> {

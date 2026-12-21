@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineEnv, env } from './env.ts';
-import { loadEnv, loadSiteEnv, loadSiteServerEnv } from './load-env.ts';
+import { loadEnv, loadSiteEnv, loadSiteServerEnv, readAppEnv } from './load-env.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -56,6 +56,25 @@ describe('CFG-02 loadEnv', () => {
     const file = envFile('LOADENV_PROBE_KEY=1\n');
     loadEnv({ source: {}, envFile: file });
     expect(process.env['LOADENV_PROBE_KEY']).toBeUndefined();
+  });
+});
+
+describe('AI-04 readAppEnv', () => {
+  it('AI-04 says development when nothing is set, and the mode that is set', () => {
+    expect(readAppEnv({ source: {}, envFile: false })).toBe('development');
+    expect(readAppEnv({ source: { APP_ENV: 'test' }, envFile: false })).toBe('test');
+    expect(readAppEnv({ source: { APP_ENV: 'production' }, envFile: false })).toBe('production');
+  });
+
+  it('AI-04 counts a value that is not a mode as production, so that a development tool stays off', () => {
+    expect(readAppEnv({ source: { APP_ENV: 'prod' }, envFile: false })).toBe('production');
+    expect(readAppEnv({ source: { APP_ENV: '' }, envFile: false })).toBe('production');
+  });
+
+  it('AI-04 reads the file when the real environment is silent, and the real variable wins', () => {
+    const file = envFile('APP_ENV=production\n');
+    expect(readAppEnv({ source: {}, envFile: file })).toBe('production');
+    expect(readAppEnv({ source: { APP_ENV: 'development' }, envFile: file })).toBe('development');
   });
 });
 

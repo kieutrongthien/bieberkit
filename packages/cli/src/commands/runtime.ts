@@ -147,7 +147,10 @@ export function devCommand(deps: RuntimeDeps = {}): Command {
           site = spawn('pnpm', ['exec', 'vite', '--port', '3001', '--strictPort'], { cwd: siteDir });
           context.log('The site is at http://localhost:3001/');
         }
-        const server = spawn(process.execPath, [...options, '--watch', entryOf(root), 'dev'], { cwd: root });
+        const server = spawn(process.execPath, [...options, '--watch', entryOf(root), 'dev'], {
+          cwd: root,
+          tee: join(root, '.bieberkit', 'dev.log'),
+        });
         const serverExit = supervise(server);
         const ended = await Promise.race([
           serverExit.then((code) => ({ code, site: false })),

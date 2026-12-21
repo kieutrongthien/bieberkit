@@ -465,7 +465,7 @@ Goal: security review, documentation and upgrade path. No estimate until Phase 2
 
 ### M3.3 Developer experience for agents and humans
 
-- [ ] `@bieberkit/mcp` and `bieberkit mcp`: localhost only, off in production (AI-04, §22.1)
+- [x] `@bieberkit/mcp` and `bieberkit mcp`: localhost only, off in production (AI-04, §22.1). MCP-01 to MCP-05, [docs/modules/mcp.md](modules/mcp.md): JSON-RPC over stdio and over HTTP on the machine itself, nine read-only tools, `BK_MCP_PRODUCTION` in production
 - [x] Shipped skills: `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade` (§22.1). Written in `skills/`, bundled in `create-bieberkit` and copied into `.agents/skills/` of each new project
 - [x] Bundled docs in each package and `llms.txt`, matching the installed version (§22.1). `pnpm docs:bundle` (part of `pnpm build`) writes `docs/` in each package, stamped with its version, and `docs/llms.txt` in core; `tools/bundle-docs.test.ts` fails for a doc that no package carries (AI-05)
 - [x] Short hand-written `AGENTS.md` and one-line `CLAUDE.md` in generated projects (AI-01). The scaffolder writes a fixed text, under 70 lines, that points at the bundled docs and the skills; a test in `create.test.ts` keeps it short and `CLAUDE.md` to `@AGENTS.md`

@@ -43,37 +43,37 @@ describe('22.1 the docs that each package carries', () => {
 
   it('22.1 names only packages and docs that exist, and no doc both carried and set aside', () => {
     for (const [dir, docs] of Object.entries(PACKAGE_DOCS)) {
-      expect(existsSync(join(ROOT, dir, 'package.json')), dir).toBe(true);
-      for (const doc of docs) expect(existsSync(join(ROOT, 'docs', doc)), doc).toBe(true);
+      expect(existsSync(join(ROOT, dir, 'package.json'))).toBe(true);
+      for (const doc of docs) expect(existsSync(join(ROOT, 'docs', doc))).toBe(true);
     }
     const carried = new Set(Object.values(PACKAGE_DOCS).flat());
     expect(Object.keys(UNBUNDLED_DOCS).filter((name) => carried.has(name))).toEqual([]);
-    for (const name of Object.keys(UNBUNDLED_DOCS)) expect(existsSync(join(ROOT, 'docs', name)), name).toBe(true);
+    for (const name of Object.keys(UNBUNDLED_DOCS)) expect(existsSync(join(ROOT, 'docs', name))).toBe(true);
   });
 
   it('22.1 gives each published package at least one doc, stamped with the version of the package', () => {
     for (const facts of packages) {
       const own = bundle.filter((file) => file.path.startsWith(`${facts.dir}/docs/`) && file.path.endsWith('.md'));
-      expect(own.length, facts.name).toBeGreaterThan(0);
-      for (const file of own) expect(file.content, file.path).toContain(`Bundled with ${facts.name} ${facts.version}`);
+      expect(own.length).toBeGreaterThan(0);
+      for (const file of own) expect(file.content).toContain(`Bundled with ${facts.name} ${facts.version}`);
     }
   });
 
   it('22.1 lists every doc of every package in the llms.txt of core, at the versions of this repository', () => {
     const llms = bundle.find((file) => file.path === 'packages/core/docs/llms.txt')?.content ?? '';
     expect(llms.startsWith('# BieberKit\n\n> ')).toBe(true);
-    for (const facts of packages) expect(llms, facts.name).toContain(`## ${facts.name} ${facts.version}`);
+    for (const facts of packages) expect(llms).toContain(`## ${facts.name} ${facts.version}`);
     for (const file of bundle.filter((entry) => entry.path.endsWith('.md'))) {
       const [, dir, name] = /^((?:packages|plugins)\/[^/]+)\/docs\/(.+)$/.exec(file.path) ?? [];
       const facts = packages.find((candidate) => candidate.dir === dir);
-      expect(llms, file.path).toContain(`](node_modules/${facts?.name}/docs/${name})`);
+      expect(llms).toContain(`](node_modules/${facts?.name}/docs/${name})`);
     }
   });
 
   it('22.1 is listed in the files of each published package, so the tarball carries it', () => {
     for (const facts of packages) {
       const json: { files?: string[] } = JSON.parse(readFileSync(join(ROOT, facts.dir, 'package.json'), 'utf8'));
-      expect(json.files, facts.name).toContain('docs');
+      expect(json.files).toContain('docs');
     }
   });
 });

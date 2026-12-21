@@ -178,6 +178,7 @@ interface LoadEnvOptions extends ReadCoreEnvOptions {
   readonly envFile?: string | false;
 }
 export declare function loadEnv(options?: LoadEnvOptions): CoreEnvResult;
+export declare function readAppEnv(options?: Pick<LoadEnvOptions, "source" | "envFile">): AppEnv;
 export declare function loadSiteEnv(options?: Pick<LoadEnvOptions, "source" | "envFile">): {
   readonly SITE_API_URL: string;
   readonly SITE_URL: string | undefined;

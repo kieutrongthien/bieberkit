@@ -28,7 +28,7 @@ Development-only MCP server for AI agents.
 
 - Tools layer. Acts on projects and is never imported by them.
 - Workspace dependencies: `@bieberkit/core`.
-- Status: placeholder. The design is in [the specification](../../docs/spec/SPEC.md).
+- Status: implemented. It speaks MCP over stdio and over HTTP on the machine itself, with no SDK. Projects use it through `bieberkit mcp`. The design is in [the module spec](../../docs/modules/mcp.md).
 
 ## License
 

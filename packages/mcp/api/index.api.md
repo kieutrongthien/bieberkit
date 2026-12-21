@@ -28,5 +28,63 @@
 Generated from the built declaration files by `pnpm api:update`. Do not edit by hand. A change here is a change to the public API and needs a changeset (spec section 22.3).
 
 ```ts
+import { BkError } from "@bieberkit/core";
+import { Readable, Writable } from "node:stream";
+interface ToolSchema {
+  readonly type: "object";
+  readonly properties: Readonly<Record<string, {
+    readonly type: "string" | "number" | "boolean";
+    readonly description?: string;
+    readonly enum?: readonly string[];
+  }>>;
+  readonly required?: readonly string[];
+}
+interface McpTool {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: ToolSchema;
+  run(args: Readonly<Record<string, unknown>>): unknown;
+}
+interface McpServerOptions {
+  readonly name: string;
+  readonly version: string;
+  readonly tools: readonly McpTool[];
+  readonly maxOutput?: number;
+  readonly instructions?: string;
+}
+interface JsonRpcResponse {
+  readonly jsonrpc: "2.0";
+  readonly id: number | string | null;
+  readonly result?: unknown;
+  readonly error?: {
+    readonly code: number;
+    readonly message: string;
+  };
+}
+interface McpServer {
+  handle(message: unknown): Promise<JsonRpcResponse | undefined>;
+}
+export declare const PROTOCOL_VERSIONS: readonly string[];
+export declare function problemWith(schema: ToolSchema, args: Readonly<Record<string, unknown>>): string | undefined;
+export declare function createMcpServer(options: McpServerOptions): McpServer;
+export declare class McpError extends BkError {}
+interface StdioOptions {
+  readonly server: McpServer;
+  readonly input: Readable;
+  readonly output: Writable;
+}
+export declare function serveStdio(options: StdioOptions): Promise<void>;
+interface HttpOptions {
+  readonly server: McpServer;
+  readonly port: number;
+  readonly host?: string;
+}
+interface McpHttp {
+  readonly host: string;
+  readonly port: number;
+  close(): Promise<void>;
+}
+export declare function serveHttp(options: HttpOptions): Promise<McpHttp>;
 export declare const packageName = "@bieberkit/mcp";
+export type { HttpOptions, JsonRpcResponse, McpHttp, McpServer, McpServerOptions, McpTool, StdioOptions, ToolSchema };
 ```
