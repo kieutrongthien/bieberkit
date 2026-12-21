@@ -134,6 +134,7 @@ export const vi: Dictionary = {
   'content.documentInvalid': 'Sửa nội dung trước khi lưu. Hoàn tác thao tác cuối để trở lại nội dung hợp lệ.',
   'content.alt': 'Văn bản thay thế',
   'content.imageUrl': 'URL hình ảnh',
+  'content.chooseImage': 'Chọn từ thư viện',
   'content.mediaId': 'ID tệp',
   'content.caption': 'Chú thích',
   'content.title': 'Tiêu đề',

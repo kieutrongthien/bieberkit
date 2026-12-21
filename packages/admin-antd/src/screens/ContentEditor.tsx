@@ -32,7 +32,7 @@ import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEd
 import type { NodeViewProps } from '@tiptap/react';
 import { Alert, Button, Input, Modal, Select, Space } from 'antd';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { useT } from '../lib/language.tsx';
 import { useContentBlocks } from '../lib/content-blocks.ts';
 import { countText, fromEditor, toEditor } from './content-document.ts';
@@ -43,6 +43,22 @@ const standardContent = createContent();
 const emptyDocument: ContentDocument = { version: 1, blocks: [] };
 const ContentReadOnly = createContext(false);
 
+/** What a picture chosen from somewhere else gives the block: the address, and the text that stands for it. */
+export interface PickedImage {
+  readonly src: string;
+  readonly alt: string;
+}
+
+export interface ImagePickerProps {
+  readonly onPick: (image: PickedImage) => void;
+  readonly onClose: () => void;
+}
+
+/** A component that lets a person choose a picture, for example from the media library. It is drawn while the choice is open. */
+export type ImagePicker = (props: ImagePickerProps) => ReactNode;
+
+const ImagePickerContext = createContext<ImagePicker | undefined>(undefined);
+
 export interface ContentEditorProps {
   readonly value?: unknown;
   readonly id?: string | undefined;
@@ -52,6 +68,8 @@ export interface ContentEditorProps {
   readonly onValidityChange?: (valid: boolean) => void;
   readonly content?: Content;
   readonly renderOptions?: ReactRenderOptions;
+  /** Adds a button that chooses the address of an image from a place that the project has, such as the media library. */
+  readonly imagePicker?: ImagePicker;
 }
 
 function documentOf(value: unknown, content: Content): ContentDocument {
@@ -137,11 +155,29 @@ function ImageInputs({
   readonly change: (next: ImageRef) => void;
 }): JSX.Element {
   const t = useT();
+  const Picker = useContext(ImagePickerContext);
+  const [choosing, setChoosing] = useState(false);
   return (
     <Space orientation="vertical" style={{ width: '100%' }}>
       <TextInput label={t('content.alt')} value={image.alt} change={(alt) => change({ ...image, alt })} />
       {'src' in image ? (
-        <TextInput label={t('content.imageUrl')} value={image.src} change={(src) => change({ ...image, src })} />
+        <>
+          <TextInput label={t('content.imageUrl')} value={image.src} change={(src) => change({ ...image, src })} />
+          {Picker === undefined ? null : (
+            <Button htmlType="button" onClick={() => setChoosing(true)}>
+              {t('content.chooseImage')}
+            </Button>
+          )}
+          {Picker !== undefined && choosing ? (
+            <Picker
+              onClose={() => setChoosing(false)}
+              onPick={(picked) => {
+                setChoosing(false);
+                change({ src: picked.src, alt: image.alt === '' ? picked.alt : image.alt });
+              }}
+            />
+          ) : null}
+        </>
       ) : (
         <TextInput label={t('content.mediaId')} value={image.media} change={(media) => change({ ...image, media })} />
       )}
@@ -275,6 +311,7 @@ export function ContentEditor({
   onValidityChange,
   content: suppliedContent,
   renderOptions,
+  imagePicker,
 }: ContentEditorProps): JSX.Element {
   const t = useT();
   const blocks = useContentBlocks();
@@ -644,7 +681,11 @@ export function ContentEditor({
             <Input value={linkDraft} onChange={(event) => setLinkDraft(event.target.value)} />
           </label>
         ) : (
-          atomDraft !== undefined && <AtomFields block={atomDraft} change={setAtomDraft} />
+          atomDraft !== undefined && (
+            <ImagePickerContext.Provider value={imagePicker}>
+              <AtomFields block={atomDraft} change={setAtomDraft} />
+            </ImagePickerContext.Provider>
+          )
         )}
         {dialogInvalid && dialog !== undefined && <Alert type="error" showIcon title={t(dialogError[dialog.kind])} />}
       </Modal>

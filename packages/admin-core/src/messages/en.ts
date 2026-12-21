@@ -132,6 +132,7 @@ export const en = {
   'content.documentInvalid': 'Correct the content before saving. Undo your last edit to return to a valid document.',
   'content.alt': 'Alternative text',
   'content.imageUrl': 'Image URL',
+  'content.chooseImage': 'Choose from the library',
   'content.mediaId': 'Media ID',
   'content.caption': 'Caption',
   'content.title': 'Title',

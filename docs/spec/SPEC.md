@@ -1821,6 +1821,7 @@ Open questions:
 | 0.8.96 | 2026-12-22 | Section 6, step 12: the next steps of `create` include `pnpm exec bieberkit generate` when create did not generate the client, so that a project made with `--no-install` passes `bieberkit check` (GEN-01). |
 | 0.8.97 | 2026-12-22 | Section 5.3: colour on a terminal that has it, a help that groups the commands and wraps, and the same words without colour. |
 | 0.8.98 | 2026-12-22 | SEC-10: the limit per person counts the routes of the API only, not the files of the admin, which a browser test of the CMS ran past (600 a minute) |
+| 0.8.99 | 2026-12-22 | CMS-UX-03, CMS-UX-04: the editor of a publication saves a valid change on its own, and an image block chooses a public picture from the media library (module spec `docs/modules/cms-ux.md`) |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |

@@ -377,6 +377,7 @@ declare const en: {
   readonly "content.documentInvalid": "Correct the content before saving. Undo your last edit to return to a valid document.";
   readonly "content.alt": "Alternative text";
   readonly "content.imageUrl": "Image URL";
+  readonly "content.chooseImage": "Choose from the library";
   readonly "content.mediaId": "Media ID";
   readonly "content.caption": "Caption";
   readonly "content.title": "Title";

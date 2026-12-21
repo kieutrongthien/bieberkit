@@ -134,6 +134,7 @@ export const zh: Dictionary = {
   'content.documentInvalid': '请先修正内容再保存。撤销上一次编辑可恢复有效内容。',
   'content.alt': '替代文本',
   'content.imageUrl': '图片 URL',
+  'content.chooseImage': '从媒体库选择',
   'content.mediaId': '媒体 ID',
   'content.caption': '说明',
   'content.title': '标题',

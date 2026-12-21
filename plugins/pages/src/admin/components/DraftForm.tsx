@@ -36,11 +36,13 @@ import { clearDraft, draftKey, isDirty, loadDraft, saveDraft } from '@bieberkit/
 import { contentFieldOptions, createContent } from '@bieberkit/content';
 import type { BlockDef } from '@bieberkit/content';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Modal, Skeleton, Space } from 'antd';
+import { Alert, Button, Form, Input, Modal, Skeleton, Space, Switch } from 'antd';
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
+import { AUTOSAVE_DELAY_MS, autosaveOn, shouldAutosave, storeAutosave } from '../lib/autosave.ts';
 import { articleCommentsKey, draftsApi, emptyDocument, languageTag, publicationsKey } from '../lib/publications.ts';
 import type { Draft } from '../lib/publications.ts';
+import { MediaImagePicker } from './MediaImagePicker.tsx';
 import { PublicComments } from './PublicComments.tsx';
 
 const Editor = lazy(async () => ({
@@ -99,9 +101,12 @@ export function DraftForm(props: {
   const blocks = useContentBlocks();
   const canSave = useCan('pages.manage');
   const canPublish = useCan('pages.publish');
+  // Only a project that has the media library, and a person who may read it, is offered its pictures.
+  const readsMedia = useCan('media.read');
   const api = draftsApi(client, id, locale);
   const key = user == null || !canSave ? undefined : draftKey('pages.Publication.' + locale, id, user.id);
   const [form] = Form.useForm<Fields>();
+  const typedTitle = Form.useWatch('title', form);
   const [saved, setSaved] = useState(initial);
   const [document, setDocument] = useState<unknown>(initial?.document ?? emptyDocument);
   const [valid, setValid] = useState(true);
@@ -112,6 +117,13 @@ export function DraftForm(props: {
   const [publicAddress, setPublicAddress] = useState<{ path?: string; url?: string }>();
   const [message, setMessage] = useState<string>();
   const [confirm, setConfirm] = useState(false);
+  const [autosave, setAutosave] = useState(() => autosaveOn(window.localStorage));
+  const [autosaving, setAutosaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date>();
+  // What the person changed, counted: a save that ends after a later change must not take that change away.
+  const [changes, setChanges] = useState(0);
+  const changesRef = useRef(0);
+  const savedChanges = useRef(0);
   const inFlight = useRef(false);
 
   const update = (values: Draft | null): void => {
@@ -129,6 +141,8 @@ export function DraftForm(props: {
   const remember = (values: Record<string, unknown>): void => {
     const changed = isDirty(valuesOf(saved), values);
     setDirty(changed);
+    changesRef.current += 1;
+    setChanges(changesRef.current);
     setMessage(undefined);
     setPreview(undefined);
     if (key !== undefined) {
@@ -161,15 +175,19 @@ export function DraftForm(props: {
     },
     onSuccess: async (draft) => {
       setSaved(draft);
-      update(draft);
-      setDirty(false);
-      setPreview(undefined);
-      setMessage(text('pages.saved'));
-      clear();
+      setSavedAt(new Date());
+      if (changesRef.current === savedChanges.current) {
+        update(draft);
+        setDirty(false);
+        setPreview(undefined);
+        setMessage(text('pages.saved'));
+        clear();
+      }
       await cache.invalidateQueries({ queryKey: publicationsKey });
     },
     onSettled: () => {
       inFlight.current = false;
+      setAutosaving(false);
     },
   });
   const publish = useMutation({
@@ -212,8 +230,50 @@ export function DraftForm(props: {
   };
 
   const pending = save.isPending || publish.isPending || openPreview.isPending;
+  // The editor stays open to typing while a save that the person did not ask for runs.
+  const locked = pending && !(autosaving && save.isPending);
   const blocked = dirty || pending || saved === null || !valid;
   const offerDraft = canSave && offer !== undefined && isDirty(valuesOf(saved), valuesOf(offer)) ? offer : undefined;
+  const titled = (typedTitle ?? '').trim() !== '';
+  const due = shouldAutosave({
+    enabled: autosave,
+    canSave,
+    valid,
+    dirty,
+    titled,
+    busy: pending || inFlight.current,
+    failed: save.isError,
+  });
+  const submitLatest = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    submitLatest.current = () => {
+      form.validateFields().then(
+        (fields) => {
+          if (inFlight.current) return undefined;
+          inFlight.current = true;
+          savedChanges.current = changesRef.current;
+          setAutosaving(true);
+          save.mutate(fields);
+          return undefined;
+        },
+        () => undefined,
+      );
+    };
+  });
+  useEffect(() => {
+    if (!due) return undefined;
+    const timer = window.setTimeout(() => submitLatest.current(), AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [due, changes]);
+  const status = save.isPending
+    ? text('pages.autosaving')
+    : dirty
+      ? autosave && due
+        ? text('pages.autosavePending')
+        : text('pages.unsaved')
+      : savedAt === undefined
+        ? undefined
+        : text('pages.savedAt', { time: savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
   const resetErrors = (): void => {
     save.reset();
     publish.reset();
@@ -249,13 +309,17 @@ export function DraftForm(props: {
         form={form}
         className="bk-editor-layout"
         initialValues={initial ?? { title: '' }}
-        disabled={pending || !canSave}
+        disabled={locked || !canSave}
         onValuesChange={(_, fields: Fields) => {
           resetErrors();
           remember({ ...fields, document });
         }}
         onFinish={(fields) => {
-          if (canSave && valid && dirty) run(() => save.mutate(fields));
+          if (canSave && valid && dirty)
+            run(() => {
+              savedChanges.current = changesRef.current;
+              save.mutate(fields);
+            });
         }}
       >
         <div className="bk-editor-main">
@@ -279,12 +343,14 @@ export function DraftForm(props: {
                 key={editorVersion}
                 value={document}
                 label={text('pages.content')}
+                {...(readsMedia ? { imagePicker: MediaImagePicker } : {})}
                 id="site-publication-content"
-                disabled={pending || !canSave}
+                disabled={locked || !canSave}
                 onValidityChange={setValid}
                 onChange={
-                  canSave && !pending
+                  canSave && !locked
                     ? (value) => {
+                        resetErrors();
                         setDocument(value);
                         remember({ ...form.getFieldsValue(), document: value });
                       }
@@ -304,6 +370,24 @@ export function DraftForm(props: {
             {openPreview.error === null ? null : (
               <Refusal error={openPreview.error} title={text('pages.previewFailed')} />
             )}
+            {canSave ? (
+              <div className="bk-editor-autosave">
+                <label>
+                  <Switch
+                    size="small"
+                    checked={autosave}
+                    onChange={(on) => {
+                      setAutosave(on);
+                      storeAutosave(window.localStorage, on);
+                    }}
+                  />{' '}
+                  {text('pages.autosave')}
+                </label>
+                <p className="bk-editor-panel-help" aria-live="polite">
+                  {status}
+                </p>
+              </div>
+            ) : null}
             <Space wrap>
               {canPublish ? (
                 <Button

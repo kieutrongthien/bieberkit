@@ -114,6 +114,36 @@ test('CMS-UX-03 the language of the content is picked from a list that names eac
   await expect(aside.getByLabel('Public address', { exact: true })).toBeVisible();
 });
 
+test('CMS-UX-03 a change is saved on its own after a moment, and the switch stops it', async () => {
+  await openArticle();
+  const summary = page.getByRole('textbox', { name: 'Summary', exact: true });
+  const automatic = page.getByRole('switch', { name: 'Save automatically' });
+  const status = page.locator('.bk-editor-aside [aria-live="polite"]');
+  await expect(automatic).not.toBeChecked();
+  const original = await summary.inputValue();
+  const saves: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && /\/drafts\//.test(request.url())) saves.push(request.url());
+  });
+  try {
+    await summary.fill(original + ' (a)');
+    await page.waitForTimeout(3500);
+    expect(saves).toHaveLength(0);
+    await expect(status).toHaveText('There are changes that are not saved.');
+
+    await automatic.click();
+    await expect(status).toHaveText('Changes are saved automatically in a moment.');
+    await expect(status).toHaveText(/^Saved at /, { timeout: 10_000 });
+    expect(saves).toHaveLength(1);
+    await expect(page.getByRole('button', { name: 'Discard' })).toBeHidden();
+  } finally {
+    await summary.fill(original);
+    await expect(status).toHaveText(/^Saved at /, { timeout: 10_000 });
+    await automatic.click();
+    await expect(automatic).not.toBeChecked();
+  }
+});
+
 test('CMS-UX-04 undo and redo restore the edited document', async () => {
   const editor = await openArticle();
   const undo = page.getByRole('button', { name: 'Undo', exact: true });
@@ -276,6 +306,47 @@ test('CMS-UX-04 video validation explains the required address and title and pre
     'title',
     'Editor demonstration',
   );
+});
+
+test('CMS-UX-04 an image is chosen from the media library, with its address and alt text', async () => {
+  const picture = {
+    id: '7f1d9b0e-5d3a-4c1e-8a52-0f6f4b6f6a11',
+    kind: 'image',
+    status: 'ready',
+    visibility: 'public',
+    filename: 'harbour.png',
+    alt: 'A harbour at dawn',
+  };
+  const searches: string[] = [];
+  await page.route('**/api/v1/media/media?*', async (route) => {
+    searches.push(new URL(route.request().url()).searchParams.get('q') ?? '');
+    await route.fulfill({ json: { data: [picture], nextCursor: null } });
+  });
+  await page.route('**/api/v1/media/media/thumbnails?*', (route) =>
+    route.fulfill({ json: { data: [{ id: picture.id, url: '/admin/favicon.svg', expiresAt: null }] } }),
+  );
+  await page.route(`**/api/v1/media/media/${picture.id}/url`, (route) =>
+    route.fulfill({ json: { url: '/media/harbour.png' } }),
+  );
+  const editor = await openArticle();
+  await editor.locator('p').first().click();
+  await editor.press('End');
+  await page.getByRole('combobox', { name: 'Insert block', exact: true }).click();
+  await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)').getByTitle('Image').click();
+  const dialog = page.getByRole('dialog', { name: 'Image', exact: true });
+  await dialog.getByRole('button', { name: 'Choose from the library' }).click();
+
+  const library = page.getByRole('dialog', { name: 'Choose a picture' });
+  await library.getByRole('searchbox', { name: 'Search pictures by name' }).fill('harbour');
+  await library.getByRole('searchbox', { name: 'Search pictures by name' }).press('Enter');
+  await expect.poll(() => searches.at(-1)).toBe('harbour');
+  await library.getByRole('button', { name: 'harbour.png' }).click();
+  await expect(library).toBeHidden();
+  await expect(dialog.getByRole('textbox', { name: 'Image URL' })).toHaveValue('/media/harbour.png');
+  await expect(dialog.getByRole('textbox', { name: 'Alternative text' })).toHaveValue('A harbour at dawn');
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(editor.locator('img[src="/media/harbour.png"]')).toHaveAttribute('alt', 'A harbour at dawn');
 });
 
 test('CMS-UX-04 saving from a block dialog preserves its unsent fields and does not save the outer draft', async () => {
