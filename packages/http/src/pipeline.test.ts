@@ -115,6 +115,19 @@ describe('13.4 the stages run in order', () => {
     expect(calls).toContain('ipLimiter');
   });
 
+  it('SEC-10 a file that the server serves besides its API, such as a script of the admin, counts for the address and not for the person', async () => {
+    const { server, calls } = recording();
+    server.fallback(async () => new Response('file', { status: 200 }));
+    server.mount({ prefix: '/admin', handler: async () => new Response('file', { status: 200 }) });
+    for (const url of ['/admin/assets/app-1a2b3c.js', '/admin/', '/elsewhere/file.css']) {
+      calls.length = 0;
+      const response = await server.inject({ method: 'GET', url });
+      expect([url, response.statusCode]).toEqual([url, 200]);
+      expect(calls).toContain('ipLimiter');
+      expect([url, calls.includes('userLimiter')]).toEqual([url, false]);
+    }
+  });
+
   it('REQ-02 a failure stops the pipeline: no later stage runs', async () => {
     const { server, calls } = recording((seen) => ({
       authenticator: {
