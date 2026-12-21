@@ -536,8 +536,7 @@ export default defineModule({ name: 'shop', entities: [Note] });
   }, 30_000);
 });
 
-describe('WF-01 the workflows of a booted server', () => {
-  const flow = (name: string): string => `
+const workflowModule = (name: string): string => `
 import * as z from 'zod/mini';
 import { defineModule } from '@bieberkit/core';
 import { defineWorkflow } from '@bieberkit/workflows';
@@ -551,8 +550,9 @@ const flow = defineWorkflow({
 export default defineModule({ name: 'shop', workflows: [flow] });
 `;
 
+describe('WF-01 the workflows of a booted server', () => {
   it('WF-01 the tables of the runs are made, and a module that declares a workflow boots', async () => {
-    const { one } = await start('dev', {}, { 'apps/server/src/modules/shop/module.ts': flow('shop.fulfil') });
+    const { one } = await start('dev', {}, { 'apps/server/src/modules/shop/module.ts': workflowModule('shop.fulfil') });
     const connection = one.database.orm.em.getConnection();
     const tables = await connection.execute(
       "select name from sqlite_master where type = 'table' and name like 'bk_workflow_%' order by name",
@@ -562,8 +562,8 @@ export default defineModule({ name: 'shop', workflows: [flow] });
 
   it('WF-01 a workflow that two modules declare under one name stops the boot', async () => {
     const fixture = makeProject({
-      'apps/server/src/modules/shop/module.ts': flow('shop.fulfil'),
-      'apps/server/src/modules/depot/module.ts': flow('shop.fulfil').replace("name: 'shop'", "name: 'depot'"),
+      'apps/server/src/modules/shop/module.ts': workflowModule('shop.fulfil'),
+      'apps/server/src/modules/depot/module.ts': workflowModule('shop.fulfil').replace("name: 'shop'", "name: 'depot'"),
     });
     fixtures.push(fixture);
     const env = await testEnv(fixture.root, {});
