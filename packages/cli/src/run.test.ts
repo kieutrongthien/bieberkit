@@ -26,6 +26,8 @@ import { describe, expect, it } from 'vitest';
 import { runCli } from './run.ts';
 import type { Io } from './run.ts';
 
+const words = (text: string): string => text.replace(/\s+/g, ' ');
+
 function capture(cwd = process.cwd()): { io: Io; out: string[]; err: string[] } {
   const out: string[] = [];
   const err: string[] = [];
@@ -68,7 +70,6 @@ describe('section 5.3 output and exit codes', () => {
     const lines = narrow.out.join('').split('\n');
     expect(Math.max(...lines.map((line) => line.length))).toBeLessThanOrEqual(80);
     // The words are the same: only the breaks differ.
-    const words = (text: string): string => text.replace(/\s+/g, ' ');
     expect(words(narrow.out.join(''))).toBe(words(wide.out.join('')));
     expect(
       wide.out
