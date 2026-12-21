@@ -2,7 +2,7 @@
  * BieberKit
  *
  * @file        packages/server/src/tenancy.test.ts
- * @description Tests of the tenant of a project: in `single` there is one default tenant, whose events reach the runs, and in `shared-schema` a request without one is refused (CFG-11, DATA-19).
+ * @description Tests of the tenant of a project: in `single` there is one default tenant, whose events reach the runs and the streams, and in `shared-schema` a request without one is refused (CFG-11, DATA-19).
  * @author      Bieber Kieu <kieutrongthien@gmail.com>
  * @copyright   Copyright (c) 2026 Bieber Kieu
  * @license     Apache-2.0
@@ -26,11 +26,11 @@ import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { currentTenantId, DEFAULT_TENANT, runAsTenant, runInUnitOfWork } from '@bieberkit/data/orm';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, inject, it } from 'vitest';
 import { boot } from './boot.ts';
 import type { Running } from './boot.ts';
 import { seed } from './seed.ts';
-import { pick, signIn } from './testing/client.ts';
+import { pick, readUntil, signIn } from './testing/client.ts';
 import type { SignedIn } from './testing/client.ts';
 import { makeProject, testEnv } from './testing/project.ts';
 import type { Fixture } from './testing/project.ts';
@@ -281,4 +281,23 @@ describe('CFG-11 the events of a project with one tenant', () => {
     expect(approved.status).toBe(200);
     await expect.poll(statusOf, { timeout: 10_000 }).toBe('completed');
   }, 60_000);
+
+  // Needs a Valkey (QUEUE_TEST_REDIS_URL), like the other tests of the stream: without one it is skipped.
+  const valkey = inject('queueRedisUrl');
+  it.skipIf(valkey === '')(
+    'RT-01 CFG-11 a write reaches the stream of a person whose role is of the nil tenant, and no one with no role',
+    async () => {
+      const { one, env, person } = await salesProject({ REDIS_URL: valkey });
+      const stranger = await signIn(one.port, env, 'stranger@example.com');
+      const stream = await fetch(`${person.base}/api/v1/events`, { headers: { cookie: person.cookie } });
+      const other = await fetch(`${stranger.base}/api/v1/events`, { headers: { cookie: stranger.cookie } });
+      expect([stream.status, other.status]).toEqual([200, 200]);
+      const deal = await createDeal(person);
+      const text = await readUntil(stream, /event: signal/);
+      expect(text).toContain('event: signal');
+      expect(text).toContain(`"entity":"sales.Deal","id":"${deal.id}"`);
+      expect(await readUntil(other, /event: signal/, 1000)).not.toContain('event: signal');
+    },
+    60_000,
+  );
 });

@@ -83,7 +83,7 @@ One SSE message, `event: signal`, with this JSON in `data`:
 ## Behavior
 
 1. **RT-01 Open.** `GET /api/v1/events` needs a session. No session is `401`. The permission and the tenant come from the stream's own request, as for any route. A machine key cannot use it: a browser `EventSource` sends cookies and nothing else.
-2. **RT-01 Record signal.** An outbox row with `entity` and `recordId` and no `realtime.toUser` reaches a stream when `authorizer.access(person, entity, 'read')` allows it and the tenant of the row equals the tenant of the stream. A row with no tenant reaches the streams of the default tenant only (CFG-11).
+2. **RT-01 Record signal.** An outbox row with `entity` and `recordId` and no `realtime.toUser` reaches a stream when `authorizer.access(person, entity, 'read')` allows it and the tenant of the row equals the tenant of the stream. A row with no tenant reaches the streams of the default tenant only (CFG-11). In a project with one tenant a stream that names none is one of them, and its right is asked with no tenant, so it is that of the roles of the nil tenant (ADR 0041).
 3. **RT-01 Row conditions.** When the answer of `access` has a `scope`, the signal is sent with no `id` and no `version`.
 4. **RT-01 Person signal.** A row with `realtime.toUser` reaches the streams of that person in the tenant of the row. It goes through no entity right: the module that emits it says who the signal is for.
 5. **RT-01 Silent events.** A row with no record and no `realtime.toUser` reaches no browser.

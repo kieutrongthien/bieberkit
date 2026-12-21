@@ -24,7 +24,7 @@
 
 # Single tenant: waits and signals implementation plan
 
-- Status: In progress
+- Status: Done on 2026-12-21
 
 > **For agentic workers:** Use `superpowers:executing-plans` inline. Do not make worktrees. Stage files by name. Do not merge.
 
