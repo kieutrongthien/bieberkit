@@ -1,0 +1,9 @@
+{
+  "title": "Card",
+  "description": "The shadcn/ui card with header, title, description, content and footer.",
+  "files": ["src/components/ui/card.tsx"],
+  "dependencies": {},
+  "registryDependencies": ["site/ui-theme", "site/ui-utils"],
+  "plugins": [],
+  "wiring": []
+}

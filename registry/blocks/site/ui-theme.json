@@ -1,0 +1,16 @@
+{
+  "title": "Tailwind theme",
+  "description": "Tailwind CSS 4 and the variables of the shadcn/ui components of the site: colors, radius and base styles that the project changes to give the site its look.",
+  "files": ["src/styles/ui.css"],
+  "dependencies": {
+    "tailwindcss": "4.3.5",
+    "@tailwindcss/vite": "4.3.5"
+  },
+  "registryDependencies": [],
+  "plugins": [],
+  "wiring": [
+    "Add the plugin to apps/site/vite.config.ts: import tailwindcss from '@tailwindcss/vite' and put tailwindcss() in plugins.",
+    "Load the styles once, in the root route of the site: import './styles/ui.css' (with ?url when the route links it as a stylesheet).",
+    "The classes of the components are found in src/, so Tailwind needs no list of files."
+  ]
+}

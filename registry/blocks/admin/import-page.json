@@ -1,0 +1,18 @@
+{
+  "title": "Import page",
+  "description": "A page of the admin that lists the kinds of record a person may import and opens the import wizard of the admin for each (IO-03).",
+  "files": [
+    "src/blocks/import-page/importable.ts",
+    "src/blocks/import-page/ImportPage.tsx",
+    "src/blocks/import-page/messages.ts"
+  ],
+  "dependencies": {},
+  "registryDependencies": [],
+  "plugins": [],
+  "wiring": [
+    "Make apps/admin/src/part.ts if the project has none: export default defineAdminPlugin({ name: 'app' }) from @bieberkit/admin-core. Its screens and texts are the ones of the part named app.",
+    "Add the page and its menu entry to the part: pages: [{ path: '/import', title: 'app.importPage.title', load: () => import('./blocks/import-page/ImportPage.tsx') }], menu: [{ page: '/import', group: 'system' }].",
+    "In the same part add the texts: messages: { en: async () => ({ default: (await import('./blocks/import-page/messages.ts')).en }), vi: ... .vi, zh: ... .zh }. When more than one block brings texts, spread them into one object for each language.",
+    "Edit src/blocks/import-page/importable.ts to leave out the kinds of record that must not be imported."
+  ]
+}

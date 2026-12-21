@@ -1,0 +1,13 @@
+{
+  "title": "Approvals module",
+  "description": "A module with one entity, a request for a decision, with the moves approve, reject (with a reason) and withdraw, each with its own permission, audit entry and event (MOD-06, MOD-07).",
+  "files": ["src/modules/approvals/module.ts", "src/modules/approvals/entities/approval-request.ts"],
+  "dependencies": {},
+  "registryDependencies": [],
+  "plugins": [],
+  "wiring": [
+    "The server finds the module by itself when it starts. Make its tables: bieberkit migrate:make approvals, then bieberkit migrate.",
+    "Give the permissions to roles: approvals.request.read, approvals.request.create (to ask, and to withdraw) and approvals.request.decide (to approve and reject).",
+    "The admin blocks admin/approval-panel and admin/dashboard-counts work with it."
+  ]
+}

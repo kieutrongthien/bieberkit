@@ -25,6 +25,7 @@ packages:
   - 'plugins/*'
   - 'templates/*'
   - 'examples/*'
+  - 'registry'
 
 # Supply chain (SEC-11). Do not relax these to make an install pass. Report the failure instead.
 

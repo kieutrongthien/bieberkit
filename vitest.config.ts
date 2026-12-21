@@ -37,7 +37,12 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['packages/*/src/**/*.test.{ts,tsx}', 'plugins/*/src/**/*.test.{ts,tsx}', 'tools/**/*.test.ts'],
+    include: [
+      'packages/*/src/**/*.test.{ts,tsx}',
+      'plugins/*/src/**/*.test.{ts,tsx}',
+      'registry/tests/**/*.test.{ts,tsx}',
+      'tools/**/*.test.ts',
+    ],
     // Artifact checks require built output and run explicitly through pnpm test:artifacts.
     // These pack the packages and install them in projects of their own, after a build: `pnpm test:artifacts`.
     exclude: ['tools/lib/plugin-artifacts.test.ts', 'tools/lib/admin-library.test.ts'],

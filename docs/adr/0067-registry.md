@@ -72,6 +72,8 @@ Versions, licenses and dates read from the npm registry on 2026-12-21. Each is o
 | `clsx`                             | 2.1.1                                              | Joins class names                                            | lukeed                                      | MIT        |
 | `tailwind-merge`                   | 3.7.3 (2026-12-02)                                 | Merges Tailwind classes without a conflict                   | dcastil                                     | MIT        |
 
+`@base-ui/react` brings `@base-ui/utils` 0.5.0, `@floating-ui/react-dom` 2.1.9, `@floating-ui/utils` 0.2.12 and `reselect` 5.3.0, all MIT (read from the lockfile of 2026-12-21).
+
 These are dependencies of a **project that installs a site block**, never of a framework package, so the framework gains no runtime dependency (P9). They are also dev dependencies of the private workspace `registry/`, which only type-checks and tests the blocks.
 
 ## Consequences

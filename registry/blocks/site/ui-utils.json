@@ -1,0 +1,12 @@
+{
+  "title": "cn helper",
+  "description": "The cn() helper that the shadcn/ui components use: it joins class names and lets the last Tailwind class win.",
+  "files": ["src/lib/utils.ts"],
+  "dependencies": {
+    "clsx": "2.1.1",
+    "tailwind-merge": "3.7.3"
+  },
+  "registryDependencies": [],
+  "plugins": [],
+  "wiring": []
+}
