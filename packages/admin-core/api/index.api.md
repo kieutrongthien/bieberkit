@@ -380,6 +380,10 @@ declare const en: {
   readonly "content.chooseImage": "Choose from the library";
   readonly "content.mediaId": "Media ID";
   readonly "content.caption": "Caption";
+  readonly "content.editBlock": "Edit";
+  readonly "content.altHelp": "Describe the picture for people who cannot see it. Leave it empty for a picture that only decorates.";
+  readonly "content.useMediaId": "Use a media record instead";
+  readonly "content.useAddress": "Use an address instead";
   readonly "content.title": "Title";
   readonly "content.ctaLabel": "Button label";
   readonly "content.ctaText": "Supporting text";

@@ -30,7 +30,7 @@ import type { Editor, JSONContent } from '@tiptap/core';
 import type { SelectionBookmark } from '@tiptap/pm/state';
 import { EditorContent, NodeViewWrapper, ReactNodeViewRenderer, useEditor, useEditorState } from '@tiptap/react';
 import type { NodeViewProps } from '@tiptap/react';
-import { Alert, Button, Input, Modal, Select, Space } from 'antd';
+import { Alert, Button, Input, Modal, Select } from 'antd';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { useT } from '../lib/language.tsx';
@@ -134,17 +134,26 @@ function TextInput({
   label,
   value,
   change,
+  hint,
 }: {
   readonly label: string;
   readonly value: string | undefined;
   readonly change: (next: string) => void;
+  /** What the field is for, under it. */
+  readonly hint?: string;
 }): JSX.Element {
   return (
-    <label>
-      {label}
+    <label className="bk-atom-field">
+      <span className="bk-atom-label">{label}</span>
       <Input value={value ?? ''} onChange={(event) => change(event.target.value)} />
+      {hint === undefined ? null : <span className="bk-atom-hint">{hint}</span>}
     </label>
   );
+}
+
+/** The address of a picture that the page may show, for the preview in the dialog: the same rule as the content format. */
+function previewable(address: string): boolean {
+  return address.startsWith('https://') || (address.startsWith('/') && !address.startsWith('//'));
 }
 
 function ImageInputs({
@@ -157,16 +166,18 @@ function ImageInputs({
   const t = useT();
   const Picker = useContext(ImagePickerContext);
   const [choosing, setChoosing] = useState(false);
+  const shown = 'src' in image && previewable(image.src) ? image.src : undefined;
   return (
-    <Space orientation="vertical" style={{ width: '100%' }}>
-      <TextInput label={t('content.alt')} value={image.alt} change={(alt) => change({ ...image, alt })} />
+    <div className="bk-atom-fields">
       {'src' in image ? (
         <>
           <TextInput label={t('content.imageUrl')} value={image.src} change={(src) => change({ ...image, src })} />
           {Picker === undefined ? null : (
-            <Button htmlType="button" onClick={() => setChoosing(true)}>
-              {t('content.chooseImage')}
-            </Button>
+            <div>
+              <Button htmlType="button" onClick={() => setChoosing(true)}>
+                {t('content.chooseImage')}
+              </Button>
+            </div>
           )}
           {Picker !== undefined && choosing ? (
             <Picker
@@ -181,14 +192,29 @@ function ImageInputs({
       ) : (
         <TextInput label={t('content.mediaId')} value={image.media} change={(media) => change({ ...image, media })} />
       )}
-      <Button
-        htmlType="button"
-        type="link"
-        onClick={() => change('src' in image ? { alt: image.alt, media: '' } : { alt: image.alt, src: '' })}
-      >
-        {t('src' in image ? 'content.mediaId' : 'content.imageUrl')}
-      </Button>
-    </Space>
+      {shown === undefined ? null : (
+        <div className="bk-atom-preview">
+          <img src={shown} alt="" />
+        </div>
+      )}
+      <TextInput
+        label={t('content.alt')}
+        hint={t('content.altHelp')}
+        value={image.alt}
+        change={(alt) => change({ ...image, alt })}
+      />
+      <div>
+        <Button
+          htmlType="button"
+          type="link"
+          size="small"
+          className="bk-atom-switch"
+          onClick={() => change('src' in image ? { alt: image.alt, media: '' } : { alt: image.alt, src: '' })}
+        >
+          {t('src' in image ? 'content.useMediaId' : 'content.useAddress')}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -203,18 +229,18 @@ function AtomFields({
   switch (block.type) {
     case 'image':
       return (
-        <Space orientation="vertical" style={{ width: '100%' }}>
+        <div className="bk-atom-fields">
           <ImageInputs image={block.image} change={(image) => change({ ...block, image })} />
           <TextInput
             label={t('content.caption')}
             value={block.caption}
             change={(caption) => change({ ...block, caption })}
           />
-        </Space>
+        </div>
       );
     case 'gallery':
       return (
-        <Space orientation="vertical" style={{ width: '100%' }}>
+        <div className="bk-atom-fields">
           {block.images.map((image, index) => (
             <fieldset key={index}>
               <legend>
@@ -252,18 +278,18 @@ function AtomFields({
           >
             {t('content.addImage')}
           </Button>
-        </Space>
+        </div>
       );
     case 'video':
       return (
-        <Space orientation="vertical" style={{ width: '100%' }}>
+        <div className="bk-atom-fields">
           <TextInput label={t('content.link')} value={block.url} change={(url) => change({ ...block, url })} />
           <TextInput label={t('content.title')} value={block.title} change={(title) => change({ ...block, title })} />
-        </Space>
+        </div>
       );
     default:
       return (
-        <Space orientation="vertical" style={{ width: '100%' }}>
+        <div className="bk-atom-fields">
           <TextInput
             label={t('content.ctaLabel')}
             value={block.label}
@@ -271,7 +297,7 @@ function AtomFields({
           />
           <TextInput label={t('content.link')} value={block.href} change={(href) => change({ ...block, href })} />
           <TextInput label={t('content.ctaText')} value={block.text} change={(text) => change({ ...block, text })} />
-        </Space>
+        </div>
       );
   }
 }
@@ -289,14 +315,25 @@ function AtomView({
 }): JSX.Element {
   const t = useT();
   const disabled = useContext(ContentReadOnly);
+  const kind = isEditableAtom(block) ? t(`content.${block.type}`) : block.type;
   return (
-    <NodeViewWrapper contentEditable={false}>
-      {renderContent(content, { version: 1, blocks: [block] }, renderOptions)}
-      {edit !== undefined && (
-        <Button htmlType="button" size="small" disabled={disabled} onClick={edit}>
-          {t('verb.update')}
-        </Button>
-      )}
+    <NodeViewWrapper contentEditable={false} className="bk-atom">
+      <div className="bk-atom-bar">
+        <span className="bk-atom-kind">{kind}</span>
+        {edit !== undefined && (
+          <Button
+            htmlType="button"
+            size="small"
+            disabled={disabled}
+            icon={<EditorIcon name="pencil" />}
+            aria-label={`${t('content.editBlock')}: ${kind}`}
+            onClick={edit}
+          >
+            {t('content.editBlock')}
+          </Button>
+        )}
+      </div>
+      <div className="bk-atom-body">{renderContent(content, { version: 1, blocks: [block] }, renderOptions)}</div>
     </NodeViewWrapper>
   );
 }
@@ -520,7 +557,7 @@ export function ContentEditor({
         }}
       >
         {!preview && (
-          <>
+          <div className="bk-editor-tools">
             <div role="group" className="bk-editor-controls" aria-label={t('content.format')}>
               <Select<0 | (typeof levels)[number]>
                 aria-label={t('content.heading')}
@@ -606,6 +643,7 @@ export function ContentEditor({
               <Select
                 aria-label={t('content.add')}
                 placeholder={t('content.add')}
+                popupMatchSelectWidth={false}
                 value={null}
                 disabled={disabled}
                 options={atomTypes.map((type) => ({ value: type, label: t(`content.${type}`) }))}
@@ -636,17 +674,19 @@ export function ContentEditor({
                 <EditorIcon name="redo" />
               </Button>
             </div>
-          </>
+          </div>
         )}
         <Button
           htmlType="button"
-          className="bk-editor-preview"
+          type="text"
+          className="bk-editor-icon bk-editor-preview"
           aria-pressed={preview}
+          aria-label={t('content.preview')}
+          title={t('content.preview')}
           disabled={invalid}
-          icon={<EditorIcon name={preview ? 'pencil' : 'eye'} />}
           onClick={() => setPreview(!preview)}
         >
-          {t('content.preview')}
+          <EditorIcon name={preview ? 'pencil' : 'eye'} />
         </Button>
       </div>
       <div hidden={preview} onCompositionEnd={() => requestAnimationFrame(() => emit(editor))}>
@@ -666,7 +706,7 @@ export function ContentEditor({
       <Modal
         open={dialog !== undefined}
         title={dialog === undefined ? undefined : t(`content.${dialog.kind}`)}
-        focusTriggerAfterClose={false}
+        focusable={{ focusTriggerAfterClose: false }}
         afterOpenChange={(open) => {
           if (!open && !disabled && !editor.isDestroyed) editor.commands.focus();
         }}

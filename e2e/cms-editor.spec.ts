@@ -129,7 +129,7 @@ test('CMS-UX-03 a change is saved on its own after a moment, and the switch stop
     await summary.fill(original + ' (a)');
     await page.waitForTimeout(3500);
     expect(saves).toHaveLength(0);
-    await expect(status).toHaveText('There are changes that are not saved.');
+    await expect(status).toHaveText('');
 
     await automatic.click();
     await expect(status).toHaveText('Changes are saved automatically in a moment.');
@@ -260,7 +260,7 @@ test('CMS-UX-04 read-only access blocks typing, paste and editing content atoms'
     element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data }));
   });
   await expect(editor).toHaveText(before ?? '');
-  const atomEdit = editor.getByRole('button', { name: 'edit', exact: true });
+  const atomEdit = editor.getByRole('button', { name: /^Edit:/ });
   if ((await atomEdit.count()) > 0) await expect(atomEdit.first()).toBeDisabled();
 });
 

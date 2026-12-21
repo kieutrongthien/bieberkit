@@ -180,7 +180,8 @@ export function DraftForm(props: {
         update(draft);
         setDirty(false);
         setPreview(undefined);
-        setMessage(text('pages.saved'));
+        // A save that the person did not ask for is told by the line at the switch, and not twice.
+        if (!autosaving) setMessage(text('pages.saved'));
         clear();
       }
       await cache.invalidateQueries({ queryKey: publicationsKey });
@@ -268,9 +269,10 @@ export function DraftForm(props: {
   const status = save.isPending
     ? text('pages.autosaving')
     : dirty
-      ? autosave && due
+      ? // What is not saved, and how to save it, the bar at the bottom says: this line only says what waits for the timer.
+        autosave && due
         ? text('pages.autosavePending')
-        : text('pages.unsaved')
+        : undefined
       : savedAt === undefined
         ? undefined
         : text('pages.savedAt', { time: savedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
@@ -364,7 +366,11 @@ export function DraftForm(props: {
           <EditorPanel
             title={text('pages.delivery')}
             description={
-              dirty || !valid ? text('pages.pendingSave') : saved === null ? text('pages.saveFirst') : undefined
+              (dirty && !(autosave && due) && !pending) || !valid
+                ? text('pages.pendingSave')
+                : saved === null
+                  ? text('pages.saveFirst')
+                  : undefined
             }
           >
             {openPreview.error === null ? null : (

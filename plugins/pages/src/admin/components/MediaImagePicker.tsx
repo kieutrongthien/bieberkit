@@ -22,10 +22,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Refusal, useAdminClient, useCursorList, useText } from '@bieberkit/admin-antd';
+import { EmptyState, Refusal, useAdminClient, useCursorList, useText } from '@bieberkit/admin-antd';
 import type { ImagePickerProps } from '@bieberkit/admin-antd/content-editor';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Empty, Input, Modal, Skeleton, Space } from 'antd';
+import { Button, Input, Modal, Skeleton, Space } from 'antd';
 import { useState } from 'react';
 import type { JSX } from 'react';
 import {
@@ -62,7 +62,8 @@ export function MediaImagePicker(props: ImagePickerProps): JSX.Element {
 
   return (
     <Modal open width={720} title={text('pages.pickImage')} footer={null} onCancel={props.onClose} destroyOnHidden>
-      <Space orientation="vertical" style={{ width: '100%' }}>
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <p className="bk-picker-help">{text('pages.pickHelp')}</p>
         <Input.Search
           allowClear
           aria-label={text('pages.pickSearch')}
@@ -79,7 +80,7 @@ export function MediaImagePicker(props: ImagePickerProps): JSX.Element {
         {list.loading ? (
           <Skeleton active />
         ) : list.rows.length === 0 ? (
-          <Empty description={text('pages.pickEmpty')} />
+          <EmptyState title={text('pages.pickNone')} text={text('pages.pickEmpty')} />
         ) : (
           <ul className="bk-picker-grid" aria-label={text('pages.pickImage')}>
             {list.rows.map((picture) => {
@@ -104,14 +105,16 @@ export function MediaImagePicker(props: ImagePickerProps): JSX.Element {
             })}
           </ul>
         )}
-        <Space>
-          <Button disabled={!list.hasPrevious} onClick={list.previous}>
-            {text('pages.pickPrevious')}
-          </Button>
-          <Button disabled={!list.hasNext} onClick={list.next}>
-            {text('pages.pickNext')}
-          </Button>
-        </Space>
+        {list.hasPrevious || list.hasNext ? (
+          <Space>
+            <Button disabled={!list.hasPrevious} onClick={list.previous}>
+              {text('pages.pickPrevious')}
+            </Button>
+            <Button disabled={!list.hasNext} onClick={list.next}>
+              {text('pages.pickNext')}
+            </Button>
+          </Space>
+        ) : null}
       </Space>
     </Modal>
   );

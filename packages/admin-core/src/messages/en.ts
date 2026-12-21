@@ -135,6 +135,11 @@ export const en = {
   'content.chooseImage': 'Choose from the library',
   'content.mediaId': 'Media ID',
   'content.caption': 'Caption',
+  'content.editBlock': 'Edit',
+  'content.altHelp':
+    'Describe the picture for people who cannot see it. Leave it empty for a picture that only decorates.',
+  'content.useMediaId': 'Use a media record instead',
+  'content.useAddress': 'Use an address instead',
   'content.title': 'Title',
   'content.ctaLabel': 'Button label',
   'content.ctaText': 'Supporting text',
