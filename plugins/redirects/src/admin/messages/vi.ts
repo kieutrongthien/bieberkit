@@ -43,6 +43,7 @@ export const vi: Texts = {
   'redirects.302': 'Chuyển hướng tạm thời (302)',
   'redirects.307': 'Chuyển hướng tạm thời (307)',
   'redirects.308': 'Chuyển hướng vĩnh viễn (308)',
+  'redirects.codes.module.redirects': 'Chuyển hướng',
   'redirects.codes.permission.redirects.manage': 'Quản lý chuyển hướng công khai',
   'redirects.codes.permission.redirects.read': 'Xem chuyển hướng công khai',
   'redirects.help': 'Giữ liên kết cũ hoạt động khi trang chuyển địa chỉ hoặc thông báo trang đã bị xóa.',

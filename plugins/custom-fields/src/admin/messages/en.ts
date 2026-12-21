@@ -77,6 +77,7 @@ export const en: Texts = {
   'custom-fields.control.failed': 'The custom fields could not be read.',
   'custom-fields.control.none': 'This record has no custom fields yet.',
   'custom-fields.control.kept': '{key} (archived): {value}',
+  'custom-fields.codes.module.custom-fields': 'Custom fields',
   'custom-fields.codes.permission.custom-fields.manage': 'Manage custom fields',
   'custom-fields.codes.permission.custom-fields.read': 'Read the custom fields of a record',
 };

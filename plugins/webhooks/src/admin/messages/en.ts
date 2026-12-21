@@ -74,6 +74,7 @@ export const en: Texts = {
   'webhooks.duration': 'Time',
   'webhooks.error': 'Error',
   'webhooks.time': 'When',
+  'webhooks.codes.module.webhooks': 'Webhooks',
   'webhooks.codes.permission.webhooks.manage': 'Manage webhook endpoints',
   'webhooks.codes.permission.webhooks.read': 'Read webhook endpoints and deliveries',
 };

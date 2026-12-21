@@ -38,6 +38,7 @@ export const zh: Texts = {
   'menus.saved': '菜单已保存',
   'menus.empty': '此菜单没有链接',
   'menus.retry': '重试',
+  'menus.codes.module.menus': '菜单',
   'menus.codes.permission.menus.manage': '管理公开菜单',
   'menus.codes.permission.menus.read': '查看公开菜单',
   'menus.description': '排列访客用来浏览网站的链接。',

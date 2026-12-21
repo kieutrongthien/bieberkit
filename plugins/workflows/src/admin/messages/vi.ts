@@ -62,6 +62,7 @@ export const vi: Texts = {
   'workflows.cancelled': 'Lượt chạy đang được hủy',
   'workflows.confirmRetry': 'Chạy lại {name}? Nó tiếp tục từ bước hoàn tác bị lỗi.',
   'workflows.confirmCancel': 'Hủy {name}? Các bước đã xong sẽ được hoàn tác theo thứ tự ngược lại.',
+  'workflows.codes.module.workflows': 'Quy trình',
   'workflows.codes.permission.workflows.manage': 'Chạy lại và hủy các lượt chạy quy trình',
   'workflows.codes.permission.workflows.read': 'Xem các lượt chạy quy trình và lịch sử của chúng',
 };

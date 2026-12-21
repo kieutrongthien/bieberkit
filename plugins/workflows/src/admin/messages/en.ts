@@ -62,6 +62,7 @@ export const en: Texts = {
   'workflows.cancelled': 'The run is being cancelled',
   'workflows.confirmRetry': 'Retry {name}? It goes on from the undo that failed.',
   'workflows.confirmCancel': 'Cancel {name}? The steps that are done are undone, in reverse order.',
+  'workflows.codes.module.workflows': 'Workflows',
   'workflows.codes.permission.workflows.manage': 'Retry and cancel workflow runs',
   'workflows.codes.permission.workflows.read': 'Read workflow runs and their history',
 };

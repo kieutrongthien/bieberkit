@@ -40,6 +40,7 @@ export const en: Texts = {
   'seo.save': 'Save metadata',
   'seo.saved': 'Metadata saved',
   'seo.retry': 'Try again',
+  'seo.codes.module.seo': 'Search metadata',
   'seo.codes.permission.seo.manage': 'Manage published search metadata',
   'seo.codes.permission.seo.read': 'Read published search metadata',
   'seo.help': 'Help readers find your published pages and choose how they appear in search.',

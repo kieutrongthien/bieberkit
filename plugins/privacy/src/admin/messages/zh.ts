@@ -62,6 +62,7 @@ export const zh: Texts = {
   'privacy.unmatched': '已跳过:没有可识别个人的字段的个人数据',
   'privacy.unreadable': '已跳过:你无权读取',
   'privacy.held': '因法律保全而保留',
+  'privacy.codes.module.privacy': '隐私',
   'privacy.codes.permission.privacy.requests.manage': '创建并处理隐私请求',
   'privacy.codes.permission.privacy.requests.read': '查看隐私请求',
 };

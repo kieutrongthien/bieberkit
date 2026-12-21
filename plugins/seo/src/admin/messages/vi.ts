@@ -40,6 +40,7 @@ export const vi: Texts = {
   'seo.save': 'Lưu thông tin',
   'seo.saved': 'Đã lưu thông tin',
   'seo.retry': 'Thử lại',
+  'seo.codes.module.seo': 'Thông tin tìm kiếm',
   'seo.codes.permission.seo.manage': 'Quản lý thông tin tìm kiếm đã xuất bản',
   'seo.codes.permission.seo.read': 'Xem thông tin tìm kiếm đã xuất bản',
   'seo.help': 'Giúp người đọc tìm trang đã xuất bản và chọn cách nội dung xuất hiện trong tìm kiếm.',

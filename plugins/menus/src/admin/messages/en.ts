@@ -38,6 +38,7 @@ export const en: Texts = {
   'menus.saved': 'Menu saved',
   'menus.empty': 'No links in this menu',
   'menus.retry': 'Try again',
+  'menus.codes.module.menus': 'Menus',
   'menus.codes.permission.menus.manage': 'Manage public menus',
   'menus.codes.permission.menus.read': 'Read public menus',
   'menus.description': 'Arrange the links visitors use to find their way around your site.',

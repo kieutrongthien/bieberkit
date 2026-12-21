@@ -65,6 +65,7 @@ export const vi: Texts = {
   'privacy.unmatched': 'Bị bỏ qua: dữ liệu cá nhân không có trường xác định người',
   'privacy.unreadable': 'Bị bỏ qua: bạn không có quyền đọc',
   'privacy.held': 'Được giữ lại do lệnh giữ pháp lý',
+  'privacy.codes.module.privacy': 'Quyền riêng tư',
   'privacy.codes.permission.privacy.requests.manage': 'Tạo và xử lý yêu cầu về dữ liệu cá nhân',
   'privacy.codes.permission.privacy.requests.read': 'Xem yêu cầu về dữ liệu cá nhân',
 };

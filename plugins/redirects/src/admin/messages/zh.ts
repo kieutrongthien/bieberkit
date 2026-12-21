@@ -43,6 +43,7 @@ export const zh: Texts = {
   'redirects.302': '临时重定向 (302)',
   'redirects.307': '临时重定向 (307)',
   'redirects.308': '永久重定向 (308)',
+  'redirects.codes.module.redirects': '重定向',
   'redirects.codes.permission.redirects.manage': '管理公开重定向',
   'redirects.codes.permission.redirects.read': '查看公开重定向',
   'redirects.help': '页面移动后保持旧链接可用，或告知访客页面已移除。',

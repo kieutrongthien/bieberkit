@@ -76,6 +76,7 @@ export const vi: Texts = {
   'custom-fields.control.failed': 'Không đọc được các trường tùy chỉnh.',
   'custom-fields.control.none': 'Bản ghi này chưa có trường tùy chỉnh.',
   'custom-fields.control.kept': '{key} (đã lưu trữ): {value}',
+  'custom-fields.codes.module.custom-fields': 'Trường tùy chỉnh',
   'custom-fields.codes.permission.custom-fields.manage': 'Quản lý trường tùy chỉnh',
   'custom-fields.codes.permission.custom-fields.read': 'Xem các trường tùy chỉnh của bản ghi',
 };

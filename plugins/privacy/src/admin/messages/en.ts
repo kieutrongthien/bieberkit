@@ -65,6 +65,7 @@ export const en: Texts = {
   'privacy.unmatched': 'Left out: personal data with no field that names a person',
   'privacy.unreadable': 'Left out: you may not read them',
   'privacy.held': 'Spared by a legal hold',
+  'privacy.codes.module.privacy': 'Privacy',
   'privacy.codes.permission.privacy.requests.manage': 'Make and move privacy requests',
   'privacy.codes.permission.privacy.requests.read': 'Read privacy requests',
 };

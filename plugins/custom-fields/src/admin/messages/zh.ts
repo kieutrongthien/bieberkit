@@ -73,6 +73,7 @@ export const zh: Texts = {
   'custom-fields.control.failed': '无法读取自定义字段。',
   'custom-fields.control.none': '此记录还没有自定义字段。',
   'custom-fields.control.kept': '{key}（已归档）：{value}',
+  'custom-fields.codes.module.custom-fields': '自定义字段',
   'custom-fields.codes.permission.custom-fields.manage': '管理自定义字段',
   'custom-fields.codes.permission.custom-fields.read': '查看记录的自定义字段',
 };

@@ -71,6 +71,7 @@ export const zh: Texts = {
   'webhooks.duration': '耗时',
   'webhooks.error': '错误',
   'webhooks.time': '时间',
+  'webhooks.codes.module.webhooks': 'Webhook',
   'webhooks.codes.permission.webhooks.manage': '管理 webhook 接收端点',
   'webhooks.codes.permission.webhooks.read': '查看 webhook 接收端点和发送记录',
 };

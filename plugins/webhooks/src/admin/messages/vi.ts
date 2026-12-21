@@ -74,6 +74,7 @@ export const vi: Texts = {
   'webhooks.duration': 'Thời gian',
   'webhooks.error': 'Lỗi',
   'webhooks.time': 'Lúc',
+  'webhooks.codes.module.webhooks': 'Webhook',
   'webhooks.codes.permission.webhooks.manage': 'Quản lý điểm nhận webhook',
   'webhooks.codes.permission.webhooks.read': 'Xem điểm nhận webhook và các lần gửi',
 };

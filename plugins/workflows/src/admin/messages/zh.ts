@@ -61,6 +61,7 @@ export const zh: Texts = {
   'workflows.cancelled': '正在取消运行',
   'workflows.confirmRetry': '重试 {name}？将从失败的撤销步骤继续。',
   'workflows.confirmCancel': '取消 {name}？已完成的步骤将按相反顺序撤销。',
+  'workflows.codes.module.workflows': '工作流',
   'workflows.codes.permission.workflows.manage': '重试和取消工作流运行',
   'workflows.codes.permission.workflows.read': '查看工作流运行及其历史',
 };

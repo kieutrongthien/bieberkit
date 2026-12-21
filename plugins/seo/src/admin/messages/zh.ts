@@ -40,6 +40,7 @@ export const zh: Texts = {
   'seo.save': '保存元数据',
   'seo.saved': '元数据已保存',
   'seo.retry': '重试',
+  'seo.codes.module.seo': '搜索信息',
   'seo.codes.permission.seo.manage': '管理已发布的搜索元数据',
   'seo.codes.permission.seo.read': '查看已发布的搜索元数据',
   'seo.help': '帮助读者找到已发布页面，并设置它们在搜索中的显示方式。',
