@@ -75,6 +75,46 @@ The tool (`tools/bench-compare.ts`) exits with 1 when any of these is more than 
 
 What is not in the repository: the baseline of the reference setup (the numbers below come from a laptop and must not serve as one), and the job of the release workflow that runs both commands on a release candidate. The workflow is the maintainer's file; the job needs a runner with Docker and the same machine for both runs.
 
+#### Draft of the job (not installed, not run)
+
+For the maintainer to review and copy to `.github/workflows/bench.yml`. It was written by an agent that may not edit workflows and has no Docker here, so **nobody has run it**; `pnpm check` (`actionlint`, `zizmor`, `tools/check-workflows.ts`) is the first check it must pass. The action pins are the ones of `ci.yml`. It holds no `id-token`, no cache and no secret (SEC-16, SEC-21), and it runs on a runner that you name, because a result is only worth comparing with one from the same machine. The first run of a release line has no baseline: it uploads its result, and the next run compares against it.
+
+```yaml
+name: Benchmark
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest # replace with the reference runner of section 18.1
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@26
+          install: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm bench > current.json
+      # The baseline is the result of the last release, kept in the repository as `benchmarks/baseline.json` once the maintainer
+      # has made it on the reference runner. Without the file the job only records.
+      - run: |
+          if [ -f benchmarks/baseline.json ]; then
+            pnpm bench:compare benchmarks/baseline.json current.json
+          else
+            echo "No baseline: recording only."
+          fi
+      - uses: actions/upload-artifact@<sha of the pinned version> # vX.Y.Z
+        with:
+          name: bench-result
+          path: current.json
+```
+
 ### First results (2026-11-24)
 
 Three runs, 4 virtual users, 20 seconds each, on a laptop of 8 cores with PostgreSQL 15 in a container on the same machine and the web role in development mode. It is **not** the reference setup of section 18.1 (1 vCPU, 1 GB, PostgreSQL on another host), so it is a first reading and not a verdict. Two other runs, with 2 virtual users, gave a p95 of 13 and 9 ms for the same two routes, so the noise of this machine is large.
