@@ -31,6 +31,7 @@ import { pipeline } from 'node:stream/promises';
 import { ruleFor } from '../../content.ts';
 import type { ResolvedPolicy } from '../../content.ts';
 import { checkPath, storageError, StorageError } from '../../contract.ts';
+import { attachmentOf } from '../../disposition.ts';
 import type { Disk } from '../../contract.ts';
 
 export interface LocalUrlOptions {
@@ -250,8 +251,7 @@ export function localHandler(
     const found = await stat(file).catch(() => undefined);
     if (found === undefined || !found.isFile()) return missing();
     const type = typeOf(key);
-    const disposition =
-      download !== '' ? `attachment; filename="${download}"` : INLINE.has(type) ? 'inline' : 'attachment';
+    const disposition = download !== '' ? attachmentOf(download) : INLINE.has(type) ? 'inline' : 'attachment';
     const body = method === 'HEAD' ? null : (Readable.toWeb(createReadStream(file)) as ReadableStream<Uint8Array>);
     return new Response(body, {
       headers: {

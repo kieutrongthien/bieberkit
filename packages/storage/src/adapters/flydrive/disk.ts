@@ -25,6 +25,7 @@
 import type { Readable } from 'node:stream';
 import type { DriverContract } from 'flydrive/types';
 import { storageError } from '../../contract.ts';
+import { attachmentOf } from '../../disposition.ts';
 import type { Disk } from '../../contract.ts';
 
 export interface FlydriveDiskOptions {
@@ -99,9 +100,7 @@ export function flydriveDisk(driver: DriverContract, options: FlydriveDiskOption
     signedUrl: (key, signedOptions) =>
       driver.getSignedUrl(key, {
         expiresIn: seconds(signedOptions.ttlMs),
-        ...(signedOptions.download === undefined
-          ? {}
-          : { contentDisposition: `attachment; filename="${signedOptions.download}"` }),
+        ...(signedOptions.download === undefined ? {} : { contentDisposition: attachmentOf(signedOptions.download) }),
       }),
     async signedUploadUrl(key, signedOptions) {
       // ContentLength goes to the command of the driver, which signs it: the browser can only send what was announced.
