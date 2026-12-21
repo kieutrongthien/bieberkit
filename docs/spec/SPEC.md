@@ -545,7 +545,7 @@ MariaDB is best effort and not in CI (ADR 0005). The only MySQL-family dialect v
 ### 9.4 Multi-tenancy
 
 - Model: shared schema, one `tenant_id` column on every tenant-scoped table (`tenant: true` in `defineEntity`).
-- **DATA-09** Tenant isolation is enforced by a MikroORM global filter that is on by default and cannot be disabled inside request handlers. Disabling it requires the explicit `asSystem()` scope, which is audit-logged.
+- **DATA-09** Tenant isolation is enforced by a MikroORM global filter that is on by default and cannot be disabled inside request handlers. Disabling it requires the explicit `asSystem()` scope, which is audit-logged. A raw statement does not pass the filter: `bieberkit check` warns (`tenant-sql`, `BK_SQL_NO_TENANT`) when one names the table of a tenant entity and not the tenant.
 - On PostgreSQL, row-level security MAY be enabled as a second layer. Tenant context is then set per transaction with `set_config('app.tenant_id', $1, true)`, tables use `FORCE ROW LEVEL SECURITY`, and the application role has no `BYPASSRLS`.
 - Schema-per-tenant and database-per-tenant are out of scope for version 1.
 
@@ -1376,11 +1376,13 @@ BieberKit targets OWASP ASVS 5.0 Level 2 for generated projects and covers the O
 - **SEC-03** CSRF protection for cookie sessions: Fetch Metadata (`Sec-Fetch-Site`) as the primary check and a signed double-submit token bound to the session. State never changes through `GET`.
 - **SEC-04** All input is validated by schema. Unknown fields are rejected on write.
 - **SEC-05** Queries are built only through the ORM or parameterized SQL. String-built SQL is reported by `bieberkit check`.
-- **SEC-06** A built-in `http.fetch` helper for outbound calls blocks private, loopback and metadata IP ranges unless an allowlist permits them (SSRF).
+- **SEC-06** A built-in `http.fetch` helper for outbound calls blocks private, loopback and metadata IP ranges unless an allowlist permits them (SSRF). `bieberkit check` reports a raw `fetch`, `node:http` client or HTTP client library in the server of a project (rule `outbound`, `BK_OUTBOUND_RAW`).
 - **SEC-07** Errors return RFC 9457 problems without stack traces in production. Unexpected exceptions are logged with a trace id and never crash other requests.
 - **SEC-08** Sensitive fields declared `encrypted: true` are encrypted at rest with keys derived from `APP_KEY`, with rotation through `APP_KEY_PREVIOUS`.
 - **SEC-09** Logs redact secrets, tokens, passwords and fields marked `pii: true`.
 - **SEC-10** Rate limits are stored in Valkey or the database so they hold across replicas, and use the client IP resolved through `TRUST_PROXY`. Every request of a generated project is limited per address (1200 a minute) and per person or API key (600 a minute), whether or not the project has a site; the service principal of the site is not limited as a person, because the visitors are limited by their own address (API-12). The key of a limit is a hash, never the address. In production `bieberkit doctor` warns when `TRUST_PROXY` is off, because behind a load balancer every visitor would then share one address.
+
+- **SEC-23** Files that people upload are handled as hostile. The type of a file is checked against an allow list when the record is made, again before the upload URL is signed, and the content against the extension (MED-07, S-02). The size and the quota of a tenant have limits. The name of a file is limited to letters, digits, `_`, `.`, `-` and single spaces, and ends with an extension, so it cannot carry a path, a quote or a line break. A file is served as a download (`attachment`) with `X-Content-Type-Options: nosniff`, and the local disk adds `Content-Security-Policy: sandbox; default-src 'none'`. The name in `Content-Disposition` is written by `attachmentOf` of `@bieberkit/storage`, which keeps any other name inside one value, so a caller that passes a name of its own cannot end the quotes or add a parameter.
 
 ### 17.2 Supply chain
 
@@ -1815,6 +1817,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.95 | 2026-12-22 | SEC-23: the handling of uploaded files, and `attachmentOf` for the name in Content-Disposition; `bieberkit check` rules `outbound` (SEC-06) and `tenant-sql` (DATA-09) (review findings A3, A4, B8) |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |
