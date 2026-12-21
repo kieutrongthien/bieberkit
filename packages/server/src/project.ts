@@ -153,7 +153,7 @@ export async function loadConfig(cwd: string): Promise<ProjectConfig> {
   if (root === undefined) {
     throw new ServerError(`There is no ${CONFIG_FILE} in ${resolve(cwd)} or above it.`, {
       code: 'BK_PROJECT_NOT_FOUND',
-      fix: `Run the command in a BieberKit project, or pass --cwd <dir>. A new project: pnpm create bieberkit@latest <name>`,
+      fix: `Run the command in a BieberKit project, or pass --cwd <dir>. A new project: pnpm create bieberkit@beta <name>`,
     });
   }
   const configPath = join(root, CONFIG_FILE);
