@@ -460,7 +460,7 @@ Goal: security review, documentation and upgrade path. No estimate until Phase 2
 
 ### M3.2 Performance
 
-- [ ] k6 runs on release candidates and fails on a regression above 10% (PERF-08)
+- [ ] k6 runs on release candidates and fails on a regression above 10% (PERF-08). `pnpm bench:compare baseline.json current.json` is the check and is tested; open: the baseline of a reference runner and the job of the release workflow (the maintainer's file)
 - [ ] All §18.1 targets met on the reference setup
 
 ### M3.3 Developer experience for agents and humans

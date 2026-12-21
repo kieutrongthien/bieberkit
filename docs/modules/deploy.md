@@ -62,6 +62,19 @@ Takes the newest `*.dump.enc`, decrypts it, restores it into a throwaway databas
 
 `pnpm build`, then `pnpm bench` (Docker, for PostgreSQL and for k6; `VUS` and `DURATION` change the load). It makes a blank project on a PostgreSQL container, migrates and seeds it, starts the web role, and measures the cold start, the memory at rest, the size of the admin, and with k6 the p95 of the list of 25 rows and of the get of one row as the administrator, with a route that has no authentication and no query as the floor. `benchmarks/entity.k6.js` carries the targets of section 18.1 as thresholds.
 
+### Regression on a release candidate (PERF-08)
+
+`pnpm bench` prints one JSON object. Keep the one of the last release as the baseline, run the benchmark on the release candidate on the **same machine**, and compare:
+
+```sh
+pnpm bench > current.json
+pnpm bench:compare baseline.json current.json          # --threshold 5 for another percentage
+```
+
+The tool (`tools/bench-compare.ts`) exits with 1 when any of these is more than 10% worse than the baseline: the p95 of the list, of the get and of the floor, the throughput (lower is worse), the cold start, the memory at rest and the size of the admin. A rise from a baseline of zero fails, a measure that one file lacks fails (a gap is not a pass), and a failed-request rate above 0.001 fails whatever the baseline says. A result that is better or the same never fails. Exit code 2 is a usage error, such as a file that is not the output of `pnpm bench`.
+
+What is not in the repository: the baseline of the reference setup (the numbers below come from a laptop and must not serve as one), and the job of the release workflow that runs both commands on a release candidate. The workflow is the maintainer's file; the job needs a runner with Docker and the same machine for both runs.
+
 ### First results (2026-11-24)
 
 Three runs, 4 virtual users, 20 seconds each, on a laptop of 8 cores with PostgreSQL 15 in a container on the same machine and the web role in development mode. It is **not** the reference setup of section 18.1 (1 vCPU, 1 GB, PostgreSQL on another host), so it is a first reading and not a verdict. Two other runs, with 2 virtual users, gave a p95 of 13 and 9 ms for the same two routes, so the noise of this machine is large.

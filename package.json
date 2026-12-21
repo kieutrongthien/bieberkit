@@ -40,6 +40,7 @@
     "test:image": "node tools/acceptance/image.mjs",
     "test:e2e": "playwright test -c e2e/playwright.config.ts",
     "bench": "node benchmarks/run.mjs",
+    "bench:compare": "node tools/bench-compare.ts",
     "manifests:write": "node --conditions=@bieberkit/source tools/plugin-manifests.ts --write",
     "check:manifests": "node --conditions=@bieberkit/source tools/plugin-manifests.ts",
     "test:artifacts": "vitest run --config vitest.artifacts.config.ts",
