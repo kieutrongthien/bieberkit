@@ -1598,6 +1598,7 @@ BieberKit is built with AI coding agents and is meant to be used with them. The 
 | `CLAUDE.md` | One line that points to `AGENTS.md` |
 | Agent Skills | `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade`, in the open Agent Skills format |
 | Bundled docs | `node_modules/@bieberkit/core/docs/*.md` and an `llms.txt` index, matching the installed version |
+| Docs site | `docs-site/`: Starlight over `docs/`, with search and its own `llms.txt` (ADR 0006), built by `pnpm docs:site` |
 | `bieberkit mcp` | Development-only MCP server: list modules, entities, fields, permissions, routes and workflows, read recent errors and logs, validate an entity definition, run `bieberkit check` |
 
 ### 22.2 Rules
@@ -1612,6 +1613,7 @@ BieberKit is built with AI coding agents and is meant to be used with them. The 
 - **MCP-03** `bieberkit mcp` stops with `BK_MCP_PRODUCTION` when `APP_ENV` is `production` or is not a mode.
 - **MCP-04** The tools are `list_modules`, `list_entities`, `describe_entity`, `list_permissions`, `list_routes`, `list_workflows`, `recent_logs`, `validate_entity` and `run_check`. Their arguments are checked against a schema, and none of them writes a file or a row.
 - **MCP-05** An answer of a tool is cut at 100 000 characters, and says so.
+- **AI-06** The documentation site is built from `docs/` by `tools/docs-site.ts` and Starlight, and every link between its pages leads to a page. The pages that it makes are not committed (`docs-site/README.md`).
 
 ### 22.3 Building BieberKit itself with AI
 
@@ -1812,6 +1814,7 @@ Open questions:
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 0.8.91 | 2026-12-22 | AI-06: the documentation site on Starlight, made from docs/ (M3.3; ADR 0006) |
 | 0.8.90 | 2026-12-22 | MCP-01 to MCP-05: `@bieberkit/mcp` and `bieberkit mcp` (M3.3) |
 | 0.8.89 | 2026-12-22 | AI-05: each package carries its docs and core carries `llms.txt`; the five skills of section 22.1 ship into a new project (M3.3) |
 | 0.8.88 | 2026-12-21 | UPG-01 to UPG-04: `bieberkit upgrade` moves every `@bieberkit/*` pin to one version and runs the codemods in between, and `examples/` holds one sample app for each template that the upgrade is tested on (M2.7); DATA-24 says that `bieberkit migrate` runs the plugin steps |

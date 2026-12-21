@@ -1,0 +1,23 @@
+{
+  "name": "@bieberkit/docs-site",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The user documentation site of BieberKit, built with Starlight from docs/.",
+  "license": "Apache-2.0",
+  "author": "Bieber Kieu <kieutrongthien@gmail.com>",
+  "type": "module",
+  "scripts": {
+    "site:content": "node ../tools/docs-site.ts",
+    "site:build": "pnpm site:content && astro build",
+    "site:dev": "pnpm site:content && astro dev"
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "7.3.0",
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.4.14",
+    "starlight-llms-txt": "0.12.0"
+  },
+  "engines": {
+    "node": ">=24.12"
+  }
+}

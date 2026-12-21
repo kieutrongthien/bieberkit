@@ -26,6 +26,7 @@
     "check:workflows": "node tools/check-workflows.ts",
     "check:shared-admin": "node tools/check-shared-admin.ts",
     "docs:bundle": "node tools/bundle-docs.ts",
+    "docs:site": "pnpm --filter @bieberkit/docs-site site:build",
     "check:api": "node tools/api-report.ts",
     "api:update": "node tools/api-report.ts --write",
     "check:changeset": "node tools/api-report.ts --changeset-since origin/main",
