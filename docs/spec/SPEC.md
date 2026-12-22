@@ -1623,7 +1623,7 @@ BieberKit is built with AI coding agents and is meant to be used with them. The 
 1. Write an ADR and a short module spec before code. Split the work into small tasks.
 2. The maintainer designs and reviews the sensitive core by hand: public API of `defineEntity` and `definePlugin`, authentication, authorization, tenant isolation, release pipeline.
 3. Agents write tests from the spec first. The maintainer reviews the tests, then agents implement.
-4. An API report of each package's public surface is committed. Any change to it shows in the diff and needs a changeset.
+4. An API report of each package's public surface is committed. Any change to it shows in the diff and needs a changeset. After a version commit has used the changesets, the changed `CHANGELOG.md` of the package stands for them.
 5. A second, independent AI review runs on each pull request. The maintainer makes the final call and merges nothing they cannot explain.
 6. A real pilot project is built in parallel with the framework from Phase 1.
 
@@ -1829,6 +1829,7 @@ Open questions:
 | 0.8.104 | 2026-12-22 | CF-04: `bieberkit check custom-fields` warns when an entity opts in to custom fields with no `read` permission |
 | 0.8.105 | 2026-12-22 | AUTH-06: a reset or invitation link is stored under the hash of its token, in the database and in Valkey |
 | 0.8.106 | 2026-12-22 | C-02: the file cache starts empty at each start, so a value that a tag flush had made unreadable is not served again after a restart |
+| 0.8.107 | 2026-12-22 | 22.3: the check of changesets accepts a changed `CHANGELOG.md` of the package of each changed API report, because a version commit has used the changesets |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |

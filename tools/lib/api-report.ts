@@ -137,14 +137,17 @@ export interface ChangesetRuleResult {
 
 const REPORT = /^packages\/[^/]+\/api\/[^/]+\.api\.md$/;
 const CHANGESET = /^\.changeset\/(?!README\.md$)[^/]+\.md$/;
+const CHANGELOG = /^packages\/[^/]+\/CHANGELOG\.md$/;
 
 /**
  * Spec 22.3, step 4: a change to an existing API report needs a changeset. `changeset status` ignores private
- * packages, so this reads `git diff --name-status` itself. A report that is only added is a package's first one and needs none.
+ * packages, so this reads `git diff --name-status` itself. A report that is only added is a package's first one and needs none. A changeset
+ * that a version commit used shows only as a changed CHANGELOG of its package, which counts for the report of that package.
  */
 export function changesetRule(nameStatusLines: readonly string[]): ChangesetRuleResult {
   const reports: string[] = [];
   let present = false;
+  const changelogs = new Set<string>();
   for (const line of nameStatusLines) {
     const parts = line.split('\t');
     const status = parts[0] ?? '';
@@ -152,6 +155,11 @@ export function changesetRule(nameStatusLines: readonly string[]): ChangesetRule
     if (REPORT.test(path) && (status.startsWith('M') || status.startsWith('D') || status.startsWith('R')))
       reports.push(path);
     if (CHANGESET.test(path) && !status.startsWith('D')) present = true;
+    if (CHANGELOG.test(path) && !status.startsWith('D')) changelogs.add(path);
   }
+  // A version commit (`changeset version`) uses the changesets and writes them into the CHANGELOG of their packages, so a branch that holds
+  // one has no changeset file to show: its changesets were added and used inside it. The CHANGELOG of the package of each report stands for them.
+  if (reports.length > 0 && reports.every((report) => changelogs.has(report.replace(/\/api\/[^/]+$/, '/CHANGELOG.md'))))
+    present = true;
   return { needed: reports.length > 0, present, reports };
 }
