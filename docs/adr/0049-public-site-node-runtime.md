@@ -24,7 +24,7 @@
 
 # 0049. Node.js runtime for the public site
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: Bieber Kieu
 - Requirements: SITE-01 to SITE-04, SITE-06, SITE-09, FE-01, P8, P9, SEC-01, SEC-11, section 19.7

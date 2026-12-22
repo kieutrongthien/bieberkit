@@ -24,7 +24,7 @@
 
 # 0046. The delete rule of an optional relation between tenant entities
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: Bieber Kieu
 - Requirements: DATA-20, DATA-26, DATA-27

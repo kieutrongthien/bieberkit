@@ -24,7 +24,7 @@
 
 # 0050. Block editor integration
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: Bieber Kieu
 - Requirements: CNT-01 to CNT-04, UI-11, UI-12, SCH-07, P9

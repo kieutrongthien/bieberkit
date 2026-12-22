@@ -59,7 +59,6 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0025](0025-the-admin-stack.md)                      | The admin stack of the first slice: React, Ant Design, TanStack Query and Router, Vite, Playwright | Accepted |
 | [0026](0026-deployment-files.md)                     | The deployment files: images, proxy, backup                                                        | Accepted |
 | [0027](0027-table-prefix.md)                         | One prefix for every table of the framework: `bk_`                                                 | Accepted |
-
 | [0028](0028-test-app-platform-services.md) | The test app reuses the mail and cache contracts | Proposed |
 | [0029](0029-terminal-prompts.md) | Terminal prompts: @clack/prompts behind a port of the kit | Accepted |
 | [0030](0030-setting-declarations.md) | Settings are declared with `defineSetting` and contributed under `settings` | Accepted |

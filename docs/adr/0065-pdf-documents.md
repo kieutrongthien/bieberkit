@@ -24,7 +24,7 @@
 
 # 0065. PDF documents rendered in the worker
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Bieber Kieu
 - Requirements: MOD-14, Q-09, IO-05, MOD-16, PKG-01, P1, P9

@@ -24,7 +24,7 @@
 
 # 0053. Localized publication and persistent slugs
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: Bieber Kieu
 - Requirements: API-10, CNT-01, SEO-02 to SEO-07, SITE-05, SITE-11, SEO-09

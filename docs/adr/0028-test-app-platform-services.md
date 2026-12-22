@@ -24,7 +24,7 @@
 
 # 0028. The test app reuses the mail and cache contracts
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-25
 - Deciders: Bieber Kieu
 - Requirements: P1, P9, PKG-01, TST-02; proposed BPL-02 in the base-plugins design

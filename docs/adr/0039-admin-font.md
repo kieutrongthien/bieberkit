@@ -24,7 +24,7 @@
 
 # 0039. The admin bundles the font Be Vietnam Pro
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-27
 - Deciders: Bieber Kieu
 - Requirements: UI-23, UI-05, UI-14, TOK-03, SEC-01, P9

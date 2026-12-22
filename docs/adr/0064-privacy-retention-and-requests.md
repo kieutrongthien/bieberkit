@@ -24,7 +24,7 @@
 
 # 0064. Privacy: retention, data subject requests, the inventory and the audit of reads
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-18
 - Deciders: Bieber Kieu
 - Requirements: PDP-01, PDP-03, PDP-04, PDP-05, PDP-06, AUD-09, IO-05, SEC-08, SEC-09, P1, P9
