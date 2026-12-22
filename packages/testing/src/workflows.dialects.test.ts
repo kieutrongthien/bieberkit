@@ -247,11 +247,20 @@ describeDialects('WF-02 to WF-05 the workflow engine', ({ open }) => {
     await app.close();
   });
 
-  it('WF-02 two workers that claim the same run at once save each step once, and the run completes once', async () => {
+  it('WF-02 two workers that meet on one run run each step once, and the run completes once', async () => {
+    // A step that takes a moment, so that the two turns overlap.
+    const slow = (name: string) =>
+      stepOf(name, {
+        run: async (): Promise<string> => {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          calls.push(`run:${name}`);
+          return name;
+        },
+      });
     const flow = defineWorkflow({
       name: 'shop.raced',
       input: NoInput,
-      steps: [stepOf('a'), stepOf('b'), stepOf('c')],
+      steps: [slow('a'), slow('b'), slow('c')],
     });
     const app = await boot(flow);
     const engine = createWorkflowEngine({
@@ -265,8 +274,112 @@ describeDialects('WF-02 to WF-05 the workflow engine', ({ open }) => {
     while (!TERMINAL.has((await get(app, runId)).status)) await inTenant(app, () => engine.advance(runId));
     const run = await get(app, runId);
     expect(run.status).toBe('completed');
-    // A step may run twice when two workers race (delivery is at least once), but it is saved once.
+    // The worker that claims a step runs it, and the other one leaves it (the lease), so no step runs twice.
+    expect(calls).toEqual(['run:a', 'run:b', 'run:c']);
     expect(phases(run)).toEqual(['run:a:ok', 'run:b:ok', 'run:c:ok']);
+    await app.close();
+  });
+
+  it('WF-02 a step that a worker holds is not run by another, and runs again once its lease has passed', async () => {
+    let entered = 0;
+    const gate = Promise.withResolvers<void>();
+    const flow = defineWorkflow({
+      name: 'shop.leased',
+      input: NoInput,
+      steps: [
+        {
+          name: 'a',
+          timeoutMs: 60_000,
+          run: async (): Promise<string> => {
+            entered += 1;
+            // The first worker never comes back until the end of the test, as one that died would not.
+            if (entered === 1) await gate.promise;
+            return 'a';
+          },
+        },
+      ],
+    });
+    const app = await boot(flow);
+    const logger = app.logger;
+    const engine = createWorkflowEngine({ db: app.db, workflows: [flow], logger, dispatch: async () => {} });
+    const { runId } = await inTenant(app, () => engine.start(flow, {}));
+    const first = inTenant(app, () => engine.advance(runId));
+    await vi.waitFor(() => expect(entered).toBe(1));
+    // Another worker meets the lease, so it does nothing, and the sweep of a minute later finds nothing due.
+    await inTenant(app, () => engine.advance(runId));
+    await engine.sweep({ now: Date.now() + 60_000 });
+    expect(entered).toBe(1);
+    // The lease is the time of a try and a margin. After it the worker is taken for dead, and the step runs again.
+    const later: WorkflowEngine = createWorkflowEngine({
+      db: app.db,
+      workflows: [flow],
+      logger,
+      dispatch: (id) => later.advance(id),
+    });
+    await later.sweep({ now: Date.now() + 5 * 60_000 });
+    expect(entered).toBe(2);
+    expect((await get(app, runId)).status).toBe('completed');
+    // The first worker ends at last. Its result is not saved over the run that moved on.
+    gate.resolve();
+    await first;
+    const run = await get(app, runId);
+    expect(run.status).toBe('completed');
+    expect(phases(run)).toEqual(['run:a:ok']);
+    await app.close();
+  });
+
+  it('WF-03 a try that takes longer than the time of its step fails as a try, is told to stop, and is tried again', async () => {
+    const signals: AbortSignal[] = [];
+    const flow = defineWorkflow({
+      name: 'shop.hung',
+      input: NoInput,
+      steps: [
+        {
+          name: 'a',
+          timeoutMs: 40,
+          attempts: 2,
+          backoffMs: () => 1,
+          run: (context): Promise<never> => {
+            signals.push(context.signal);
+            return new Promise<never>(() => undefined);
+          },
+        },
+      ],
+    });
+    const app = await boot(flow);
+    const runId = await start(app, flow, {});
+    const run = await drive(app, runId);
+    expect(run.status).toBe('compensated');
+    expect(signals).toHaveLength(2);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(phases(run)).toEqual(['run:a:error', 'run:a:error']);
+    expect(run.steps.map((one) => one.error)).toEqual([
+      expect.stringContaining('timed out'),
+      expect.stringContaining('timed out'),
+    ]);
+    await app.close();
+  });
+
+  it('WF-03 a step that ends in time has a signal that is not aborted', async () => {
+    const seen: boolean[] = [];
+    const flow = defineWorkflow({
+      name: 'shop.prompt',
+      input: NoInput,
+      steps: [
+        {
+          name: 'a',
+          timeoutMs: 5000,
+          run: (context): string => {
+            seen.push(context.signal.aborted);
+            return 'a';
+          },
+        },
+      ],
+    });
+    const app = await boot(flow);
+    const run = await drive(app, await start(app, flow, {}));
+    expect(run.status).toBe('completed');
+    expect(seen).toEqual([false]);
     await app.close();
   });
 

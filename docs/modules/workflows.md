@@ -37,11 +37,11 @@ Runs a multi-step operation that touches several modules or outside systems, so 
 
 ```ts
 defineWorkflow({ name, input, steps }): WorkflowDef<Input>   // input is a Zod schema
-step: { name, run(ctx), compensate?(ctx), attempts? = 3, backoffMs? = 1 s doubling to 1 h }
+step: { name, run(ctx), compensate?(ctx), attempts? = 3, backoffMs? = 1 s doubling to 1 h, timeoutMs? = 5 min (1 ms to 1 h) }
 waitForTimer<Input>({ name, ms }): StepInput<Input>
 waitForEvent<Input>({ name, event, match?(payload, ctx), timeoutMs? }): StepInput<Input>
 waitForTransition<Input>({ name, entity, transition, recordId(ctx), timeoutMs? }): StepInput<Input>
-ctx: { input, outputs, runId, idempotencyKey, tenantId?, log }
+ctx: { input, outputs, runId, idempotencyKey, tenantId?, log, signal }   // signal is aborted when a try passes timeoutMs
 // name the input type in a wait helper: waitForEvent<z.output<typeof Input>>(...)
 
 // the engine: services.workflows, or createWorkflowEngine({ db, workflows, logger, dispatch })

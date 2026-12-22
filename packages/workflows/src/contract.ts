@@ -45,6 +45,8 @@ export interface StepContext<Input> {
   /** The tenant that the run names, as `tenantId` of a route: none in a project with one tenant (CFG-11). */
   readonly tenantId?: string;
   readonly log: Logger;
+  /** Aborted when the try takes longer than `timeoutMs` of the step, so that a call that can be cancelled is (WF-03). */
+  readonly signal: AbortSignal;
 }
 
 /** What a wait step waits for. */
@@ -69,6 +71,11 @@ export interface StepInput<Input> {
   readonly attempts?: number;
   /** Milliseconds to wait after the nth failed try. Defaults to 1 s doubled each time, at most an hour. */
   readonly backoffMs?: (attempt: number) => number;
+  /**
+   * Milliseconds that one try of `run` or `compensate` may take, from 1 to an hour. A try that takes longer fails as a try, and
+   * `context.signal` is aborted. Defaults to 5 minutes. While a try runs no other worker runs the step (WF-03).
+   */
+  readonly timeoutMs?: number;
   /** Set by `waitForTimer`, `waitForEvent` and `waitForTransition`. A step has `run` or `wait`. */
   readonly wait?: WaitSpec<Input>;
 }
@@ -80,6 +87,7 @@ export interface Step<Input> {
   compensate?(context: StepContext<Input>): Promise<void> | void;
   readonly attempts: number;
   readonly backoffMs: (attempt: number) => number;
+  readonly timeoutMs: number;
   readonly wait?: WaitSpec<Input>;
 }
 
@@ -179,6 +187,9 @@ export interface WorkflowEngine {
 const NAME = /^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)+$/;
 const STEP_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,99}$/;
 const MAX_ATTEMPTS = 20;
+/** The time that one try of a step may take, when the step does not say. */
+export const DEFAULT_STEP_TIMEOUT_MS = 300_000;
+const MAX_STEP_TIMEOUT_MS = 3_600_000;
 const MAX_BACKOFF_MS = 3_600_000;
 
 /** 1 s, 2 s, 4 s and on, at most an hour. */
@@ -200,6 +211,13 @@ function normalize<Input>(workflow: string, step: StepInput<Input>): Step<Input>
   if (!Number.isInteger(attempts) || attempts < 1 || attempts > MAX_ATTEMPTS) {
     invalid(`${workflow}.${step.name}: attempts must be a whole number from 1 to ${MAX_ATTEMPTS}.`, 'Use 3.');
   }
+  const timeoutMs = step.timeoutMs ?? DEFAULT_STEP_TIMEOUT_MS;
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_STEP_TIMEOUT_MS) {
+    invalid(
+      `${workflow}.${step.name}: timeoutMs must be a whole number of milliseconds from 1 to ${MAX_STEP_TIMEOUT_MS}.`,
+      'Give the time that one try may take, or leave it out for 5 minutes.',
+    );
+  }
   if ((step.run === undefined) === (step.wait === undefined)) {
     invalid(
       `${workflow}.${step.name} must have a run, or be a wait.`,
@@ -212,6 +230,7 @@ function normalize<Input>(workflow: string, step: StepInput<Input>): Step<Input>
     ...(step.compensate === undefined ? {} : { compensate: (context) => step.compensate?.(context) }),
     attempts,
     backoffMs: step.backoffMs ?? defaultBackoffMs,
+    timeoutMs,
     ...(step.wait === undefined ? {} : { wait: step.wait }),
   };
 }
