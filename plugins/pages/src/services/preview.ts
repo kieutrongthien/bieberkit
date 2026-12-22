@@ -23,12 +23,12 @@
  */
 
 import type { Content } from '@bieberkit/content';
-import type { CoreEnv } from '@bieberkit/core';
+import type { CoreEnv, ProjectLocales } from '@bieberkit/core';
 import type { Database } from '@bieberkit/data/orm';
 import { HttpError } from '@bieberkit/http';
 import { previewToken, readPreviewToken } from '@bieberkit/site-kit';
 import { Publication } from '../entities/publication.ts';
-import { localeOf, readDraft } from './publication.ts';
+import { readDraft, servedLocaleOf } from './publication.ts';
 import type { Draft } from './publication.ts';
 
 function unavailable(): never {
@@ -43,6 +43,7 @@ function unavailable(): never {
 export async function issuePreview(
   db: Database,
   config: Pick<CoreEnv, 'SITE_URL' | 'SITE_REVALIDATE_SECRET'>,
+  locales: ProjectLocales,
   id: string,
   language: unknown,
   content: Content,
@@ -57,8 +58,7 @@ export async function issuePreview(
       'Configure the public site URL and signing key.',
     );
   }
-  const locale = localeOf(language);
-  if (locale === undefined) return unavailable();
+  const locale = servedLocaleOf(locales, language);
   await readDraft(db, id, locale, content);
   const token = await previewToken({ secret, subject: { entity: Publication.name, id, locale } });
   const url = new URL('/preview', origin);

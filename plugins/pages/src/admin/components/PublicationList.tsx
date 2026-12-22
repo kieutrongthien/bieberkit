@@ -35,14 +35,16 @@ import {
   useAdminClient,
   useAdminNavigate,
   useCan,
+  useLanguage,
   useText,
 } from '@bieberkit/admin-antd';
+import { languageName } from '@bieberkit/admin-core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Form, Input, Modal, Select } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { draftsApi, emptyDocument, listPublications, newPublication, publicationsKey } from '../lib/publications.ts';
-import type { Kind, Status, Summary } from '../lib/publications.ts';
+import type { Kind, Locales, Status, Summary } from '../lib/publications.ts';
 
 const path = '/publications';
 const tones = { missing: 'neutral', draft: 'info', published: 'success', changed: 'warning' } as const;
@@ -51,8 +53,10 @@ const pageSize = 50;
 export function PublicationList(props: {
   readonly search: Readonly<Record<string, string>>;
   readonly locale: string;
+  readonly locales: Locales;
 }): JSX.Element {
-  const { search, locale } = props;
+  const { search, locale, locales } = props;
+  const { locale: adminLocale } = useLanguage();
   const [creating, setCreating] = useState(false);
   const t = useText();
   const client = useAdminClient();
@@ -116,10 +120,7 @@ export function PublicationList(props: {
             key: 'locale',
             label: t('pages.language'),
             value: search['locale'],
-            options: [...new Set(['en', 'vi', 'zh', locale])].map((value) => ({
-              value,
-              label: value === 'en' || value === 'vi' || value === 'zh' ? t('pages.language.' + value) : value,
-            })),
+            options: locales.supported.map((value) => ({ value, label: languageName(value, adminLocale) })),
             onChange: (value) => update('locale', value),
           },
         ]}

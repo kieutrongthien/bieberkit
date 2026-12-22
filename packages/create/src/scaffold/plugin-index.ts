@@ -273,6 +273,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       tables: ['bk_site_public_comments', 'bk_site_publication_locales', 'bk_site_publications'],
       routes: [
         'DELETE /api/v1/pages/publications/:id/comments/:locale/:comment',
+        'GET /api/v1/pages/locales',
         'GET /api/v1/pages/preview',
         'GET /api/v1/pages/publications',
         'GET /api/v1/pages/publications/:id',

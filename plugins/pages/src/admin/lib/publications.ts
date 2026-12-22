@@ -55,6 +55,45 @@ export function languageTag(value: string | undefined): string | undefined {
   }
 }
 
+/** The languages that the site serves: the only ones that content may be written, previewed and published in. */
+export interface Locales {
+  readonly default: string;
+  readonly supported: readonly string[];
+}
+
+export const localesKey: readonly string[] = [...publicationsKey, 'locales'];
+
+/** The languages of the site, or `undefined` when the answer names none. */
+export async function readLocales(client: AdminClient): Promise<Locales | undefined> {
+  const data = valueOf(await client.request('GET', '/api/v1/pages/locales'), 'data');
+  const list = valueOf(data, 'supported');
+  const supported = Array.isArray(list)
+    ? list.filter((tag): tag is string => typeof tag === 'string' && languageTag(tag) !== undefined)
+    : [];
+  const fallback = textOf(valueOf(data, 'default'));
+  const [first] = supported;
+  if (first === undefined) return undefined;
+  return { default: fallback !== undefined && supported.includes(fallback) ? fallback : first, supported };
+}
+
+/**
+ * The language that the screen works in: the one of the address, then the one of the admin, then the default of the site,
+ * each only when the site serves it.
+ */
+export function chooseLocale(requested: string | undefined, preferred: string, locales: Locales): string {
+  for (const candidate of [requested, preferred]) {
+    const tag = languageTag(candidate);
+    if (tag !== undefined && locales.supported.includes(tag)) return tag;
+  }
+  return locales.default;
+}
+
+/** The language of the address when it is a language tag that the site does not serve, such as a translation that was made before. */
+export function unservedLocale(requested: string | undefined, locales: Locales): string | undefined {
+  const tag = languageTag(requested);
+  return tag === undefined || locales.supported.includes(tag) ? undefined : tag;
+}
+
 export interface Summary {
   readonly id: string;
   readonly kind: Kind;

@@ -94,6 +94,44 @@ test('CMS-UX-02 opens a localized result and keeps the filtered list in browser 
   expect(new URL(admin.url()).searchParams.get('locale')).toBe('vi');
 });
 
+test('CMS-UX-03 offers only the languages that the site serves, and the API refuses any other', async () => {
+  const served = await callApi(admin, 'GET', '/api/v1/pages/locales');
+  expect(served.status).toBe(200);
+  expect(served.body).toEqual({ data: { default: 'en', supported: ['en', 'vi', 'zh'] } });
+  await admin.goto(editorPath(publication, 'en'));
+  await admin.getByRole('combobox', { name: 'Content language', exact: true }).click();
+  const list = admin.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
+  await expect(list.locator('.ant-select-item-option')).toHaveText([
+    /^en\s+·\s+English$/,
+    /^vi\s+·\s+Vietnamese$/,
+    /^zh\s+·\s+Chinese$/,
+  ]);
+  await admin.keyboard.press('Escape');
+  // A language outside the list would be saved, but the site would answer its address and its preview with "not found".
+  const draft = { title: 'French draft', document: { version: 1, blocks: [] } };
+  for (const [method, path, body] of [
+    ['PUT', api + '/' + publication + '/drafts/fr', draft],
+    ['POST', api + '/' + publication + '/preview/fr', undefined],
+    ['POST', api + '/' + publication + '/publish/fr', undefined],
+  ] as const) {
+    const refused = await callApi(admin, method, path, body);
+    expect({ path, status: refused.status, code: recordOf(refused.body)['code'] }).toEqual({
+      path,
+      status: 400,
+      code: 'PUBLICATION_LOCALE_UNSUPPORTED',
+    });
+  }
+  expect((await callApi(admin, 'GET', api + '/' + publication + '/drafts/fr')).status).toBe(404);
+});
+
+test('CMS-UX-03 says why another language is open when the address names one that the site does not serve', async () => {
+  await admin.goto(editorPath(publication, 'fr'));
+  await expect(admin.getByText('The site does not serve fr, so en is shown.')).toBeVisible();
+  await expect(admin.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue(englishTitle);
+  await admin.goto(editorPath(publication, 'vi'));
+  await expect(admin.getByText(/The site does not serve/)).toHaveCount(0);
+});
+
 test('CMS-UX-03 cancels navigation from a dirty editor and preserves the title', async () => {
   await admin.goto('/admin/publications?locale=en');
   const publicationLink = admin.getByRole('link', { name: englishTitle, exact: true });
@@ -117,13 +155,16 @@ test('CMS-UX-03 cancels navigation from a dirty editor and preserves the title',
     confirmations.push(dialog.message());
     void dialog.dismiss();
   });
-  await admin
-    .getByRole(hasPublicationLink ? 'combobox' : 'textbox', {
-      name: hasPublicationLink ? 'Content language' : 'Locale',
-      exact: true,
-    })
-    .fill('vi');
-  await admin.getByRole('button', { name: hasPublicationLink ? 'Change language' : 'Load translation' }).click();
+  if (hasPublicationLink) {
+    await admin.getByRole('combobox', { name: 'Content language', exact: true }).click();
+    await admin
+      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
+      .getByText(/^vi\s+·\s+Vietnamese$/)
+      .click();
+  } else {
+    await admin.getByRole('textbox', { name: 'Locale', exact: true }).fill('vi');
+    await admin.getByRole('button', { name: 'Load translation' }).click();
+  }
   await expect.poll(() => confirmations).toEqual([expect.stringMatching(/unsaved changes/i)]);
   await expect(title).toHaveValue('Unsaved notebook title');
   expect(new URL(admin.url()).searchParams.get('publication')).toBe(publication);

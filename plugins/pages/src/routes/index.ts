@@ -28,12 +28,13 @@ import type { RouteDef } from '@bieberkit/http';
 import {
   createPublication,
   listPublications,
-  localeOf,
   publishedPath,
   publishDraft,
   readDraft,
   readPublication,
   saveDraft,
+  servedLocaleOf,
+  servedLocales,
   textOf,
 } from '../services/publication.ts';
 import { issuePreview, readPreview } from '../services/preview.ts';
@@ -120,6 +121,24 @@ export const routes: readonly RouteDef[] = [
   }),
   defineRoute({
     method: 'GET',
+    url: '/api/v1/pages/locales',
+    permission: 'pages.read',
+    schema: {
+      response: {
+        200: dataOf({
+          type: 'object',
+          properties: { default: locale, supported: { type: 'array', items: locale } },
+          required: ['default', 'supported'],
+        }),
+      },
+    },
+    handler: (ctx) => {
+      siteScope(ctx);
+      return { data: servedLocales(ctx.services.locales) };
+    },
+  }),
+  defineRoute({
+    method: 'GET',
     url: root + '/:id',
     permission: 'pages.read',
     schema: {
@@ -182,6 +201,7 @@ export const routes: readonly RouteDef[] = [
       return {
         data: await saveDraft(
           ctx.services.database,
+          ctx.services.locales,
           textOf(ctx.params['id']) ?? '',
           ctx.params['locale'],
           ctx.body,
@@ -209,11 +229,12 @@ export const routes: readonly RouteDef[] = [
       const { slug: publicSlug } = await publishDraft(
         ctx.services.database,
         ctx.services.publicationRedirects,
+        ctx.services.locales,
         textOf(ctx.params['id']) ?? '',
         ctx.params['locale'],
         ctx.services.content,
       );
-      const path = publishedPath(localeOf(ctx.params['locale']) ?? '', publicSlug);
+      const path = publishedPath(servedLocaleOf(ctx.services.locales, ctx.params['locale']), publicSlug);
       const site = ctx.services.config.SITE_URL;
       const url = site === undefined ? undefined : new URL(path, site).href;
       return { data: { slug: publicSlug, path, ...(url === undefined ? {} : { url }) } };
@@ -240,6 +261,7 @@ export const routes: readonly RouteDef[] = [
       const url = await issuePreview(
         ctx.services.database,
         ctx.services.config,
+        ctx.services.locales,
         textOf(ctx.params['id']) ?? '',
         ctx.params['locale'],
         ctx.services.content,

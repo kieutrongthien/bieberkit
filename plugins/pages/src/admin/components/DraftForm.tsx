@@ -23,24 +23,24 @@
  */
 
 import {
-  LanguageInput,
   Refusal,
   SaveBar,
   useAdminClient,
   useCan,
   useContentBlocks,
+  useLanguage,
   useSession,
   useText,
 } from '@bieberkit/admin-antd';
-import { clearDraft, draftKey, isDirty, loadDraft, saveDraft } from '@bieberkit/admin-core';
+import { clearDraft, draftKey, isDirty, languageName, loadDraft, saveDraft } from '@bieberkit/admin-core';
 import { contentFieldOptions, createContent } from '@bieberkit/content';
 import type { BlockDef } from '@bieberkit/content';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Form, Input, Modal, Skeleton, Space, Switch } from 'antd';
+import { Alert, Button, Form, Input, Modal, Select, Skeleton, Space, Switch } from 'antd';
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { AUTOSAVE_DELAY_MS, autosaveOn, shouldAutosave, storeAutosave } from '../lib/autosave.ts';
-import { articleCommentsKey, draftsApi, emptyDocument, languageTag, publicationsKey } from '../lib/publications.ts';
+import { articleCommentsKey, draftsApi, emptyDocument, publicationsKey } from '../lib/publications.ts';
 import type { Draft } from '../lib/publications.ts';
 import { MediaImagePicker } from './MediaImagePicker.tsx';
 import { PublicComments } from './PublicComments.tsx';
@@ -89,11 +89,13 @@ function valuesOf(draft: Draft | null): Record<string, unknown> {
 export function DraftForm(props: {
   readonly id: string;
   readonly locale: string;
+  /** The languages that the site serves: the only ones that the draft may be written, previewed and published in. */
+  readonly locales: readonly string[];
   readonly initial: Draft | null;
   readonly article: boolean;
   readonly changeLocale: (locale: string) => void;
 }): JSX.Element {
-  const { id, locale, initial, article, changeLocale } = props;
+  const { id, locale, locales, initial, article, changeLocale } = props;
   const text = useText();
   const client = useAdminClient();
   const cache = useQueryClient();
@@ -434,7 +436,7 @@ export function DraftForm(props: {
             </div>
           </EditorPanel>
           <EditorPanel title={text('pages.translation')}>
-            <ContentLanguage locale={locale} disabled={pending} changeLocale={changeLocale} />
+            <ContentLanguage locale={locale} locales={locales} disabled={pending} changeLocale={changeLocale} />
           </EditorPanel>
           <EditorPanel title={text('pages.details')} description={text('pages.detailsHelp')}>
             <Form.Item
@@ -512,44 +514,27 @@ function EditorPanel(props: {
 
 function ContentLanguage(props: {
   readonly locale: string;
+  readonly locales: readonly string[];
   readonly disabled: boolean;
   readonly changeLocale: (locale: string) => void;
 }): JSX.Element {
   const t = useText();
   const id = useId();
-  const [value, setValue] = useState(props.locale);
-  // The language changed from outside, for example by the address of the page: the field follows it.
-  useEffect(() => setValue(props.locale), [props.locale]);
-  const tag = languageTag(value);
-  const change = (next: string): void => {
-    const picked = languageTag(next);
-    if (picked !== undefined && picked !== props.locale) props.changeLocale(picked);
-  };
+  const { locale: adminLocale } = useLanguage();
   return (
-    <div
-      className="bk-editor-language"
-      onKeyDown={(event) => {
-        // Enter in the field changes the language, and does not save the document that the form around it holds.
-        if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
-          event.preventDefault();
-          change(value);
-        }
-      }}
-    >
+    <div className="bk-editor-language">
       <label htmlFor={id}>{t('pages.language')}</label>
-      <Space.Compact block>
-        <LanguageInput id={id} value={value} onChange={setValue} disabled={props.disabled} onPick={change} />
-        <Button disabled={props.disabled || tag === undefined} onClick={() => change(value)}>
-          {t('pages.changeLanguage')}
-        </Button>
-      </Space.Compact>
-      {tag === undefined ? (
-        <p role="alert" className="bk-editor-field-error">
-          {t('pages.invalidLanguage')}
-        </p>
-      ) : (
-        <p className="bk-editor-panel-help">{t('pages.languageHelp')}</p>
-      )}
+      <Select
+        id={id}
+        value={props.locale}
+        disabled={props.disabled}
+        style={{ width: '100%' }}
+        options={props.locales.map((tag) => ({ value: tag, label: `${tag}  ·  ${languageName(tag, adminLocale)}` }))}
+        onChange={(next: string) => {
+          if (next !== props.locale) props.changeLocale(next);
+        }}
+      />
+      <p className="bk-editor-panel-help">{t('pages.languageHelp')}</p>
     </div>
   );
 }
