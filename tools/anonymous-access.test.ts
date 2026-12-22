@@ -51,6 +51,8 @@ const NIL = '00000000-0000-0000-0000-000000000000';
  */
 const PUBLIC_ON_PURPOSE: Readonly<Record<string, string>> = {
   'GET /api/v1/settings/look': 'the look of the site, read before sign in (UI-23)',
+  'GET /api/v1/settings/look/:name':
+    'a picture of the look (logo, dark logo, favicon), shown on the sign-in page (UI-33)',
   'GET /api/v1/settings/public': 'the settings that the project marks public',
   'GET /api/v1/settings/site-policy': 'the policy of the site, shown on the sign in page',
   'GET /api/v1/site/layout': 'the layout of the public site (SITE-*)',
