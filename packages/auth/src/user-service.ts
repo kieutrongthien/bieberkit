@@ -35,6 +35,7 @@ import { mailOf, pagesOf } from './better-auth.ts';
 import type { AuthInstance } from './better-auth.ts';
 import { authError } from './errors.ts';
 import { createRateLimiter, limitActor } from './limits.ts';
+import { RESET_PREFIX, storedResetIdentifier } from './link-token.ts';
 import type { Limit, RateStorage } from './limits.ts';
 import { AuthRole, AuthUserGroup, AuthUserRole, loadGrants, NIL_TENANT } from './roles.ts';
 import { checkGrantable, grantRoles, groupOf } from './role-service.ts';
@@ -54,7 +55,6 @@ import { isDisabledUser } from './user-status.ts';
 const ENTITY = 'authUser';
 const RESET_TTL_SECONDS = 3600;
 const INVITE_TTL_SECONDS = 7 * 86_400;
-const RESET_PREFIX = 'reset-password:';
 const DEFAULT_LIMITS = { perTarget: { window: 900, max: 3 }, perActor: { window: 900, max: 20 } } as const;
 const MIN_PASSWORD = 8;
 const MAX_PASSWORD = 128;
@@ -604,7 +604,7 @@ export function createUserService(options: UserServiceOptions): UserService {
     const context = await auth.$context;
     const token = randomBytes(18).toString('base64url');
     await context.internalAdapter.createVerificationValue({
-      identifier: `${RESET_PREFIX}${token}`,
+      identifier: storedResetIdentifier(token),
       value: userId,
       expiresAt: new Date(Date.now() + ttlSeconds * 1000),
     });
@@ -619,7 +619,16 @@ export function createUserService(options: UserServiceOptions): UserService {
   async function revokeLinks(em: EntityManager, userId: string): Promise<void> {
     const context = await auth.$context;
     const rows = await em.find(AuthVerification, { identifier: { $like: `${RESET_PREFIX}%` }, value: userId });
-    for (const row of rows) await context.internalAdapter.deleteVerificationByIdentifier(row.identifier);
+    for (const row of rows) {
+      // A stored identifier is hashed already and hashing it again gives it back. A link made before the hash is plain text, which the
+      // adapter would hash into another identifier, so it goes by its id, and from Valkey by its own key (AUTH-06).
+      if (row.identifier === storedResetIdentifier(row.identifier)) {
+        await context.internalAdapter.deleteVerificationByIdentifier(row.identifier);
+        continue;
+      }
+      await em.nativeDelete(AuthVerification, { id: row.id });
+      await context.options.secondaryStorage?.delete(`verification:${row.identifier}`);
+    }
   }
 
   async function sendInvite(user: AuthUserRow): Promise<void> {

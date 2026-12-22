@@ -38,6 +38,7 @@ import { actedOn } from './acted-on.ts';
 import { authError } from './errors.ts';
 import { accountKey, createRateLimiter, rulesOf } from './limits.ts';
 import type { AuthLimits, RateLimiter } from './limits.ts';
+import { RESET_PREFIX, storedResetIdentifier } from './link-token.ts';
 import { isDisabledUser, userDisabledError, withEnabledSession } from './user-status.ts';
 import { AuthUser } from './tables.ts';
 import type { PolicyReader } from './policy.ts';
@@ -238,8 +239,14 @@ export function createAuth(options: CreateAuthOptions): AuthInstance {
     ...(options.secondaryStorage === undefined ? {} : { secondaryStorage: options.secondaryStorage }),
     account: { modelName: 'authAccount', fields: { accountId: 'externalId' } },
     // With Valkey the verifications are kept in the database too, so the user service can find and revoke the links of a user (USR-10).
+    // A reset or invitation link is stored under the hash of its token, so a copy of the database holds no live link (AUTH-06). Better Auth
+    // looks a link up by the hash first and by the plain identifier next, so a link made before this change still works until it ends.
     verification: {
       modelName: 'authVerification',
+      storeIdentifier: {
+        default: 'plain',
+        overrides: { [RESET_PREFIX]: { hash: async (identifier: string) => storedResetIdentifier(identifier) } },
+      },
       ...(options.secondaryStorage === undefined ? {} : { storeInDatabase: true }),
     },
     emailAndPassword: {

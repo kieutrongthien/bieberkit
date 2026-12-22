@@ -1043,7 +1043,7 @@ Better Auth handles identity and sessions. CASL evaluates permissions per reques
 - **AUTH-03** Supported methods: email and password, magic link, OAuth and OIDC providers, TOTP, passkeys. A server always turns TOTP on, under the name of `admin.brand.name` or of the project, so a person can set it up with no configuration. Magic link MUST NOT be turned on while a session that it makes can pass `requireMfa` without a code: Better Auth asks for the second factor after a password sign in only. Organizations and teams through the Better Auth organization plugin in the `saas` template.
 - **AUTH-04** Passwords: minimum 8 characters, 15 or more recommended in the UI, no composition rules, optional breached-password check. This follows OWASP ASVS 5.0.
 - **AUTH-05** A second factor is required only where it is asked for: of the holders of a role flagged `requireMfa`, or of everyone with `security.mfa.required-for-all` (POL-02). No role has the flag by default, the administrator role included. Turning the second factor on MUST end every other session of the account, because the factor is a mark of the account and not of a session.
-- **AUTH-06** Login, OTP, magic-link and password-reset endpoints are rate limited per IP and per account. A password that is set through a link MUST end every session of the account.
+- **AUTH-06** Login, OTP, magic-link and password-reset endpoints are rate limited per IP and per account. A password that is set through a link MUST end every session of the account. A reset or invitation link is stored under the hash of its token (`reset-password:h:<SHA-256 in base64url>`), so a copy of the database or of Valkey holds no live link; a link made before the hash was kept is accepted until it ends.
 - **AUTH-07** Machine clients use API keys from the `api-keys` plugin. Keys are shown once, stored hashed, scoped to permissions, and expire.
 - **AUTH-08** Better Auth is pinned to 1.7.16 or later, and its security advisories are watched by a dedicated Renovate rule that skips the release-age delay.
 
@@ -1827,6 +1827,7 @@ Open questions:
 | 0.8.102 | 2026-12-22 | UI-33 and SET-07: a picture of the look is served by its own route under a version, so the look and the list of public settings carry an address and not 60 KB of base64 |
 | 0.8.103 | 2026-12-22 | WF-02 and WF-03: a worker takes a step with a lease before it runs it, a try has a timeout (`timeoutMs`, `ctx.signal`), and the admin does not show the lease as a next try |
 | 0.8.104 | 2026-12-22 | CF-04: `bieberkit check custom-fields` warns when an entity opts in to custom fields with no `read` permission |
+| 0.8.105 | 2026-12-22 | AUTH-06: a reset or invitation link is stored under the hash of its token, in the database and in Valkey |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |

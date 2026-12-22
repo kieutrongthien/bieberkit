@@ -26,8 +26,11 @@ import { randomBytes } from 'node:crypto';
 import { describe, expect, inject, it } from 'vitest';
 import { redisSecondaryStorage } from '@bieberkit/cache/bentocache';
 import type { AuthSecondaryStorage } from './better-auth.ts';
-import { authServer, cookieOf } from './testing/auth-server.ts';
+import { storedResetIdentifier } from './link-token.ts';
+import { assignRole, createRole } from './role-service.ts';
+import { authServer, cookieOf, PASSWORD } from './testing/auth-server.ts';
 import { describeDialects } from './testing/dialects.ts';
+import { createUserService } from './user-service.ts';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -126,6 +129,31 @@ run('AUTH-02 sessions on Valkey', () => {
       expect(await app.count('bk_auth_sessions')).toBe(before - 1);
       const after = await app.api('GET', '/get-session', { cookie });
       expect(after.body['user']).toBeUndefined();
+      await store.close();
+    });
+
+    it('AUTH-06 a reset or invitation link is kept in Valkey and in the database under the hash of its token, never under the token', async () => {
+      const store = spy(url, prefix());
+      const app = await authServer(open, { secondaryStorage: store.storage });
+      const adminRole = await createRole(app.db, { name: 'admin', permissions: ['users.manage'], system: true });
+      const admin = await app.login('admin@example.test');
+      await assignRole(app.db, { userId: admin.id, roleId: adminRole });
+      const users = createUserService({ db: app.db, auth: app.auth });
+      const made = await users.create({ name: 'Max', email: 'max@example.test', invite: true, actorId: admin.id });
+      const first = app.mails.find((mail) => mail.kind === 'invite')?.token ?? '';
+      expect(store.sets.some((key) => key.includes(storedResetIdentifier(first)))).toBe(true);
+      expect(store.sets.some((key) => key.includes(first))).toBe(false);
+      expect((await app.rows('select identifier from bk_auth_verifications')).map((row) => row['identifier'])).toEqual([
+        storedResetIdentifier(first),
+      ]);
+      store.deletes.length = 0;
+      await users.resendInvite({ userId: made.id, actorId: admin.id });
+      expect(store.deletes.some((key) => key.includes(storedResetIdentifier(first)))).toBe(true);
+      const second = app.mails.filter((mail) => mail.kind === 'invite').at(-1)?.token ?? '';
+      const old = await app.api('POST', '/reset-password', { payload: { token: first, newPassword: PASSWORD } });
+      expect(old.status).toBe(400);
+      const set = await app.api('POST', '/reset-password', { payload: { token: second, newPassword: PASSWORD } });
+      expect(set.status).toBe(200);
       await store.close();
     });
 

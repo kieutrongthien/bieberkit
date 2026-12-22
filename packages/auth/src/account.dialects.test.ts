@@ -29,6 +29,7 @@ import { DEFAULT_POLICY } from './policy.ts';
 import type { PolicyReader } from './policy.ts';
 import { assignRole, createRole } from './role-service.ts';
 import { authServer, BASE_URL, cookieNamed, cookieOf, PASSWORD } from './testing/auth-server.ts';
+import { storedResetIdentifier } from './link-token.ts';
 import type { AuthServer, ServerReply } from './testing/auth-server.ts';
 import { describeDialects } from './testing/dialects.ts';
 import { secretOf, totpCode } from './testing/totp.ts';
@@ -127,7 +128,7 @@ describeDialects('UI-26 the password links', ({ open }) => {
       .getConnection()
       .execute('update bk_auth_verifications set expires_at = ? where identifier = ?', [
         new Date(Date.now() - 1000),
-        `reset-password:${invite?.token ?? ''}`,
+        storedResetIdentifier(invite?.token ?? ''),
       ]);
     const landed = await follow(app, invite?.url ?? '');
     expect(landed.origin + landed.pathname).toBe(RESET_PAGE);
