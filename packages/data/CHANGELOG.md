@@ -47,6 +47,8 @@
 
   Run the server image of a new project on `dhi.io/node:26`, pinned by digest, as user 1000 and with no shell (SEC-18). The folders of the volumes are now made in the build stage and copied with their owner, and the Dockerfile no longer fails on a project that has no `migrations/` folder yet. The SQLite `compose.prod.yaml` mounts its data volume at `/app/data` again: it was read as one volume at `/app/storage - data`. A project that exists must copy the new `Dockerfile` and fix the `volumes` of `x-app` in its `compose.prod.yaml`, as `create-bieberkit` writes them now.
 
+- f0fd666: Move MikroORM from 7.2.13 to 7.2.14, which depends on `mysql2` 3.25.0. 7.2.13 pinned 3.24.6 exactly, which has a vulnerability. `kysely` 0.29.9 and `better-sqlite3` 13.2.0 stay. A project that pins `@mikro-orm/*` or `mysql2` itself must use the same versions.
+
 - Updated dependencies [0e54351]
 - Updated dependencies [f3c55fb]
 - Updated dependencies [156fd37]

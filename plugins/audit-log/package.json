@@ -63,8 +63,8 @@
     "@bieberkit/data": "workspace:*",
     "@bieberkit/http": "workspace:*",
     "@bieberkit/queue": "workspace:*",
-    "@mikro-orm/core": "7.2.13",
-    "@mikro-orm/sql": "7.2.13",
+    "@mikro-orm/core": "7.2.14",
+    "@mikro-orm/sql": "7.2.14",
     "zod": "4.6.7"
   },
   "devDependencies": {

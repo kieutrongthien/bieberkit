@@ -61,7 +61,7 @@
     "@bieberkit/http": "workspace:*",
     "@bieberkit/queue": "workspace:*",
     "@bieberkit/storage": "workspace:*",
-    "@mikro-orm/core": "7.2.13",
+    "@mikro-orm/core": "7.2.14",
     "fflate": "0.8.3",
     "kysely": "0.29.9",
     "write-excel-file": "4.1.1",

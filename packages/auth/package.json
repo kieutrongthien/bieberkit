@@ -56,15 +56,15 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.7.25",
-    "@better-auth/kysely-adapter": "1.7.25",
-    "@better-auth/passkey": "1.7.25",
+    "@better-auth/api-key": "1.7.30",
+    "@better-auth/kysely-adapter": "1.7.30",
+    "@better-auth/passkey": "1.7.30",
     "@bieberkit/core": "workspace:*",
     "@bieberkit/data": "workspace:*",
     "@bieberkit/http": "workspace:*",
     "@casl/ability": "7.1.3",
-    "@mikro-orm/core": "7.2.13",
-    "better-auth": "1.7.25",
+    "@mikro-orm/core": "7.2.14",
+    "better-auth": "1.7.30",
     "kysely": "0.29.9"
   },
   "devDependencies": {
