@@ -25,6 +25,27 @@
 
 # @bieberkit/testing
 
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [99006d9]
+- Updated dependencies [57df08c]
+- Updated dependencies [05d4993]
+  - @bieberkit/http@0.7.1
+  - @bieberkit/workflows@0.7.1
+  - @bieberkit/auth@0.7.1
+  - @bieberkit/cache@0.7.1
+  - @bieberkit/documents@0.7.1
+  - @bieberkit/transfer@0.7.1
+  - @bieberkit/content@0.7.1
+  - @bieberkit/core@0.7.1
+  - @bieberkit/data@0.7.1
+  - @bieberkit/mail@0.7.1
+  - @bieberkit/queue@0.7.1
+  - @bieberkit/search@0.7.1
+  - @bieberkit/storage@0.7.1
+
 ## 0.7.0
 
 ### Minor Changes

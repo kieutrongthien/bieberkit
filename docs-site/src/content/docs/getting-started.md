@@ -30,7 +30,7 @@ description: Make a project, run it, add an entity, and know where the rest of t
 Make a project with Node.js 24.12 or later and pnpm:
 
 ```sh
-pnpm create bieberkit@latest my-app
+pnpm create bieberkit@beta my-app
 cd my-app
 pnpm dev
 ```

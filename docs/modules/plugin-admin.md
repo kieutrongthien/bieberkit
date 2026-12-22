@@ -121,7 +121,7 @@ What a screen is given comes from `@bieberkit/admin-antd`: `useAdminClient`, `us
 ## For the author of a plugin (UI-38)
 
 ```
-pnpm create bieberkit my-proj && cd my-proj
+pnpm create bieberkit@beta my-proj && cd my-proj
 pnpm bieberkit make:plugin bieberkit-plugin-notes   # backend and admin, wired into the project
 pnpm dev                                            # an edit of .ts or .tsx shows with no manual build
 pnpm build

@@ -293,9 +293,9 @@ describe('RT-01 who gets which signal', () => {
     expect(bob.signals()).toEqual([]);
   });
 
-  it('RT-01 in a project with one tenant a stream that names none is of the default tenant, and the checks use it', async () => {
+  it('RT-01 CFG-11 in a project with one tenant a stream that names none gets the signals of the default one, and its rights are asked with no tenant', async () => {
     const h = await harness({ defaultTenant: T1 });
-    h.rights.set(keyOf(ALICE, T1, DEAL), ALLOWED);
+    h.rights.set(keyOf(ALICE, undefined, DEAL), ALLOWED);
     const alice = await h.open(ALICE, undefined);
     const { tenantId: _tenant, ...bare } = record('d1', 1);
     h.emit(bare);
@@ -307,7 +307,18 @@ describe('RT-01 who gets which signal', () => {
         .map((frame) => String(dataOf(frame)['event']))
         .toSorted(),
     ).toEqual(['crm.deal.updated', 'notifications.created']);
-    expect(h.checks.every((check) => check.tenant === T1)).toBe(true);
+    expect(h.checks.map((check) => check.tenant)).toEqual([undefined]);
+  });
+
+  it('RT-01 CFG-11 a stream that names the default tenant and one that names none are asked separately', async () => {
+    const h = await harness({ defaultTenant: T1 });
+    h.rights.set(keyOf(ALICE, undefined, DEAL), ALLOWED);
+    const bare = await h.open(ALICE, undefined);
+    const named = await h.open(ALICE, T1);
+    h.emit(record('d1', 1));
+    await flush();
+    expect([bare.signals().length, named.signals().length]).toEqual([1, 0]);
+    expect(h.checks.map((check) => check.tenant ?? 'none').toSorted()).toEqual([T1, 'none'].toSorted());
   });
 
   it('RT-05 close while the subscription is still being made waits for it and then stops it', async () => {

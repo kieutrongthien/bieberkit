@@ -25,6 +25,31 @@
 
 # @bieberkit/server
 
+## 0.7.1
+
+### Patch Changes
+
+- a807f84: The message of a command that is run outside a project now says to make one with `pnpm create bieberkit@beta`. The tag `latest` is an empty placeholder.
+- Updated dependencies [99006d9]
+- Updated dependencies [57df08c]
+- Updated dependencies [05d4993]
+  - @bieberkit/http@0.7.1
+  - @bieberkit/workflows@0.7.1
+  - @bieberkit/auth@0.7.1
+  - @bieberkit/cache@0.7.1
+  - @bieberkit/documents@0.7.1
+  - @bieberkit/transfer@0.7.1
+  - @bieberkit/admin-core@0.7.1
+  - @bieberkit/content@0.7.1
+  - @bieberkit/core@0.7.1
+  - @bieberkit/data@0.7.1
+  - @bieberkit/log@0.7.1
+  - @bieberkit/mail@0.7.1
+  - @bieberkit/queue@0.7.1
+  - @bieberkit/search@0.7.1
+  - @bieberkit/storage@0.7.1
+  - @bieberkit/tokens@0.7.1
+
 ## 0.7.0
 
 ### Minor Changes

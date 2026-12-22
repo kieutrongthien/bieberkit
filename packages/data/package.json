@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/data",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "defineEntity, MikroORM integration and migrations.",
   "keywords": [
     "bieberkit"

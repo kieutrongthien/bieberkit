@@ -63,7 +63,7 @@ jobs: workflows.advance, workflows.wake (on *), workflows.sweep (every minute)
 3. **WF-03** A step is retried by its backoff. After its last attempt the compensations of the finished steps run in reverse order and the run is `compensated`, or `failed` when a compensation fails for good.
 4. **WF-04** A timer or an event wait stores `wake_at` or `wait_event` and the run is `waiting`: no worker is held and a restart loses nothing. A sweep every minute wakes due runs. An event wakes the waiting runs of its own tenant that wait for it.
 5. **WF-05** `waitForTransition` waits for the event of an entity transition, so an approval rule is the rule of the entity.
-6. **DATA-09** A run belongs to a tenant, runs as that tenant, and is woken only by an event of that tenant.
+6. **DATA-09** A run belongs to a tenant, runs as that tenant, and is woken only by an event of that tenant. In a project with one tenant, a request names no tenant and its events have none: such an event is of the default tenant, as the runs that such a request starts are (CFG-11). A run of the default tenant names no tenant to its steps, neither on the request context nor as `ctx.tenantId`: a step there has the roles and the settings of a request of the project (ADR 0041). A run of any other tenant names its own.
 7. **Cancel** marks a `running` or `waiting` run. The next turn enters the compensation path, so a step that is running ends first and is undone with the others. The run ends `cancelled`, or `failed`.
 8. **Failed** is for a person: when a compensation fails for good the run stops there, the steps before it keep their effects, and `retry` goes on from that compensation.
 9. A run that waits for an event does not see an event that came before the wait began.

@@ -63,6 +63,21 @@ describe('22.1 the documentation site is made from docs/', () => {
     ).toContain('See [core](/reference/core/#errors) and [out](https://example.com/x.md).');
   });
 
+  // While BieberKit is in beta, the tag `latest` is an empty placeholder. Releases and decisions are history, and the
+  // specification says what the command is from 1.0 on.
+  it('22.1 makes a project with the beta tag on every page that a person follows', () => {
+    const followed = generated.filter(
+      (page) => /\/(guides|reference)\//.test(page.path) && !page.path.endsWith('/specification.md'),
+    );
+    const hand = readdirSync(join(ROOT, CONTENT))
+      .filter((name) => name.endsWith('.md'))
+      .map((name) => ({ path: `${CONTENT}/${name}`, content: readFileSync(join(ROOT, CONTENT, name), 'utf8') }));
+    const wrong = [...followed, ...hand]
+      .filter((page) => /pnpm create bieberkit(?!@beta)/.test(page.content))
+      .map((page) => page.path);
+    expect(wrong).toEqual([]);
+  });
+
   it('22.1 every link of a page to another page leads to a page that the site has', () => {
     const known = addresses();
     const broken: string[] = [];

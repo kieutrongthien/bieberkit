@@ -42,6 +42,7 @@ export interface StepContext<Input> {
   readonly runId: string;
   /** `<runId>:<step>`. The same on every try of the step, so a call to another system can be made once (WF-02). */
   readonly idempotencyKey: string;
+  /** The tenant that the run names, as `tenantId` of a route: none in a project with one tenant (CFG-11). */
   readonly tenantId?: string;
   readonly log: Logger;
 }

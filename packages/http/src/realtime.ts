@@ -54,7 +54,11 @@ export interface RealtimeHubOptions {
   readonly authorizer: Authorizer;
   /** Asked again at each ping, so that a session that ended closes its stream. */
   readonly authenticator?: Authenticator;
-  /** The tenant of an event that has none: the one of a project with one tenant (CFG-11). Without it, such an event reaches nobody. */
+  /**
+   * The tenant of a project with one tenant (CFG-11). It is that of an event that has none, and a stream that names none gets its
+   * signals; the rights of such a stream are still asked with no tenant. Without it, such an event reaches only those streams that
+   * have no tenant either.
+   */
   readonly defaultTenant?: () => string | undefined;
   readonly limits?: RealtimeLimits;
   readonly now?: () => number;
@@ -83,7 +87,10 @@ interface Frame {
 
 interface Stream {
   readonly principal: Principal;
+  /** Which signals the stream gets: those of the tenant that its request named, else of the default one. */
   readonly tenantId: string | undefined;
+  /** The tenant that the request named. The rights are asked in it, as a route asks them, so none in a project with one tenant. */
+  readonly requestTenantId: string | undefined;
   readonly request: RequestInfo;
   readonly writer: StreamWriter;
   readonly pending: Map<string, Frame>;
@@ -196,7 +203,7 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
     const context = {
       requestId: `realtime-${checks}`,
       userId: stream.principal.id,
-      ...(stream.tenantId === undefined ? {} : { tenantId: stream.tenantId }),
+      ...(stream.requestTenantId === undefined ? {} : { tenantId: stream.requestTenantId }),
     };
     try {
       return await requestContext.run(context, () =>
@@ -222,13 +229,13 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
     }
     if (signal.entity === undefined || signal.id === undefined) return;
     const entity = signal.entity;
-    // One question for a person and a tenant and an entity, for every stream that the person has open.
+    // One question for a person and a tenant of the rights and an entity, for every stream that the person has open.
     const asked = new Map<string, Promise<AccessAnswer | undefined>>();
     await Promise.all(
       [...streams]
         .filter((stream) => stream.tenantId === tenant)
         .map(async (stream) => {
-          const key = `${stream.principal.id}|${stream.tenantId ?? ''}`;
+          const key = `${stream.principal.id}|${stream.requestTenantId ?? ''}`;
           let answer = asked.get(key);
           if (answer === undefined) {
             answer = mayRead(stream, entity);
@@ -316,8 +323,10 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
     const writer = context.open();
     const stream: Stream = {
       principal,
-      // A project with one tenant names none on a request: its streams are of the default one, as its events are (CFG-11).
+      // A project with one tenant names none on a request. Its records are of the default tenant, so its streams get that one's
+      // signals, while its roles are those of a request with no tenant (CFG-11, ADR 0041).
       tenantId: context.tenantId ?? options.defaultTenant?.(),
+      requestTenantId: context.tenantId,
       request: context.request,
       writer,
       pending: new Map(),

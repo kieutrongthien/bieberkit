@@ -32,6 +32,7 @@ import { afterEach, describe, expect, inject, it } from 'vitest';
 import { boot, roleOf } from './boot.ts';
 import type { Running } from './boot.ts';
 import { makeMigration } from './migrations.ts';
+import { pick, readUntil, signIn } from './testing/client.ts';
 import { freePort, makeProject, testEnv } from './testing/project.ts';
 import type { Fixture } from './testing/project.ts';
 
@@ -602,59 +603,6 @@ describe('section 7.2 a process that cannot start', () => {
     await expect(boot({ role: 'web', cwd: fixture.root, env })).rejects.toMatchObject({ code: 'BK_BOOT_FAILED' });
   });
 });
-
-/** Reads a field of a JSON answer without trusting its shape. */
-const pick = (value: unknown, ...path: string[]): unknown =>
-  path.reduce<unknown>(
-    (at, key) => (typeof at === 'object' && at !== null ? Object.getOwnPropertyDescriptor(at, key)?.value : undefined),
-    value,
-  );
-
-/** Signs a person up and in, and answers the cookie of the session and the id of the person. */
-async function signIn(port: number | undefined, env: Record<string, string>) {
-  const base = `http://127.0.0.1:${String(port)}`;
-  const headers = {
-    'content-type': 'application/json',
-    origin: env['APP_URL'] ?? `http://localhost:${String(port)}`,
-    'sec-fetch-site': 'same-origin',
-  };
-  const email = 'person@example.com';
-  const password = 'correct horse battery staple';
-  const up = await fetch(`${base}/api/auth/sign-up/email`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ email, password, name: 'Person' }),
-  });
-  const userId = String(pick(await up.json(), 'user', 'id'));
-  const inn = await fetch(`${base}/api/auth/sign-in/email`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ email, password }),
-  });
-  const cookie = inn.headers
-    .getSetCookie()
-    .find((line) => line.startsWith('__Host-bk_session='))
-    ?.split(';')[0];
-  return { base, cookie: cookie ?? '', userId };
-}
-
-/** Reads a stream until the text has what `until` looks for, or fails after `ms`. */
-async function readUntil(response: Response, until: RegExp, ms = 5000): Promise<string> {
-  const reader = response.body?.getReader();
-  const decoder = new TextDecoder();
-  let text = '';
-  const deadline = Date.now() + ms;
-  while (!until.test(text) && Date.now() < deadline) {
-    const chunk = await Promise.race([
-      reader?.read(),
-      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), Math.max(1, deadline - Date.now()))),
-    ]);
-    if (chunk === undefined || chunk.done) break;
-    text += decoder.decode(chunk.value, { stream: true });
-  }
-  reader?.releaseLock();
-  return text;
-}
 
 describe('RT-02 the realtime stream without Valkey', () => {
   it('RT-02 without REDIS_URL the metadata says realtime is false and /api/v1/events is 404 REALTIME_OFF', async () => {
