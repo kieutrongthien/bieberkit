@@ -30,7 +30,7 @@ import { Setting } from './entities/setting.ts';
 import { routes } from './routes/index.ts';
 import { declarations } from './settings/site.ts';
 import { createSettingsService } from './services/settings.ts';
-export { siteLocale, siteLogo, siteName } from './settings/site.ts';
+export { siteFavicon, siteLocale, siteLogo, siteLogoDark, siteName, siteTagline } from './settings/site.ts';
 export { Setting } from './entities/setting.ts';
 export type {
   Change,

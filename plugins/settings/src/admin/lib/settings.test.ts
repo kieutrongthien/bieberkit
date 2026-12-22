@@ -153,6 +153,19 @@ describe('UI-29 a control for each type', () => {
     expect(controlOf(setting({ type: 'json', default: { a: 1 }, value: { a: 1 } }))).toBe('json');
   });
 
+  it('UI-33 the logo, the logo for dark mode and the favicon are pictures, and the tagline is a text by language', () => {
+    for (const key of ['settings.site.logo', 'settings.site.logo-dark', 'settings.site.favicon']) {
+      const picture = setting({ key, type: 'json', default: '', value: '/logo.svg' });
+      expect([key, controlOf(picture)]).toEqual([key, 'picture']);
+      expect(draftOf(picture)).toBe('/logo.svg');
+      expect(valueOf(picture, 'data:image/png;base64,AAAA')).toBe('data:image/png;base64,AAAA');
+    }
+    const tagline = setting({ key: 'settings.site.tagline', type: 'json', default: {}, value: { en: 'Hi' } });
+    expect(controlOf(tagline)).toBe('localized');
+    expect(JSON.parse(String(draftOf(tagline)))).toEqual({ en: 'Hi' });
+    expect(valueOf(tagline, '{"en":"Hi","vi":"Chào"}')).toEqual({ en: 'Hi', vi: 'Chào' });
+  });
+
   it('SET-06 a secret is written and never shown, whatever its type', () => {
     const secret = setting({ secret: true, value: '********', hasValue: true });
     expect(controlOf(secret)).toBe('secret');

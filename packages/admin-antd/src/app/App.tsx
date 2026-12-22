@@ -56,6 +56,27 @@ function useSystemDark(dark: MediaQueryList): boolean {
   return prefers;
 }
 
+/** Puts the icon of the tab that an administrator set; without one the icon that the page came with comes back. */
+function setFavicon(href: string | undefined): void {
+  const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]')];
+  for (const link of links) {
+    link.dataset['bkOriginal'] ??= link.getAttribute('href') ?? '';
+    // A picture that is given by the administrator has no known type, so the one of the page is taken away with it.
+    if (href === undefined) {
+      link.setAttribute('href', link.dataset['bkOriginal']);
+      continue;
+    }
+    link.setAttribute('href', href);
+    link.removeAttribute('type');
+  }
+  if (links.length === 0 && href !== undefined) {
+    const link = document.createElement('link');
+    link.rel = 'icon';
+    link.href = href;
+    document.head.append(link);
+  }
+}
+
 /**
  * The application, made when the page starts it: the client, the cache, the routes and the theme of this page. Nothing of it is made
  * when the module is read, so a build can read the module without a page.
@@ -144,6 +165,7 @@ export function createApp(admin: Registry): () => JSX.Element {
       const style = document.getElementById('bk-theme');
       if (style !== null) style.textContent = cssVariables(themed);
       document.title = look.name ?? title;
+      setFavicon(look.favicon);
     }, [look]);
     const mode = resolveMode(themed, choice, useSystemDark(dark));
     // The CSS variables follow `data-theme`, and the parts that the browser draws itself, such as the picker of a date, follow too.
@@ -153,6 +175,7 @@ export function createApp(admin: Registry): () => JSX.Element {
     }, [mode]);
     const appearance: Appearance = {
       current: choice ?? (themed.darkMode === 'auto' ? 'system' : themed.darkMode),
+      mode,
       choose: (next) => {
         saveAppearance(next);
         setChoice(next);

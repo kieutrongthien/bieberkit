@@ -40,7 +40,10 @@ declare module '*.module.css' {
       | 'group'
       | 'groupSelect'
       | 'cell'
-      | 'swatch',
+      | 'swatch'
+      | 'preview'
+      | 'previewDark'
+      | 'language',
       string
     >
   >;

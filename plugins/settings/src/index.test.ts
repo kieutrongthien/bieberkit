@@ -519,6 +519,69 @@ describeDialects('SET the settings plugin', ({ open }) => {
     await app.close();
   });
 
+  it('UI-33 SET-07 the look carries the dark logo, the favicon and the tagline by language', async () => {
+    const { app, manager } = await world();
+    const look = async (): Promise<unknown> => (await app.anonymous().get('/api/v1/settings/look')).body['data'];
+    const set = async (key: string, value: unknown) => manager.put(`${SETTINGS}/settings.site.${key}`, { value });
+    expect((await set('logo-dark', '/brand/logo-dark.svg')).status).toBe(200);
+    expect((await set('favicon', 'data:image/png;base64,iVBORw0KGgo=')).status).toBe(200);
+    expect((await set('tagline', { en: 'Run the shop', vi: 'Quản lý cửa hàng' })).status).toBe(200);
+    expect(await look()).toEqual({
+      logoDark: '/brand/logo-dark.svg',
+      favicon: 'data:image/png;base64,iVBORw0KGgo=',
+      tagline: { en: 'Run the shop', vi: 'Quản lý cửa hàng' },
+    });
+    // An empty text and an empty object are as if nothing was stored.
+    await set('logo-dark', '');
+    await set('favicon', '');
+    await set('tagline', {});
+    expect(await look()).toEqual({});
+    await app.close();
+  });
+
+  it('UI-33 SET-01 a picture is an empty text, a path, an https address or a small data: picture, and a tagline is short text by language', async () => {
+    const { app, manager } = await world();
+    const put = async (key: string, value: unknown) => manager.put(`${SETTINGS}/settings.site.${key}`, { value });
+    const room = 'A'.repeat(60_000 - 'data:image/png;base64,'.length);
+    for (const key of ['logo', 'logo-dark', 'favicon']) {
+      for (const value of [
+        '',
+        '/logo.svg',
+        'https://cdn.example.test/logo.png',
+        'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+      ]) {
+        expect([key, value, (await put(key, value)).status]).toEqual([key, value, 200]);
+      }
+      expect((await put(key, `data:image/png;base64,${room}`)).status).toBe(200);
+      for (const value of [
+        'javascript:alert(1)',
+        '//evil.example/x.png',
+        'http://cdn.example.test/logo.png',
+        'logo.png',
+        'data:text/html;base64,PGI+',
+        `data:image/png;base64,${room}AA`,
+        7,
+      ]) {
+        const refused = await put(key, value);
+        expect([key, String(value).slice(0, 30), refused.status, refused.body['code']]).toEqual([
+          key,
+          String(value).slice(0, 30),
+          422,
+          'SETTINGS_INVALID_VALUE',
+        ]);
+      }
+    }
+    for (const value of ['text', ['x'], { 'not a tag': 'x' }, { en: '' }, { en: 'x'.repeat(121) }, { en: 7 }]) {
+      const refused = await put('tagline', value);
+      expect([JSON.stringify(value), refused.status, refused.body['code']]).toEqual([
+        JSON.stringify(value),
+        422,
+        'SETTINGS_INVALID_VALUE',
+      ]);
+    }
+    await app.close();
+  });
+
   it('UI-07 SET-01 a main colour is #rrggbb, dark enough for the white text of a button', async () => {
     const { app, manager } = await world();
     for (const value of ['#ffee00', '#ffffff', 'red', '#123', 'url(x)']) {

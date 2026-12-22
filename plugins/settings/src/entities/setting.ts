@@ -37,7 +37,7 @@ export const Setting: EntityDef<'settings.Setting'> = defineEntity({
     id: f.id(),
     scope: f.string({ min: 36, max: 36 }),
     key: f.string({ min: 1, max: 120 }),
-    value: f.text({ max: 10_000 }).optional(),
+    value: f.text({ max: 65_535 }).optional(),
     secretValue: f.text({ max: 20_000 }).optional().encrypted(),
     createdAt: f.createdAt(),
     updatedAt: f.updatedAt(),

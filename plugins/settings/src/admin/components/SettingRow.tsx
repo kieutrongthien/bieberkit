@@ -24,8 +24,11 @@
 
 import { Refusal, StatusBadge, useCodeLabel, useLanguage, useText } from '@bieberkit/admin-antd';
 import { Button, Flex, Form, Input, InputNumber, Select, Switch, Typography } from 'antd';
+import { useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { controlOf, sourceOf, textOf } from '../lib/settings.ts';
+import { PICTURE_MAX_KB, pictureProblem, readPicture } from '../lib/picture.ts';
+import { LOCALES } from '@bieberkit/admin-core';
 import type { Draft, Setting } from '../lib/settings.ts';
 import styles from './settings.module.css';
 
@@ -33,6 +36,128 @@ import styles from './settings.module.css';
 function colorInUse(): string {
   const found = getComputedStyle(document.documentElement).getPropertyValue('--bk-color-primary').trim();
   return /^#[0-9a-f]{6}$/i.test(found) ? found : '#000000';
+}
+
+/** Whether a browser can draw it where the admin may: its own path, or a picture in the address itself (UI-14). */
+const drawn = (value: string): boolean => value.startsWith('data:image/') || /^\/(?![/\\])/.test(value);
+
+/** A picture: chosen from the computer and kept in the setting, or given as a path or an address. */
+function PictureControl(props: {
+  readonly id: string;
+  readonly setting: Setting;
+  readonly draft: Draft;
+  readonly disabled: boolean;
+  readonly onChange: (draft: Draft) => void;
+}): JSX.Element {
+  const { id, setting, disabled, onChange } = props;
+  const t = useText();
+  const file = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState<string>();
+  const value = String(props.draft);
+  const uploaded = value.startsWith('data:');
+  const choose = async (picked: File | undefined): Promise<void> => {
+    if (picked === undefined) return;
+    const why = pictureProblem(picked.type, picked.size);
+    if (why !== undefined) {
+      setProblem(t(why === 'type' ? 'settings.picture.type' : 'settings.picture.size', { max: PICTURE_MAX_KB }));
+      return;
+    }
+    try {
+      onChange(await readPicture(picked));
+      setProblem(undefined);
+    } catch {
+      setProblem(t('settings.picture.unreadable'));
+    }
+  };
+  return (
+    <Flex vertical gap="small">
+      <Flex gap="small" align="center" wrap>
+        {drawn(value) ? (
+          <img
+            src={value}
+            alt=""
+            className={setting.key === 'settings.site.logo-dark' ? styles.previewDark : styles.preview}
+          />
+        ) : null}
+        {uploaded ? (
+          <Typography.Text type="secondary">
+            {t('settings.picture.uploaded', { size: Math.max(1, Math.round((value.length * 3) / 4 / 1024)) })}
+          </Typography.Text>
+        ) : (
+          <Input
+            id={id}
+            disabled={disabled}
+            placeholder={t('settings.picture.address')}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        )}
+      </Flex>
+      <Flex gap="small" wrap>
+        <input
+          ref={file}
+          type="file"
+          style={{ display: 'none' }}
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          aria-label={t('settings.picture.upload')}
+          onChange={(event) => {
+            void choose(event.target.files?.[0]);
+            event.target.value = '';
+          }}
+        />
+        <Button disabled={disabled} onClick={() => file.current?.click()}>
+          {t('settings.picture.upload')}
+        </Button>
+        {value === '' ? null : (
+          <Button disabled={disabled} onClick={() => onChange('')}>
+            {t('settings.picture.remove')}
+          </Button>
+        )}
+      </Flex>
+      {problem === undefined ? null : <Typography.Text type="danger">{problem}</Typography.Text>}
+    </Flex>
+  );
+}
+
+/** One short text for each language of the admin; the tags that are kept for other languages stay as they are. */
+function LocalizedControl(props: {
+  readonly id: string;
+  readonly draft: Draft;
+  readonly disabled: boolean;
+  readonly onChange: (draft: Draft) => void;
+}): JSX.Element {
+  const { id, disabled, onChange } = props;
+  const { locale } = useLanguage();
+  const names = new Intl.DisplayNames([locale], { type: 'language' });
+  let kept: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = JSON.parse(String(props.draft));
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) kept = { ...parsed };
+  } catch {
+    kept = {};
+  }
+  const write = (tag: string, text: string): void => {
+    const { [tag]: _gone, ...others } = kept;
+    onChange(JSON.stringify(text.trim() === '' ? others : { ...others, [tag]: text }));
+  };
+  return (
+    <Flex vertical gap="small">
+      {LOCALES.map((tag, at) => (
+        <Flex key={tag} gap="small" align="center">
+          <Typography.Text className={styles.language}>{names.of(tag) ?? tag}</Typography.Text>
+          <Input
+            id={at === 0 ? id : `${id}-${tag}`}
+            lang={tag}
+            maxLength={120}
+            disabled={disabled}
+            aria-label={names.of(tag) ?? tag}
+            value={typeof kept[tag] === 'string' ? kept[tag] : ''}
+            onChange={(event) => write(tag, event.target.value)}
+          />
+        </Flex>
+      ))}
+    </Flex>
+  );
 }
 
 function SettingControl(props: {
@@ -99,6 +224,10 @@ function SettingControl(props: {
           />
         </Flex>
       );
+    case 'picture':
+      return <PictureControl {...props} />;
+    case 'localized':
+      return <LocalizedControl id={id} draft={draft} disabled={disabled} onChange={onChange} />;
     case 'secret':
       return (
         <Input.Password

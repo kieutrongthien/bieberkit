@@ -51,7 +51,7 @@ export interface AdminSettings {
 export const BUILTIN_MENU_GROUPS: readonly string[] = ['app', 'people', 'content', 'system'];
 
 export const NAME_MAX = 60;
-const TAGLINE_MAX = 120;
+export const TAGLINE_MAX = 120;
 const LABEL_MAX = 60;
 const LOGO_MAX = 100_000;
 const LOGO = /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/;

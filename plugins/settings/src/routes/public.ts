@@ -28,14 +28,17 @@ import type { SettingsService, Where } from '../services/types.ts';
 import {
   siteAppearance,
   siteColor,
+  siteFavicon,
   siteLocale,
   siteLogo,
+  siteLogoDark,
   siteMaintenance,
   siteMaintenanceMessage,
   siteName,
   siteNotFound,
   siteRetryAfter,
   siteServerError,
+  siteTagline,
 } from '../settings/site.ts';
 import { where } from './shared.ts';
 
@@ -43,13 +46,17 @@ import { where } from './shared.ts';
 const LOOK = {
   name: siteName,
   logo: siteLogo,
+  logoDark: siteLogoDark,
+  favicon: siteFavicon,
   locale: siteLocale,
   primary: siteColor,
   mode: siteAppearance,
 } as const;
 
+type LookValue = string | Readonly<Record<string, string>>;
+
 /** Only what somebody stored: a default of a declaration would take the place of the config of the project. */
-async function lookOf(settings: SettingsService, at: Where): Promise<Record<string, string>> {
+async function lookOf(settings: SettingsService, at: Where): Promise<Record<string, LookValue>> {
   const found = await Promise.all(
     Object.entries(LOOK).map(async ([name, def]) => {
       const { value, hasValue } = await settings.view(def.key, at);
@@ -57,7 +64,15 @@ async function lookOf(settings: SettingsService, at: Where): Promise<Record<stri
       return [name, name === 'mode' && text === 'system' ? 'auto' : text] as const;
     }),
   );
-  return Object.fromEntries(found.filter(([, text]) => text !== ''));
+  const tagline = await settings.view(siteTagline.key, at);
+  const lines =
+    tagline.hasValue && typeof tagline.value === 'object' && tagline.value !== null
+      ? Object.entries(tagline.value)
+      : [];
+  return {
+    ...Object.fromEntries(found.filter(([, text]) => text !== '')),
+    ...(lines.length === 0 ? {} : { tagline: Object.fromEntries(lines) }),
+  };
 }
 
 const messages = { type: 'object', additionalProperties: { type: 'string' } } as const;
@@ -93,7 +108,9 @@ export const publicRoutes: readonly RouteDef[] = [
       response: {
         200: {
           type: 'object',
-          properties: { data: { type: 'object', additionalProperties: { type: 'string' } } },
+          properties: {
+            data: { type: 'object', additionalProperties: { anyOf: [{ type: 'string' }, messages] } },
+          },
           required: ['data'],
         },
       },

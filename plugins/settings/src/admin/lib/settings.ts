@@ -49,7 +49,18 @@ export interface Setting {
   readonly max?: number;
 }
 
-export type Control = 'boolean' | 'enum' | 'number' | 'string' | 'secret' | 'color' | 'choices' | 'lines' | 'json';
+export type Control =
+  | 'boolean'
+  | 'enum'
+  | 'number'
+  | 'string'
+  | 'secret'
+  | 'color'
+  | 'picture'
+  | 'localized'
+  | 'choices'
+  | 'lines'
+  | 'json';
 
 /** What a control holds while it is edited. `null` is an emptied number. */
 export type Draft = string | number | boolean | null | readonly string[];
@@ -108,6 +119,9 @@ const rankOf = (group: string): number => {
 const FIRST = [
   'settings.site.name',
   'settings.site.logo',
+  'settings.site.logo-dark',
+  'settings.site.favicon',
+  'settings.site.tagline',
   'settings.site.color',
   'settings.site.appearance',
   'settings.site.locale',
@@ -151,11 +165,16 @@ const isLines = (value: unknown): boolean =>
 const holdsNumbers = (value: unknown): boolean =>
   Array.isArray(value) && value.some((item) => typeof item === 'number');
 
+/** The settings that hold a picture: a path, an address, or the picture itself. */
+const PICTURES: readonly string[] = ['settings.site.logo', 'settings.site.logo-dark', 'settings.site.favicon'];
+
 export function controlOf(setting: Setting): Control {
   if (setting.secret) return 'secret';
   if (setting.type === 'boolean' || setting.type === 'enum' || setting.type === 'number') return setting.type;
   if (setting.type === 'string') return 'string';
   if (setting.key === 'settings.site.color') return 'color';
+  if (PICTURES.includes(setting.key)) return 'picture';
+  if (setting.key === 'settings.site.tagline') return 'localized';
   // A list that says what it may hold is chosen from.
   if (setting.type === 'json' && setting.values.length > 0) return 'choices';
   if (typeof setting.default === 'number') return 'number';
@@ -175,6 +194,8 @@ export function draftOf(setting: Setting): Draft {
       return Array.isArray(value) ? value.join('\n') : '';
     case 'json':
       return JSON.stringify(value, null, 2) ?? '';
+    case 'localized':
+      return JSON.stringify(typeof value === 'object' && value !== null ? value : {});
     case 'choices':
       return Array.isArray(value) ? value.map(String) : [];
     default:
@@ -194,7 +215,7 @@ export function valueOf(setting: Setting, draft: Draft): unknown {
     const numbers = holdsNumbers(setting.default) || holdsNumbers(setting.value);
     return numbers ? lines.map((line) => (Number.isFinite(Number(line)) ? Number(line) : line)) : lines;
   }
-  if (control === 'json') return JSON.parse(String(draft)) as unknown;
+  if (control === 'json' || control === 'localized') return JSON.parse(String(draft)) as unknown;
   return draft;
 }
 
