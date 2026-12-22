@@ -30,15 +30,15 @@ The workflow files are in the repository. The settings below live on GitHub and 
 
 ## What runs where
 
-| Job                         | File          | Holds `id-token`? | Purpose                                                                                                 |
-| --------------------------- | ------------- | ----------------- | ------------------------------------------------------------------------------------------------------- |
-| `check` (Node.js 26 and 24) | `ci.yml`      | no                | `pnpm check`, format, lint, types, build, tests                                                         |
-| `packages`                  | `ci.yml`      | no                | API reports match the build, `publint` and `attw --profile esm-only` on every tarball                   |
-| `changeset` (pull requests) | `ci.yml`      | no                | An API report that changed needs a changeset                                                            |
-| `workflows`                 | `ci.yml`      | no                | `actionlint` and `zizmor`, as containers pinned by digest                                               |
-| `services`                  | `ci.yml`      | no                | PostgreSQL 15, MySQL 8.4 and Valkey 8 start and answer, for the integration tests of later phases       |
-| `verify`, `build`           | `release.yml` | no                | Tag on `main`, version equals tag, then build, test and pack once, with checksums and the publish order |
-| `publish`                   | `release.yml` | **yes**           | Publishes the tarballs. Installs, builds and tests nothing                                              |
+| Job                         | File          | Holds `id-token`? | Purpose                                                                                                  |
+| --------------------------- | ------------- | ----------------- | -------------------------------------------------------------------------------------------------------- |
+| `check` (Node.js 26 and 24) | `ci.yml`      | no                | `pnpm check`, format, lint, types, build, tests                                                          |
+| `packages`                  | `ci.yml`      | no                | API reports match the build, `publint` and `attw --profile esm-only` on every tarball                    |
+| `changeset` (pull requests) | `ci.yml`      | no                | An API report that changed needs a changeset                                                             |
+| `workflows`                 | `ci.yml`      | no                | `actionlint` and `zizmor`, as containers pinned by digest                                                |
+| `services`                  | `ci.yml`      | no                | PostgreSQL 15, MySQL 8.4 and Valkey 8 start and answer, for the integration tests of later phases        |
+| `verify`, `build`           | `release.yml` | no                | Tag on `main`, version equals tag, then check, build and pack once, with checksums and the publish order |
+| `publish`                   | `release.yml` | **yes**           | Publishes the tarballs. Installs, builds and tests nothing                                               |
 
 `pnpm check` also runs `tools/check-workflows.ts`, which enforces SEC-15, SEC-16 and SEC-21 on every workflow file.
 
@@ -87,7 +87,7 @@ Until 1.0.0 (roadmap M3.5) every package is released as `0.<minor>.0`, and the w
 ## Cutting a release
 
 1. Apply `pnpm changeset version`, normalize changelog headers as above, and set the private root `package.json` to the same version: Changesets does not version that private package, but the tag verifier reads it. Update the README and release notes, run `pnpm install --lockfile-only` and the release checks, then merge the versioning pull request. All `@bieberkit/*`, `bieberkit` and `create-bieberkit` share one version (section 24.2).
-2. Create the tag on `main`, in one of two ways. For the prepared 0.5.0 beta, use `v0.5.0-beta` (the examples below use the same version; see [0.5.0](releases/0.5.0-beta.md), which also says what to do about 0.4.0 and 0.4.1). On GitHub: Releases, Draft a new release, type `v0.5.0-beta` in "Choose a tag", choose "Create new tag on publish", target `main`, and publish (tick "pre-release" for a beta). From a terminal: `git tag -s v0.5.0-beta -m "v0.5.0-beta"` and `git push origin v0.5.0-beta`. The number must be the version of the root `package.json`. A tag made on GitHub is not signed with your key, and the workflow does not need it to be.
+2. Create the tag on `main`, in one of two ways. For the prepared 0.5.0 beta, use `v0.5.0-beta` (the examples below use the same version; see [0.5.0](releases/0.5.0-beta.md), which also says what to do about 0.4.0 and 0.4.1). On GitHub: Releases, Draft a new release, type `v0.5.0-beta` in "Choose a tag", choose "Create new tag on publish", target `main`, and publish (tick "pre-release" for a beta). From a terminal: `git tag -s v0.5.0-beta -m "v0.5.0-beta"` and `git push origin v0.5.0-beta`. The number must be the version of the root `package.json`. A tag made on GitHub is not signed with your key, and the workflow does not need it to be. Create it only on a commit of `main` whose `ci.yml` run is green: the release runs `check`, `build` and `check:packages` and no longer repeats the tests, so a red or unfinished CI run is not caught again.
 3. Open the `Release` run and approve the `release` environment when `verify` and `build` are green.
 4. After `publish`, check one package on npmjs.com for the provenance statement and the right version.
 
