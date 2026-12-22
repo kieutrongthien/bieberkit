@@ -119,7 +119,7 @@ The screen of the settings (group "Appearance", permission `settings.manage`) ho
 | `settings.site.favicon`   | the same                                       | the icon of the tab of the browser                       |
 | `settings.site.tagline`   | one field for each language of the admin       | the sentence of the sign in, in the language of the page |
 
-An upload is kept in the setting as a `data:` address, so it needs no storage driver: a PNG, JPEG, WebP or SVG file of about 43 KB at most (60,000 characters of address). A language without a sentence takes the sentence of `admin.brand.tagline`, then that of BieberKit. The look is asked again as soon as one of these is saved, so the page changes without a reload.
+An upload is kept in the setting as a `data:` address, so it needs no storage driver: a PNG, JPEG, WebP or SVG file of about 43 KB at most (60,000 characters of address). A language without a sentence takes the sentence of `admin.brand.tagline`, then that of BieberKit. The look is asked again as soon as one of these is saved, so the page changes without a reload. The look and `GET /api/v1/settings/public` answer a picture as `/api/v1/settings/look/<name>?v=<version>`, and `GET /api/v1/settings/look/:name` serves it without a session with `cache-control: public, max-age=31536000, immutable` and an `ETag`: the version is made of the picture, so a new picture is a new address. The answer has the headers of every answer of the API (`content-security-policy: default-src 'none'`, `nosniff`), so an SVG that is opened by its address runs no script.
 
 ## Public API
 

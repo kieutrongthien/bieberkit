@@ -666,16 +666,19 @@ test.describe('UI-29 the settings screen', () => {
     await tagline.getByRole('textbox', { name: 'English' }).fill('Run the shop, calmly');
     await checkScreen(page, 'settings-appearance');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(page.locator('.bk-rail-brand img')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+    await expect(page.locator('.bk-rail-brand img')).toHaveAttribute('src', /^\/api\/v1\/settings\/look\/logo\?v=/);
     const stranger = await browserOf(browser);
     try {
       await stranger.goto('/admin/');
-      await expect(stranger.locator('.bk-login-brand img')).toHaveAttribute('src', /^data:image\/svg\+xml;base64,/);
+      await expect(stranger.locator('.bk-login-brand img')).toHaveAttribute(
+        'src',
+        /^\/api\/v1\/settings\/look\/logo\?v=/,
+      );
       await expect(stranger.locator('.bk-tagline')).toHaveText('Run the shop, calmly');
     } finally {
       await stranger.context().close();
     }
-    await expect(page.locator('link[rel~="icon"][href^="data:image/png"]')).toHaveCount(1);
+    await expect(page.locator('link[rel~="icon"][href^="/api/v1/settings/look/favicon?v="]')).toHaveCount(1);
     for (const name of ['Logo', 'Favicon', 'Tagline']) {
       await page.getByRole('button', { name: `Reset ${name}` }).click();
       await page
@@ -685,7 +688,7 @@ test.describe('UI-29 the settings screen', () => {
     }
     await expect(page.getByRole('button', { name: 'Reset Logo' })).toHaveCount(0);
     await expect(page.locator('.bk-rail-brand img')).not.toHaveAttribute('src', /^data:/);
-    await expect(page.locator('link[rel~="icon"][href^="data:"]')).toHaveCount(0);
+    await expect(page.locator('link[rel~="icon"][href^="/api/v1/settings/look/favicon"]')).toHaveCount(0);
   });
 
   test('UI-29 CFG-05 the system page says what the server runs on without a secret, and tries the mail', async () => {

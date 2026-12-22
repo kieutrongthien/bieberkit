@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { createHash } from 'node:crypto';
 import type { RouteContext } from '@bieberkit/http';
 import type { Change } from '../services/types.ts';
 
@@ -38,3 +39,27 @@ export const change = (ctx: RouteContext): Change => ({
   actorId: ctx.principal?.id ?? null,
   actor: { ip: clientIp(ctx), mfa: ctx.principal?.mfa === true },
 });
+
+/** The pictures of the look that have a route of their own, by the name in its address, and the setting that holds each. */
+export const PICTURE_KEYS: Readonly<Record<string, string>> = {
+  logo: 'settings.site.logo',
+  'logo-dark': 'settings.site.logo-dark',
+  favicon: 'settings.site.favicon',
+};
+
+export const PICTURE_ROUTE = '/api/v1/settings/look';
+
+/** The version of a picture: the address changes when the picture does, so that the answer can be kept for ever. */
+export const versionOf = (picture: string): string =>
+  createHash('sha256').update(picture).digest('base64url').slice(0, 8);
+
+/** What an answer says of a picture: a path or an address as it is, and a picture in the setting as the address of its route. */
+export const pictureAddress = (name: string, value: string): string =>
+  value.startsWith('data:') ? `${PICTURE_ROUTE}/${name}?v=${versionOf(value)}` : value;
+
+/** The type and the bytes of a `data:` picture, or `undefined` for anything else. */
+export function pictureOf(value: unknown): { readonly type: string; readonly bytes: Buffer } | undefined {
+  if (typeof value !== 'string') return undefined;
+  const found = /^data:(image\/[a-z+]+);base64,(.+)$/s.exec(value);
+  return found === null ? undefined : { type: found[1] ?? '', bytes: Buffer.from(found[2] ?? '', 'base64') };
+}

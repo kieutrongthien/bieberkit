@@ -26,7 +26,7 @@ import { expect, it, vi } from 'vitest';
 import { defineModule, defineSetting } from '@bieberkit/core';
 import type { Parser } from '@bieberkit/core';
 import { AuditLog, OutboxEntry, runInUnitOfWork, runInTransaction } from '@bieberkit/data/orm';
-import { createTestApp, describeDialects } from '@bieberkit/testing';
+import { createTestApp, describeDialects, TENANT_HEADER } from '@bieberkit/testing';
 import type { TestApp } from '@bieberkit/testing';
 import plugin, { siteName } from './index.ts';
 
@@ -521,21 +521,61 @@ describeDialects('SET the settings plugin', ({ open }) => {
 
   it('UI-33 SET-07 the look carries the dark logo, the favicon and the tagline by language', async () => {
     const { app, manager } = await world();
-    const look = async (): Promise<unknown> => (await app.anonymous().get('/api/v1/settings/look')).body['data'];
+    const look = async (): Promise<Record<string, unknown>> =>
+      Object((await app.anonymous().get('/api/v1/settings/look')).body['data']);
     const set = async (key: string, value: unknown) => manager.put(`${SETTINGS}/settings.site.${key}`, { value });
     expect((await set('logo-dark', '/brand/logo-dark.svg')).status).toBe(200);
     expect((await set('favicon', 'data:image/png;base64,iVBORw0KGgo=')).status).toBe(200);
     expect((await set('tagline', { en: 'Run the shop', vi: 'Quản lý cửa hàng' })).status).toBe(200);
-    expect(await look()).toEqual({
-      logoDark: '/brand/logo-dark.svg',
-      favicon: 'data:image/png;base64,iVBORw0KGgo=',
-      tagline: { en: 'Run the shop', vi: 'Quản lý cửa hàng' },
-    });
+    const said = await look();
+    // A path is answered as it is; a picture in the setting is answered as the address of its own route, with its version.
+    expect(said['logoDark']).toBe('/brand/logo-dark.svg');
+    expect(said['favicon']).toMatch(/^\/api\/v1\/settings\/look\/favicon\?v=[A-Za-z0-9_-]{8}$/);
+    expect(said['tagline']).toEqual({ en: 'Run the shop', vi: 'Quản lý cửa hàng' });
     // An empty text and an empty object are as if nothing was stored.
     await set('logo-dark', '');
     await set('favicon', '');
     await set('tagline', {});
     expect(await look()).toEqual({});
+    await app.close();
+  });
+
+  it('UI-33 SET-07 a stored picture is served by its own route, cached for ever under its version, and the look stays small', async () => {
+    const { app, manager } = await world();
+    const set = async (key: string, value: unknown) => manager.put(`${SETTINGS}/settings.site.${key}`, { value });
+    // The answer of inject is text, so the case serves an SVG, which is text too.
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>';
+    const picture = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+    await set('logo', picture);
+    const asked = async (url: string, headers: Record<string, string> = {}) =>
+      app.server.inject({ method: 'GET', url, headers: { [TENANT_HEADER]: app.tenant, ...headers } });
+    const said = (await app.anonymous().get('/api/v1/settings/look')).body['data'];
+    const address = String(Object(said)['logo']);
+    expect(address).toMatch(/^\/api\/v1\/settings\/look\/logo\?v=/);
+    expect(JSON.stringify(said)).not.toContain('data:');
+    // Nobody is signed in, and the bytes are the picture.
+    const reply = await asked(address);
+    expect(reply.statusCode).toBe(200);
+    expect(reply.body).toBe(svg);
+    expect(reply.headers['content-type']).toBe('image/svg+xml');
+    expect(reply.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(reply.headers['x-content-type-options']).toBe('nosniff');
+    expect(String(reply.headers['content-security-policy'])).toContain("default-src 'none'");
+    // A second ask with the tag of the first is not answered with the bytes.
+    const tag = String(reply.headers['etag']);
+    expect((await asked(address, { 'if-none-match': tag })).statusCode).toBe(304);
+    // Another picture has another version, so the address of the old one is not the address of the new one.
+    await set('logo', `data:image/png;base64,${Buffer.from('iVBORw0KGgo=', 'base64').toString('base64')}`);
+    const next = String(Object(Object((await app.anonymous().get('/api/v1/settings/look')).body)['data'])['logo']);
+    expect(next).not.toBe(address);
+    // The list of public settings has the short address too.
+    const listed = Object((await app.anonymous().get(PUBLIC)).body)['data'];
+    const logo = Array.isArray(listed) ? listed.find((row) => Object(row)['key'] === 'settings.site.logo') : undefined;
+    expect(String(Object(logo)['value'])).toMatch(/^\/api\/v1\/settings\/look\/logo\?v=/);
+    // A setting that holds a path or nothing has no picture to serve; an unknown name is not a route.
+    await set('logo', '/brand/logo.svg');
+    expect((await asked('/api/v1/settings/look/logo')).statusCode).toBe(404);
+    expect((await asked('/api/v1/settings/look/name')).statusCode).toBe(404);
     await app.close();
   });
 

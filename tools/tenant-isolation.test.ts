@@ -146,6 +146,9 @@ const CASES: Readonly<Record<string, Case>> = {
   ),
   'GET /api/v1/settings/public': open('the settings that every visitor reads'),
   'GET /api/v1/settings/look': open('how the admin looks, which the screen of the sign in is drawn with'),
+  'GET /api/v1/settings/look/:name': open(
+    'a picture of the look, which the screen of the sign in shows before anybody is known',
+  ),
   'GET /api/v1/settings/site-policy': open('global maintenance status and public error messages for the site'),
 
   'GET /api/v1/notifications/me': blind((b) => b.get(`${NOTES}/me`)),
