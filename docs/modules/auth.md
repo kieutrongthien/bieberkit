@@ -133,7 +133,7 @@ In `packages/auth/src`: `registry.test.ts`, `ability.test.ts` (with the language
 
 ## Slice B: authentication (implemented on 2026-11-23)
 
-Who the caller is. Better Auth 1.7.25 (pinned exactly, AUTH-11) runs on the EntityManager of the request through its own Kysely adapter (ADR 0012), and plugs into the ports of `@bieberkit/http`. The plan is in the roadmap item M1.4. Passkeys, TOTP, magic link, API keys and `requireMfa` are slice C.
+Who the caller is. Better Auth 1.7.30 (pinned exactly, AUTH-11) runs on the EntityManager of the request through its own Kysely adapter (ADR 0012), and plugs into the ports of `@bieberkit/http`. The plan is in the roadmap item M1.4. Passkeys, TOTP, magic link, API keys and `requireMfa` are slice C.
 
 ### Public API (slice B)
 
@@ -193,7 +193,7 @@ Organizations and teams (the plugin needs its spike), Valkey for sessions and co
 - **`useSecureCookies` must be `false`.** Better Auth turns it on by itself when the base URL is https, and the cookie is then `__Secure-__Host-bk_session`. ADR 0012 tested a `http://localhost` base URL, where it stays off. The attributes already make the cookie `Secure`.
 - **Better Auth also asks for `connection()`.** Besides `transaction()`, the adapter calls `db.connection()` on PostgreSQL and MySQL, and Kysely refuses that on a transaction too. `requestKysely` joins both.
 - **A single connection cannot hold a rolled back counter and a kept one.** SQLite has one connection, and a Kysely that is "outside" the transaction would wait for it forever. So the counters are written inside the transaction like everything else, and when the request is rolled back the routes count them again, outside the transaction (`capture` and `replay` of `limits.ts`). The check and the count are one statement (an upsert), so requests at the same time cannot all pass a stale read.
-- **Better Auth 1.7.25 has an atomic rate limit storage.** `rateLimit.customStorage.consume(key, rule)` replaced `get` and `set`, so the table `bk_auth_rate_limits` has a unique `key` and the storage is one `insert ... on conflict`. MySQL has no `returning`, so it reads the count after the write.
+- **Better Auth 1.7.30 has an atomic rate limit storage.** `rateLimit.customStorage.consume(key, rule)` replaced `get` and `set`, so the table `bk_auth_rate_limits` has a unique `key` and the storage is one `insert ... on conflict`. MySQL has no `returning`, so it reads the count after the write.
 - **A forged or expired cookie is no principal and no error.** `getSession` answers `null`, and the authenticator gives `undefined`.
 - **A user with no role in any tenant is refused by the tenant resolver, not by the authorizer.** `X-Tenant` names a tenant, and the membership check is a role row, so such a request is 403 `AUTH_TENANT_FORBIDDEN` and writes no `authz.denied` entry. The denial of the authorizer is for a user who is a member and lacks the permission.
 
