@@ -58,21 +58,28 @@ export function bentocacheEngine(options: BentocacheEngineOptions): CacheEngine 
   }
   const bento = new BentoCache({ default: 'cache', stores: { cache: bentostore().useL2Layer(layer) } });
   const local = options.driver === 'file' ? createMemoryEngine({ maxEntries: 100_000 }).atomic : undefined;
+  // The generations of the tags are in memory (`atomic` of this driver), and the values are on the disk. After a restart the generations
+  // start again, and a value that a flush had made unreadable would be readable again, so the file cache starts empty (C-02).
+  const ready = options.driver === 'file' ? bento.clear() : undefined;
   const atomic = client === undefined ? local : redisAtomic(client);
   if (atomic === undefined) throw cacheError('CACHE_CONFIG_INVALID', 500, 'No atomic keys.', 'Report this as a bug.');
   return {
     name: options.driver,
     async get(key) {
+      await ready;
       return (await bento.get<string>({ key })) ?? undefined;
     },
     async set(key, value, ttlMs) {
+      await ready;
       await bento.set({ key, value, ttl: ttlMs });
     },
     async delete(key) {
+      await ready;
       await bento.delete({ key });
     },
     atomic,
     async close() {
+      await ready?.catch(() => undefined);
       await bento.disconnect();
       if (client !== undefined && client.status !== 'end') await client.quit().catch(() => client?.disconnect());
     },

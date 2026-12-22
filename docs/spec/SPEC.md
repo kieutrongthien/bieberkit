@@ -1118,7 +1118,7 @@ await queue.dispatch(sendInvoice, { invoiceId })
 
 - API: `get`, `set`, `remember(key, ttl, fn)`, `forget`, `tags([...]).flush()`, `lock(key, ttl)`.
 - **C-01** Keys are namespaced by `CACHE_PREFIX` and by tenant for tenant-scoped data.
-- **C-02** `memory` is per process. It is allowed in production only as a short-lived first level in front of `redis`, or as the only cache when APP\_SINGLE\_NODE=true (CFG-07).
+- **C-02** `file` is per node and starts empty, because the generations of tags are in memory and a restart must not make a flushed value readable again. `memory` is per process. It is allowed in production only as a short-lived first level in front of `redis`, or as the only cache when APP\_SINGLE\_NODE=true (CFG-07).
 - **C-03** `remember` prevents stampedes with a lock, so one caller computes while others wait.
 - **C-04** The memory level in front of `redis` is a separate first level with a TTL of 5 seconds (DATA-13), never the BentoCache L1. Locks, tag generations and the claims of `Idempotency-Key` use `atomic` keys that skip it and go to the shared store (ADR 0016).
 
@@ -1828,6 +1828,7 @@ Open questions:
 | 0.8.103 | 2026-12-22 | WF-02 and WF-03: a worker takes a step with a lease before it runs it, a try has a timeout (`timeoutMs`, `ctx.signal`), and the admin does not show the lease as a next try |
 | 0.8.104 | 2026-12-22 | CF-04: `bieberkit check custom-fields` warns when an entity opts in to custom fields with no `read` permission |
 | 0.8.105 | 2026-12-22 | AUTH-06: a reset or invitation link is stored under the hash of its token, in the database and in Valkey |
+| 0.8.106 | 2026-12-22 | C-02: the file cache starts empty at each start, so a value that a tag flush had made unreadable is not served again after a restart |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |
