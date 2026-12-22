@@ -25,6 +25,12 @@
 
 # create-bieberkit
 
+## 1.0.0
+
+### Patch Changes
+
+- @bieberkit/core@1.0.0
+
 ## 0.7.2
 
 ### Patch Changes

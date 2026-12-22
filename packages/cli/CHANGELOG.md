@@ -25,6 +25,24 @@
 
 # bieberkit
 
+## 1.0.0
+
+### Major Changes
+
+- BieberKit 1.0.0. All packages and plugins move together from 0.7.2 to 1.0.0, so the public API of each package, as its API report records it, is now the one that the semantic version of the project keeps stable.
+
+### Patch Changes
+
+- @bieberkit/admin-core@1.0.0
+  - @bieberkit/auth@1.0.0
+  - @bieberkit/core@1.0.0
+  - create-bieberkit@1.0.0
+  - @bieberkit/data@1.0.0
+  - @bieberkit/http@1.0.0
+  - @bieberkit/mcp@1.0.0
+  - @bieberkit/queue@1.0.0
+  - @bieberkit/server@1.0.0
+
 ## 0.7.2
 
 ### Patch Changes

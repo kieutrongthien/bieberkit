@@ -2,7 +2,7 @@
   BieberKit
 
   @file        README.md
-  @description Overview of the BieberKit framework repository: what it is, its beta status, how it is built and how to contribute.
+  @description Overview of the BieberKit framework repository: what it is, its version and status, how it is built and how to contribute.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -35,7 +35,7 @@ One command. API, admin, auth, permissions, queue, cache and storage already wir
 _Yes, the name is Bieber. No, not that one. [The story is below.](#the-name)_
 
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-5B6CFF?style=flat-square)](LICENSE)
-[![Status: beta](https://img.shields.io/badge/status-beta-22D3EE?style=flat-square)](#status-and-versions)
+[![Version 1.0](https://img.shields.io/badge/version-1.0-22D3EE?style=flat-square)](#status-and-versions)
 [![Node.js 24.12+](https://img.shields.io/badge/node-24.12%2B%20%7C%2026%20LTS-3B46C4?style=flat-square)](#development)
 [![TypeScript, erasable syntax](https://img.shields.io/badge/typescript-erasable%20syntax-3B46C4?style=flat-square)](AGENTS.md)
 
@@ -70,16 +70,16 @@ Every new back-office, CMS or CRM project rebuilds the same parts: login, roles,
 
 ## Status and versions
 
-> **BieberKit is in beta.** The packages are on npm under the tag `beta`. The tag `latest` still points at an empty placeholder, which you should not use. Release notes are in [docs/releases/](docs/releases/), and [docs/releasing.md](docs/releasing.md) says how a release is made.
+> **BieberKit 1.0.0 is the first stable version.** The packages are on npm under the tag `latest`. It has the code of 0.7.2, and the work that the roadmap still lists for 1.0 (M3.4 and M3.5) is open: see [what is not done](docs/releases/1.0.0.md#what-is-not-done). Release notes are in [docs/releases/](docs/releases/), and [docs/releasing.md](docs/releasing.md) says how a release is made.
 
-The [0.7.2 beta release notes](docs/releases/0.7.2-beta.md) cover the look settings of the admin and five fixes, and what to check when you upgrade. The [0.7.1 beta release notes](docs/releases/0.7.1-beta.md) cover the fixes for a project with one company, and what to check when you upgrade. The [0.7.0 beta release notes](docs/releases/0.7.0-beta.md) cover the new packages (documents, workflows, custom fields, webhooks), the realtime stream, the privacy rules and the steps for upgrading an existing project.
+The [1.0.0 release notes](docs/releases/1.0.0.md) say what the number changes and what is open. Earlier notes: [0.7.2](docs/releases/0.7.2-beta.md) (the look settings of the admin and five fixes), [0.7.1](docs/releases/0.7.1-beta.md) (fixes for a project with one company) and [0.7.0](docs/releases/0.7.0-beta.md) (the new packages: documents, workflows, custom fields, webhooks, the realtime stream, the privacy rules, and the steps for upgrading an existing project).
 
 How versions work:
 
 - **One number for everything.** Framework packages and first-party plugins share one version, so an upgrade moves one number.
-- **A beta may change.** Before 1.0, a minor release may break things, and a patch release only fixes them. 1.0 comes after the security review and a pilot in production (roadmap M3.5). Until then no release is published as `latest`.
-- **How a beta is published.** A version tag on `main` publishes the packages under the npm tag `beta`, with GitHub Actions and npm trusted publishing (ADR 0014).
-- **How to install one.** `pnpm add @bieberkit/core@beta`, or `pnpm create bieberkit@beta my-app`. Always ask for `@beta`: a plain name does not get a beta.
+- **Semantic Versioning.** A breaking change of a public API needs a major release, a new feature a minor one, and a fix a patch. A public API is deprecated in a minor release before it is removed in the next major (spec section 24.2). The releases before 1.0 were betas: a minor of them could break things.
+- **How a release is published.** A version tag on `main` publishes the packages with GitHub Actions and npm trusted publishing (ADR 0014). `1.0.0` and later go under the npm tag `latest`, and a `0.x` version went under `beta`.
+- **How to install one.** `pnpm add @bieberkit/core`, or `pnpm create bieberkit my-app`. The tag `beta` keeps the last beta that was published.
 - **A fresh release waits 7 days** in a new project (`minimumReleaseAge`, SEC-11).
 
 | Phase                    | What it holds                                               | State                                            |
@@ -168,10 +168,10 @@ The scaffolder includes `blank` with the base plugins and `cms` with a public si
 
 ## Getting started
 
-**With the beta** (see [status and versions](#status-and-versions)):
+**From npm** (see [status and versions](#status-and-versions)):
 
 ```sh
-pnpm create bieberkit@beta my-app
+pnpm create bieberkit my-app
 cd my-app && pnpm dev
 ```
 

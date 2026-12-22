@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/workflows",
-  "version": "0.7.2",
+  "version": "1.0.0",
   "description": "Persistent workflows with retry, compensation, and waits for an event or a timer.",
   "keywords": [
     "bieberkit"

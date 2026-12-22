@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/server",
-  "version": "0.7.2",
+  "version": "1.0.0",
   "description": "Boot of the process roles: web, worker, scheduler and migrate.",
   "keywords": [
     "bieberkit"

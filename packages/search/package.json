@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/search",
-  "version": "0.7.2",
+  "version": "1.0.0",
   "description": "Search contract and database driver.",
   "keywords": [
     "bieberkit"

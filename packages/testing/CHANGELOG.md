@@ -25,6 +25,24 @@
 
 # @bieberkit/testing
 
+## 1.0.0
+
+### Patch Changes
+
+- @bieberkit/auth@1.0.0
+  - @bieberkit/cache@1.0.0
+  - @bieberkit/content@1.0.0
+  - @bieberkit/core@1.0.0
+  - @bieberkit/data@1.0.0
+  - @bieberkit/documents@1.0.0
+  - @bieberkit/http@1.0.0
+  - @bieberkit/mail@1.0.0
+  - @bieberkit/queue@1.0.0
+  - @bieberkit/search@1.0.0
+  - @bieberkit/storage@1.0.0
+  - @bieberkit/transfer@1.0.0
+  - @bieberkit/workflows@1.0.0
+
 ## 0.7.2
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-pages",
-  "version": "0.7.2",
+  "version": "1.0.0",
   "description": "Publishes localized block content and its canonical site paths.",
   "keywords": [
     "bieberkit",

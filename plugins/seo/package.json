@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-seo",
-  "version": "0.7.2",
+  "version": "1.0.0",
   "description": "Adds localized search metadata to published content.",
   "keywords": [
     "bieberkit",

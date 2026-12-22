@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/log",
-  "version": "0.7.2",
+  "version": "1.0.0",
   "description": "Logger contract and the pino adapter.",
   "keywords": [
     "bieberkit"
