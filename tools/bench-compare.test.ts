@@ -79,6 +79,14 @@ describe('PERF-08 compare two results of pnpm bench', () => {
     expect(compareBench(BASELINE, { ...BASELINE, rps: 'fast' }).ok).toBe(false);
   });
 
+  it('PERF-08 skips a measure that neither run could take, and fails one that only a run lacks', () => {
+    const none = { ...BASELINE, adminGzipKb: null };
+    expect(compareBench(none, none).ok).toBe(true);
+    expect(compareBench(none, none).missing).toEqual([]);
+    expect(compareBench(BASELINE, none).missing).toEqual(['adminGzipKb']);
+    expect(compareBench(none, BASELINE).ok).toBe(false);
+  });
+
   it('PERF-08 takes another threshold', () => {
     const slower = { ...BASELINE, getP95Ms: 16.5 };
     expect(compareBench(BASELINE, slower, 5).ok).toBe(false);

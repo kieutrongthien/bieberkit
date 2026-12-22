@@ -39,6 +39,8 @@ const EMAIL = 'admin@example.com';
 const PASSWORD = 'Benchmark-Admin-Passw0rd!';
 const VUS = process.env.VUS ?? '10';
 const DURATION = process.env.DURATION ?? '20s';
+// Requests a second of each scenario. The server limits a person to 10 a second (SEC-10), so the default stays under it.
+const RATE = process.env.RATE ?? '8';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -124,6 +126,9 @@ try {
   for (const name of PLUGINS)
     symlinkSync(join(REPOSITORY, 'plugins', name), join(root, 'node_modules', '@bieberkit', `plugin-${name}`), 'dir');
   symlinkSync(join(REPOSITORY, 'packages', 'data', 'node_modules', 'zod'), join(root, 'node_modules', 'zod'), 'dir');
+  // The reference endpoints are the API, and the size of the admin is measured below from the build of the repository. A project with an
+  // admin that is not built does not start `web` (UI-37), so the benchmark runs the project without it.
+  rmSync(join(root, 'apps', 'admin'), { recursive: true, force: true });
   for (let attempt = 0; attempt < 60; attempt += 1) {
     if (spawnSync('docker', ['exec', container, 'pg_isready', '-U', 'bench']).status === 0) break;
     await sleep(500);
@@ -150,45 +155,61 @@ try {
   await sleep(3000);
   const rssKb = Number(/VmRSS:\s+(\d+) kB/.exec(readFileSync(`/proc/${String(server.pid)}/status`, 'utf8'))?.[1]);
 
+  // The admin is built by each project (UI-37), and the package keeps no bundle any more, so the size is measured only where a build is.
   const assets = join(REPOSITORY, 'packages', 'admin-antd', 'dist', 'app', 'assets');
-  const adminBytes = readdirSync(assets)
-    .filter((name) => name.endsWith('.js'))
-    .reduce((sum, name) => sum + gzipSync(readFileSync(join(assets, name))).length, 0);
+  const bundles = existsSync(assets) ? readdirSync(assets).filter((name) => name.endsWith('.js')) : [];
+  const adminBytes =
+    bundles.length === 0
+      ? undefined
+      : bundles.reduce((sum, name) => sum + gzipSync(readFileSync(join(assets, name))).length, 0);
 
   const scripts = join(REPOSITORY, 'benchmarks');
   const summary = join(parent, 'summary.json');
-  spawnSync(
-    'docker',
-    [
-      'run',
-      '--rm',
-      '--user',
-      String(process.getuid?.() ?? 1000),
-      '--network',
-      'host',
-      '-v',
-      `${scripts}:/scripts:ro`,
-      '-v',
-      `${parent}:/out`,
-      '-e',
-      `BASE=http://127.0.0.1:${PORT}`,
-      '-e',
-      `EMAIL=${EMAIL}`,
-      '-e',
-      `PASSWORD=${PASSWORD}`,
-      '-e',
-      `VUS=${VUS}`,
-      '-e',
-      `DURATION=${DURATION}`,
-      'grafana/k6:latest',
-      'run',
-      '--summary-export',
-      '/out/summary.json',
-      '--quiet',
-      '/scripts/entity.k6.js',
-    ],
-    { stdio: ['ignore', 'ignore', 'inherit'] },
-  );
+  // A k6 on the PATH is used as it is. Otherwise the image runs on the network of the host, which on Docker Desktop is its virtual machine
+  // and not this one, so the server may be out of its reach there.
+  const k6Env = { ...process.env, BASE: `http://127.0.0.1:${PORT}`, EMAIL, PASSWORD, VUS, DURATION, RATE };
+  const native = spawnSync('k6', ['version'], { stdio: 'ignore' }).status === 0;
+  if (native) {
+    spawnSync('k6', ['run', '--summary-export', summary, '--quiet', join(scripts, 'entity.k6.js')], {
+      env: k6Env,
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+  } else {
+    spawnSync(
+      'docker',
+      [
+        'run',
+        '--rm',
+        '--user',
+        String(process.getuid?.() ?? 1000),
+        '--network',
+        'host',
+        '-v',
+        `${scripts}:/scripts:ro`,
+        '-v',
+        `${parent}:/out`,
+        '-e',
+        `BASE=http://127.0.0.1:${PORT}`,
+        '-e',
+        `EMAIL=${EMAIL}`,
+        '-e',
+        `PASSWORD=${PASSWORD}`,
+        '-e',
+        `VUS=${VUS}`,
+        '-e',
+        `DURATION=${DURATION}`,
+        '-e',
+        `RATE=${RATE}`,
+        'grafana/k6:latest',
+        'run',
+        '--summary-export',
+        '/out/summary.json',
+        '--quiet',
+        '/scripts/entity.k6.js',
+      ],
+      { stdio: ['ignore', 'ignore', 'inherit'] },
+    );
+  }
   const metrics = JSON.parse(readFileSync(summary, 'utf8')).metrics;
   const row = (name) => metrics[name];
   const result = {
@@ -196,13 +217,15 @@ try {
     vus: Number(VUS),
     duration: DURATION,
     listP95Ms: row('http_req_duration{scenario:list}')?.['p(95)'],
+    // With a steady rate this is about the rate asked for. A lower number means that the server could not keep up with it.
     rps: row('http_reqs')?.rate,
+    rate: Number(RATE),
     getP95Ms: row('http_req_duration{scenario:get}')?.['p(95)'],
     liveP95Ms: row('http_req_duration{scenario:live}')?.['p(95)'],
     failedRate: row('http_req_failed')?.value,
     coldStartMs,
     idleRssMb: Math.round(rssKb / 1024),
-    adminGzipKb: Math.round(adminBytes / 1024),
+    adminGzipKb: adminBytes === undefined ? null : Math.round(adminBytes / 1024),
   };
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 } finally {

@@ -71,6 +71,8 @@ export function compareBench(baseline: BenchResult, current: BenchResult, thresh
   for (const measure of MEASURES) {
     const before = numberOf(baseline, measure.key);
     const after = numberOf(current, measure.key);
+    // A measure that a run could not take is `null`, as the size of the admin is when no build is there. Both sides null is not a gap.
+    if (baseline[measure.key] === null && current[measure.key] === null) continue;
     if (before === undefined || after === undefined) {
       missing.push(measure.key);
       continue;
