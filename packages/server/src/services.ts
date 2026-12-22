@@ -162,6 +162,7 @@ export function registerRuntimeServices(
   container.register('cache', { scope: 'singleton', create: () => cache });
   container.register('content', { scope: 'singleton', create: () => project.content });
   container.register('config', { scope: 'singleton', create: () => env });
+  container.register('locales', { scope: 'singleton', create: () => project.config.locales });
   container.register('pluginEnv', { scope: 'singleton', create: () => extra });
   const local = localFilesOf(env);
   container.register('storage', {
