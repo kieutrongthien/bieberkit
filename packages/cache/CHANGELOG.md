@@ -25,6 +25,16 @@
 
 # @bieberkit/cache
 
+## 0.7.2
+
+### Patch Changes
+
+- c5efc0f: The `file` cache driver starts empty at each start. Its tag generations are in memory while its values are on the disk, so after a restart a flush (a setting that an administrator changed, for example) could make an old value readable again and serve it until its TTL ended. With `CACHE_DRIVER=redis` nothing changes.
+- Updated dependencies [f727da9]
+  - @bieberkit/core@0.7.2
+  - @bieberkit/data@0.7.2
+  - @bieberkit/http@0.7.2
+
 ## 0.7.1
 
 ### Patch Changes

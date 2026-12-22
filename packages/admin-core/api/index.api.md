@@ -590,6 +590,9 @@ export declare function formatMoney(locale: Locale, amount: string, currency: st
 interface Look {
   readonly name?: string;
   readonly logo?: string;
+  readonly logoDark?: string;
+  readonly favicon?: string;
+  readonly tagline?: Readonly<Record<string, string>>;
   readonly locale?: Locale;
   readonly primary?: string;
   readonly mode?: "light" | "dark" | "auto";

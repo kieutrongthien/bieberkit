@@ -27,6 +27,7 @@ import type { AdminSettings } from '@bieberkit/admin-core';
 import type { JSX } from 'react';
 import logo from '../app/assets/logo.svg';
 import { useLanguage, useT } from '../lib/language.tsx';
+import { useAppearance } from '../lib/appearance.ts';
 import { useLook } from '../lib/look.ts';
 
 let read: AdminSettings | undefined;
@@ -47,10 +48,12 @@ export const firstLetter = (text: string): string => {
 export function Brand(): JSX.Element {
   const t = useT();
   const look = useLook();
-  // What an administrator set while the server runs wins over the config, one part at a time.
+  const { mode } = useAppearance();
+  // What an administrator set while the server runs wins over the config, one part at a time. The logo for the dark palette
+  // is used only while that palette is drawn, and only when there is one.
   const config = pageSettings().brand;
   const brand = {
-    logo: look.logo ?? config?.logo,
+    logo: (mode === 'dark' ? look.logoDark : undefined) ?? look.logo ?? config?.logo,
     name: look.name ?? config?.name,
   };
   if (brand.logo !== undefined) {
@@ -73,6 +76,9 @@ export function Brand(): JSX.Element {
 export function useTagline(): string {
   const t = useT();
   const { locale } = useLanguage();
+  // The sentence that an administrator wrote for the language wins; a language without one takes the config, then the built-in one.
+  const said = useLook().tagline?.[locale];
+  if (said !== undefined) return said;
   const tagline = pageSettings().brand?.tagline;
   if (tagline === undefined) return t('brand.tagline');
   return typeof tagline === 'string' ? tagline : labelText(tagline, locale, t('brand.tagline'));

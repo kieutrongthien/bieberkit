@@ -131,6 +131,30 @@ describe('changeset rule (spec 22.3, step 4)', () => {
     expect(r).toEqual({ needed: true, present: true, reports: ['packages/core/api/index.api.md'] });
   });
 
+  it('is satisfied when the package of each changed report has a changed CHANGELOG, as after a version commit used its changesets', () => {
+    const r = changesetRule([
+      'M\tpackages/core/api/index.api.md',
+      'M\tpackages/workflows/api/index.api.md',
+      'M\tpackages/core/CHANGELOG.md',
+      'M\tpackages/workflows/CHANGELOG.md',
+    ]);
+    expect(r).toEqual({
+      needed: true,
+      present: true,
+      reports: ['packages/core/api/index.api.md', 'packages/workflows/api/index.api.md'],
+    });
+  });
+
+  it('is not satisfied when a package of a changed report has no changed CHANGELOG of its own', () => {
+    const r = changesetRule([
+      'M\tpackages/core/api/index.api.md',
+      'M\tpackages/workflows/api/index.api.md',
+      'M\tpackages/core/CHANGELOG.md',
+    ]);
+    expect(r.present).toBe(false);
+    expect(changesetRule(['M\tpackages/core/api/index.api.md', 'M\tpackages/http/CHANGELOG.md']).present).toBe(false);
+  });
+
   it('does not count the changesets README or config as a changeset', () => {
     const r = changesetRule([
       'M\tpackages/core/api/index.api.md',

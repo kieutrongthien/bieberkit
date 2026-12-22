@@ -24,7 +24,7 @@
 
 # 0047. Access through a relation is the access of a direct call
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: Bieber Kieu
 - Requirements: AUTHZ-02, AUTHZ-03, AUTHZ-04, MOD-09, META-04

@@ -33,7 +33,7 @@ export const FIELD = 'customFields';
 export interface CustomFieldsOptions {
   /** `<module>.<Entity>`, the entity that gets the field, which is also the key that the extension is under in `extends`. */
   readonly entity: string;
-  /** The permission that the field asks for to be read (AUTHZ-02). Without it, whoever reads the record reads the values. */
+  /** The permission that the field asks for to be read (AUTHZ-02). Without it, whoever reads the record reads the values, and `bieberkit check` warns about it (`BK_CF_NO_FIELD_PERMISSION`). */
   readonly read?: string;
   /** The permission that the field asks for to be written. */
   readonly update?: string;

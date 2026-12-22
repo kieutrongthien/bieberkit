@@ -58,6 +58,23 @@ describe('UI-06 UI-33 what is said about how the admin looks', () => {
     for (const nothing of [null, undefined, 'text', 7, []]) expect(readLook(nothing)).toEqual({});
   });
 
+  it('UI-33 takes a dark logo, a favicon and a tagline by language, and each holds to the same rules', () => {
+    const said = {
+      logoDark: '/brand/logo-dark.svg',
+      favicon: 'data:image/png;base64,iVBORw0KGgo=',
+      tagline: { en: 'Run the shop', vi: 'Quản lý cửa hàng' },
+    };
+    expect(readLook(said)).toEqual(said);
+    expect(
+      readLook({
+        logoDark: 'https://cdn.example.test/x.png',
+        favicon: 'javascript:alert(1)',
+        tagline: { en: 'Kept', xx1: 'tag', vi: '', zh: 'x'.repeat(121), fr: 7 },
+      }),
+    ).toEqual({ tagline: { en: 'Kept' } });
+    for (const tagline of ['text', ['x'], null, {}, { 'not a tag': 'x' }]) expect(readLook({ tagline })).toEqual({});
+  });
+
   it('UI-35 puts the looks of the parts together, a later one over an earlier one', () => {
     expect(mergeLooks([{ name: 'One', locale: 'vi' }, { name: 'Two' }])).toEqual({ name: 'Two', locale: 'vi' });
     expect(mergeLooks([])).toEqual({});

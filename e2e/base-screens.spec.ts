@@ -637,6 +637,60 @@ test.describe('UI-29 the settings screen', () => {
     await expect(page.locator('.bk-rail-brand')).not.toContainText('Acme Works');
   });
 
+  test('UI-33 a logo that is uploaded and a sentence by language show at once and on the sign in, and a reset takes them away', async ({
+    browser,
+  }) => {
+    const page = admin;
+    await page.goto('/admin/settings');
+    const logo = page.getByRole('region', { name: 'Logo', exact: true });
+    // A kind of file that the setting cannot hold is told why, and nothing is chosen.
+    await logo
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'x.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a') });
+    await expect(logo.getByText('Choose a PNG, JPEG, WebP or SVG file.')).toBeVisible();
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="32"><rect width="120" height="32" fill="#0a7d55"/></svg>';
+    await logo
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
+    await expect(logo.getByText(/Picture uploaded/)).toBeVisible();
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    await page
+      .getByRole('region', { name: 'Favicon', exact: true })
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'icon.png', mimeType: 'image/png', buffer: png });
+    const tagline = page.getByRole('region', { name: 'Tagline', exact: true });
+    await tagline.getByRole('textbox', { name: 'English' }).fill('Run the shop, calmly');
+    await checkScreen(page, 'settings-appearance');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.locator('.bk-rail-brand img')).toHaveAttribute('src', /^\/api\/v1\/settings\/look\/logo\?v=/);
+    const stranger = await browserOf(browser);
+    try {
+      await stranger.goto('/admin/');
+      await expect(stranger.locator('.bk-login-brand img')).toHaveAttribute(
+        'src',
+        /^\/api\/v1\/settings\/look\/logo\?v=/,
+      );
+      await expect(stranger.locator('.bk-tagline')).toHaveText('Run the shop, calmly');
+    } finally {
+      await stranger.context().close();
+    }
+    await expect(page.locator('link[rel~="icon"][href^="/api/v1/settings/look/favicon?v="]')).toHaveCount(1);
+    for (const name of ['Logo', 'Favicon', 'Tagline']) {
+      await page.getByRole('button', { name: `Reset ${name}` }).click();
+      await page
+        .getByRole('dialog', { name: `Reset ${name}?` })
+        .getByRole('button', { name: 'Reset' })
+        .click();
+    }
+    await expect(page.getByRole('button', { name: 'Reset Logo' })).toHaveCount(0);
+    await expect(page.locator('.bk-rail-brand img')).not.toHaveAttribute('src', /^data:/);
+    await expect(page.locator('link[rel~="icon"][href^="/api/v1/settings/look/favicon"]')).toHaveCount(0);
+  });
+
   test('UI-29 CFG-05 the system page says what the server runs on without a secret, and tries the mail', async () => {
     const page = admin;
     await page.goto('/admin/');

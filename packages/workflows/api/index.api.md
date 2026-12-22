@@ -41,6 +41,7 @@ interface StepContext<Input> {
   readonly idempotencyKey: string;
   readonly tenantId?: string;
   readonly log: Logger;
+  readonly signal: AbortSignal;
 }
 type WaitSpec<Input> = {
   readonly kind: "timer";
@@ -57,6 +58,7 @@ interface StepInput<Input> {
   compensate?(context: StepContext<Input>): Promise<void> | void;
   readonly attempts?: number;
   readonly backoffMs?: (attempt: number) => number;
+  readonly timeoutMs?: number;
   readonly wait?: WaitSpec<Input>;
 }
 interface Step<Input> {
@@ -65,6 +67,7 @@ interface Step<Input> {
   compensate?(context: StepContext<Input>): Promise<void> | void;
   readonly attempts: number;
   readonly backoffMs: (attempt: number) => number;
+  readonly timeoutMs: number;
   readonly wait?: WaitSpec<Input>;
 }
 interface WorkflowDef<Input = unknown> {

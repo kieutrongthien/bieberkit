@@ -104,8 +104,7 @@ test('CMS-UX-04 the count of words and characters is right when the editor opens
 test('CMS-UX-03 the language of the content is picked from a list that names each language, and the side column holds publish and address', async () => {
   await openArticle();
   const language = page.getByRole('combobox', { name: 'Content language', exact: true });
-  await expect(language).toHaveValue('en');
-  await expect(page.locator('.bk-editor-language .bk-language-name')).toHaveText('English');
+  await expect(page.locator('.bk-editor-language')).toContainText(/en\s+·\s+English/);
   await language.click();
   const list = page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)');
   await expect(list.getByText(/^vi\s+·\s+Vietnamese$/)).toBeVisible();

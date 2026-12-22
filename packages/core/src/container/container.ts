@@ -23,6 +23,7 @@
  */
 
 import type { CoreEnv } from '../config/core-env.ts';
+import type { ProjectLocales } from '../config/define-config.ts';
 import { BkError, ContainerError } from '../errors/errors.ts';
 import type { SettingDef } from '../settings/define-setting.ts';
 import type { SettingReader } from '../settings/setting-fallback.ts';
@@ -35,6 +36,8 @@ import type { SystemService } from '../system/system.ts';
 export interface ServiceRegistry {
   /** The validated environment of the process. The server registers it, so that a service reads configuration and never `process.env` (P8). */
   config: CoreEnv;
+  /** The languages of the project (`locales` of `bieberkit.config.ts`). A plugin that stores content per language refuses the ones that the site does not serve. */
+  locales: ProjectLocales;
   /** The validated values of the env keys that plugins declare, by key (`USERS_ADMIN_EMAIL`). */
   pluginEnv: Readonly<Record<string, unknown>>;
   /** Every setting that the modules declare, in module order (SET-01). The settings plugin checks and serves them. */

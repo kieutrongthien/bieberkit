@@ -36,6 +36,7 @@ import type { JSX } from 'react';
 import { ErrorBoundary, ErrorScreen, NotFoundScreen } from '../shell/ErrorScreens.tsx';
 import { Gate } from '../shell/Gate.tsx';
 import { AppearanceContext, saveAppearance, savedAppearance } from '../lib/appearance.ts';
+import { setFavicon } from '../lib/favicon.ts';
 import { loadLook, LookContext } from '../lib/look.ts';
 import type { Appearance } from '../lib/appearance.ts';
 import { adminBase } from '../lib/base.ts';
@@ -144,6 +145,7 @@ export function createApp(admin: Registry): () => JSX.Element {
       const style = document.getElementById('bk-theme');
       if (style !== null) style.textContent = cssVariables(themed);
       document.title = look.name ?? title;
+      setFavicon(look.favicon);
     }, [look]);
     const mode = resolveMode(themed, choice, useSystemDark(dark));
     // The CSS variables follow `data-theme`, and the parts that the browser draws itself, such as the picker of a date, follow too.
@@ -153,6 +155,7 @@ export function createApp(admin: Registry): () => JSX.Element {
     }, [mode]);
     const appearance: Appearance = {
       current: choice ?? (themed.darkMode === 'auto' ? 'system' : themed.darkMode),
+      mode,
       choose: (next) => {
         saveAppearance(next);
         setChoice(next);

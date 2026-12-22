@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/mcp",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Development-only MCP server for AI agents.",
   "keywords": [
     "bieberkit"

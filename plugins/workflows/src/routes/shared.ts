@@ -48,6 +48,9 @@ export const idOf = (ctx: RouteContext): string => String(ctx.params['id']);
 
 const iso = (at: number): string => new Date(at).toISOString();
 
+const isLease = (run: WorkflowRunSummary): boolean =>
+  (run.status === 'running' || run.status === 'compensating') && run.attempt === 0;
+
 /**
  * A run as the admin sees it. The input and the outputs of a run hold what the steps worked on (a card, a person), and a screen of
  * the admin has no need of them, so they are never sent.
@@ -59,7 +62,8 @@ export function viewOf(run: WorkflowRunSummary): Record<string, unknown> {
     status: run.status,
     stepIndex: run.stepIndex,
     attempt: run.attempt,
-    wakeAt: run.wakeAt === null ? null : iso(run.wakeAt),
+    // A run that is working on its first try has a lease in `wakeAt`, which is the end of its time and not a next try.
+    wakeAt: run.wakeAt === null || isLease(run) ? null : iso(run.wakeAt),
     waitEvent: run.waitEvent,
     error: run.error,
     createdAt: iso(run.createdAt),

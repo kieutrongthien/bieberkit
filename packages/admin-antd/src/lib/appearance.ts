@@ -53,11 +53,14 @@ export function saveAppearance(choice: AppearanceChoice): void {
 export interface Appearance {
   /** What the menu marks: the choice of the person, or the mode of the project. */
   readonly current: AppearanceChoice;
+  /** The palette that is drawn now, which "system" has resolved. */
+  readonly mode: 'light' | 'dark';
   readonly choose: (choice: AppearanceChoice) => void;
 }
 
 export const AppearanceContext: Context<Appearance> = createContext<Appearance>({
   current: 'light',
+  mode: 'light',
   choose: () => undefined,
 });
 

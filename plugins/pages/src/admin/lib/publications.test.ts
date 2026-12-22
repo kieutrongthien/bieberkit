@@ -24,7 +24,7 @@
 
 import { createAdminClient } from '@bieberkit/admin-core';
 import { expect, it } from 'vitest';
-import { listPublications } from './publications.ts';
+import { chooseLocale, listPublications, readLocales, unservedLocale } from './publications.ts';
 
 it('CMS-UX-02 requests the chosen locale and parses localized summary fields', async () => {
   const urls: URL[] = [];
@@ -86,4 +86,34 @@ it('CMS-UX-02 keeps older summary responses usable and ignores an unknown status
     data: [{ id: 'one', kind: 'page', title: 'Old title' }],
     total: 1,
   });
+});
+
+it('CMS-UX-03 reads the languages of the site and never offers one outside them', async () => {
+  const client = createAdminClient({
+    baseUrl: 'https://admin.example.test',
+    fetch: async () => Response.json({ data: { default: 'en', supported: ['en', 'vi', 7, ''] } }),
+  });
+  const locales = await readLocales(client);
+  expect(locales).toEqual({ default: 'en', supported: ['en', 'vi'] });
+  if (locales === undefined) throw new Error('Expected the languages of the site.');
+  // The language of the address wins when the site serves it, then the language of the admin, then the default.
+  expect(chooseLocale('vi', 'zh', locales)).toBe('vi');
+  expect(chooseLocale('fr', 'vi', locales)).toBe('vi');
+  expect(chooseLocale(undefined, 'zh', locales)).toBe('en');
+  expect(chooseLocale('not a tag!', 'zh', locales)).toBe('en');
+  expect(chooseLocale('VI', 'zh', locales)).toBe('vi');
+  // A valid language that the site does not serve is told to the person, who would otherwise find another one open.
+  expect(unservedLocale('fr', locales)).toBe('fr');
+  expect(unservedLocale('FR', locales)).toBe('fr');
+  expect(unservedLocale('vi', locales)).toBeUndefined();
+  expect(unservedLocale(undefined, locales)).toBeUndefined();
+  expect(unservedLocale('not a tag!', locales)).toBeUndefined();
+});
+
+it('CMS-UX-03 has no languages to offer when the answer is not the languages of the site', async () => {
+  const client = createAdminClient({
+    baseUrl: 'https://admin.example.test',
+    fetch: async () => Response.json({ data: { default: 'en', supported: [] } }),
+  });
+  expect(await readLocales(client)).toBeUndefined();
 });

@@ -35,13 +35,19 @@ export interface ConfigSections {}
 
 export type PluginEntry = string | readonly [name: string, options: Readonly<Record<string, unknown>>];
 
+/** The languages of the project: the one that is used when none is asked for, and every one that the project serves. */
+export interface ProjectLocales {
+  readonly default: string;
+  readonly supported: readonly string[];
+}
+
 export interface ProjectConfigInput extends ConfigSections {
   name: string;
   author: string;
   license: string;
   database: { dialect: Dialect };
   tenancy: { mode: 'single' | 'shared-schema' };
-  locales: { default: string; supported: readonly string[] };
+  locales: ProjectLocales;
   plugins: readonly PluginEntry[];
 }
 

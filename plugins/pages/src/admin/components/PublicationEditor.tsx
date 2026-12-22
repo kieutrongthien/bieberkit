@@ -28,15 +28,17 @@ import { Button, Skeleton } from 'antd';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { draftsApi, publicationsKey, readPublication } from '../lib/publications.ts';
+import type { Locales } from '../lib/publications.ts';
 import { DraftForm } from './DraftForm.tsx';
 import { PublicationStatus } from './PublicationList.tsx';
 
 export function PublicationEditor(props: {
   readonly id: string;
   readonly locale: string;
+  readonly locales: Locales;
   readonly search: Readonly<Record<string, string>>;
 }): JSX.Element {
-  const { id, locale, search } = props;
+  const { id, locale, locales, search } = props;
   const client = useAdminClient();
   const t = useText();
   const navigate = useAdminNavigate();
@@ -86,6 +88,7 @@ export function PublicationEditor(props: {
         <DraftForm
           id={id}
           locale={locale}
+          locales={locales.supported}
           initial={draft.data}
           article={summary.data.kind === 'article'}
           changeLocale={(language) => {

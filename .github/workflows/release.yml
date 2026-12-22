@@ -69,10 +69,10 @@ jobs:
           esac
 
   build:
-    name: Build, test and pack
+    name: Build and pack
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
     outputs:
@@ -90,15 +90,9 @@ jobs:
           cache: false
           install: false
       - run: pnpm install --frozen-lockfile
+      # A light check only: ci.yml already ran the tests, lint, types, API report and acceptance on this commit before it reached main.
       - run: pnpm check
-      - run: pnpm typecheck
-      - run: pnpm lint
-      # Build before the tests, as ci.yml does: the tests of the CLI start real processes that load the built packages.
       - run: pnpm build
-      - run: pnpm test
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:seo
-      - run: pnpm check:api
       - run: pnpm check:packages
       - name: Pack every package, record the publish order and the checksums
         id: pack

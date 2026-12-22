@@ -167,6 +167,7 @@ export type {
   ConfigSections,
   PluginEntry,
   ProjectConfigInput,
+  ProjectLocales,
   ValidateConfigOptions,
 } from './config/define-config.ts';
 export type {

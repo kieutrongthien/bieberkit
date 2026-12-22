@@ -79,6 +79,15 @@ it('WF-03 the attempts of a step are a whole number from 1 to 20, and the defaul
   expect(flow.steps[0]?.backoffMs(3)).toBe(4000);
 });
 
+it('WF-03 a try of a step may take 1 ms to 1 hour, and the default is 5 minutes', () => {
+  for (const timeoutMs of [0, -1, 1.5, Number.NaN, 3_600_001])
+    expect(() => defineWorkflow({ name: 'shop.slow', input, steps: [{ name: 'a', run, timeoutMs }] })).toThrow(refused);
+  expect(defineWorkflow({ name: 'shop.plain', input, steps: [{ name: 'a', run }] }).steps[0]?.timeoutMs).toBe(300_000);
+  expect(
+    defineWorkflow({ name: 'shop.quick', input, steps: [{ name: 'a', run, timeoutMs: 2000 }] }).steps[0]?.timeoutMs,
+  ).toBe(2000);
+});
+
 it('WF-04 a timer waits a positive number of milliseconds, and an event wait names an event', () => {
   expect(waitForTimer({ name: 'cool-off', ms: 1000 }).name).toBe('cool-off');
   expect(() => waitForTimer({ name: 'cool-off', ms: 0 })).toThrow(refused);

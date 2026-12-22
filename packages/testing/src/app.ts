@@ -34,7 +34,14 @@ import type { AccessAuthorizer, ScopedPermission } from '@bieberkit/auth';
 import { createContent } from '@bieberkit/content';
 import { moduleContentBlocks } from '@bieberkit/content/plugin';
 import { createContainer, createSettingReader, loadEnv, registerModule } from '@bieberkit/core';
-import type { ModuleDef, ServiceRegistry, SettingDef, SettingReader, SystemService } from '@bieberkit/core';
+import type {
+  ModuleDef,
+  ProjectLocales,
+  ServiceRegistry,
+  SettingDef,
+  SettingReader,
+  SystemService,
+} from '@bieberkit/core';
 import { isUuid, resolveExtensions, uuid7 } from '@bieberkit/data';
 import type { EntityDef, ExtensionDef, ExtensionRef } from '@bieberkit/data';
 import {
@@ -74,6 +81,8 @@ import type { Factory } from './factory.ts';
 import { createMemoryLogger } from './logger.ts';
 import type { MemoryLogger } from './logger.ts';
 
+const TEST_LOCALES: ProjectLocales = { default: 'en', supported: ['en', 'vi', 'zh'] };
+
 /** A user of a test. `newUser()` makes one, and a string is the id of one. */
 export interface TestUser {
   readonly id: string;
@@ -101,6 +110,8 @@ export interface TestAppOptions {
   readonly open?: OpenDatabase;
   /** The tenant of callers and factories until `withTenant` says another. A new one by default. */
   readonly tenant?: string;
+  /** The languages of the project, for the `locales` service. Defaults to `en` (the default), `vi` and `zh`. */
+  readonly locales?: ProjectLocales;
   /** The values of the env keys that plugins declare, for the services of the app. */
   readonly pluginEnv?: Readonly<Record<string, unknown>>;
   /** What stands for the `system` service of a server, for a module that shows it. Without it there is none. */
@@ -310,6 +321,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     container.register('cache', { scope: 'singleton', create: () => cache });
     container.register('content', { scope: 'singleton', create: () => content });
     container.register('config', { scope: 'singleton', create: () => env });
+    container.register('locales', { scope: 'singleton', create: () => options.locales ?? TEST_LOCALES });
     container.register('pluginEnv', { scope: 'singleton', create: () => options.pluginEnv ?? {} });
     const disk = createMemoryDisk({ signing: true, ...options.disk });
     container.register('storage', { scope: 'singleton', create: () => createStorage({ disk }) });

@@ -26,7 +26,7 @@ import { expect, it, vi } from 'vitest';
 import { defineModule, defineSetting } from '@bieberkit/core';
 import type { Parser } from '@bieberkit/core';
 import { AuditLog, OutboxEntry, runInUnitOfWork, runInTransaction } from '@bieberkit/data/orm';
-import { createTestApp, describeDialects } from '@bieberkit/testing';
+import { createTestApp, describeDialects, TENANT_HEADER } from '@bieberkit/testing';
 import type { TestApp } from '@bieberkit/testing';
 import plugin, { siteName } from './index.ts';
 
@@ -516,6 +516,109 @@ describeDialects('SET the settings plugin', ({ open }) => {
     await set('appearance', 'project');
     await set('color', '');
     expect(await look()).toEqual({ locale: 'vi' });
+    await app.close();
+  });
+
+  it('UI-33 SET-07 the look carries the dark logo, the favicon and the tagline by language', async () => {
+    const { app, manager } = await world();
+    const look = async (): Promise<Record<string, unknown>> =>
+      Object((await app.anonymous().get('/api/v1/settings/look')).body['data']);
+    const set = async (key: string, value: unknown) => manager.put(`${SETTINGS}/settings.site.${key}`, { value });
+    expect((await set('logo-dark', '/brand/logo-dark.svg')).status).toBe(200);
+    expect((await set('favicon', 'data:image/png;base64,iVBORw0KGgo=')).status).toBe(200);
+    expect((await set('tagline', { en: 'Run the shop', vi: 'Quản lý cửa hàng' })).status).toBe(200);
+    const said = await look();
+    // A path is answered as it is; a picture in the setting is answered as the address of its own route, with its version.
+    expect(said['logoDark']).toBe('/brand/logo-dark.svg');
+    expect(said['favicon']).toMatch(/^\/api\/v1\/settings\/look\/favicon\?v=[A-Za-z0-9_-]{8}$/);
+    expect(said['tagline']).toEqual({ en: 'Run the shop', vi: 'Quản lý cửa hàng' });
+    // An empty text and an empty object are as if nothing was stored.
+    await set('logo-dark', '');
+    await set('favicon', '');
+    await set('tagline', {});
+    expect(await look()).toEqual({});
+    await app.close();
+  });
+
+  it('UI-33 SET-07 a stored picture is served by its own route, cached for ever under its version, and the look stays small', async () => {
+    const { app, manager } = await world();
+    const set = async (key: string, value: unknown) => manager.put(`${SETTINGS}/settings.site.${key}`, { value });
+    // The answer of inject is text, so the case serves an SVG, which is text too.
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>';
+    const picture = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+    await set('logo', picture);
+    const asked = async (url: string, headers: Record<string, string> = {}) =>
+      app.server.inject({ method: 'GET', url, headers: { [TENANT_HEADER]: app.tenant, ...headers } });
+    const said = (await app.anonymous().get('/api/v1/settings/look')).body['data'];
+    const address = String(Object(said)['logo']);
+    expect(address).toMatch(/^\/api\/v1\/settings\/look\/logo\?v=/);
+    expect(JSON.stringify(said)).not.toContain('data:');
+    // Nobody is signed in, and the bytes are the picture.
+    const reply = await asked(address);
+    expect(reply.statusCode).toBe(200);
+    expect(reply.body).toBe(svg);
+    expect(reply.headers['content-type']).toBe('image/svg+xml');
+    expect(reply.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(reply.headers['x-content-type-options']).toBe('nosniff');
+    expect(String(reply.headers['content-security-policy'])).toContain("default-src 'none'");
+    // A second ask with the tag of the first is not answered with the bytes.
+    const tag = String(reply.headers['etag']);
+    expect((await asked(address, { 'if-none-match': tag })).statusCode).toBe(304);
+    // Another picture has another version, so the address of the old one is not the address of the new one.
+    await set('logo', `data:image/png;base64,${Buffer.from('iVBORw0KGgo=', 'base64').toString('base64')}`);
+    const next = String(Object(Object((await app.anonymous().get('/api/v1/settings/look')).body)['data'])['logo']);
+    expect(next).not.toBe(address);
+    // The list of public settings has the short address too.
+    const listed = Object((await app.anonymous().get(PUBLIC)).body)['data'];
+    const logo = Array.isArray(listed) ? listed.find((row) => Object(row)['key'] === 'settings.site.logo') : undefined;
+    expect(String(Object(logo)['value'])).toMatch(/^\/api\/v1\/settings\/look\/logo\?v=/);
+    // A setting that holds a path or nothing has no picture to serve; an unknown name is not a route.
+    await set('logo', '/brand/logo.svg');
+    expect((await asked('/api/v1/settings/look/logo')).statusCode).toBe(404);
+    expect((await asked('/api/v1/settings/look/name')).statusCode).toBe(404);
+    await app.close();
+  });
+
+  it('UI-33 SET-01 a picture is an empty text, a path, an https address or a small data: picture, and a tagline is short text by language', async () => {
+    const { app, manager } = await world();
+    const put = async (key: string, value: unknown) => manager.put(`${SETTINGS}/settings.site.${key}`, { value });
+    const room = 'A'.repeat(60_000 - 'data:image/png;base64,'.length);
+    for (const key of ['logo', 'logo-dark', 'favicon']) {
+      for (const value of [
+        '',
+        '/logo.svg',
+        'https://cdn.example.test/logo.png',
+        'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+      ]) {
+        expect([key, value, (await put(key, value)).status]).toEqual([key, value, 200]);
+      }
+      expect((await put(key, `data:image/png;base64,${room}`)).status).toBe(200);
+      for (const value of [
+        'javascript:alert(1)',
+        '//evil.example/x.png',
+        'http://cdn.example.test/logo.png',
+        'logo.png',
+        'data:text/html;base64,PGI+',
+        `data:image/png;base64,${room}AA`,
+        7,
+      ]) {
+        const refused = await put(key, value);
+        expect([key, String(value).slice(0, 30), refused.status, refused.body['code']]).toEqual([
+          key,
+          String(value).slice(0, 30),
+          422,
+          'SETTINGS_INVALID_VALUE',
+        ]);
+      }
+    }
+    for (const value of ['text', ['x'], { 'not a tag': 'x' }, { en: '' }, { en: 'x'.repeat(121) }, { en: 7 }]) {
+      const refused = await put('tagline', value);
+      expect([JSON.stringify(value), refused.status, refused.body['code']]).toEqual([
+        JSON.stringify(value),
+        422,
+        'SETTINGS_INVALID_VALUE',
+      ]);
+    }
     await app.close();
   });
 

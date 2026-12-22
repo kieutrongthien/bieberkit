@@ -24,7 +24,7 @@
 
 # NNNN. Title in sentence case
 
-- Status: Proposed
+- Status: Accepted
 - Date: YYYY-MM-DD
 - Deciders: Bieber Kieu
 - Requirements: list IDs, for example DATA-19, SEC-11

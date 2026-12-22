@@ -24,7 +24,7 @@
 
 # 0052. Admin-managed site redirects
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Deciders: Bieber Kieu
 - Requirements: SEO-03, SEO-06, SEO-07, SITE-03, SITE-18, UI-34

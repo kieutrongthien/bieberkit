@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-privacy",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Records and withdraws consent for optional public site scripts.",
   "keywords": [
     "bieberkit",

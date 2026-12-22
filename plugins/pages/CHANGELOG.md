@@ -25,6 +25,22 @@
 
 # @bieberkit/plugin-pages
 
+## 0.7.2
+
+### Patch Changes
+
+- f727da9: A publication can only be written, previewed and published in a language that the site serves (`locales.supported`). Before, an editor could add any language, such as `vi` on a project that serves only `en`, and the preview answered "Preview unavailable" and the public address answered "not found". The framework gets a `locales` service, the pages plugin refuses another language with `PUBLICATION_LOCALE_UNSUPPORTED` and lists the right ones at `GET /api/v1/pages/locales`, and its editor offers only those. A project that serves more languages adds them to `locales.supported` in `bieberkit.config.ts` and to `apps/site/src/locales.ts`.
+- Updated dependencies [f727da9]
+- Updated dependencies [1db2b02]
+  - @bieberkit/core@0.7.2
+  - @bieberkit/admin-core@0.7.2
+  - @bieberkit/admin-antd@0.7.2
+  - @bieberkit/content@0.7.2
+  - @bieberkit/data@0.7.2
+  - @bieberkit/http@0.7.2
+  - @bieberkit/plugin-redirects@0.7.2
+  - @bieberkit/site-kit@0.7.2
+
 ## 0.7.1
 
 ### Patch Changes

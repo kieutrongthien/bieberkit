@@ -26,7 +26,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { ContentError } from '@bieberkit/content';
 import type { ContentDocument } from '@bieberkit/content';
 import type { Content } from '@bieberkit/content/plugin';
-import type { ServiceRegistry } from '@bieberkit/core';
+import type { ProjectLocales, ServiceRegistry } from '@bieberkit/core';
 import { fold } from '@bieberkit/data';
 import { BieberEntityManager, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
@@ -70,6 +70,31 @@ export function localeOf(value: unknown): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The languages that the site serves, as canonical tags: the ones that the editor may write, preview and publish. */
+export function servedLocales(locales: ProjectLocales): {
+  readonly default: string;
+  readonly supported: readonly string[];
+} {
+  const supported = locales.supported.flatMap((tag) => localeOf(tag) ?? []);
+  return { default: localeOf(locales.default) ?? supported[0] ?? 'en', supported: [...new Set(supported)] };
+}
+
+/** The canonical tag of a language that the site serves. Any other is refused: the site would answer its address with "not found". */
+export function servedLocaleOf(locales: ProjectLocales, language: unknown): string {
+  const locale = localeOf(language);
+  if (locale === undefined) return invalid('Enter a supported language tag.');
+  const { supported } = servedLocales(locales);
+  if (supported.includes(locale)) return locale;
+  throw new HttpError(
+    'PUBLICATION_LOCALE_UNSUPPORTED',
+    400,
+    'The site does not serve the language "' + locale + '", so its content could not be previewed or published.',
+    'Choose one of ' +
+      supported.join(', ') +
+      ', or add the language to locales.supported in bieberkit.config.ts and to the locales of the site.',
+  );
 }
 
 function invalid(message: string): never {
@@ -288,13 +313,13 @@ export async function summarizePublications(
 
 export async function saveDraft(
   db: Database,
+  locales: ProjectLocales,
   id: string,
   language: unknown,
   value: unknown,
   content: Content,
 ): Promise<Draft> {
-  const locale = localeOf(language);
-  if (locale === undefined) return invalid('Enter a supported language tag.');
+  const locale = servedLocaleOf(locales, language);
   const draft = draftOf(content, value);
   return runInTransaction(db, async (em) => {
     const publication: unknown = await em.findOne(publicationOf(em), { id });
@@ -365,12 +390,12 @@ async function freeSlug(
 export async function publishDraft(
   db: Database,
   redirects: PublicationRedirects,
+  locales: ProjectLocales,
   id: string,
   language: unknown,
   content: Content,
 ): Promise<{ readonly slug: string }> {
-  const locale = localeOf(language);
-  if (locale === undefined) return invalid('Enter a supported language tag.');
+  const locale = servedLocaleOf(locales, language);
   return runInTransaction(db, async (em) => {
     const row: unknown = await em.findOne(translationsOf(em), { publication: id, locale });
     if (typeof row !== 'object' || row === null) return absent();

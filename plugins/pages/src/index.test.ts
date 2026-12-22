@@ -212,6 +212,7 @@ it('SITE-05 only a signed, unexpired publication token opens the requested draft
       await issuePreview(
         app.db,
         { SITE_URL: 'https://site.example', SITE_REVALIDATE_SECRET: secret },
+        app.services.locales,
         id,
         'vi',
         app.services.content,
@@ -279,6 +280,62 @@ it('SITE-11 reads related publications and public comments for a published artic
     expect((await guest.get(sections('comments', 'en'))).status).toBe(404);
     expect((await editor.delete(uri + '/' + data.id, 1)).status).toBe(204);
     expect((await guest.get(sections('comments'))).body).toEqual({ data: [] });
+  } finally {
+    await app.close();
+  }
+});
+
+it('CMS-UX-03 refuses a language that the site does not serve, and tells the admin which ones it serves', async () => {
+  const app = await createTestApp({
+    modules: [redirects.module, pages.module],
+    tenant: DEFAULT_TENANT,
+    locales: { default: 'en', supported: ['en'] },
+    roles: { editor: ['pages.read', 'pages.manage', 'pages.publish'] },
+  });
+  try {
+    const editor = await app.actingAs(app.newUser(), ['editor']);
+    const publication = await create(editor);
+    const id = publication.split('/').at(-1) ?? '';
+    expect((await editor.get('/api/v1/pages/locales')).body).toEqual({
+      data: { default: 'en', supported: ['en'] },
+    });
+    expect((await app.anonymous().get('/api/v1/pages/locales')).status).toBe(401);
+    expect((await editor.put(publication + '/drafts/en', { title: 'Home', document: body('Hello') })).status).toBe(200);
+    const refused = await editor.put(publication + '/drafts/vi', { title: 'Trang chủ', document: body('Xin chào') });
+    expect(refused.status).toBe(400);
+    expect(refused.body).toMatchObject({ code: 'PUBLICATION_LOCALE_UNSUPPORTED' });
+    expect((await editor.get(publication + '/drafts/vi')).status).toBe(404);
+    const config = {
+      SITE_URL: 'https://site.example',
+      SITE_REVALIDATE_SECRET: 'a-local-preview-secret-used-only-by-tests',
+    };
+    await expect(
+      issuePreview(app.db, config, app.services.locales, id, 'vi', app.services.content),
+    ).rejects.toMatchObject({ code: 'PUBLICATION_LOCALE_UNSUPPORTED' });
+    expect((await editor.post(publication + '/publish/vi')).status).toBe(400);
+    expect((await editor.post(publication + '/publish/en')).status).toBe(200);
+    await expect(issuePreview(app.db, config, app.services.locales, id, 'en', app.services.content)).resolves.toContain(
+      'https://site.example/preview?token=',
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+it('CMS-UX-03 compares a language with the supported ones as language tags, not as text', async () => {
+  const app = await createTestApp({
+    modules: [redirects.module, pages.module],
+    tenant: DEFAULT_TENANT,
+    locales: { default: 'en', supported: ['en', 'pt-BR'] },
+    roles: { editor: ['pages.read', 'pages.manage'] },
+  });
+  try {
+    const editor = await app.actingAs(app.newUser(), ['editor']);
+    const publication = await create(editor);
+    expect((await editor.put(publication + '/drafts/pt-br', { title: 'Início', document: body('Olá') })).status).toBe(
+      200,
+    );
+    expect((await editor.get(publication + '/drafts/pt-BR')).body).toMatchObject({ data: { title: 'Início' } });
   } finally {
     await app.close();
   }

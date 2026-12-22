@@ -23,6 +23,7 @@
  */
 
 import { boundariesRule } from './rules/boundaries.ts';
+import { customFieldsRule } from './rules/custom-fields.ts';
 import { envAccessRule } from './rules/env-access.ts';
 import { headersRule } from './rules/headers.ts';
 import { layoutRule } from './rules/layout.ts';
@@ -59,4 +60,5 @@ export const RULES: readonly Rule[] = [
   shadowWritesRule,
   layoutRule,
   privacyRule,
+  customFieldsRule,
 ];

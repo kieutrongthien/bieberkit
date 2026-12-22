@@ -27,6 +27,7 @@ import { expect, it } from 'vitest';
 import { requestContext } from '@bieberkit/core';
 import { uuid7 } from '@bieberkit/data';
 import { runInUnitOfWork } from '@bieberkit/data/orm';
+import { storedResetIdentifier } from './link-token.ts';
 import { assignRole, createRole, revokeRole } from './role-service.ts';
 import { NIL_TENANT } from './roles.ts';
 import { AuthUserRole } from './roles.ts';
@@ -339,7 +340,7 @@ describeDialects('USR the user service', ({ open }) => {
     const [invite] = app.mails.filter((mail) => mail.kind === 'invite' && mail.to === 'max@example.test');
     expect(invite?.url).toContain(`/reset-password/${invite?.token ?? ''}`);
     const token = await runInUnitOfWork(app.db, (em) =>
-      em.findOneOrFail(AuthVerification, { identifier: `reset-password:${invite?.token ?? ''}` }),
+      em.findOneOrFail(AuthVerification, { identifier: storedResetIdentifier(invite?.token ?? '') }),
     );
     const expires = new Date(token.expiresAt).getTime();
     expect(expires).toBeGreaterThan(before + 7 * DAY - 60_000);
@@ -366,7 +367,7 @@ describeDialects('USR the user service', ({ open }) => {
       .getConnection()
       .execute('update bk_auth_verifications set expires_at = ? where identifier = ?', [
         new Date(Date.now() - 1000),
-        `reset-password:${second}`,
+        storedResetIdentifier(second),
       ]);
     const expired = await app.api('POST', '/reset-password', { payload: { token: second, newPassword: PASSWORD } });
     expect(expired.status).toBe(400);

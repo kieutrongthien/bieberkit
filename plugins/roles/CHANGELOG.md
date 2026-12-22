@@ -25,6 +25,20 @@
 
 # @bieberkit/plugin-roles
 
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [ae3fc60]
+- Updated dependencies [f727da9]
+- Updated dependencies [1db2b02]
+  - @bieberkit/auth@0.7.2
+  - @bieberkit/core@0.7.2
+  - @bieberkit/admin-core@0.7.2
+  - @bieberkit/admin-antd@0.7.2
+  - @bieberkit/data@0.7.2
+  - @bieberkit/http@0.7.2
+
 ## 0.7.1
 
 ### Patch Changes

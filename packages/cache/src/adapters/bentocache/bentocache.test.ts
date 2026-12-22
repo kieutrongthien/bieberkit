@@ -151,6 +151,26 @@ describe('C-02 CACHE_DRIVER', () => {
     expect(() => engineFromConfig({ ...base, CACHE_DRIVER: 'database' })).toThrow(/no engine/);
   });
 
+  it('C-02 a flush of tags stays true after a restart: the file cache starts empty, so a value from before is not served again', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bk-cache-restart-'));
+    try {
+      const boot = () =>
+        createCache({ prefix: 'restart', engine: bentocacheEngine({ driver: 'file', directory: dir }) });
+      const first = boot();
+      expect(await first.tags(['settings']).remember('k', 60_000, async () => 'old')).toBe('old');
+      await first.tags(['settings']).flush();
+      expect(await first.tags(['settings']).remember('k', 60_000, async () => 'kept')).toBe('kept');
+      await first.close();
+      // A restart: the generations of the tags are in memory, so they start again, and the value that the flush had made unreadable would be readable.
+      const second = boot();
+      await second.tags(['settings']).flush();
+      expect(await second.tags(['settings']).remember('k', 60_000, async () => 'new')).toBe('new');
+      await second.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('C-02 the file engine keeps values apart by key, also for long keys', async () => {
     const cache = createCacheFromConfig({ ...base, CACHE_DRIVER: 'file' }, { directory });
     const long = 'k'.repeat(200);

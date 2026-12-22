@@ -33,18 +33,30 @@ const VUS = Number(__ENV.VUS || 10);
 
 const JSON_HEADERS = { 'content-type': 'application/json', origin: BASE, 'sec-fetch-site': 'same-origin' };
 
+// The server limits a person to 600 requests a minute and an address to 1200 (section 13.4, SEC-10), so a run that sends as many requests as
+// it can only measures the limit. The scenarios send a steady RATE a second, under the limit of a person, and the answer time is what counts.
+const RATE = Number(__ENV.RATE || 8);
+
+const steady = (exec, startTime) => ({
+  executor: 'constant-arrival-rate',
+  rate: RATE,
+  timeUnit: '1s',
+  duration: DURATION,
+  preAllocatedVUs: VUS,
+  maxVUs: VUS * 4,
+  exec,
+  startTime,
+});
+
 export const options = {
   scenarios: {
-    list: { executor: 'constant-vus', vus: VUS, duration: DURATION, exec: 'list' },
-    get: { executor: 'constant-vus', vus: VUS, duration: DURATION, exec: 'get', startTime: `${DURATION}` },
+    list: steady('list', '0s'),
+    get: steady('get', `${DURATION}`),
     // The floor: a route with no authentication and no query, so that the cost of the rest is what the other two add.
-    live: {
-      executor: 'constant-vus',
-      vus: VUS,
-      duration: DURATION,
-      exec: 'live',
-      startTime: `${DURATION}`.replace(/\d+/, (n) => String(Number(n) * 2)),
-    },
+    live: steady(
+      'live',
+      `${DURATION}`.replace(/\d+/, (n) => String(Number(n) * 2)),
+    ),
   },
   thresholds: {
     // Section 18.1: p95 under 50 ms for a list of 25 rows, and under 20 ms for one row.
@@ -65,21 +77,26 @@ export function setup() {
   const cookie = `__Host-bk_session=${signed.cookies['__Host-bk_session'][0].value}`;
   const headers = { ...JSON_HEADERS, cookie };
   let first = '';
-  for (let index = 0; index < 100; index += 1) {
+  // The people of the users plugin are the rows: a blank project has no entity of its own, and a setting is a declaration, not a row.
+  for (let index = 0; index < 30; index += 1) {
     const made = http.post(
-      `${BASE}/api/v1/settings/settings`,
-      JSON.stringify({ key: `bench.${index}`, value: `value ${index}` }),
+      `${BASE}/api/v1/users/users`,
+      JSON.stringify({
+        name: `Bench ${index}`,
+        email: `bench${index}@example.test`,
+        password: `Bench-Passw0rd-${index}x`,
+      }),
       { headers },
     );
-    if (made.status !== 201 && made.status !== 409) throw new Error(`create answered ${made.status}`);
+    if (made.status !== 201 && made.status !== 409) throw new Error(`create answered ${made.status} ${made.body}`);
   }
-  const listed = http.get(`${BASE}/api/v1/settings/settings?pageSize=25`, { headers });
+  const listed = http.get(`${BASE}/api/v1/users/users?pageSize=25`, { headers });
   first = listed.json('data.0.id');
   return { cookie, id: first };
 }
 
 export function list(data) {
-  const reply = http.get(`${BASE}/api/v1/settings/settings?pageSize=25`, { headers: { cookie: data.cookie } });
+  const reply = http.get(`${BASE}/api/v1/users/users?pageSize=25`, { headers: { cookie: data.cookie } });
   check(reply, { 'list is 200': (r) => r.status === 200, 'list has 25 rows': (r) => r.json('data').length === 25 });
 }
 
@@ -89,6 +106,6 @@ export function live() {
 }
 
 export function get(data) {
-  const reply = http.get(`${BASE}/api/v1/settings/settings/${data.id}`, { headers: { cookie: data.cookie } });
+  const reply = http.get(`${BASE}/api/v1/users/users/${data.id}`, { headers: { cookie: data.cookie } });
   check(reply, { 'get is 200': (r) => r.status === 200 });
 }

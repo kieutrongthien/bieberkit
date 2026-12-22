@@ -45,15 +45,65 @@ export const siteLocale: SettingDef<'en' | 'vi' | 'zh'> = defineSetting({
   public: true,
 });
 
-export const siteLogo: SettingDef<string> = defineSetting({
+/** What a picture setting may hold: the setting is stored as text of at most 65,535 characters, so a data: picture is kept smaller. */
+export const PICTURE_MAX = 60_000;
+const PICTURE_PATH = /^\/(?![/\\])[^\s\\]*$/;
+const PICTURE_URL = /^https:\/\/[^\s]+$/;
+const PICTURE_DATA = /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+function picture(value: unknown): string {
+  if (value === '') return '';
+  if (typeof value !== 'string' || value.length > PICTURE_MAX) {
+    throw new Error(`use a path, an https address or a data: picture of at most ${PICTURE_MAX} characters`);
+  }
+  if (!PICTURE_PATH.test(value) && !PICTURE_URL.test(value) && !PICTURE_DATA.test(value)) {
+    throw new Error(
+      'use a path of this server (/logo.svg), an https address, or a PNG, JPEG, WebP or SVG data: picture',
+    );
+  }
+  return value;
+}
+
+export const siteLogo: SettingDef<string> = defineSetting<string>({
   key: 'settings.site.logo',
-  type: 'string',
+  type: 'json',
   default: '',
-  label: { en: 'Logo address', vi: 'Địa chỉ logo', zh: '徽标地址' },
+  parser: { parse: picture },
+  label: { en: 'Logo', vi: 'Logo', zh: '徽标' },
   description: {
-    en: 'The URL of the logo of the admin and the site. The admin shows a path of this server (/logo.svg) or a data: picture; other addresses are for the site only. Empty keeps the logo of the project.',
-    vi: 'Địa chỉ logo của trang quản trị và site. Trang quản trị chỉ hiện đường dẫn trên máy chủ này (/logo.svg) hoặc ảnh data:, địa chỉ khác chỉ dùng cho site. Để trống thì giữ logo của dự án.',
-    zh: '管理后台和站点的徽标网址。管理后台只显示本服务器的路径(/logo.svg)或 data: 图片,其他网址仅用于站点。留空则使用项目的徽标。',
+    en: 'Upload a picture, or give its address. The admin shows a picture that you upload or a path of this server (/logo.svg); other addresses are for the site only. Empty keeps the logo of the project.',
+    vi: 'Tải ảnh lên hoặc nhập địa chỉ. Trang quản trị chỉ hiện ảnh tải lên hoặc đường dẫn trên máy chủ này (/logo.svg), địa chỉ khác chỉ dùng cho site. Để trống thì giữ logo của dự án.',
+    zh: '上传图片或填写地址。管理后台只显示上传的图片或本服务器的路径(/logo.svg),其他网址仅用于站点。留空则使用项目的徽标。',
+  },
+  group: 'appearance',
+  public: true,
+});
+
+export const siteLogoDark: SettingDef<string> = defineSetting<string>({
+  key: 'settings.site.logo-dark',
+  type: 'json',
+  default: '',
+  parser: { parse: picture },
+  label: { en: 'Logo for dark mode', vi: 'Logo cho nền tối', zh: '深色模式徽标' },
+  description: {
+    en: 'Shown instead of the logo while the dark appearance is on. Empty uses the logo.',
+    vi: 'Hiện thay logo khi bật giao diện tối. Để trống thì dùng logo thường.',
+    zh: '深色外观下代替徽标显示。留空则使用普通徽标。',
+  },
+  group: 'appearance',
+  public: true,
+});
+
+export const siteFavicon: SettingDef<string> = defineSetting<string>({
+  key: 'settings.site.favicon',
+  type: 'json',
+  default: '',
+  parser: { parse: picture },
+  label: { en: 'Favicon', vi: 'Favicon (biểu tượng tab trình duyệt)', zh: '网站图标' },
+  description: {
+    en: 'The small icon in the tab of the browser. A square PNG or SVG works best. Empty keeps the icon of the project.',
+    vi: 'Biểu tượng nhỏ trên tab trình duyệt. Nên dùng ảnh vuông PNG hoặc SVG. Để trống thì giữ biểu tượng của dự án.',
+    zh: '浏览器标签页上的小图标,建议使用方形 PNG 或 SVG。留空则使用项目的图标。',
   },
   group: 'appearance',
   public: true,
@@ -158,6 +208,31 @@ function siteMessages(key: string, label: LocalizedText): SettingDef<SiteMessage
   });
 }
 
+const TAGLINE_MAX = 120;
+
+function localizedTagline(input: unknown): SiteMessages {
+  const found = localizedMessages(input);
+  for (const text of Object.values(found)) {
+    if (text.length > TAGLINE_MAX) throw new Error(`each tagline is at most ${TAGLINE_MAX} characters`);
+  }
+  return Object.fromEntries(Object.entries(found).map(([locale, text]) => [locale, text.trim()]));
+}
+
+export const siteTagline: SettingDef<SiteMessages> = defineSetting<SiteMessages>({
+  key: 'settings.site.tagline',
+  type: 'json',
+  default: {},
+  parser: { parse: localizedTagline },
+  label: { en: 'Tagline', vi: 'Câu slogan', zh: '标语' },
+  description: {
+    en: 'The sentence under the logo on the sign in screen, by language, of at most 120 characters. A language without one uses the sentence of the project.',
+    vi: 'Câu dưới logo ở màn hình đăng nhập, theo từng ngôn ngữ, tối đa 120 ký tự. Ngôn ngữ chưa nhập sẽ dùng câu của dự án.',
+    zh: '登录页面徽标下方的句子,按语言填写,最多 120 个字符。未填写的语言使用项目的句子。',
+  },
+  group: 'appearance',
+  public: true,
+});
+
 export const siteNotFound: SettingDef<SiteMessages> = siteMessages('not-found', {
   en: 'Page not found message',
   vi: 'Thông báo không tìm thấy trang',
@@ -180,6 +255,9 @@ export const declarations: readonly SettingDef[] = [
   siteName,
   siteLocale,
   siteLogo,
+  siteLogoDark,
+  siteFavicon,
+  siteTagline,
   siteColor,
   siteAppearance,
   siteMaintenance,

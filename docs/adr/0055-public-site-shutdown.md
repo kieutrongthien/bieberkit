@@ -24,7 +24,7 @@
 
 # 0055. Drain the public site before closing its listener
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-01
 - Requirements: §19.4, §19.7, DEP-03, P8, P9
 

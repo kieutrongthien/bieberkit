@@ -57,6 +57,8 @@ export interface WorkflowEngineOptions {
 
 /** A run that no job has touched for this long, and is not waiting for a time, is handed to the jobs again by the sweep. */
 const STALE_MS = 300_000;
+/** The time after a try that its lease holds, so that the timeout of the try always comes first. */
+const LEASE_MARGIN_MS = 30_000;
 const SWEEP_LIMIT = 500;
 const DEFAULT_PAGE = 20;
 const MAX_PAGE = 100;
@@ -316,7 +318,11 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
     );
   }
 
-  const contextOf = (row: RunRow, step: Step<never>): StepContext<never> => {
+  const contextOf = (
+    row: RunRow,
+    step: Step<never>,
+    signal: AbortSignal = new AbortController().signal,
+  ): StepContext<never> => {
     const tenantId = namedTenantOf(row);
     return {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -326,8 +332,42 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
       idempotencyKey: `${row.id}:${step.name}`,
       ...(tenantId === undefined ? {} : { tenantId }),
       log: options.logger.child({ workflow: row.workflow, run: row.id, step: step.name }),
+      signal,
     };
   };
+
+  /**
+   * Takes the step for this worker: the run is written with a lease, which `turn` reads as a wait, so that no other worker runs the
+   * step while the lease holds. The compare-and-set on the version means that of two workers one takes it. The lease is the time of a
+   * try and a margin; after it, or when the process died, the sweep gives the run again (WF-03).
+   */
+  async function claim(row: RunRow, step: Step<never>): Promise<RunRow | undefined> {
+    const wakeAt = clock() + step.timeoutMs + LEASE_MARGIN_MS;
+    const won = await commit(row, { wake_at: wakeAt });
+    return won ? { ...row, wakeAt, version: row.version + 1 } : undefined;
+  }
+
+  /** Runs one try, and fails it when it takes longer than the step allows. */
+  async function within<T>(
+    row: RunRow,
+    step: Step<never>,
+    work: (context: StepContext<never>) => Promise<T> | T,
+  ): Promise<T> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        const error = new Error(`The step ${step.name} timed out after ${String(step.timeoutMs)} ms.`);
+        controller.abort(error);
+        reject(error);
+      }, step.timeoutMs);
+    });
+    try {
+      return await Promise.race([Promise.resolve().then(() => work(contextOf(row, step, controller.signal))), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   /** The step is done: keep its output and go to the next step, or complete the run. */
   async function succeed(row: RunRow, def: WorkflowDef<never>, step: Step<never>, output: unknown): Promise<void> {
@@ -387,10 +427,13 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
     options.logger.warn('a workflow step failed for good', { run: row.id, step: step.name, reason: message });
   }
 
-  async function runStep(row: RunRow, def: WorkflowDef<never>, step: Step<never>): Promise<void> {
+  async function runStep(taken: RunRow, def: WorkflowDef<never>, step: Step<never>): Promise<void> {
+    // Another worker that took the step first has it; this one leaves it.
+    const row = await claim(taken, step);
+    if (row === undefined) return;
     let output: unknown;
     try {
-      output = (await step.run?.(contextOf(row, step))) ?? null;
+      output = (await within(row, step, (context) => step.run?.(context))) ?? null;
       JSON.stringify(output);
     } catch (error) {
       const message = messageOf(error);
@@ -416,13 +459,13 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
     });
   }
 
-  async function compensateStep(row: RunRow, def: WorkflowDef<never>): Promise<void> {
-    let index = row.stepIndex;
+  async function compensateStep(taken: RunRow, def: WorkflowDef<never>): Promise<void> {
+    let index = taken.stepIndex;
     while (index >= 0 && def.steps[index]?.compensate === undefined) index -= 1;
     const step = def.steps[index];
     if (index < 0 || step === undefined) {
-      await commit(row, {
-        status: row.cancelled ? 'cancelled' : 'compensated',
+      await commit(taken, {
+        status: taken.cancelled ? 'cancelled' : 'compensated',
         step_index: -1,
         attempt: 0,
         wake_at: null,
@@ -430,10 +473,12 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
       });
       return;
     }
-    if (row.wakeAt !== null && row.wakeAt > due()) return;
+    if (taken.wakeAt !== null && taken.wakeAt > due()) return;
+    const row = await claim(taken, step);
+    if (row === undefined) return;
     const attempt = row.attempt + 1;
     try {
-      await step.compensate?.(contextOf(row, step));
+      await within(row, step, (context) => step.compensate?.(context));
     } catch (error) {
       const message = messageOf(error);
       const history: History = { step: step.name, phase: 'compensate', attempt, outcome: 'error', error: message };

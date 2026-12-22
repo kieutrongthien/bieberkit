@@ -175,3 +175,25 @@
   max-width: 420px;
   white-space: normal;
 }
+
+.preview,
+.previewDark {
+  flex: none;
+  max-width: 160px;
+  height: 40px;
+  padding: 4px;
+  border: 1px solid var(--bk-color-border);
+  border-radius: var(--bk-radius);
+  object-fit: contain;
+  background: var(--bk-color-surface);
+}
+
+/* The logo for the dark palette is made for a dark background, so it is shown on one. */
+.previewDark {
+  background: #1f2430;
+}
+
+.language {
+  flex: none;
+  min-width: 7em;
+}

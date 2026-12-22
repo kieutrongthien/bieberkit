@@ -24,7 +24,7 @@
 
 # 0048. Conditions on a relation whose foreign key holds the tenant
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Deciders: Bieber Kieu
 - Requirements: DATA-07, DATA-09, DATA-10, DATA-20, AUTHZ-02

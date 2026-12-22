@@ -24,7 +24,7 @@
 
 # 0051. Public site consent
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-30
 - Deciders: Bieber Kieu
 - Requirements: SITE-13, SITE-16, SITE-18, PDP-02

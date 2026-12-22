@@ -27,7 +27,7 @@ import type { PluginIndex } from './templates.ts';
 
 export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
   '@bieberkit/plugin-audit-log': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -69,7 +69,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-categories': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -91,7 +91,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-custom-fields': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -112,7 +112,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-media': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -214,7 +214,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-menus': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -228,7 +228,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-notifications': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -261,7 +261,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-pages': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -273,6 +273,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       tables: ['bk_site_public_comments', 'bk_site_publication_locales', 'bk_site_publications'],
       routes: [
         'DELETE /api/v1/pages/publications/:id/comments/:locale/:comment',
+        'GET /api/v1/pages/locales',
         'GET /api/v1/pages/preview',
         'GET /api/v1/pages/publications',
         'GET /api/v1/pages/publications/:id',
@@ -290,7 +291,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-privacy': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -313,7 +314,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-redirects': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -332,7 +333,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-roles': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -357,7 +358,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-seo': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -373,7 +374,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-settings': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -385,6 +386,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         'DELETE /api/v1/settings/settings/:key',
         'GET /api/v1/settings/export',
         'GET /api/v1/settings/look',
+        'GET /api/v1/settings/look/:name',
         'GET /api/v1/settings/public',
         'GET /api/v1/settings/settings',
         'GET /api/v1/settings/settings/:key',
@@ -399,7 +401,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-tags': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -421,7 +423,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-theme': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -435,7 +437,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-users': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -508,7 +510,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-webhooks': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -550,7 +552,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-workflows': {
-    version: '0.7.1',
+    version: '0.7.2',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
