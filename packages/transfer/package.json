@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/transfer",
-  "version": "0.7.2",
+  "version": "1.0.0",
   "description": "Import and export of data with the rules of the API.",
   "keywords": [
     "bieberkit"

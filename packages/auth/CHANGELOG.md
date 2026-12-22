@@ -25,6 +25,14 @@
 
 # @bieberkit/auth
 
+## 1.0.0
+
+### Patch Changes
+
+- @bieberkit/core@1.0.0
+  - @bieberkit/data@1.0.0
+  - @bieberkit/http@1.0.0
+
 ## 0.7.2
 
 ### Patch Changes

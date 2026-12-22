@@ -27,7 +27,7 @@ import type { PluginIndex } from './templates.ts';
 
 export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
   '@bieberkit/plugin-audit-log': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -69,7 +69,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-categories': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -91,7 +91,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-custom-fields': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -112,7 +112,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-media': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -214,7 +214,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-menus': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -228,7 +228,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-notifications': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -261,7 +261,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-pages': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -291,7 +291,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-privacy': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -314,7 +314,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-redirects': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -333,7 +333,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-roles': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -358,7 +358,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-seo': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -374,7 +374,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-settings': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -401,7 +401,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-tags': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -423,7 +423,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-theme': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -437,7 +437,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-users': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -510,7 +510,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-webhooks': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -552,7 +552,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-workflows': {
-    version: '0.7.2',
+    version: '1.0.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
