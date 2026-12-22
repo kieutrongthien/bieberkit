@@ -36,6 +36,7 @@ import type { JSX } from 'react';
 import { ErrorBoundary, ErrorScreen, NotFoundScreen } from '../shell/ErrorScreens.tsx';
 import { Gate } from '../shell/Gate.tsx';
 import { AppearanceContext, saveAppearance, savedAppearance } from '../lib/appearance.ts';
+import { setFavicon } from '../lib/favicon.ts';
 import { loadLook, LookContext } from '../lib/look.ts';
 import type { Appearance } from '../lib/appearance.ts';
 import { adminBase } from '../lib/base.ts';
@@ -54,27 +55,6 @@ function useSystemDark(dark: MediaQueryList): boolean {
     return () => dark.removeEventListener('change', change);
   }, [dark]);
   return prefers;
-}
-
-/** Puts the icon of the tab that an administrator set; without one the icon that the page came with comes back. */
-function setFavicon(href: string | undefined): void {
-  const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel~="icon"]')];
-  for (const link of links) {
-    link.dataset['bkOriginal'] ??= link.getAttribute('href') ?? '';
-    // A picture that is given by the administrator has no known type, so the one of the page is taken away with it.
-    if (href === undefined) {
-      link.setAttribute('href', link.dataset['bkOriginal']);
-      continue;
-    }
-    link.setAttribute('href', href);
-    link.removeAttribute('type');
-  }
-  if (links.length === 0 && href !== undefined) {
-    const link = document.createElement('link');
-    link.rel = 'icon';
-    link.href = href;
-    document.head.append(link);
-  }
 }
 
 /**

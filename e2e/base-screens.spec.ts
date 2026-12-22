@@ -654,6 +654,14 @@ test.describe('UI-29 the settings screen', () => {
       .locator('input[type=file]')
       .setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(svg) });
     await expect(logo.getByText(/Picture uploaded/)).toBeVisible();
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    await page
+      .getByRole('region', { name: 'Favicon', exact: true })
+      .locator('input[type=file]')
+      .setInputFiles({ name: 'icon.png', mimeType: 'image/png', buffer: png });
     const tagline = page.getByRole('region', { name: 'Tagline', exact: true });
     await tagline.getByRole('textbox', { name: 'English' }).fill('Run the shop, calmly');
     await checkScreen(page, 'settings-appearance');
@@ -667,7 +675,8 @@ test.describe('UI-29 the settings screen', () => {
     } finally {
       await stranger.context().close();
     }
-    for (const name of ['Logo', 'Tagline']) {
+    await expect(page.locator('link[rel~="icon"][href^="data:image/png"]')).toHaveCount(1);
+    for (const name of ['Logo', 'Favicon', 'Tagline']) {
       await page.getByRole('button', { name: `Reset ${name}` }).click();
       await page
         .getByRole('dialog', { name: `Reset ${name}?` })
@@ -676,6 +685,7 @@ test.describe('UI-29 the settings screen', () => {
     }
     await expect(page.getByRole('button', { name: 'Reset Logo' })).toHaveCount(0);
     await expect(page.locator('.bk-rail-brand img')).not.toHaveAttribute('src', /^data:/);
+    await expect(page.locator('link[rel~="icon"][href^="data:"]')).toHaveCount(0);
   });
 
   test('UI-29 CFG-05 the system page says what the server runs on without a secret, and tries the mail', async () => {

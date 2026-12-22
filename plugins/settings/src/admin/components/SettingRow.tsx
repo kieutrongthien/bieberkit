@@ -41,6 +41,8 @@ function colorInUse(): string {
 /** Whether a browser can draw it where the admin may: its own path, or a picture in the address itself (UI-14). */
 const drawn = (value: string): boolean => value.startsWith('data:image/') || /^\/(?![/\\])/.test(value);
 
+const UPLOADED = /^data:image\/(?:png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/]{8,}/;
+
 /** A picture: chosen from the computer and kept in the setting, or given as a path or an address. */
 function PictureControl(props: {
   readonly id: string;
@@ -54,7 +56,8 @@ function PictureControl(props: {
   const file = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState<string>();
   const value = String(props.draft);
-  const uploaded = value.startsWith('data:');
+  // Only a whole picture is shown as one: an address that is being typed, which starts like one, stays a field.
+  const uploaded = UPLOADED.test(value);
   const choose = async (picked: File | undefined): Promise<void> => {
     if (picked === undefined) return;
     const why = pictureProblem(picked.type, picked.size);
