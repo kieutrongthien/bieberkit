@@ -72,7 +72,7 @@ Every new back-office, CMS or CRM project rebuilds the same parts: login, roles,
 
 > **BieberKit is in beta.** The packages are on npm under the tag `beta`. The tag `latest` still points at an empty placeholder, which you should not use. Release notes are in [docs/releases/](docs/releases/), and [docs/releasing.md](docs/releasing.md) says how a release is made.
 
-The [0.7.1 beta release notes](docs/releases/0.7.1-beta.md) cover the fixes for a project with one company, and what to check when you upgrade. The [0.7.0 beta release notes](docs/releases/0.7.0-beta.md) cover the new packages (documents, workflows, custom fields, webhooks), the realtime stream, the privacy rules and the steps for upgrading an existing project.
+The [0.7.2 beta release notes](docs/releases/0.7.2-beta.md) cover the look settings of the admin and five fixes, and what to check when you upgrade. The [0.7.1 beta release notes](docs/releases/0.7.1-beta.md) cover the fixes for a project with one company, and what to check when you upgrade. The [0.7.0 beta release notes](docs/releases/0.7.0-beta.md) cover the new packages (documents, workflows, custom fields, webhooks), the realtime stream, the privacy rules and the steps for upgrading an existing project.
 
 How versions work:
 

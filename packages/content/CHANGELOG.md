@@ -25,6 +25,13 @@
 
 # @bieberkit/content
 
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [f727da9]
+  - @bieberkit/core@0.7.2
+
 ## 0.7.1
 
 ### Patch Changes

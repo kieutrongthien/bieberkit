@@ -25,6 +25,22 @@
 
 # @bieberkit/plugin-settings
 
+## 0.7.2
+
+### Patch Changes
+
+- 1db2b02: An administrator sets more of the look of the admin from the settings screen. Besides the name, logo, colour, language and appearance, the group "Appearance" now has a logo for the dark palette (`settings.site.logo-dark`), a favicon (`settings.site.favicon`) and the sentence of the sign in by language (`settings.site.tagline`, at most 120 characters for each of `en`, `vi` and `zh`). A picture is chosen from the computer and kept in the setting as a `data:` address of a PNG, JPEG, WebP or SVG file of about 43 KB at most, so it needs no storage; a path of the server or an `https:` address works too. `settings.site.logo` takes the same rule, which refuses a value that the admin could not draw. The look at `GET /api/v1/settings/look` carries the new values; a picture in a setting is answered as `/api/v1/settings/look/<logo|logo-dark|favicon>?v=<version>`, which a new public route serves with a cache for ever, and `GET /api/v1/settings/public` answers the same address for these keys (before, 0.7.1 answered the `data:` value in the list), and `Look` of `@bieberkit/admin-core` gets `logoDark`, `favicon` and `tagline`. A language without a sentence takes the one of `admin.brand.tagline`, then the one of BieberKit. The stored value of a setting may be up to 65,535 characters, with no migration.
+- Updated dependencies [c5efc0f]
+- Updated dependencies [f727da9]
+- Updated dependencies [1db2b02]
+  - @bieberkit/cache@0.7.2
+  - @bieberkit/core@0.7.2
+  - @bieberkit/admin-core@0.7.2
+  - @bieberkit/admin-antd@0.7.2
+  - @bieberkit/data@0.7.2
+  - @bieberkit/http@0.7.2
+  - @bieberkit/tokens@0.7.2
+
 ## 0.7.1
 
 ### Patch Changes

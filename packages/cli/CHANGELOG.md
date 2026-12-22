@@ -25,6 +25,24 @@
 
 # bieberkit
 
+## 0.7.2
+
+### Patch Changes
+
+- 685f3b9: `bieberkit check custom-fields` warns for each entity that opts in to custom fields with no `read` permission, because whoever reads the record then reads the values. It is a warning, so the check still passes. Pass `read` to `customFields({ entity, read })` to close it.
+- Updated dependencies [ae3fc60]
+- Updated dependencies [f727da9]
+- Updated dependencies [1db2b02]
+  - @bieberkit/auth@0.7.2
+  - @bieberkit/core@0.7.2
+  - @bieberkit/server@0.7.2
+  - @bieberkit/admin-core@0.7.2
+  - create-bieberkit@0.7.2
+  - @bieberkit/data@0.7.2
+  - @bieberkit/http@0.7.2
+  - @bieberkit/mcp@0.7.2
+  - @bieberkit/queue@0.7.2
+
 ## 0.7.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/documents",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "description": "Printable documents: React templates rendered to PDF in the worker, as the person who asked.",
   "keywords": [
     "bieberkit"
