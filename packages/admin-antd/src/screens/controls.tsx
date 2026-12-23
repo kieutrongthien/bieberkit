@@ -47,6 +47,28 @@ export function fromControl(field: MetaField, value: unknown): unknown {
   return value;
 }
 
+/**
+ * Where the form shows the problems of the API. A problem names a field (`body.title`) or a part of the value of one
+ * (`body.customFields.region`): the second is shown on the field that holds the part, with the part in front of the message, because
+ * no item of the form is named after a part and a problem that is set on a name nobody draws is not seen by anybody.
+ */
+export function problemFields(
+  problems: readonly { readonly path: string; readonly message: string }[],
+  keys: readonly string[],
+): { readonly name: string; readonly errors: string[] }[] {
+  const shown = new Map<string, string[]>();
+  for (const problem of problems) {
+    const path = problem.path.replace(/^body\./, '');
+    const top = path.split('.')[0] ?? path;
+    const [name, message] =
+      keys.includes(path) || !keys.includes(top)
+        ? [path, problem.message]
+        : [top, `${path.slice(top.length + 1)}: ${problem.message}`];
+    shown.set(name, [...(shown.get(name) ?? []), message]);
+  }
+  return [...shown].map(([name, errors]) => ({ name, errors }));
+}
+
 /** What `Form.Item` hands to its child: the id for the label, and the value with the function that changes it. */
 export interface ControlProps {
   readonly field: MetaField;

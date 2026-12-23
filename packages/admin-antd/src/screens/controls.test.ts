@@ -29,7 +29,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ClientContext } from '../lib/context.ts';
-import { Control } from './controls.tsx';
+import { Control, problemFields } from './controls.tsx';
 import { RegistryContext } from '../slots/slots.tsx';
 import type { AdminComponent, Registry } from '../slots/slots.tsx';
 
@@ -83,5 +83,24 @@ describe('UI-34 a file field of a project without a plugin for files', () => {
       fields: [{ id: 'file', widget: 'file', load }],
     });
     expect(draw(composeAdmin([part]).admin)).not.toContain(SENTENCE);
+  });
+});
+
+describe('CF-03 UI-03 where a problem of the API is shown', () => {
+  it('CF-03 a problem inside the value of a field is shown on that field, with the part in front of the message', () => {
+    const shown = problemFields(
+      [
+        { path: 'body.customFields.region', message: 'Is required.' },
+        { path: 'body.customFields.size', message: 'Must be a number.' },
+        { path: 'body.title', message: 'must not be empty' },
+        { path: 'body.elsewhere.deep', message: 'x' },
+      ],
+      ['title', 'customFields'],
+    );
+    expect(shown).toEqual([
+      { name: 'customFields', errors: ['region: Is required.', 'size: Must be a number.'] },
+      { name: 'title', errors: ['must not be empty'] },
+      { name: 'elsewhere.deep', errors: ['x'] },
+    ]);
   });
 });

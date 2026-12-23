@@ -56,7 +56,7 @@ import { useLeaveGuard } from '../lib/useLeaveGuard.ts';
 import { Alert, App, Button, Card, Descriptions, Form, Result, Space, Table, Tabs } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { Control, fromControl, rulesOf, toControl } from './controls.tsx';
+import { Control, fromControl, problemFields, rulesOf, toControl } from './controls.tsx';
 import { useClient, useEntity, useMeta } from '../lib/context.ts';
 import { RowMoves } from './moves.tsx';
 import { FormSection } from '../components/FormSection.tsx';
@@ -245,10 +245,10 @@ function Editor(props: {
         setConflict(error.current ?? {});
       } else if (error instanceof AdminApiError && error.problems.length > 0) {
         form.setFields(
-          error.problems.map((problem) => ({
-            name: problem.path.replace(/^body\./, ''),
-            errors: [problem.message],
-          })),
+          problemFields(
+            error.problems,
+            fields.map((field) => field.key),
+          ),
         );
       } else {
         void message.error(error instanceof Error ? error.message : t('form.notSaved'));
