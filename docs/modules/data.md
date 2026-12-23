@@ -456,12 +456,13 @@ runPluginMigrations(db, dialect, steps, { pluginOrder, deployId? }): Promise<Plu
 
 ### Errors of slice 5
 
-| Code                              | Status | Fix                                                                                       |
-| --------------------------------- | ------ | ----------------------------------------------------------------------------------------- |
-| `DATA_MIGRATE_CONNECTION_MISSING` | 500    | Set `MIGRATE_DATABASE_URL`, the role that owns the schema (DATA-25)                       |
-| `DATA_MIGRATION_DESTRUCTIVE`      | 409    | Split it: expand and migrate now, contract in a later release. Or pass `allowDestructive` |
-| `DATA_MIGRATION_STEP_INVALID`     | 500    | A step has a duplicate id, an unknown plugin, a bad version or a wrong `after`            |
-| `PLG_CONTRACT_SAME_DEPLOY`        | 409    | Deploy the expand release first, and run the contract step in the next one (DATA-08)      |
+| Code                              | Status | Fix                                                                                                                                                                 |
+| --------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATA_MIGRATE_CONNECTION_MISSING` | 500    | Set `MIGRATE_DATABASE_URL`, the role that owns the schema (DATA-25)                                                                                                 |
+| `DATA_MIGRATION_DESTRUCTIVE`      | 409    | Split it: expand and migrate now, contract in a later release. Or pass `allowDestructive`                                                                           |
+| `DATA_MIGRATION_OBJECT_EXISTS`    | 409    | A table or column that a migration makes is already there, as on a database that `bieberkit dev` made: use an empty database, or drop it, or record the file as run |
+| `DATA_MIGRATION_STEP_INVALID`     | 500    | A step has a duplicate id, an unknown plugin, a bad version or a wrong `after`                                                                                      |
+| `PLG_CONTRACT_SAME_DEPLOY`        | 409    | Deploy the expand release first, and run the contract step in the next one (DATA-08)                                                                                |
 
 ### Found while implementing slice 5
 

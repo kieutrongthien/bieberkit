@@ -273,5 +273,6 @@ export function documentRoutes(options: RouteOptions): RouteDef[] {
     },
   });
 
-  return [definitionsRoute, create, one, remove];
+  // The admin asks for the list on every form, so a project with no document answers it, with none, and has no other route.
+  return definitions.size === 0 ? [definitionsRoute] : [definitionsRoute, create, one, remove];
 }

@@ -53,12 +53,12 @@ createDocuments(options: DocumentsOptions): Documents // jobs, schedules, subscr
 
 ## HTTP
 
-| Route                                  | Who                                  | Answer                                                                  |
-| -------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------- |
-| `GET /api/v1/documents/definitions`    | signed in                            | the documents the caller holds the permission of, by entity             |
-| `POST /api/v1/documents/:name/:id`     | the permission of the document       | 202 `{ data: { id } }`; 404 for a record that the caller does not reach |
-| `GET /api/v1/documents/renders/:id`    | the owner of the render, same tenant | `{ state, file?: { url, name } }`; 404 for anyone else                  |
-| `DELETE /api/v1/documents/renders/:id` | the owner                            | removes the record and its file                                         |
+| Route                                  | Who                                  | Answer                                                                                                                          |
+| -------------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/documents/definitions`    | signed in                            | the documents the caller holds the permission of, by entity; `[]` when the project declares none, and then it is the only route |
+| `POST /api/v1/documents/:name/:id`     | the permission of the document       | 202 `{ data: { id } }`; 404 for a record that the caller does not reach                                                         |
+| `GET /api/v1/documents/renders/:id`    | the owner of the render, same tenant | `{ state, file?: { url, name } }`; 404 for anyone else                                                                          |
+| `DELETE /api/v1/documents/renders/:id` | the owner                            | removes the record and its file                                                                                                 |
 
 ## Behavior
 

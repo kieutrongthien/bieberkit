@@ -140,6 +140,14 @@ describe('section 5.2 add', () => {
     expect(out).toContain('"ok":true');
   });
 
+  it('ADR 0069 add says which migration brings the tables of the plugin, and writes none, because its keys may not be filled in yet', async () => {
+    const { root } = project();
+    const { spawn } = pnpmFor(root);
+    const { out } = await run(root, spawn, ['add', PAGES]);
+    expect(out).toContain('bieberkit migrate:make add-pages');
+    expect(existsSync(join(root, 'migrations'))).toBe(false);
+  });
+
   it('5.2 the project that it leaves is one that the CLI reads: plugins, env:check and the rules of check', async () => {
     const { root } = project();
     await run(root, pnpmFor(root).spawn, ['add', PAGES]);

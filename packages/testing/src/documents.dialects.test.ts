@@ -142,6 +142,17 @@ describeDialects('MOD-14 printable documents', ({ open }) => {
     await app.close();
   });
 
+  it('DOC-02 a project that declares no document still answers the list, with none, so the form of an entity has no 404 to read', async () => {
+    const app = await createTestApp({
+      modules: [defineModule({ name: 'sales', entities: [Invoice] })],
+      open,
+      roles: ROLES,
+    });
+    const reply = await (await app.actingAs(app.newUser(), ['printer'])).get(`${DOCUMENTS}/definitions`);
+    expect([reply.status, reply.body]).toEqual([200, { data: [] }]);
+    await app.close();
+  });
+
   it('DOC-02 a caller without the permission is refused with 403 and nothing is queued', async () => {
     const { app, seen, id, as } = await boot();
     const reply = await print(await as('reader'), id);

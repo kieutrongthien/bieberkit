@@ -272,7 +272,7 @@ Rules:
 - Files marked \`@generated\` are never edited by hand: change their source and run \`bieberkit generate\`.
 - Plugins are dependencies, never copied into the project.
 
-Docs. Each package carries its docs, at the version that is installed, in \`node_modules/@bieberkit/<package>/docs/\`, and \`node_modules/@bieberkit/core/docs/llms.txt\` lists them. The skills of the framework are in \`.agents/skills/\`.
+Docs. Each package carries its docs, at the version that is installed, in \`node_modules/@bieberkit/<package>/docs/\`, and \`node_modules/@bieberkit/core/docs/llms.txt\` lists them. The skills of the framework are in \`.agents/skills/\` (and \`.claude/skills/\` for Claude Code): start with \`bieberkit-start-here\`.
 
 ## Fix small problems without being asked
 
@@ -395,13 +395,18 @@ export function renderProject(choices: Choices, plan: Plan): ProjectFile[] {
     { path: '.env.example', content: example },
     { path: 'compose.yaml', content: renderCompose(choices, plan) },
     { path: 'AGENTS.md', content: renderAgents(choices, plan) },
-    ...readSkills().map((skill) => {
-      const path = `.agents/skills/${skill.name}/SKILL.md`;
-      return {
-        path,
-        content: `${skill.frontMatter}\n${header('html', choices, plan, path, skill.description)}${skill.body}`,
-      };
-    }),
+    // Claude Code reads `.claude/skills/` and the other agents read `.agents/skills/`: one text, written under both (ADR 0070).
+    ...readSkills().flatMap((skill) =>
+      ['.agents/skills', '.claude/skills'].flatMap((root) =>
+        skill.files.map((file) => {
+          const path = `${root}/${skill.name}/${file.path}`;
+          return {
+            path,
+            content: `${file.frontMatter === '' ? '' : `${file.frontMatter}\n`}${header('html', choices, plan, path, file.description)}${file.body}`,
+          };
+        }),
+      ),
+    ),
     {
       path: 'CLAUDE.md',
       content: `${header('html', choices, plan, 'CLAUDE.md', 'Points Claude Code at AGENTS.md.')}@AGENTS.md\n`,

@@ -210,6 +210,10 @@ const CASES: Readonly<Record<string, Case>> = {
   'POST /api/v1/audit-log/holds': blind((b) => b.post(`${AUDIT}/holds`, { entity: 'roles.Role', reason: 'of-b' })),
   'DELETE /api/v1/audit-log/holds/:id': refused((b, ids) => b.delete(`${AUDIT}/holds/${ids.hold}`, 1)),
 
+  // The list of printable documents, which every server answers, with none when the project declares none (DOC-02). A project that
+  // declares some lists only those that the caller may print of an entity that the caller may read, in the tenant of the request.
+  'GET /api/v1/documents/definitions': blind((b) => b.get('/api/v1/documents/definitions')),
+
   // The exports of the framework, which every server has (IO-05). What a file holds is checked in transfer-security.
   'GET /api/v1/transfers/definitions': blind((b) => b.get('/api/v1/transfers/definitions')),
   'POST /api/v1/transfers/exports': blind((b, ids) =>

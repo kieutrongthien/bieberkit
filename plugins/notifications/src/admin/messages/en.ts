@@ -56,6 +56,8 @@ export const en = {
   'notifications.send.people': 'To',
   'notifications.send.search': 'Type a name or an email',
   'notifications.send.ids': 'Type user ids',
+  'notifications.send.idsInvalid':
+    'A person is the id of a user, such as 0190a5d2-7b1c-7a3e-8f10-2c4d5e6f7a8b. Pick people from the list when you can search them.',
   'notifications.send.title': 'Title',
   'notifications.send.body': 'Message',
   'notifications.send.categoryHelp': 'Lower case letters, digits and dashes. Empty means general.',

@@ -32,6 +32,7 @@ import {
   readNote,
   safeLink,
   toneOf,
+  notUserIds,
   toSend,
   mailAllowed,
   UNREAD_EVERY_MS,
@@ -139,6 +140,12 @@ describe('UI-30 the preferences', () => {
 });
 
 describe('UI-30 a message to send', () => {
+  it('UI-30 refuses a person who is typed and is not the id of a user', () => {
+    const id = '0190a5d2-7b1c-7a3e-8f10-2c4d5e6f7a8b';
+    expect(notUserIds([id, 'bob', 'Nguyen Van A', ''])).toEqual(['bob', 'Nguyen Van A', '']);
+    expect(notUserIds([id])).toEqual([]);
+  });
+
   it('NTF-06 sends only what is filled in', () => {
     expect(
       toSend({ people: ['u1'], title: ' Hello ', body: '', level: 'info', category: '', link: '', mail: false }),

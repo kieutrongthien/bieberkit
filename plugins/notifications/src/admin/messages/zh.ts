@@ -57,6 +57,8 @@ export const zh: Readonly<Record<MessageKey, string>> = {
   'notifications.send.people': '收件人',
   'notifications.send.search': '输入姓名或邮箱',
   'notifications.send.ids': '输入用户 ID',
+  'notifications.send.idsInvalid':
+    '收件人是用户的 ID，例如 0190a5d2-7b1c-7a3e-8f10-2c4d5e6f7a8b。可以搜索用户时，请从列表中选择。',
   'notifications.send.title': '标题',
   'notifications.send.body': '内容',
   'notifications.send.categoryHelp': '小写字母、数字和连字符。留空表示 general。',
