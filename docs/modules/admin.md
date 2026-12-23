@@ -63,7 +63,7 @@ The build knows none of this. Vite writes every file with a relative address, an
 
 ## The policy of the admin (UI-14, SEC-01)
 
-`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`. The API keeps `default-src 'none'`. The one concession, `style-src 'unsafe-inline'`, is for the style elements that Ant Design writes at run time (ADR 0025). The browser test fails on any policy violation.
+`default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`. The API keeps `default-src 'none'`. The one concession, `style-src 'unsafe-inline'`, is for the style elements that Ant Design writes at run time (ADR 0025). The browser test fails on any policy violation.
 
 ## Decisions
 

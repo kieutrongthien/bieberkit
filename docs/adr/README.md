@@ -99,6 +99,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0065](0065-pdf-documents.md)                            | PDF documents rendered in the worker with react-pdf, in `@bieberkit/documents`                                                     | Proposed           |
 | [0066](0066-custom-fields.md)                            | Custom fields at runtime: an extension with one JSON column, checked against definitions of the tenant, in `plugins/custom-fields` | Proposed           |
 | [0067](0067-registry.md)                                 | The registry: copy-in blocks for the admin, the site and the server, bundled with the CLI                                          | Proposed           |
+| [0068](0068-admin-policy-media-src.md)                   | The policy of the admin allows media from its own origin and from the bucket                                                       | Proposed           |
 
 ## Needed for the Phase 0 gate
 

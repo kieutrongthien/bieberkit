@@ -192,11 +192,17 @@ describe('ADR 0036 the policy of the admin and the storage that it uploads to', 
     expect(storageOrigin({ ...s3, S3_ENDPOINT: 'not a url' })).toBeUndefined();
   });
 
-  it('ADR 0036 the origin is in connect-src and img-src and in no other directive, and the rest of the policy is the same', () => {
+  it('ADR 0068 SEC-01 the policy lets a video or a sound play from the origin of the admin, which is where the local disk serves a file', () => {
+    expect(ADMIN_POLICY).toContain("media-src 'self'");
+    expect(ADMIN_POLICY).not.toMatch(/media-src[^;]*(data:|blob:|\*)/);
+  });
+
+  it('ADR 0036 ADR 0068 the origin is in connect-src, img-src and media-src and in no other directive, and the rest of the policy is the same', () => {
     const policy = policyFor('https://files.example.com');
     expect(policy).toContain("connect-src 'self' https://files.example.com");
     expect(policy).toContain("img-src 'self' data: https://files.example.com");
-    expect(policy.match(/files\.example\.com/g)).toHaveLength(2);
+    expect(policy).toContain("media-src 'self' https://files.example.com");
+    expect(policy.match(/files\.example\.com/g)).toHaveLength(3);
     expect(policy.replaceAll(' https://files.example.com', '')).toBe(ADMIN_POLICY);
     expect(policy).toContain("script-src 'self'");
   });
