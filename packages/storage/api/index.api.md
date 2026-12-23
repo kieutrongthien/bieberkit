@@ -32,6 +32,8 @@ import { a as DEFAULT_MAX_BYTES, c as StoragePolicy, i as createStorage, l as Ty
 import { a as StorageError, i as SignedUpload, n as DiskBody, o as StoredFile, r as DiskObject, s as Visibility, t as Disk } from "./contract-BmeHIf6u.js";
 import { i as ImageVariant, n as ImageSize, r as ImageTransformer, t as ImageFormat } from "./images-3v_-wN-2.js";
 export declare function attachmentOf(filename: string): string;
+type ByteRange = readonly [first: number, last: number];
+export declare function byteRangeOf(header: string | null, size: number): ByteRange | "unsatisfiable" | undefined;
 interface MemoryDiskOptions {
   readonly signing?: boolean;
   readonly publicBaseUrl?: string;
@@ -50,5 +52,5 @@ declare module "@bieberkit/core" {
     storage: Storage;
   }
 }
-export { DEFAULT_MAX_BYTES, DEFAULT_TYPES, type Disk, type DiskBody, type DiskObject, type ImageFormat, type ImageSize, type ImageTransformer, type ImageVariant, MAX_UPLOAD_BYTES, type MemoryDisk, type MemoryDiskOptions, type SignedUpload, type Storage, StorageError, type StorageOptions, type StoragePolicy, type StoreBody, type StoredFile, type TypeRule, type Visibility, createStorage };
+export { type ByteRange, DEFAULT_MAX_BYTES, DEFAULT_TYPES, type Disk, type DiskBody, type DiskObject, type ImageFormat, type ImageSize, type ImageTransformer, type ImageVariant, MAX_UPLOAD_BYTES, type MemoryDisk, type MemoryDiskOptions, type SignedUpload, type Storage, StorageError, type StorageOptions, type StoragePolicy, type StoreBody, type StoredFile, type TypeRule, type Visibility, createStorage };
 ```

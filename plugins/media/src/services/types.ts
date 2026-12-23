@@ -23,6 +23,7 @@
  */
 
 import type { Readable } from 'node:stream';
+import type { ByteRange } from '@bieberkit/storage';
 import type { MediaSort } from './listing.ts';
 
 export interface MediaLimits {
@@ -141,10 +142,22 @@ export interface MediaService {
     ids: readonly string[],
     contentUrlOf: (id: string) => string,
   ): Promise<readonly { readonly id: string; readonly url: string; readonly expiresAt: number | null }[]>;
+  /**
+   * The bytes of a file, or of a variant of an image, for a disk that cannot sign. `range` is a `Range` header: the answer says
+   * which part it holds, or `unsatisfiable` with an empty stream (S-07). A read is audited once, when it starts at the first byte,
+   * so that a player that seeks does not write an entry for each seek.
+   */
   content(
     id: string,
     width?: number,
-  ): Promise<{ readonly stream: Readable; readonly contentType: string; readonly filename: string }>;
+    range?: string,
+  ): Promise<{
+    readonly stream: Readable;
+    readonly contentType: string;
+    readonly filename: string;
+    readonly size: number;
+    readonly range: ByteRange | 'unsatisfiable' | undefined;
+  }>;
   folders(query: {
     readonly parentId?: string;
     readonly pageSize?: unknown;

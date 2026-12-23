@@ -32,6 +32,7 @@ import { ruleFor } from '../../content.ts';
 import type { ResolvedPolicy } from '../../content.ts';
 import { checkPath, storageError, StorageError } from '../../contract.ts';
 import { attachmentOf } from '../../disposition.ts';
+import { byteRangeOf } from '../../range.ts';
 import type { Disk } from '../../contract.ts';
 
 export interface LocalUrlOptions {
@@ -199,27 +200,6 @@ async function receive(
   }
 }
 
-/**
- * The bytes that a `Range` header asks for, as `[first, last]` of a file of `size` bytes. Only a single range of the unit `bytes`
- * is honored: a header that cannot be read, another unit and several ranges give `undefined`, which is the whole file (RFC 9110,
- * 14.2). A range that no byte of the file is in is `unsatisfiable`, answered with 416.
- */
-function rangeOf(header: string | null, size: number): readonly [number, number] | 'unsatisfiable' | undefined {
-  const match = header === null ? null : /^bytes=(\d*)-(\d*)$/.exec(header.trim());
-  if (match === null) return undefined;
-  const [, from = '', to = ''] = match;
-  if (from === '' && to === '') return undefined;
-  if (from === '') {
-    // A suffix: the last bytes. One longer than the file is the whole file.
-    const length = Number(to);
-    return length === 0 || size === 0 ? 'unsatisfiable' : [Math.max(0, size - length), size - 1];
-  }
-  const first = Number(from);
-  const last = to === '' ? size - 1 : Math.min(Number(to), size - 1);
-  if (to !== '' && Number(to) < first) return undefined;
-  return first >= size ? 'unsatisfiable' : [first, last];
-}
-
 const problem = (error: StorageError): Response =>
   new Response(
     JSON.stringify({
@@ -274,7 +254,7 @@ export function localHandler(
     const type = typeOf(key);
     const disposition = download !== '' ? attachmentOf(download) : INLINE.has(type) ? 'inline' : 'attachment';
     // A Range is honored for a GET and a HEAD, unless the request waits on a validator that this file does not have (RFC 9110, 13.1.5).
-    const part = headers.has('if-range') ? undefined : rangeOf(headers.get('range'), found.size);
+    const part = headers.has('if-range') ? undefined : byteRangeOf(headers.get('range'), found.size);
     const common: Record<string, string> = {
       'content-type': type,
       'content-disposition': disposition,

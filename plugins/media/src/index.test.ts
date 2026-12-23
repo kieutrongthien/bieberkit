@@ -295,6 +295,57 @@ describeDialects('MED the media plugin', ({ open }) => {
     await app.close();
   });
 
+  it('MED-02 S-07 the content route answers a Range with 206, 416 past the end, and audits a download once, not each seek', async () => {
+    const { app, uploader } = await world({ disk: { signing: false }, pluginEnv: { MEDIA_AUDIT_DOWNLOADS: true } });
+    const made = await uploader.post(MEDIA, { filename: 'notes.txt', contentType: 'text/plain', size: TEXT.length });
+    const id = String(dataOf(made.body)['id']);
+    await app.services.storage.put(pathOf({ id, filename: 'notes.txt', tenantId: app.tenant }), TEXT);
+    expect((await uploader.post(`${MEDIA}/${id}/confirm`, {})).status).toBe(200);
+    const reader = app.newUser();
+    await app.actingAs(reader, ['reader']);
+    const get = (range?: string, extra: Record<string, string> = {}) =>
+      app.server.inject({
+        method: 'GET',
+        url: `${MEDIA}/${id}/content`,
+        headers: {
+          [USER_HEADER]: reader.id,
+          [TENANT_HEADER]: app.tenant,
+          ...(range === undefined ? {} : { range }),
+          ...extra,
+        },
+      });
+    const whole = await get();
+    expect([whole.statusCode, whole.headers['accept-ranges'], whole.body]).toEqual([200, 'bytes', 'hello, world\n']);
+    const middle = await get('bytes=7-11');
+    expect([middle.statusCode, middle.headers['content-range'], middle.headers['content-length'], middle.body]).toEqual(
+      [206, 'bytes 7-11/13', '5', 'world'],
+    );
+    expect(middle.headers['content-type']).toBe('text/plain');
+    expect(middle.headers['x-content-type-options']).toBe('nosniff');
+    expect(String(middle.headers['content-disposition'])).toMatch(/^attachment; filename="notes.txt"/);
+    const tail = await get('bytes=-6');
+    expect([tail.statusCode, tail.headers['content-range'], tail.body]).toEqual([206, 'bytes 7-12/13', 'world\n']);
+    const past = await get('bytes=13-');
+    expect([past.statusCode, past.headers['content-range'], past.body]).toEqual([416, 'bytes */13', '']);
+    // A header that cannot be read, and a request that waits on a validator, get the whole file.
+    expect((await get('bytes=0-1,4-5')).body).toBe('hello, world\n');
+    expect((await get('bytes=0-1', { 'if-range': '"x"' })).body).toBe('hello, world\n');
+    // The permission holds for a Range.
+    const anonymous = await app.server.inject({
+      method: 'GET',
+      url: `${MEDIA}/${id}/content`,
+      headers: { [TENANT_HEADER]: app.tenant, range: 'bytes=0-1' },
+    });
+    expect(anonymous.statusCode).toBe(401);
+    // Each read from the first byte counts once: the whole file, and the two answers that fell back to it. A seek into the file, a
+    // tail and a refused range do not.
+    expect((await audits(app)).filter((action) => action === 'media.file.downloaded')).toHaveLength(3);
+    const start = await get('bytes=0-3');
+    expect([start.statusCode, start.body]).toEqual([206, 'hell']);
+    expect((await audits(app)).filter((action) => action === 'media.file.downloaded')).toHaveLength(4);
+    await app.close();
+  });
+
   it('SEC-23 a filename with a quote, a semicolon, a line break or a path is refused when the record is made', async () => {
     const { app, uploader } = await world({ disk: { signing: false } });
     for (const filename of [
