@@ -25,6 +25,23 @@
 
 # @bieberkit/plugin-notifications
 
+## 1.1.0
+
+### Patch Changes
+
+- a8b4016: A notification is refused with `NOTIFICATIONS_RECIPIENT_UNKNOWN` (422) when a recipient is not a user that exists, instead of being written for nobody and answered as sent. The send dialog refuses a typed name that is not the id of a user. The job that expands a large role skips a holder whose account is gone.
+- Updated dependencies [7b105c0]
+- Updated dependencies [7769a79]
+- Updated dependencies [24c5dfd]
+  - @bieberkit/admin-antd@1.1.0
+  - @bieberkit/data@1.1.0
+  - @bieberkit/auth@1.1.0
+  - @bieberkit/http@1.1.0
+  - @bieberkit/queue@1.1.0
+  - @bieberkit/mail@1.1.0
+  - @bieberkit/admin-core@1.1.0
+  - @bieberkit/core@1.1.0
+
 ## 1.0.0
 
 ### Patch Changes

@@ -25,6 +25,13 @@
 
 # @bieberkit/mail
 
+## 1.1.0
+
+### Patch Changes
+
+- @bieberkit/queue@1.1.0
+  - @bieberkit/core@1.1.0
+
 ## 1.0.0
 
 ### Patch Changes
