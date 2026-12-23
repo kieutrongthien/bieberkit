@@ -80,6 +80,10 @@ export interface Migrator {
   readonly dialect: Dialect;
   /** Writes the migration for the difference between the entities and the snapshot, or returns `null` when there is none. */
   make(name?: string): Promise<MadeMigration | null>;
+  /** Whether the folder holds a migration or a snapshot of this dialect, which is when the migrations are the way the tables are made (ADR 0069). */
+  hasMigrations(): boolean;
+  /** Whether the entities differ from the snapshot. It reads no table: the snapshot is the other side (ADR 0008). */
+  drifted(): Promise<boolean>;
   /** Runs the pending migrations, oldest first, and returns their names. A destructive one stops all of them first. */
   up(options?: UpOptions): Promise<string[]>;
   /** Rolls back the last executed migration. */
@@ -93,6 +97,24 @@ export interface Migrator {
 }
 
 const EXTENSION = /\.(?:ts|js|cjs)$/;
+
+/**
+ * A table or a column that is already in the database, which the driver says in its own words and the command would report as
+ * unexpected. The way out is in the error: a database that an older `bieberkit dev` made is rebuilt once (ADR 0069).
+ */
+async function objectExists<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!(error instanceof Error) || !/already exist|duplicate column/i.test(error.message)) throw error;
+    throw dataError(
+      'DATA_MIGRATION_OBJECT_EXISTS',
+      409,
+      `No migration ran, because something that one of them makes is already in the database: ${error.message}`,
+      'A database that an older bieberkit dev made holds some of the tables of the entities already. Run it on an empty database, or drop what the message names, or record the migration as run in bk_migrations. Never do this to production.',
+    );
+  }
+}
 
 function nameOf(file: string): string {
   return basename(file).replace(EXTENSION, '');
@@ -195,19 +217,7 @@ export async function openMigrator(env: MigrationEnv, options: MigratorOptions):
         );
       }
     }
-    let applied: string[];
-    try {
-      applied = (await migrator.up()).map((info) => info.name);
-    } catch (error) {
-      // A raw driver error would reach the command as an unexpected one, and the way out is not in it.
-      if (!(error instanceof Error) || !/already exists|duplicate column/i.test(error.message)) throw error;
-      throw dataError(
-        'DATA_MIGRATION_OBJECT_EXISTS',
-        409,
-        `No migration ran, because something that one of them makes is already in the database: ${error.message}`,
-        'A database that bieberkit dev made has the tables of the entities already, and the migrations make them again. Run migrate on an empty database, or drop what the message names, or record the migration as run in bk_migrations. Never do this to production.',
-      );
-    }
+    const applied = (await objectExists(() => migrator.up())).map((info) => info.name);
     for (const name of applied) logger.info('migration applied', { migration: name });
     return applied;
   };
@@ -218,11 +228,25 @@ export async function openMigrator(env: MigrationEnv, options: MigratorOptions):
     return reverted;
   };
 
+  const hasSnapshot = (): boolean => existsSync(join(directory, `${snapshot}.json`));
+
   return {
     dialect: resolved.dialect,
+    hasMigrations: () => hasSnapshot() || files().length > 0,
+    async drifted() {
+      if (!hasSnapshot()) {
+        throw dataError(
+          'DATA_MIGRATION_SNAPSHOT_MISSING',
+          500,
+          `${directory} has no ${snapshot}.json, so the entities have nothing to be compared with.`,
+          'Make the first migration, or restore the snapshot from version control.',
+        );
+      }
+      return orm.migrator.checkSchema();
+    },
     async make(name) {
-      const hasSnapshot = existsSync(join(directory, `${snapshot}.json`));
-      if (!hasSnapshot && files().length > 0) {
+      const snapshotKept = hasSnapshot();
+      if (!snapshotKept && files().length > 0) {
         throw dataError(
           'DATA_MIGRATION_SNAPSHOT_MISSING',
           500,
@@ -230,9 +254,9 @@ export async function openMigrator(env: MigrationEnv, options: MigratorOptions):
           'Restore the snapshot from version control. Without it the next migration would be made from the live database.',
         );
       }
-      const result = hasSnapshot
-        ? await migrator.create(undefined, false, false, name)
-        : await migrator.create(undefined, false, true, name);
+      const result = await objectExists(() =>
+        snapshotKept ? migrator.create(undefined, false, false, name) : migrator.create(undefined, false, true, name),
+      );
       if (result.diff.up.length === 0) return null;
       const made = nameOf(result.fileName);
       logger.info('migration made', { migration: made });

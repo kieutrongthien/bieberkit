@@ -24,7 +24,7 @@
 
 # 0069. `bieberkit dev` applies the migrations of the project
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
 - Deciders: Bieber Kieu
 - Requirements: DATA-08, DATA-24, DATA-25, P1
@@ -55,8 +55,8 @@ D. The role `dev` runs what `migrate` runs (`runMigrations`: the steps, then the
 
 1. **The first start.** A project with no file in `migrations/` gets `Migration<timestamp>_initial.ts` and its snapshot, written by the same code as `migrate:make`, and applied. Every entity of the project and of its plugins is in it.
 2. **A change of an entity, a new plugin, a new version of a plugin.** `dev` compares the entities with the snapshot, with no database. When they differ it does not start the web role, and it prints `bieberkit migrate:make <name>` as the fix. A file that is pending is applied at the start, as `migrate` does.
-3. **`add` writes the migration**, as `remove` already does, so that installing a plugin and starting `dev` is enough.
-4. **A database that has tables and no row in `bk_migrations`** (one that an earlier `dev` made) is `DATA_MIGRATION_OBJECT_EXISTS` at the first start, and the fix says to rebuild the database of development. A production database is never in this state: it never ran `dev`.
+3. **`add` names the migration and does not write it.** The environment of the project must load to compile the entities, and a key of the plugin that is not filled in yet stops it. `add` says `bieberkit migrate:make add-<name>`, and `dev` stops with the same command until it is run. `remove` still writes its own, because the plugin is gone by then.
+4. **A database that an earlier `dev` made.** When it has every table of the entities, `initial` is recorded as run and nothing is created (the baseline of the migrator: the tables are only looked up, as the migrator does for a first migration). When it has some of them and not all, it is `DATA_MIGRATION_OBJECT_EXISTS` and the fix says to use an empty database. A production database is never in this state: it never ran `dev`.
 5. **The migrations are of one dialect.** A snapshot is kept for each dialect, and a file holds the SQL of the dialect that made it, so the project develops on the dialect that it deploys on. The default of `dev` follows from that and is not changed here.
 
 ## Consequences
@@ -65,18 +65,19 @@ D. The role `dev` runs what `migrate` runs (`runMigrations`: the steps, then the
 - The rule of the order disappears. What stays is one habit: after a change of an entity, `migrate:make`, as for production.
 - `bieberkit dev` is slower to start by the time of the comparison with the snapshot (no database), and by one lock round.
 - Every project that runs `dev` today has to rebuild its development database once.
-- Ruled out: tables made from the entities in any role, and a second command that writes the migration on its own.
+- Not changed here: the role `migrate` outside production still makes the tables of the entities with `migrate()`. Only tests start it; moving them to a migration is a follow-up.
+- Ruled out: tables made from the entities in the role `dev`, and a second command that writes the migration on its own.
 
 ## Spec changes
 
 - `docs/modules/cli.md`, behavior of `dev` ("with the tables made first"): it applies the migrations, writes `initial` when there is none, and stops when the entities differ from the snapshot.
 - `docs/modules/server.md`, boot of the role `dev`; `docs/modules/data.md`, the use of `migrate()` and `getUpdateSchemaSQL` in development (the drift tests that use it stay).
-- `docs/modules/cli.md`, behavior of `add`: it writes the migration of the tables of the plugin.
+- `docs/modules/cli.md`, behavior of `add`: it names the migration of the tables of the plugin.
 
 ## Follow-ups
 
 - `packages/server/src/boot.ts`: the branch of the role `dev` calls `runMigrations`; `packages/server/src/migrate.ts` loses its development branch.
-- A check of the snapshot against the entities that needs no database, shared by `dev` and `bieberkit check`.
-- `add` writes its migration; a test over `create`, `dev`, an edited entity, `migrate:make`, `dev`.
+- A check of the snapshot against the entities that needs no database, shared by `dev` and `bieberkit check` (`Migrator.drifted()` exists; `check` does not use it yet).
+- Move the tests that boot the role `migrate` outside production to a migration, and remove the development branch of `migrate()`.
 - A command to rebuild the development database (not written: not decided here).
 - The tests of the boot that start `dev` on an empty folder (`packages/server/src/boot.test.ts`) and the browser tests that rely on tables made by `dev`.

@@ -25,6 +25,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ProjectConfigInput } from '@bieberkit/core';
+import { projectHeader } from '@bieberkit/server';
 import { MODULES_DIR } from './app.ts';
 import { CliError, usageError } from './errors.ts';
 
@@ -38,28 +39,7 @@ const MODULE_NAME = /^[a-z][a-z0-9-]*$/;
 const ENTITY_NAME = /^[A-Z][A-Za-z0-9]*$/;
 const JOB_NAME = /^[a-z][a-z0-9-]*$/;
 
-/** The header of a file that a person will write in (section 23.7): the project, the author, the license, and the year it was made. */
-export function projectHeader(
-  config: Pick<ProjectConfigInput, 'name' | 'author' | 'license'>,
-  file: string,
-  description: string,
-  year: number,
-): string {
-  const name = config.author.replace(/\s*<[^>]*>\s*$/, '');
-  return [
-    '/**',
-    ` * ${config.name}`,
-    ' *',
-    ` * @file        ${file}`,
-    ` * @description ${description}`,
-    ` * @author      ${config.author}`,
-    ` * @copyright   Copyright (c) ${year} ${name}`,
-    ` * @license     ${config.license}`,
-    ' */',
-    '',
-    '',
-  ].join('\n');
-}
+export { projectHeader };
 
 const kebab = (pascal: string): string => pascal.replaceAll(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 const snake = (pascal: string): string => kebab(pascal).replaceAll('-', '_');

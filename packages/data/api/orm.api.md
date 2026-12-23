@@ -442,6 +442,8 @@ interface UpOptions {
 interface Migrator {
   readonly dialect: Dialect;
   make(name?: string): Promise<MadeMigration | null>;
+  hasMigrations(): boolean;
+  drifted(): Promise<boolean>;
   up(options?: UpOptions): Promise<string[]>;
   down(): Promise<string[]>;
   status(): Promise<MigrationStatus>;

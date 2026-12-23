@@ -93,7 +93,7 @@ import {
   permissionCatalog,
   registerRuntimeServices,
 } from './services.ts';
-import { runMigrations } from './migrations.ts';
+import { migrateDevelopment, runMigrations } from './migrations.ts';
 import { allModules, contributed, contributedRecord, entitiesOf } from './modules.ts';
 import { observe } from './observe.ts';
 import { envOwnersOf, loadProject } from './project.ts';
@@ -202,7 +202,18 @@ export async function boot(options: BootOptions): Promise<Running> {
         ...(options.env === undefined ? {} : { env: options.env }),
       });
       logger.info('the database is ready', { steps: done.steps.applied.length, migrations: done.migrations.length });
-    } else if (options.role === 'dev' || roles.includes('migrate')) {
+    } else if (options.role === 'dev') {
+      // The tables of development are made by the migrations too, and by nothing else (ADR 0069).
+      const done = await migrateDevelopment({
+        cwd: project.root,
+        ...(options.env === undefined ? {} : { env: options.env }),
+      });
+      logger.info('the database is ready', {
+        steps: done.steps.applied.length,
+        migrations: done.migrations.length,
+        ...(done.made === undefined ? {} : { made: done.made }),
+      });
+    } else if (roles.includes('migrate')) {
       const done = await migrate(db, env);
       logger.info('the database is ready', { steps: done.applied.length, statements: done.statements });
     }

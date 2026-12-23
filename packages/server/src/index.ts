@@ -43,14 +43,17 @@ export { main } from './main.ts';
 export { migrate } from './migrate.ts';
 export {
   makeMigration,
+  migrateDevelopment,
   MIGRATIONS_DIR,
   migrationStatus,
+  projectHeader,
   pruneAudit,
   rollbackMigration,
   runMigrations,
   stepsOf,
 } from './migrations.ts';
 export type {
+  DevelopmentRun,
   MigrationsOptions,
   MigrationsRun,
   MigrationsStatus,

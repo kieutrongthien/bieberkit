@@ -30,7 +30,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 ```ts
 import { AdminSettings } from "@bieberkit/admin-core";
 import { AuditPrune, Database, MadeMigration, PluginRun } from "@bieberkit/data/orm";
-import { BkError, CoreEnv, EnvSource, ModuleDef, Role } from "@bieberkit/core";
+import { BkError, CoreEnv, EnvSource, ModuleDef, ProjectConfigInput, Role } from "@bieberkit/core";
 import { ExtensionRef, PluginMigrationStep, ResolvedEntities } from "@bieberkit/data";
 import { HttpServer } from "@bieberkit/http";
 import { Theme } from "@bieberkit/tokens";
@@ -95,6 +95,7 @@ export declare function stepsOf(_env: Pick<CoreEnv, "QUEUE_DRIVER">, pluginSteps
   steps: PluginMigrationStep[];
   order: string[];
 };
+export declare function projectHeader(config: Pick<ProjectConfigInput, "name" | "author" | "license">, file: string, description: string, year: number): string;
 export declare function makeMigration(options: MigrationsOptions & {
   readonly name?: string;
 }): Promise<MadeMigration | null>;
@@ -106,6 +107,10 @@ interface MigrationsRun {
   readonly migrations: readonly string[];
 }
 export declare function runMigrations(options?: RunMigrationsOptions): Promise<MigrationsRun>;
+interface DevelopmentRun extends MigrationsRun {
+  readonly made?: string | undefined;
+}
+export declare function migrateDevelopment(options?: MigrationsOptions): Promise<DevelopmentRun>;
 export declare function rollbackMigration(options?: MigrationsOptions): Promise<string[]>;
 interface MigrationsStatus {
   readonly executed: readonly string[];
@@ -138,5 +143,5 @@ export declare function contributedRecord<T>(modules: readonly ModuleDef[], key:
 export declare function extensionRefsOf(modules: readonly ModuleDef[]): ExtensionRef[];
 export declare function entitiesOf(modules: readonly ModuleDef[]): ResolvedEntities;
 export declare const packageName = "@bieberkit/server";
-export { type AdminLocation, type BootOptions, type BootRole, COLLECTORS, CONFIG_FILE, type DoctorOptions, type Finding, type LoadedPlugin, type Migrated, type MigrationsOptions, type MigrationsRun, type MigrationsStatus, type Project, type ProjectConfig, type PruneAuditOptions, type RunMigrationsOptions, type Running, type SeedOptions, type Seeded, envOwnersOf, findProjectRoot, importFile, loadConfig, loadProject };
+export { type AdminLocation, type BootOptions, type BootRole, COLLECTORS, CONFIG_FILE, type DevelopmentRun, type DoctorOptions, type Finding, type LoadedPlugin, type Migrated, type MigrationsOptions, type MigrationsRun, type MigrationsStatus, type Project, type ProjectConfig, type PruneAuditOptions, type RunMigrationsOptions, type Running, type SeedOptions, type Seeded, envOwnersOf, findProjectRoot, importFile, loadConfig, loadProject };
 ```
