@@ -1,13 +1,13 @@
 ---
 name: bieberkit-add-entity
-description: Add an entity to a BieberKit project: its definition, its permissions, its API and its tests. Use when asked to add a model, a table, a resource or a CRUD API.
+description: Add or change an entity in a BieberKit project: its fields, permissions, API, migration and tests. Use when asked to add a model, a table, a resource, a field, a status flow or a CRUD API.
 ---
 
 <!--
   BieberKit
 
   @file        skills/bieberkit-add-entity/SKILL.md
-  @description Skill that adds an entity to a module of a generated project.
+  @description Skill that adds an entity to a module of a generated project: fields, permissions, API, migration and tests.
   @author      Bieber Kieu <kieutrongthien@gmail.com>
   @copyright   Copyright (c) 2026 Bieber Kieu
   @license     Apache-2.0
@@ -29,22 +29,43 @@ description: Add an entity to a BieberKit project: its definition, its permissio
 
 # Add an entity
 
-An entity is one definition (`defineEntity`) that gives the table, the validation, the API, the permissions and the admin screens. Nothing is written twice.
+One `defineEntity` gives the table, the validation, the REST API, the permission checks, the admin list and form, the OpenAPI document and the typed client. Nothing is written twice.
 
 ## Steps
 
-1. Pick the module. A module is a folder `apps/server/src/modules/<name>/`. `bieberkit make:module <name>` makes one.
-2. Run `bieberkit make:entity <module>.<Name>` (add `--tenant` when each tenant has its own rows). It writes `entities/<name>.ts` and lists the entity in `module.ts`.
-3. Edit the fields with `f`: `f.id()`, `f.string({ min, max })`, `f.email()`, `f.int()`, `f.boolean()`, `f.oneOf([...])`, `f.belongsTo(() => Other)`, `f.createdAt()`, `f.updatedAt()`. Chain `.optional()`, `.default(value)`, `.unique()`, `.index()` or `.searchable()`. Use `f.oneOf`, never a TypeScript `enum`.
-4. Name the permissions: `permissions: { read: '<module>.<name>.read', create: ..., update: ..., delete: ... }`. A field that only some roles see goes in `permissions.fields`. `bieberkit routes` lists the permission of each route that `api` made.
-5. Turn on the routes that you need in `api: { list, get, create, update, delete }`. Custom routes go in `routes/` and call a service.
-6. Keep the type on the exported constant (`EntityDef<'module.Name'>`): the project builds with `isolatedDeclarations`.
-7. Make the migration: `bieberkit migrate:make <name>`. Read it, then `bieberkit migrate`. A migration that drops or renames a column is refused unless you say `--allow-destructive`.
-8. Run `bieberkit generate` for the types and the client, then `bieberkit check`.
-9. Add the tests (skill `bieberkit-write-tests`).
+1. Pick the module (`apps/server/src/modules/<name>/`). Make it with `bieberkit make:module <name>` if it does not exist (`bieberkit-add-module`).
+2. `bieberkit make:entity <module>.<Name>`, with `--tenant` when each tenant owns its rows. It writes `entities/<name>.ts` and lists the entity in `module.ts`.
+3. Edit the fields with `f` ([the fields](references/fields.md)). The id, `version`, `createdAt`, `updatedAt`, `createdBy` and `updatedBy` exist already. Use `f.oneOf([...])`, never a TypeScript `enum`. Money is `f.money`, never a float.
+4. Name the permissions: `permissions: { read, create, update, delete }`, each `'<module>.<entity>.<action>'`. A field that only some roles see goes in `permissions.fields` ([the options](references/entity-options.md), `bieberkit-permissions`).
+5. Turn on the routes you need in `api: { list, get, create, update, delete }`. Anything else is a custom route (`bieberkit-api-and-client`). A status that follows rules is `f.state`, which makes a route per transition.
+6. Keep the type on the exported constant, `EntityDef<'module.Name'>`: the project builds with `isolatedDeclarations`.
+7. Make the migration: `bieberkit migrate:make <name>`, read the file, then `bieberkit dev` or `bieberkit migrate` applies it (`bieberkit-migrations`).
+8. `bieberkit generate` for the types and the client, then `bieberkit routes` to see the permission of each route.
+9. Write the tests first or at least now (`bieberkit-write-tests`): `describeEntityContracts` and `describeEntityPermissions` give the validation, pagination and permission tests with no code.
+10. `bieberkit check` before you finish.
 
 ## Rules
 
-- Business logic is in `services/`, and only a service opens a transaction.
-- Do not import `@mikro-orm/*` or `kysely` in an entity file.
-- A file marked `@generated` is never edited by hand.
+- Business logic is in `services/`, and only a service opens a transaction (`bieberkit-services-and-events`).
+- No `@mikro-orm/*` or `kysely` import in an entity file (`BK_ORM_IN_ENTITY`). The `orm: {...}` override is an escape hatch that `check` warns about.
+- Never use these names for a field: `tenantId`, `version`, `createdBy`, `updatedBy`, `deletedAt`, `deletedToken`.
+- A state is changed only by a transition; writing it directly is `DATA_STATE_DIRECT_WRITE`.
+- A relation `owner: f.belongsTo(() => User)` appears in the API as `ownerId`.
+- A file marked `@generated` is never edited.
+
+## Common errors
+
+| Code                       | Fix                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------- |
+| `DATA_FIELD_INVALID`       | A builder or a modifier was refused: the message names it. See [the fields](references/fields.md) |
+| `DATA_STATE_DIRECT_WRITE`  | Change a state with a transition, not an update                                                   |
+| `BK_ROUTE_NO_PERMISSION`   | A route has no permission and is not `public`: add `permissions`                                  |
+| `BK_DEV_MIGRATION_PENDING` | `bieberkit migrate:make <name>`                                                                   |
+
+## References
+
+- [The fields](references/fields.md): every `f.*` builder, every modifier, the API shape of each and the combinations that are refused.
+- [The options of an entity](references/entity-options.md): tenant, soft delete, permissions, API, admin, features, state machines, sequences, retention, encryption.
+- [Examples](references/examples.md): four complete entities that compile.
+
+Docs: `node_modules/@bieberkit/data/docs/data.md` (the field DSL, the schema compilers, state machines, features), `node_modules/@bieberkit/http/docs/http.md` (the routes an entity gets).

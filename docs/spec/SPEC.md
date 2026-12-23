@@ -1599,7 +1599,7 @@ BieberKit is built with AI coding agents and is meant to be used with them. The 
 | --- | --- |
 | `AGENTS.md` | Hand-written and short: commands, folder rules, things never to do, where the docs are. No architecture essay. |
 | `CLAUDE.md` | One line that points to `AGENTS.md` |
-| Agent Skills | `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade`, in the open Agent Skills format |
+| Agent Skills | `bieberkit-start-here`, `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-add-job`, `bieberkit-permissions`, `bieberkit-services-and-events`, `bieberkit-migrations`, `bieberkit-api-and-client`, `bieberkit-plugins`, `bieberkit-settings-and-config`, `bieberkit-write-tests`, `bieberkit-debug`, `bieberkit-upgrade`, in the open Agent Skills format: a `SKILL.md` and a `references/` folder each, written to `.agents/skills/` and mirrored to `.claude/skills/` (AI-07) |
 | Bundled docs | `node_modules/@bieberkit/core/docs/*.md` and an `llms.txt` index, matching the installed version |
 | Docs site | `docs-site/`: Starlight over `docs/`, with search and its own `llms.txt` (ADR 0006), built by `pnpm docs:site` |
 | `bieberkit mcp` | Development-only MCP server: list modules, entities, fields, permissions, routes and workflows, read recent errors and logs, validate an entity definition, run `bieberkit check` |
@@ -1617,6 +1617,7 @@ BieberKit is built with AI coding agents and is meant to be used with them. The 
 - **MCP-04** The tools are `list_modules`, `list_entities`, `describe_entity`, `list_permissions`, `list_routes`, `list_workflows`, `recent_logs`, `validate_entity` and `run_check`. Their arguments are checked against a schema, and none of them writes a file or a row.
 - **MCP-05** An answer of a tool is cut at 100 000 characters, and says so.
 - **AI-06** The documentation site is built from `docs/` by `tools/docs-site.ts` and Starlight, and every link between its pages leads to a page. The pages that it makes are not committed (`docs-site/README.md`).
+- **AI-07** Each skill that ships into a project is a folder with a `SKILL.md` of under 80 lines and `references/*.md`, and a `## References` section that links every reference and names the docs of `node_modules/@bieberkit/<package>/docs/`. `bieberkit-start-here` names every other skill. Every `bieberkit <command>` in a skill exists, every link and doc path leads to a file, and the ```` ```ts title="..." ```` examples compile against the packages and the tests among them pass (`tools/shipped-skills.test.ts`, `tools/shipped-skills-examples.test.ts`). `create-bieberkit` writes each file to `.agents/skills/` and mirrors it to `.claude/skills/`.
 
 ### 22.3 Building BieberKit itself with AI
 
@@ -1830,6 +1831,7 @@ Open questions:
 | 0.8.105 | 2026-12-22 | AUTH-06: a reset or invitation link is stored under the hash of its token, in the database and in Valkey |
 | 0.8.106 | 2026-12-22 | C-02: the file cache starts empty at each start, so a value that a tag flush had made unreadable is not served again after a restart |
 | 0.8.107 | 2026-12-22 | 22.3: the check of changesets accepts a changed `CHANGELOG.md` of the package of each changed API report, because a version commit has used the changesets |
+| 0.8.108 | 2026-12-23 | AI-07: the 14 skills that ship into a project, each with a `references/` folder, bundled-docs paths and examples that compile (ADR 0070) |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |

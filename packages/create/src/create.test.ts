@@ -56,6 +56,14 @@ const workdir = (): string => {
   return made;
 };
 
+/** The files of the skills that ship (`skills/<name>/`, not the README): each is written twice, to .agents and to .claude. */
+const shippedSkillFiles = (): number => {
+  const shipped = fileURLToPath(new URL('../../../skills', import.meta.url));
+  return readdirSync(shipped, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .reduce((sum, entry) => sum + listing(join(shipped, entry.name)).length, 0);
+};
+
 const AUTHOR = 'Ada Lovelace <ada@example.com>';
 const GIT = { name: 'Git Person', email: 'git@example.com' };
 
@@ -121,13 +129,9 @@ describe('section 6 the files of a new project', () => {
     const cwd = workdir();
     const { code, data, out } = await create(cwd, ['demo', '--yes', '--no-install', '--no-git', '--json']);
     expect(code).toBe(0);
-    expect(listing(join(cwd, 'demo'))).toEqual(
+    // The skills have their own test: they are many, and each has references.
+    expect(listing(join(cwd, 'demo')).filter((file) => !/^\.(agents|claude)\/skills\//.test(file))).toEqual(
       [
-        '.agents/skills/bieberkit-add-entity/SKILL.md',
-        '.agents/skills/bieberkit-add-module/SKILL.md',
-        '.agents/skills/bieberkit-add-workflow/SKILL.md',
-        '.agents/skills/bieberkit-upgrade/SKILL.md',
-        '.agents/skills/bieberkit-write-tests/SKILL.md',
         '.dockerignore',
         '.env',
         '.env.example',
@@ -161,7 +165,7 @@ describe('section 6 the files of a new project', () => {
       name: 'demo',
       dialect: 'sqlite',
       template: 'blank',
-      files: 32,
+      files: 27 + 2 * shippedSkillFiles(),
       installed: false,
       git: 'skipped',
       next: ['cd demo', 'pnpm install', 'pnpm exec bieberkit generate', 'pnpm dev'],
@@ -301,23 +305,38 @@ describe('section 6 the files of a new project', () => {
     expect(agents.split('\n').length).toBeLessThan(70);
     expect(agents).toContain('node_modules/@bieberkit/core/docs/llms.txt');
     expect(agents).toContain('.agents/skills/');
+    expect(agents).toContain('bieberkit-start-here');
     const claude = read(cwd, 'demo/CLAUDE.md')
       .replace(/^<!--[\s\S]*?-->\n/, '')
       .trim();
     expect(claude).toBe('@AGENTS.md');
   });
 
-  it('22.1 a new project has the five skills of the framework, with the header of the project after the front matter', async () => {
+  it('22.1 a new project has every skill of the framework with its references, in .agents/skills and mirrored in .claude/skills, with the header of the project', async () => {
     const cwd = workdir();
     await create(cwd, ['demo', '--yes', '--no-install', '--no-git']);
-    const names = ['add-entity', 'add-module', 'add-workflow', 'upgrade', 'write-tests'];
+    const shipped = fileURLToPath(new URL('../../../skills', import.meta.url));
+    const names = readdirSync(shipped, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .toSorted();
+    expect(names.length).toBeGreaterThanOrEqual(14);
+    expect(names).toContain('bieberkit-start-here');
     for (const name of names) {
-      const text = read(cwd, `demo/.agents/skills/bieberkit-${name}/SKILL.md`);
-      expect(text.startsWith(`---\nname: bieberkit-${name}\ndescription: `)).toBe(true);
-      const afterFront = text.slice(text.indexOf('\n---\n') + 5).trimStart();
-      expect(afterFront.startsWith('<!--\n  demo\n')).toBe(true);
-      expect(afterFront).toContain(`@file        .agents/skills/bieberkit-${name}/SKILL.md`);
-      expect(afterFront).not.toContain('Bieber Kieu');
+      const files = listing(join(shipped, name)).filter((file) => file.endsWith('.md'));
+      expect(files).toContain('SKILL.md');
+      for (const root of ['.agents/skills', '.claude/skills']) {
+        expect(listing(join(cwd, 'demo', root, name))).toEqual(listing(join(shipped, name)));
+        for (const file of files) {
+          const path = `${root}/${name}/${file}`;
+          const text = read(cwd, `demo/${path}`);
+          const afterFront = file === 'SKILL.md' ? text.slice(text.indexOf('\n---\n') + 5).trimStart() : text;
+          expect(file !== 'SKILL.md' || text.startsWith(`---\nname: ${name}\ndescription: `)).toBe(true);
+          expect(afterFront.startsWith('<!--\n  demo\n')).toBe(true);
+          expect(afterFront).toContain(`@file        ${path}\n`);
+          expect(afterFront).not.toContain('Bieber Kieu');
+        }
+      }
     }
   });
 
