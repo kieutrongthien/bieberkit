@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { createHmac } from 'node:crypto';
 import { join } from 'node:path';
 import {
   authEntities,
@@ -55,6 +56,8 @@ import {
   registerEntityRoutes,
   registerJobRoutes,
   createBulkJob,
+  createCsrf,
+  registerCsrfToken,
   registerMeta,
   registerOpenApi,
 } from '@bieberkit/http';
@@ -346,8 +349,11 @@ export async function boot(options: BootOptions): Promise<Running> {
         ...(limiters === undefined ? {} : { ipLimiter: limiters.address, userLimiter: limiters.principal }),
         authenticator,
         tenantResolver: createTenantResolver({ db }),
+        // The token of SEC-03 is bound to the session, and its secret is derived from the key of the project.
+        csrf: createCsrf(createHmac('sha256', env.APP_KEY).update('bk-csrf').digest('base64url')),
       });
       authorizer.install(server);
+      registerCsrfToken(server);
       registerAuthRoutes(server, { auth, db });
       registerEntityRoutes(server, schemas, { db, bulk: bulk.over(queue) });
       registerJobRoutes(server, { queue });
