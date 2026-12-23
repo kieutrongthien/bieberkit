@@ -25,6 +25,21 @@
 
 # @bieberkit/plugin-custom-fields
 
+## 1.1.0
+
+### Patch Changes
+
+- 7b105c0: A new form of the admin gives `customFields` the empty object, so the keys that are required are asked for even when nothing is typed. A problem of the API inside the value of a field, such as `body.customFields.region`, is shown on that field and no longer lost.
+- Updated dependencies [7b105c0]
+- Updated dependencies [7769a79]
+- Updated dependencies [24c5dfd]
+  - @bieberkit/admin-antd@1.1.0
+  - @bieberkit/data@1.1.0
+  - @bieberkit/http@1.1.0
+  - @bieberkit/queue@1.1.0
+  - @bieberkit/admin-core@1.1.0
+  - @bieberkit/core@1.1.0
+
 ## 1.0.0
 
 ### Patch Changes

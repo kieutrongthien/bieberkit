@@ -66,3 +66,7 @@ Thumbs.db
 
 # Scratch folders of tests (the bundle size test builds here and removes it)
 .tmp/
+
+# The examples of the shipped skills, while their test runs
+packages/testing/.skill-examples/
+packages/testing/src/skill-examples-run/

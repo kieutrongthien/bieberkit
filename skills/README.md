@@ -24,6 +24,8 @@
 
 # Skills for generated projects
 
-Agent Skills that `create-bieberkit` copies into every new project's `.agents/skills/` (spec section 22.1): `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-write-tests`, `bieberkit-upgrade`.
+Agent Skills that `create-bieberkit` copies into every new project's `.agents/skills/`, and mirrors to `.claude/skills/` for Claude Code (spec section 22.1): `bieberkit-start-here`, `bieberkit-add-entity`, `bieberkit-add-module`, `bieberkit-add-workflow`, `bieberkit-add-job`, `bieberkit-permissions`, `bieberkit-services-and-events`, `bieberkit-migrations`, `bieberkit-api-and-client`, `bieberkit-plugins`, `bieberkit-settings-and-config`, `bieberkit-write-tests`, `bieberkit-debug`, `bieberkit-upgrade`.
 
-`create-bieberkit` carries them in `dist/skills` and writes each with the header of the new project after its front matter. `tools/shipped-skills.test.ts` keeps the list to these five, and each file short and to commands that `bieberkit` has. Skills for working on this repository are in `/.agents/skills/` instead.
+Each skill is a folder: a short `SKILL.md` (under 80 lines) that says when to use it, the steps and the rules, and a `references/` folder with the detail (field list, options, examples, error codes). Every skill ends with a `## References` section that links its reference files and names the docs that ship in `node_modules/@bieberkit/<package>/docs/`. `bieberkit-start-here` is the entry: it maps a task to a skill.
+
+`create-bieberkit` carries them in `dist/skills` and writes each file with the header of the new project (front matter first in `SKILL.md`). Two tests keep them true: `tools/shipped-skills.test.ts` holds the shape (names, size, links, doc paths, commands that `bieberkit` has) and `tools/shipped-skills-examples.test.ts` compiles every ` ```ts title="..." ` example against the real packages and runs the tests among them. Skills for working on this repository are in `/.agents/skills/` instead.

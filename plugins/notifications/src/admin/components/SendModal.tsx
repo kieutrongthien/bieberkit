@@ -27,7 +27,7 @@ import { useQuery } from '@tanstack/react-query';
 import { App, Checkbox, Form, Input, Modal, Select } from 'antd';
 import type { JSX } from 'react';
 import { PeoplePicker } from './PeoplePicker.tsx';
-import { LEVELS, mailAllowed, safeLink, toneOf, toSend } from '../lib/inbox.ts';
+import { LEVELS, mailAllowed, notUserIds, safeLink, toneOf, toSend } from '../lib/inbox.ts';
 import type { MessageForm } from '../lib/inbox.ts';
 import { useCountChanged, useInboxApi } from '../lib/useInbox.ts';
 
@@ -101,7 +101,18 @@ export function SendModal(props: { readonly onClose: () => void; readonly onSent
         initialValues={{ level: 'info' }}
         onFinish={(values) => void send(values)}
       >
-        <Form.Item label={t('notifications.send.people')} name="people" rules={[{ required: true }]}>
+        <Form.Item
+          label={t('notifications.send.people')}
+          name="people"
+          rules={[
+            { required: true },
+            {
+              validator: async (_rule, value: readonly string[] | undefined) => {
+                if (notUserIds(value ?? []).length > 0) throw new Error(t('notifications.send.idsInvalid'));
+              },
+            },
+          ]}
+        >
           <PeoplePicker />
         </Form.Item>
         <Form.Item

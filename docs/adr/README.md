@@ -99,6 +99,9 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0065](0065-pdf-documents.md)                            | PDF documents rendered in the worker with react-pdf, in `@bieberkit/documents`                                                     | Proposed           |
 | [0066](0066-custom-fields.md)                            | Custom fields at runtime: an extension with one JSON column, checked against definitions of the tenant, in `plugins/custom-fields` | Proposed           |
 | [0067](0067-registry.md)                                 | The registry: copy-in blocks for the admin, the site and the server, bundled with the CLI                                          | Proposed           |
+| [0068](0068-admin-policy-media-src.md)                   | The policy of the admin allows media from its own origin and from the bucket                                                       | Proposed           |
+| [0069](0069-dev-runs-the-migrations.md)                  | `bieberkit dev` applies the migrations of the project, as `migrate` does, and makes no tables from the entities                    | Proposed           |
+| [0070](0070-shipped-skills-with-references.md)           | The skills of a new project grow to fourteen, carry references and compiled examples, and are mirrored for Claude Code             | Proposed           |
 
 ## Needed for the Phase 0 gate
 

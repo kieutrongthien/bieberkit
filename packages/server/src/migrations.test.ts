@@ -26,7 +26,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { makeMigration, migrationStatus, rollbackMigration, runMigrations } from './migrations.ts';
+import { makeMigration, migrateDevelopment, migrationStatus, rollbackMigration, runMigrations } from './migrations.ts';
 import { makeProject, testEnv } from './testing/project.ts';
 import type { Fixture } from './testing/project.ts';
 
@@ -325,5 +325,94 @@ describe('DATA-08 expand then contract through the migrate role', () => {
     expect(labelRequired(fixture)).toBe(false);
     const ledger = await migrationStatus(opts);
     expect(ledger.steps.applied.filter((step) => step === '@bieberkit/plugin-a/create')).toHaveLength(1);
+  });
+});
+
+const NOTES = `import { defineModule } from '@bieberkit/core';
+import { defineEntity, f } from '@bieberkit/data';
+
+const Note = defineEntity({ name: 'notes.Note', table: 'notes_notes', fields: { id: f.id(), title: f.string({ max: 80 }) } });
+export default defineModule({ name: 'notes', entities: [Note] });
+`;
+
+const tablesOf = (fixture: Fixture): string[] => {
+  const db = new DatabaseSync(join(fixture.root, 'test.db'));
+  try {
+    return db
+      .prepare("select name from sqlite_master where type = 'table'")
+      .all()
+      .map((row) => String(row['name']));
+  } finally {
+    db.close();
+  }
+};
+
+describe('ADR 0069 the development database is made by the migrations', () => {
+  it('ADR 0069 a migration that is made has the header of the project, so that bieberkit check passes on it', async () => {
+    const fixture = project();
+    const made = await makeMigration(await options(fixture));
+    const text = readFileSync(join(fixture.root, 'migrations', `${made?.name}.ts`), 'utf8');
+    expect(text.startsWith('/**\n * demo\n')).toBe(true);
+    expect(text).toContain(` * @file        migrations/${made?.name}.ts`);
+    expect(text).toContain(' * @license     UNLICENSED');
+  });
+
+  it('ADR 0069 with no migration, dev writes initial and applies it, with the steps, and a second start does nothing', async () => {
+    const fixture = project();
+    const opts = await options(fixture);
+    const first = await migrateDevelopment(opts);
+    expect(first.made).toMatch(/_initial$/);
+    expect(first.migrations).toEqual([first.made]);
+    expect(tablesOf(fixture)).toEqual(expect.arrayContaining(['crm_people', 'bk_migrations', 'bk_auth_users']));
+    expect(readFileSync(join(fixture.root, 'migrations', `${first.made}.ts`), 'utf8')).toContain(
+      '@license     UNLICENSED',
+    );
+    const second = await migrateDevelopment(opts);
+    expect(second).toMatchObject({ made: undefined, migrations: [] });
+  });
+
+  it('ADR 0069 an entity that the snapshot does not know stops dev with BK_DEV_MIGRATION_PENDING and the command to run, and nothing is made', async () => {
+    const fixture = project();
+    const opts = await options(fixture);
+    await migrateDevelopment(opts);
+    mkdirSync(join(fixture.root, 'apps/server/src/modules/notes'), { recursive: true });
+    writeFileSync(join(fixture.root, 'apps/server/src/modules/notes/module.ts'), NOTES);
+    await expect(migrateDevelopment(opts)).rejects.toMatchObject({
+      code: 'BK_DEV_MIGRATION_PENDING',
+      fix: expect.stringContaining('bieberkit migrate:make'),
+    });
+    expect(tablesOf(fixture)).not.toContain('notes_notes');
+    expect(readdirSync(join(fixture.root, 'migrations'))).toHaveLength(2);
+    const made = await makeMigration(opts);
+    const next = await migrateDevelopment(opts);
+    expect(next).toMatchObject({ made: undefined, migrations: [made?.name] });
+    expect(tablesOf(fixture)).toContain('notes_notes');
+  });
+
+  it('ADR 0069 a database that already has every table of the entities takes initial as run, and its rows stay', async () => {
+    const fixture = project();
+    const opts = await options(fixture);
+    const db = new DatabaseSync(join(fixture.root, 'test.db'));
+    db.exec("create table crm_people (id varchar(36) primary key, name varchar(50), marker varchar(5) default 'kept')");
+    db.exec("insert into crm_people (id, name) values ('a', 'Ann')");
+    db.close();
+    const run = await migrateDevelopment(opts);
+    expect(run.made).toMatch(/_initial$/);
+    expect(run.migrations).toEqual([]);
+    const after = new DatabaseSync(join(fixture.root, 'test.db'));
+    expect(after.prepare('select marker from crm_people').all()).toEqual([{ marker: 'kept' }]);
+    after.close();
+  });
+
+  it('ADR 0069 a database that has some of the tables and not all is DATA_MIGRATION_OBJECT_EXISTS, with the way out', async () => {
+    const fixture = project({ 'apps/server/src/modules/notes/module.ts': NOTES });
+    const opts = await options(fixture);
+    const db = new DatabaseSync(join(fixture.root, 'test.db'));
+    db.exec('create table crm_people (id varchar(36) primary key)');
+    db.close();
+    await expect(migrateDevelopment(opts)).rejects.toMatchObject({
+      code: 'DATA_MIGRATION_OBJECT_EXISTS',
+      fix: expect.stringContaining('empty database'),
+    });
   });
 });

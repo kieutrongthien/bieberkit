@@ -25,6 +25,19 @@
 
 # @bieberkit/documents
 
+## 1.1.0
+
+### Patch Changes
+
+- 9d91593: `GET /api/v1/documents/definitions` answers `{ data: [] }` in a project that declares no document, instead of 404, so the form of an entity in the admin has no failed call to read. It is the only document route then.
+- Updated dependencies [7769a79]
+- Updated dependencies [24c5dfd]
+  - @bieberkit/data@1.1.0
+  - @bieberkit/http@1.1.0
+  - @bieberkit/queue@1.1.0
+  - @bieberkit/storage@1.1.0
+  - @bieberkit/core@1.1.0
+
 ## 1.0.0
 
 ### Patch Changes

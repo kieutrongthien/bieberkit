@@ -70,9 +70,9 @@ Every new back-office, CMS or CRM project rebuilds the same parts: login, roles,
 
 ## Status and versions
 
-> **BieberKit 1.0.0 is the first stable version.** The packages are on npm under the tag `latest`. It has the code of 0.7.2, and the work that the roadmap still lists for 1.0 (M3.4 and M3.5) is open: see [what is not done](docs/releases/1.0.0.md#what-is-not-done). Release notes are in [docs/releases/](docs/releases/), and [docs/releasing.md](docs/releasing.md) says how a release is made.
+> **BieberKit 1.1.0 is the latest stable version; 1.0.0 was the first.** The packages are on npm under the tag `latest`. The work that the roadmap still lists for 1.0 (M3.4 and M3.5) is open: see [what is not done](docs/releases/1.0.0.md#what-is-not-done). Release notes are in [docs/releases/](docs/releases/), and [docs/releasing.md](docs/releasing.md) says how a release is made.
 
-The [1.0.0 release notes](docs/releases/1.0.0.md) say what the number changes and what is open. Earlier notes: [0.7.2](docs/releases/0.7.2-beta.md) (the look settings of the admin and five fixes), [0.7.1](docs/releases/0.7.1-beta.md) (fixes for a project with one company) and [0.7.0](docs/releases/0.7.0-beta.md) (the new packages: documents, workflows, custom fields, webhooks, the realtime stream, the privacy rules, and the steps for upgrading an existing project).
+The [1.1.0 release notes](docs/releases/1.1.0.md) say what is new and fixed. The [1.0.0 notes](docs/releases/1.0.0.md) say what the stable number changes and what is open. Earlier notes: [0.7.2](docs/releases/0.7.2-beta.md) (the look settings of the admin and five fixes), [0.7.1](docs/releases/0.7.1-beta.md) (fixes for a project with one company) and [0.7.0](docs/releases/0.7.0-beta.md) (the new packages: documents, workflows, custom fields, webhooks, the realtime stream, the privacy rules, and the steps for upgrading an existing project).
 
 How versions work:
 

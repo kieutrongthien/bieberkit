@@ -278,6 +278,27 @@ describe('section 7.1 the roles', () => {
     expect((await fetch(`${base}/api/v1/_meta`, { headers: { cookie: cookie ?? '' } })).status).toBe(200);
   });
 
+  it('SEC-03 the web role gives the CSRF token of the session at GET /api/v1/csrf, and a write that carries it is not refused for its origin', async () => {
+    const { one, env } = await start('dev');
+    const session = await signIn(one.port, env);
+    expect((await get(one.port, '/api/v1/csrf')).status).toBe(401);
+    const issued = await fetch(`${session.base}/api/v1/csrf`, { headers: { cookie: session.cookie } });
+    expect(issued.status).toBe(200);
+    const token = String(pick(await issued.json(), 'token'));
+    const write = async (extra: Record<string, string>) => {
+      const reply = await fetch(`${session.base}/api/v1/crm/people`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: session.cookie, ...extra },
+        body: JSON.stringify({ name: 'x' }),
+      });
+      return String(pick(await reply.json(), 'code'));
+    };
+    // A browser that does not say where it comes from has to show the token.
+    expect(await write({})).toBe('HTTP_CSRF_FAILED');
+    expect(await write({ 'x-csrf-token': token })).not.toBe('HTTP_CSRF_FAILED');
+    expect(await write({ 'x-csrf-token': `${token}x` })).toBe('HTTP_CSRF_FAILED');
+  });
+
   it('UI-37 the web role of a project with an admin and no build stops and says to build it, and dev starts without one', async () => {
     const fixture = makeProject({ 'apps/admin/package.json': '{}' });
     fixtures.push(fixture);

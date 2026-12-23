@@ -85,7 +85,7 @@ export function adminLocation(appUrl: string, adminUrl: string | undefined): Adm
 /**
  * The origin of the storage that the browser reaches with a signed URL: the endpoint of an S3 disk, or the host of the bucket of AWS. The
  * local disk has none, because the browser never talks to it. The admin may send a file there (`connect-src`) and show a picture from
- * there (`img-src`), and nothing else is added to the policy (ADR 0036).
+ * there (`img-src`) and play a video or a sound from there (`media-src`, ADR 0068), and nothing else is added to the policy (ADR 0036).
  */
 export function storageOrigin(env: {
   readonly STORAGE_DISK: string;
@@ -111,13 +111,12 @@ export function storageOrigin(env: {
   }
 }
 
-/** The policy of the admin, with the storage origin in the two places where the browser uses it. */
+/** The policy of the admin, with the storage origin in the three places where the browser uses it. */
 export function policyFor(storage?: string): string {
   if (storage === undefined) return ADMIN_POLICY;
-  return ADMIN_POLICY.replace("img-src 'self' data:", `img-src 'self' data: ${storage}`).replace(
-    "connect-src 'self'",
-    `connect-src 'self' ${storage}`,
-  );
+  return ADMIN_POLICY.replace("img-src 'self' data:", `img-src 'self' data: ${storage}`)
+    .replace("media-src 'self'", `media-src 'self' ${storage}`)
+    .replace("connect-src 'self'", `connect-src 'self' ${storage}`);
 }
 
 export const ADMIN_POLICY: string = [
@@ -125,6 +124,7 @@ export const ADMIN_POLICY: string = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
+  "media-src 'self'",
   "font-src 'self' data:",
   "connect-src 'self'",
   "base-uri 'none'",

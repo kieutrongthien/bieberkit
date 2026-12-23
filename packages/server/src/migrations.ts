@@ -22,11 +22,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { AUTH_PLUGIN, authMigrationSteps } from '@bieberkit/auth';
 import { TRANSFER_PLUGIN, transferMigrationSteps } from '@bieberkit/transfer';
 import { createLogger, loadEnv } from '@bieberkit/core';
-import type { CoreEnv, EnvSource } from '@bieberkit/core';
+import type { CoreEnv, EnvSource, ProjectConfigInput } from '@bieberkit/core';
 import type { PluginMigrationStep } from '@bieberkit/data';
 import {
   compileEntities,
@@ -82,6 +83,7 @@ export function stepsOf(
 
 interface Opened {
   readonly migrator: Migrator;
+  readonly project: Awaited<ReturnType<typeof loadProject>>;
   readonly steps: readonly PluginMigrationStep[];
   readonly order: readonly string[];
   readonly deployId: string | undefined;
@@ -108,15 +110,53 @@ async function withMigrator<T>(options: MigrationsOptions, run: (opened: Opened)
       project.plugins.map(({ def }) => def.name),
     );
     // One release is one deploy, however many times the migrate role runs for it: a retry must not finish what it refused (DATA-08).
-    return await run({ migrator, steps, order, deployId: options.deployId ?? env.DEPLOY_ID });
+    return await run({ migrator, project, steps, order, deployId: options.deployId ?? env.DEPLOY_ID });
   } finally {
     await migrator.close();
   }
 }
 
+/** The header of a file that a person will write in (section 23.7): the project, the author, the license, and the year it was made. */
+export function projectHeader(
+  config: Pick<ProjectConfigInput, 'name' | 'author' | 'license'>,
+  file: string,
+  description: string,
+  year: number,
+): string {
+  const name = config.author.replace(/\s*<[^>]*>\s*$/, '');
+  return [
+    '/**',
+    ` * ${config.name}`,
+    ' *',
+    ` * @file        ${file}`,
+    ` * @description ${description}`,
+    ` * @author      ${config.author}`,
+    ` * @copyright   Copyright (c) ${year} ${name}`,
+    ` * @license     ${config.license}`,
+    ' */',
+    '',
+    '',
+  ].join('\n');
+}
+
+/** The file is code of the project, which `bieberkit check` holds to the header like the rest (section 23.7). */
+async function madeWithHeader(opened: Opened, name: string | undefined): Promise<MadeMigration | null> {
+  const made = await opened.migrator.make(name);
+  if (made === null) return null;
+  const file = relative(opened.project.root, made.path).split('\\').join('/');
+  const header = projectHeader(
+    opened.project.config,
+    file,
+    'A migration: what the entities changed since the one before.',
+    new Date().getFullYear(),
+  );
+  writeFileSync(made.path, `${header}${readFileSync(made.path, 'utf8')}`);
+  return made;
+}
+
 /** Writes the migration for what the entities changed since the snapshot, or answers `null` when nothing changed. */
 export function makeMigration(options: MigrationsOptions & { readonly name?: string }): Promise<MadeMigration | null> {
-  return withMigrator(options, ({ migrator }) => migrator.make(options.name));
+  return withMigrator(options, (opened) => madeWithHeader(opened, options.name));
 }
 
 export interface RunMigrationsOptions extends MigrationsOptions {
@@ -135,24 +175,54 @@ export interface MigrationsRun {
  * the lock of DATA-25 and on `MIGRATE_DATABASE_URL`. A refused step stops the run before the files.
  */
 export function runMigrations(options: RunMigrationsOptions = {}): Promise<MigrationsRun> {
-  return withMigrator(options, async ({ migrator, steps, order, deployId }) => {
-    const run = await migrator.runPluginSteps(steps, {
-      pluginOrder: order,
-      ...(deployId === undefined ? {} : { deployId }),
-    });
-    if (run.refused.length > 0) {
-      throw new ServerError(
-        `${run.refused.length} migration step(s) were refused:\n${run.refused.map((item) => `${item.step}: ${item.message}`).join('\n')}${run.waiting.length === 0 ? '' : `\nWaiting behind them: ${run.waiting.join(', ')}`}`,
-        {
-          code: 'BK_MIGRATE_REFUSED',
-          fix: 'Run the contract step in the next deploy. Set DEPLOY_ID to the id of the release, so that every run of one release counts as one deploy (DATA-08).',
-        },
-      );
-    }
-    const migrations = await migrator.up(
-      options.allowDestructive === undefined ? {} : { allowDestructive: options.allowDestructive },
+  return withMigrator(options, (opened) => apply(opened, options));
+}
+
+async function apply(
+  { migrator, steps, order, deployId }: Opened,
+  options: RunMigrationsOptions,
+): Promise<MigrationsRun> {
+  const run = await migrator.runPluginSteps(steps, {
+    pluginOrder: order,
+    ...(deployId === undefined ? {} : { deployId }),
+  });
+  if (run.refused.length > 0) {
+    throw new ServerError(
+      `${run.refused.length} migration step(s) were refused:\n${run.refused.map((item) => `${item.step}: ${item.message}`).join('\n')}${run.waiting.length === 0 ? '' : `\nWaiting behind them: ${run.waiting.join(', ')}`}`,
+      {
+        code: 'BK_MIGRATE_REFUSED',
+        fix: 'Run the contract step in the next deploy. Set DEPLOY_ID to the id of the release, so that every run of one release counts as one deploy (DATA-08).',
+      },
     );
-    return { steps: run, migrations };
+  }
+  const migrations = await migrator.up(
+    options.allowDestructive === undefined ? {} : { allowDestructive: options.allowDestructive },
+  );
+  return { steps: run, migrations };
+}
+
+export interface DevelopmentRun extends MigrationsRun {
+  /** The name of the migration that this start wrote, when the project had none (ADR 0069). */
+  readonly made?: string | undefined;
+}
+
+/**
+ * What the role `dev` does at its start (ADR 0069): the tables are made by the migrations, as in production, and by nothing else. A
+ * project with no migration gets `initial`. A project whose entities differ from the snapshot is stopped, with the command that
+ * writes the migration: the entities are never turned into tables behind the back of the files.
+ */
+export function migrateDevelopment(options: MigrationsOptions = {}): Promise<DevelopmentRun> {
+  return withMigrator(options, async (opened) => {
+    let made: string | undefined;
+    if (!opened.migrator.hasMigrations()) {
+      made = (await madeWithHeader(opened, 'initial'))?.name;
+    } else if (await opened.migrator.drifted()) {
+      throw new ServerError('The entities of the project are not in the migrations: the tables would not match them.', {
+        code: 'BK_DEV_MIGRATION_PENDING',
+        fix: 'Run bieberkit migrate:make <name> to write the migration, read it, and start bieberkit dev again.',
+      });
+    }
+    return { ...(await apply(opened, {})), made };
   });
 }
 

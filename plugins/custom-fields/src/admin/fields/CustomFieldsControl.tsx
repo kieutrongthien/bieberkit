@@ -25,6 +25,7 @@
 import { useAdminClient, useLanguage, useText } from '@bieberkit/admin-antd';
 import type { FieldProps } from '@bieberkit/admin-antd';
 import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { Alert, Input, InputNumber, Select, Skeleton, Space, Switch, Typography } from 'antd';
 import type { JSX } from 'react';
 import { keptKeys, labelOf, readDefinitions, shown, valuesOf, withValue } from '../lib/rules.ts';
@@ -109,6 +110,12 @@ export function CustomFieldsControl(props: FieldProps): JSX.Element | null {
     enabled: entity !== undefined,
     retry: false,
   });
+  // A form that is new has no object, and a field that is not sent is not checked by the server (CF-03): the control gives it the object
+  // that is empty, so that the keys that are required are asked for even when nothing is typed.
+  const { value, onChange: change } = props;
+  useEffect(() => {
+    if (value === undefined) change?.({});
+  }, [value, change]);
   if (entity === undefined) return null;
   if (definitions.isPending) return <Skeleton active paragraph={{ rows: 2 }} title={false} />;
   if (definitions.isError) return <Alert type="warning" showIcon title={text('custom-fields.control.failed')} />;

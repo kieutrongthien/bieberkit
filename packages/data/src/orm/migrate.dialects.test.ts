@@ -179,6 +179,35 @@ describeDialects('DATA-08 project migrations', ({ dialect, emptyDatabase }) => {
     expect(await migrator.make()).toBeNull();
   });
 
+  it('DATA-08 up says in words that a table the migration makes is already there, as on a database that the development server made', async () => {
+    const p = await project();
+    const migrator = await p.use(NoteV1);
+    const made = await migrator.make();
+    const look = await p.look();
+    // What `bieberkit dev` does to a database that has no migrations: it makes the tables itself.
+    for (const statement of made?.up ?? []) await look.query(statement);
+    await look.db.close();
+    const failure = await failureOf(() => migrator.up());
+    expect(failure).toBeInstanceOf(DataError);
+    expect(failure).toMatchObject({ code: 'DATA_MIGRATION_OBJECT_EXISTS', status: 409 });
+    expect(messageOf(failure)).toContain('notes_notes');
+    // The run is one transaction or none, so nothing is marked as executed.
+    expect(await migrator.status()).toEqual({ executed: [], pending: [made?.name] });
+  });
+
+  it('ADR 0069 hasMigrations and drifted compare the entities with the snapshot, and read no table', async () => {
+    const p = await project();
+    const first = await p.use(NoteV1);
+    expect(first.hasMigrations()).toBe(false);
+    await first.make();
+    expect(first.hasMigrations()).toBe(true);
+    // The database has no table at all: the answer comes from the snapshot.
+    expect(await first.drifted()).toBe(false);
+    expect(await (await p.use(NoteV2)).drifted()).toBe(true);
+    await (await p.use(NoteV2)).make();
+    expect(await (await p.use(NoteV2)).drifted()).toBe(false);
+  });
+
   it('DATA-08 refuses to make a migration from the live database when the snapshot is gone', async () => {
     const p = await project();
     const migrator = await p.use(NoteV1);

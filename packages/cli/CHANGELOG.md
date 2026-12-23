@@ -25,6 +25,31 @@
 
 # bieberkit
 
+## 1.1.0
+
+### Minor Changes
+
+- 7769a79: `bieberkit dev` makes the tables with the migrations of the project and with nothing else (ADR 0069), so `dev` and `migrate` no longer disagree about a database. With no migration it writes and applies `initial`, and with entities that differ from the snapshot it stops with `BK_DEV_MIGRATION_PENDING` and says to run `bieberkit migrate:make`. A database that an earlier `dev` made, with every table of the entities, takes `initial` as run. New: `migrateDevelopment`, `projectHeader` (moved from the CLI), and `Migrator.hasMigrations()` and `Migrator.drifted()`. `migrate:make` and the migration that `dev` writes both have the header of the project. `add` names the migration of the tables of the plugin.
+
+  To update a project that runs `dev`: after changing an entity run `bieberkit migrate:make <name>` before `bieberkit dev`. A development database that has only some of the tables is rebuilt once.
+
+### Patch Changes
+
+- Updated dependencies [2787912]
+- Updated dependencies [7769a79]
+- Updated dependencies [24c5dfd]
+- Updated dependencies [04601b6]
+- Updated dependencies [f896a9f]
+  - @bieberkit/server@1.1.0
+  - @bieberkit/data@1.1.0
+  - create-bieberkit@1.1.0
+  - @bieberkit/auth@1.1.0
+  - @bieberkit/http@1.1.0
+  - @bieberkit/queue@1.1.0
+  - @bieberkit/admin-core@1.1.0
+  - @bieberkit/core@1.1.0
+  - @bieberkit/mcp@1.1.0
+
 ## 1.0.0
 
 ### Major Changes

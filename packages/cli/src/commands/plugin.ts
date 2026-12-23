@@ -162,12 +162,16 @@ export function addCommand(deps: PluginDeps = {}): Command {
         text: [
           `Added ${name}${def === undefined ? '' : `@${def.version}`}.`,
           ...(added.length === 0 ? [] : [`Fill in ${added.join(', ')} in .env.`]),
-          'Its tables are made by the migrate role (bieberkit start migrate).',
+          // Not written here: a key of the plugin that is not filled in yet stops the environment from loading, and the migration needs it.
+          `Its tables come with a migration: bieberkit migrate:make add-${short(name)}, then bieberkit migrate.`,
         ].join('\n'),
       };
     },
   };
 }
+
+/** `notifications` of `@bieberkit/plugin-notifications`, and the name of a community plugin as it is. */
+const short = (name: string): string => /plugin-([a-z0-9-]+)$/.exec(name)?.[1] ?? name.replace(/^@[^/]+\//, '');
 
 /** The tables that a plugin owns: what its manifest lists, which is what the resolver and the checks see too (PLG-03, PLG-07). */
 function tablesOf(def: PluginDef<unknown>): string[] {

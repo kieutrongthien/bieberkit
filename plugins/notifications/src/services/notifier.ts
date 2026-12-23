@@ -124,6 +124,20 @@ const usersOf = (to: readonly string[]): string[] => {
 
 const isList = (value: SendInput['to']): value is readonly string[] => Array.isArray(value);
 
+/** A person who is named must be a user that exists: an id that is none would get a notification that nobody reads, and an answer that says it was sent. */
+async function refuseUnknown(em: EntityManager, users: readonly string[]): Promise<void> {
+  if (users.length === 0) return;
+  const found = new Set((await em.find(AuthUser, { id: { $in: [...users] }, deletedAt: null })).map((user) => user.id));
+  if (users.some((id) => !found.has(id))) {
+    throw new HttpError(
+      'NOTIFICATIONS_RECIPIENT_UNKNOWN',
+      422,
+      'A recipient is not a user.',
+      'Send to the ids of users that exist, or to a role.',
+    );
+  }
+}
+
 export const classOf = (em: EntityManager, name: string): abstract new (...args: never[]) => Record<string, unknown> =>
   em.getMetadata().getByClassName(name).class;
 
@@ -223,9 +237,10 @@ export function createNotifier(input: {
       const mailAllowed = note.channels.includes('mail') && (await input.settings.read(mailChannel));
       return inTransaction(db, async (em) => {
         let users: string[];
-        if (typeof target === 'string') users = usersOf([target]);
-        else if (isList(target)) users = usersOf(target);
-        else {
+        if (typeof target === 'string' || isList(target)) {
+          users = usersOf(typeof target === 'string' ? [target] : target);
+          await refuseUnknown(em, users);
+        } else {
           const roleTarget = target;
           const tenant = (roleTarget.tenantId ?? requestContext.get()?.tenantId ?? NIL_TENANT).toLowerCase();
           const role = await em.findOne(AuthRole, { tenant, name: roleTarget.role });

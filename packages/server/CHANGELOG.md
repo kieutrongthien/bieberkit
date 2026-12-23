@@ -25,6 +25,38 @@
 
 # @bieberkit/server
 
+## 1.1.0
+
+### Minor Changes
+
+- 7769a79: `bieberkit dev` makes the tables with the migrations of the project and with nothing else (ADR 0069), so `dev` and `migrate` no longer disagree about a database. With no migration it writes and applies `initial`, and with entities that differ from the snapshot it stops with `BK_DEV_MIGRATION_PENDING` and says to run `bieberkit migrate:make`. A database that an earlier `dev` made, with every table of the entities, takes `initial` as run. New: `migrateDevelopment`, `projectHeader` (moved from the CLI), and `Migrator.hasMigrations()` and `Migrator.drifted()`. `migrate:make` and the migration that `dev` writes both have the header of the project. `add` names the migration of the tables of the plugin.
+
+  To update a project that runs `dev`: after changing an entity run `bieberkit migrate:make <name>` before `bieberkit dev`. A development database that has only some of the tables is rebuilt once.
+
+### Patch Changes
+
+- 2787912: The policy of the admin has `media-src 'self'`, and adds the origin of the S3 bucket to it, so a video or a sound of the library plays in the admin (ADR 0068).
+- f896a9f: The web role now makes the CSRF protection of SEC-03 and serves `GET /api/v1/csrf`. It was written and tested in `@bieberkit/http` but never started, so the route answered 404 and the refusal `HTTP_CSRF_FAILED`, which tells a caller to ask it for a token, led nowhere. The secret is derived from `APP_KEY`.
+- Updated dependencies [7769a79]
+- Updated dependencies [9d91593]
+- Updated dependencies [24c5dfd]
+  - @bieberkit/data@1.1.0
+  - @bieberkit/documents@1.1.0
+  - @bieberkit/auth@1.1.0
+  - @bieberkit/cache@1.1.0
+  - @bieberkit/http@1.1.0
+  - @bieberkit/queue@1.1.0
+  - @bieberkit/search@1.1.0
+  - @bieberkit/storage@1.1.0
+  - @bieberkit/transfer@1.1.0
+  - @bieberkit/workflows@1.1.0
+  - @bieberkit/mail@1.1.0
+  - @bieberkit/admin-core@1.1.0
+  - @bieberkit/content@1.1.0
+  - @bieberkit/core@1.1.0
+  - @bieberkit/log@1.1.0
+  - @bieberkit/tokens@1.1.0
+
 ## 1.0.0
 
 ### Patch Changes

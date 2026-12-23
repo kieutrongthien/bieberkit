@@ -136,6 +136,11 @@ const filled = (value: string | undefined): string | undefined => {
   return found === '' ? undefined : found;
 };
 
+const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The people that are not the id of a user: what is typed in place of a pick is refused here, before the server is asked. */
+export const notUserIds = (people: readonly string[]): string[] => people.filter((person) => !USER_ID.test(person));
+
 export function toSend(form: MessageForm): Message {
   const body = filled(form.body);
   const category = filled(form.category);
