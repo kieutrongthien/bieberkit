@@ -104,7 +104,7 @@ export function createDocuments(options: DocumentsOptions): Documents {
     subscribe: (queue) => {
       if (definitions.size > 0) queue.subscribe(RENDER_REQUESTED, render);
     },
-    routes: definitions.size === 0 ? [] : documentRoutes(engine),
+    routes: documentRoutes(engine),
     permissions: [...new Set([...definitions.values()].map((def) => def.permission))],
   };
 }

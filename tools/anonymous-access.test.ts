@@ -70,6 +70,7 @@ const PUBLIC_ON_PURPOSE: Readonly<Record<string, string>> = {
 const HANDLER_DECIDES: Readonly<Record<string, (anon: Client) => Promise<Reply>>> = {
   'GET /api/v1/users/me': (anon) => anon.get('/api/v1/users/me'),
   'PATCH /api/v1/users/me': (anon) => anon.patch('/api/v1/users/me', { name: 'x' }, 1),
+  'GET /api/v1/documents/definitions': (anon) => anon.get('/api/v1/documents/definitions'),
   'GET /api/v1/transfers': (anon) => anon.get('/api/v1/transfers'),
   'GET /api/v1/transfers/:id': (anon) => anon.get(`/api/v1/transfers/${NIL}`),
   'DELETE /api/v1/transfers/:id': (anon) => anon.delete(`/api/v1/transfers/${NIL}`, 1),
