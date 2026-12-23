@@ -90,6 +90,20 @@ describe('S-01 an upload to the local disk', () => {
     const read = await fetch(`${base}${String(confirmed['read'])}`);
     expect(read.status).toBe(200);
     expect((await read.arrayBuffer()).byteLength).toBe(SIZE);
+    expect(read.headers.get('accept-ranges')).toBe('bytes');
+    // S-07: a browser seeks a video with a Range, and gets those bytes with 206 and no more.
+    const url = `${base}${String(confirmed['read'])}`;
+    const part = await fetch(url, { headers: { range: 'bytes=1000-1999' } });
+    expect([part.status, part.headers.get('content-range'), part.headers.get('content-length')]).toEqual([
+      206,
+      `bytes 1000-1999/${String(SIZE)}`,
+      '1000',
+    ]);
+    expect((await part.arrayBuffer()).byteLength).toBe(1000);
+    const tail = await fetch(url, { headers: { range: 'bytes=-10' } });
+    expect([tail.status, (await tail.arrayBuffer()).byteLength]).toEqual([206, 10]);
+    const past = await fetch(url, { headers: { range: `bytes=${String(SIZE)}-` } });
+    expect([past.status, past.headers.get('content-range')]).toEqual([416, `bytes */${String(SIZE)}`]);
     // Without the signature there is nothing, and a refused upload leaves nothing.
     expect((await fetch(`${base}/api/v1/_storage/private/in/big.txt`)).status).toBe(403);
     const forged = await fetch(`${base}/api/v1/_storage/private/in/other.txt?exp=9999999999999&sig=x`, {

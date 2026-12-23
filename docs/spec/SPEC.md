@@ -1131,6 +1131,7 @@ await queue.dispatch(sendInvoice, { invoiceId })
 - **S-04** `local` is allowed in production only with `APP_SINGLE_NODE=true`. It is its own bucket: signed URLs and the addresses of public files are paths below `/api/v1/_storage`. The signature covers the method, the file, the expiry, the content type, the size and the download name; an upload writes once; `public/` alone is read without a signature, and a file is served so that a browser never runs it (ADR 0044).
 - **S-05** Visibility is a key prefix, `private/` or `public/`, on every disk, so it works on a local folder, S3 and R2 with no ACL. A file has one copy, and a public file is served by a bucket policy, a CDN or a static folder that allows `public/` only (ADR 0017).
 - **S-06** A signed upload fixes the size and the content type of the file, and `confirmUpload` reads the first bytes and deletes the object when they are not what the extension says. The content type of a client is never kept for a ready file: a pending record holds it only to sign the upload, and confirm replaces it with the verified type.
+- **S-07** The handler of the local disk answers `Accept-Ranges: bytes`, and a `Range` of one range of bytes with `206` and `Content-Range`, so a player can seek in a video: `bytes=a-b`, `bytes=a-` and `bytes=-n`. A range that starts past the end of the file is `416` with `Content-Range: bytes */size`. A header that it cannot read, another unit, several ranges and a request with `If-Range` get the whole file with `200`. The headers and the signature that guard a whole answer hold for a part. An S3 disk leaves this to the bucket.
 
 ### 15.4 Mail
 
@@ -1832,6 +1833,7 @@ Open questions:
 | 0.8.106 | 2026-12-22 | C-02: the file cache starts empty at each start, so a value that a tag flush had made unreadable is not served again after a restart |
 | 0.8.107 | 2026-12-22 | 22.3: the check of changesets accepts a changed `CHANGELOG.md` of the package of each changed API report, because a version commit has used the changesets |
 | 0.8.108 | 2026-12-23 | AI-07: the 14 skills that ship into a project, each with a `references/` folder, bundled-docs paths and examples that compile (ADR 0070) |
+| 0.8.109 | 2026-12-23 | S-07: the local disk answers a `Range` with `206`, and `416` past the end of the file |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |
 | 0.8.92 | 2026-12-22 | SEC-22: `check:dependencies` and the supply-chain audit (M3.1) |

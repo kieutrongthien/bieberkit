@@ -199,6 +199,27 @@ async function receive(
   }
 }
 
+/**
+ * The bytes that a `Range` header asks for, as `[first, last]` of a file of `size` bytes. Only a single range of the unit `bytes`
+ * is honored: a header that cannot be read, another unit and several ranges give `undefined`, which is the whole file (RFC 9110,
+ * 14.2). A range that no byte of the file is in is `unsatisfiable`, answered with 416.
+ */
+function rangeOf(header: string | null, size: number): readonly [number, number] | 'unsatisfiable' | undefined {
+  const match = header === null ? null : /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+  if (match === null) return undefined;
+  const [, from = '', to = ''] = match;
+  if (from === '' && to === '') return undefined;
+  if (from === '') {
+    // A suffix: the last bytes. One longer than the file is the whole file.
+    const length = Number(to);
+    return length === 0 || size === 0 ? 'unsatisfiable' : [Math.max(0, size - length), size - 1];
+  }
+  const first = Number(from);
+  const last = to === '' ? size - 1 : Math.min(Number(to), size - 1);
+  if (to !== '' && Number(to) < first) return undefined;
+  return first >= size ? 'unsatisfiable' : [first, last];
+}
+
 const problem = (error: StorageError): Response =>
   new Response(
     JSON.stringify({
@@ -244,7 +265,7 @@ export function localHandler(
     }
   };
 
-  const read = async (method: string, key: string, query: URLSearchParams): Promise<Response> => {
+  const read = async (method: string, key: string, query: URLSearchParams, headers: Headers): Promise<Response> => {
     const open = key.startsWith('public/') && !query.has('sig');
     const download = open ? '' : check('GET', key, query).download;
     const file = join(input.root, key);
@@ -252,15 +273,38 @@ export function localHandler(
     if (found === undefined || !found.isFile()) return missing();
     const type = typeOf(key);
     const disposition = download !== '' ? attachmentOf(download) : INLINE.has(type) ? 'inline' : 'attachment';
-    const body = method === 'HEAD' ? null : (Readable.toWeb(createReadStream(file)) as ReadableStream<Uint8Array>);
+    // A Range is honored for a GET and a HEAD, unless the request waits on a validator that this file does not have (RFC 9110, 13.1.5).
+    const part = headers.has('if-range') ? undefined : rangeOf(headers.get('range'), found.size);
+    const common: Record<string, string> = {
+      'content-type': type,
+      'content-disposition': disposition,
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "sandbox; default-src 'none'",
+      'cache-control': open ? `public, max-age=${String(PUBLIC_SECONDS)}` : 'private, no-store',
+      'accept-ranges': 'bytes',
+    };
+    if (part === 'unsatisfiable') {
+      return new Response(null, {
+        status: 416,
+        headers: { ...common, 'content-range': `bytes */${String(found.size)}` },
+      });
+    }
+    const start = part?.[0] ?? 0;
+    const end = part?.[1] ?? found.size - 1;
+    const body =
+      method === 'HEAD'
+        ? null
+        : (Readable.toWeb(
+            createReadStream(file, part === undefined ? {} : { start, end }),
+          ) as ReadableStream<Uint8Array>);
     return new Response(body, {
+      status: part === undefined ? 200 : 206,
       headers: {
-        'content-type': type,
-        'content-length': String(found.size),
-        'content-disposition': disposition,
-        'x-content-type-options': 'nosniff',
-        'content-security-policy': "sandbox; default-src 'none'",
-        'cache-control': open ? `public, max-age=${String(PUBLIC_SECONDS)}` : 'private, no-store',
+        ...common,
+        'content-length': String(part === undefined ? found.size : end - start + 1),
+        ...(part === undefined
+          ? {}
+          : { 'content-range': `bytes ${String(start)}-${String(end)}/${String(found.size)}` }),
       },
     });
   };
@@ -288,7 +332,7 @@ export function localHandler(
       const key = keyOfPath(url.pathname.slice(input.prefix.length + 1));
       if (request.method === 'PUT') return await write(request, key, url.searchParams);
       if (request.method === 'GET' || request.method === 'HEAD')
-        return await read(request.method, key, url.searchParams);
+        return await read(request.method, key, url.searchParams, request.headers);
       return refused();
     } catch (error) {
       if (error instanceof StorageError) return problem(error);
