@@ -57,6 +57,8 @@ export const vi: Readonly<Record<MessageKey, string>> = {
   'notifications.send.people': 'Người nhận',
   'notifications.send.search': 'Gõ tên hoặc email',
   'notifications.send.ids': 'Gõ mã người dùng',
+  'notifications.send.idsInvalid':
+    'Người nhận là mã của một người dùng, dạng 0190a5d2-7b1c-7a3e-8f10-2c4d5e6f7a8b. Hãy chọn từ danh sách khi bạn có quyền tìm người dùng.',
   'notifications.send.title': 'Tiêu đề',
   'notifications.send.body': 'Nội dung',
   'notifications.send.categoryHelp': 'Chữ thường, số và dấu gạch ngang. Để trống là general.',

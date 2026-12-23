@@ -26,7 +26,7 @@ import { defineJob } from '@bieberkit/queue';
 import type { JobDef } from '@bieberkit/queue';
 import * as z from 'zod/mini';
 import { runInTransaction } from '@bieberkit/data/orm';
-import { AuthUserRole } from '@bieberkit/auth';
+import { AuthUser, AuthUserRole } from '@bieberkit/auth';
 import { MAX_DIRECT, boundOf } from '../services/notifier.ts';
 import type { SendInput } from '../services/types.ts';
 
@@ -50,11 +50,20 @@ export const expandJob: JobDef<ExpandInput> = defineJob<ExpandInput>({
     const sent = job.notification as unknown as Omit<SendInput, 'to' | 'expiresAt'> & { readonly expiresAt?: string };
     const { expiresAt, ...notification } = sent;
     for (let start = 0; start < holders.length; start += MAX_DIRECT) {
+      // A holder whose account is gone is skipped: a send names users that exist, and one that does not would fail the whole batch.
+      const slice = holders.slice(start, start + MAX_DIRECT);
+      const present = new Set(
+        await runInTransaction(db, async (em) =>
+          (await em.find(AuthUser, { id: { $in: slice }, deletedAt: null })).map((user) => user.id),
+        ),
+      );
+      const to = slice.filter((id) => present.has(id));
+      if (to.length === 0) continue;
       await notifier.send({
         ...notification,
         ...(expiresAt === undefined ? {} : { expiresAt: new Date(expiresAt) }),
         dedupeKey: notification.dedupeKey ?? `expand:${context.jobId}`,
-        to: holders.slice(start, start + MAX_DIRECT),
+        to,
       });
     }
   },

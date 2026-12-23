@@ -23,7 +23,7 @@
  */
 
 import { expect, it } from 'vitest';
-import { assignRole, AuthUserRole, createRole } from '@bieberkit/auth';
+import { assignRole, AuthUser, AuthUserRole, createRole } from '@bieberkit/auth';
 import { AuditLog, emitEvent, OutboxEntry, runInTransaction, runInUnitOfWork, signalOf } from '@bieberkit/data/orm';
 import { createTestApp, describeDialects } from '@bieberkit/testing';
 import type { TestApp } from '@bieberkit/testing';
@@ -49,6 +49,14 @@ const rowsOf = (body: Readonly<Record<string, unknown>>): Row[] => {
 
 async function account(app: TestApp, email: string): Promise<string> {
   return (await app.services.auth.api.signUpEmail({ body: { email, password: PASSWORD, name: 'Someone' } })).user.id;
+}
+
+let people = 0;
+
+/** A user that exists: a notification goes only to one (NTF-01). */
+async function person(app: TestApp): Promise<string> {
+  people += 1;
+  return account(app, `person-${String(people)}@example.com`);
 }
 
 async function stored(app: TestApp, userId?: string): Promise<Record<string, unknown>[]> {
@@ -103,7 +111,7 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
 
   it('NTF-01 a send writes in the transaction of the caller, and a rollback leaves nothing', async () => {
     const { app, notifier } = await world();
-    const user = app.newUser().id;
+    const user = await person(app);
     await expect(
       runInTransaction(app.db, async () => {
         await notifier.send({ to: user, title: 'Lost' });
@@ -119,9 +127,26 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
     await app.close();
   });
 
+  it('NTF-01 a recipient that is no user is NOTIFICATIONS_RECIPIENT_UNKNOWN (422), whoever sends, and nothing is written', async () => {
+    const { app, notifier } = await world();
+    const support = await app.actingAs(app.newUser(), ['support']);
+    const real = await account(app, 'real@example.com');
+    const ghost = app.newUser().id;
+    const refused = await support.post('/api/v1/notifications/send', { to: [real, ghost], title: 'x' });
+    expect([refused.status, Reflect.get(refused.body, 'code')]).toEqual([422, 'NOTIFICATIONS_RECIPIENT_UNKNOWN']);
+    await expect(notifier.send({ to: ghost, title: 'x' })).rejects.toMatchObject({
+      code: 'NOTIFICATIONS_RECIPIENT_UNKNOWN',
+      status: 422,
+    });
+    expect(await stored(app)).toEqual([]);
+    const sent = await support.post('/api/v1/notifications/send', { to: [real], title: 'x' });
+    expect([sent.status, sent.body]).toEqual([202, { created: 1, queued: false }]);
+    await app.close();
+  });
+
   it('NTF-01 to is a user, a list or a role; a role of more than 100 is expanded by a job after commit', async () => {
     const { app, notifier } = await world();
-    const [a, b] = [app.newUser().id, app.newUser().id];
+    const [a, b] = [await person(app), await person(app)];
     expect(await notifier.send({ to: [a, b], title: 'Both' })).toEqual({ created: 2, queued: false });
     const small = await createRole(app.db, { name: 'small', permissions: [] });
     await assignRole(app.db, { userId: a, roleId: small });
@@ -129,8 +154,16 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
     const big = await createRole(app.db, { name: 'big', permissions: [] });
     // The holders are written straight into the table: 101 audited assignments would only slow the case down.
     await runInUnitOfWork(app.db, async (em) => {
-      for (let index = 0; index < 101; index += 1)
-        em.create(AuthUserRole, { tenant: NIL, userId: app.newUser().id, roleId: big });
+      for (let index = 0; index < 101; index += 1) {
+        const holder = em.create(AuthUser, {
+          name: 'Holder',
+          emailVerified: true,
+          email: `holder-${String(index)}@example.com`,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+        em.create(AuthUserRole, { tenant: NIL, userId: holder.id, roleId: big });
+      }
       await em.flush();
     });
     expect(await notifier.send({ to: { role: 'big' }, title: 'Everyone' })).toEqual({ created: 0, queued: true });
@@ -149,7 +182,7 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
 
   it('NTF-02 a notification has its level, category, link, data and expiry, and a second send with the dedupe key does nothing', async () => {
     const { app, notifier } = await world();
-    const user = app.newUser().id;
+    const user = await person(app);
     const expiresAt = new Date(Date.now() + DAY);
     await notifier.send({
       to: user,
@@ -177,7 +210,7 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
     expect(expiry instanceof Date ? expiry.getTime() : Number.NaN).toBe(expiresAt.getTime());
     expect(await stored(app, user)).toHaveLength(1);
     // Another user may get the same key.
-    expect((await notifier.send({ to: app.newUser().id, title: 'x', dedupeKey: 'invoice-42' })).created).toBe(1);
+    expect((await notifier.send({ to: await person(app), title: 'x', dedupeKey: 'invoice-42' })).created).toBe(1);
     // A level outside the list, as a caller in plain JavaScript could send it.
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     await expect(notifier.send({ to: user, title: 'x', level: 'loud' as never })).rejects.toMatchObject({
@@ -188,8 +221,8 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
 
   it('NTF-03 the signed-in person lists, counts, reads, reads all and deletes their own notifications only', async () => {
     const { app, notifier } = await world();
-    const me = app.newUser().id;
-    const other = app.newUser().id;
+    const me = await person(app);
+    const other = await person(app);
     for (const title of ['One', 'Two', 'Three'])
       await notifier.send({ to: me, title, category: title === 'Three' ? 'billing' : 'general' });
     await notifier.send({ to: other, title: 'Theirs' });
@@ -222,7 +255,7 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
 
   it('BPL-06 the list of the person pages by id with a cursor, at most 100, and counts only with withTotal', async () => {
     const { app, notifier } = await world();
-    const me = app.newUser().id;
+    const me = await person(app);
     for (let index = 0; index < 5; index += 1) await notifier.send({ to: me, title: `N${String(index)}` });
     const client = await app.actingAs(me, ['member']);
     const first = await client.get(`${ME}?pageSize=2`);
@@ -278,7 +311,7 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
 
   it('NTF-05 the prune job deletes read notifications past the retention and every expired one', async () => {
     const { app, notifier } = await world({ NOTIFICATIONS_RETENTION_DAYS: 30 });
-    const me = app.newUser().id;
+    const me = await person(app);
     for (const title of ['old read', 'new read', 'unread', 'expired']) await notifier.send({ to: me, title });
     await runInUnitOfWork(app.db, async (em) => {
       const entity = em.getMetadata().getByClassName(Notification.name).class;
@@ -297,7 +330,7 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
 
   it('SET-05 NTF-05 read notifications are kept as long as the administrator says', async () => {
     const { app, notifier } = await world({ NOTIFICATIONS_RETENTION_DAYS: 30 }, { 'notifications.retention-days': 5 });
-    const me = app.newUser().id;
+    const me = await person(app);
     for (const title of ['six days', 'four days']) await notifier.send({ to: me, title });
     await runInUnitOfWork(app.db, async (em) => {
       const entity = em.getMetadata().getByClassName(Notification.name).class;
@@ -332,14 +365,14 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
 
   it('NTF-06 each created notification emits notifications.created with its id and user', async () => {
     const { app, notifier } = await world();
-    await notifier.send({ to: [app.newUser().id, app.newUser().id], title: 'Hello' });
+    await notifier.send({ to: [await person(app), await person(app)], title: 'Hello' });
     expect((await events(app)).filter((event) => event === 'notifications.created')).toHaveLength(2);
     await app.close();
   });
 
   it('RT-01 creating a notification emits an event with realtime.toUser set to the recipient and no text of the notification in the signal', async () => {
     const { app, notifier } = await world();
-    const user = app.newUser().id;
+    const user = await person(app);
     await notifier.send({ to: user, title: 'Secret title', body: 'Secret body' });
     const rows = await runInUnitOfWork(app.db, (em) => em.find(OutboxEntry, { event: 'notifications.created' }));
     expect(rows.map((row) => row.realtimeUserId?.toLowerCase())).toEqual([user.toLowerCase()]);
@@ -366,7 +399,7 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
   it('NTF-07 support sends through the service route and keeps list, get and delete of the entity, nothing else', async () => {
     const { app } = await world();
     const support = await app.actingAs(app.newUser(), ['support']);
-    const user = app.newUser().id;
+    const user = await person(app);
     const sent = await support.post('/api/v1/notifications/send', { to: user, title: 'From support' });
     expect([sent.status, sent.body]).toEqual([202, { created: 1, queued: false }]);
     const entity = '/api/v1/notifications/notifications';
@@ -384,7 +417,7 @@ describeDialects('NTF the notifications plugin', ({ open }) => {
 
   it('BPL-05 a send is audited in its transaction, and a failed audit writes no notification', async () => {
     const { app, notifier } = await world();
-    const user = app.newUser().id;
+    const user = await person(app);
     await notifier.send({ to: user, title: 'Audited' });
     expect(await audits(app)).toEqual(['notifications.notification.sent']);
     await app.db.orm.em.getConnection().execute('drop table bk_audit_log');
