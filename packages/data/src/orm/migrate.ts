@@ -195,7 +195,19 @@ export async function openMigrator(env: MigrationEnv, options: MigratorOptions):
         );
       }
     }
-    const applied = (await migrator.up()).map((info) => info.name);
+    let applied: string[];
+    try {
+      applied = (await migrator.up()).map((info) => info.name);
+    } catch (error) {
+      // A raw driver error would reach the command as an unexpected one, and the way out is not in it.
+      if (!(error instanceof Error) || !/already exists|duplicate column/i.test(error.message)) throw error;
+      throw dataError(
+        'DATA_MIGRATION_OBJECT_EXISTS',
+        409,
+        `No migration ran, because something that one of them makes is already in the database: ${error.message}`,
+        'A database that bieberkit dev made has the tables of the entities already, and the migrations make them again. Run migrate on an empty database, or drop what the message names, or record the migration as run in bk_migrations. Never do this to production.',
+      );
+    }
     for (const name of applied) logger.info('migration applied', { migration: name });
     return applied;
   };
