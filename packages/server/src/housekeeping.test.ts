@@ -116,6 +116,7 @@ const context = {
   attempt: 1,
   requestId: 'r',
   log: createLogger({ level: 'fatal', role: 'test' }),
+  signal: new AbortController().signal,
 } as const;
 
 describe('MOD-18 the tables that only grow', () => {
