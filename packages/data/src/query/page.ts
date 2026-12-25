@@ -30,7 +30,8 @@ export const DEFAULT_PAGE_SIZE = 25;
 /** One value of the sort position that a keyset cursor remembers. */
 export type CursorValue = string | number | bigint | boolean | null;
 
-const MAX_CURSOR_LENGTH = 1024;
+/** The length of a cursor at most. It holds the sort values of a row, and the longest text that is indexed is some 3 kB. */
+export const MAX_CURSOR_LENGTH = 8192;
 const MAX_POSITION_LENGTH = 8;
 const CURSOR_TEXT = /^[A-Za-z0-9_-]+$/;
 const DIGITS = /^-?\d+$/;
@@ -60,8 +61,8 @@ export function pageSize(requested: unknown, fallback: number = DEFAULT_PAGE_SIZ
   return cap(size);
 }
 
-function badCursor(message: string, status: number): never {
-  throw dataError('DATA_CURSOR_INVALID', status, message, 'Start again from the first page.');
+function badCursor(message: string, status: number, fix = 'Start again from the first page.'): never {
+  throw dataError('DATA_CURSOR_INVALID', status, message, fix);
 }
 
 function toJson(value: CursorValue): unknown {
@@ -78,7 +79,7 @@ export function encodeCursor(position: readonly CursorValue[]): string {
   if (position.length < 1 || position.length > MAX_POSITION_LENGTH)
     badCursor(`A cursor holds 1 to ${MAX_POSITION_LENGTH} values.`, 500);
   const cursor = Buffer.from(JSON.stringify({ v: 1, p: position.map(toJson) })).toString('base64url');
-  if (cursor.length > MAX_CURSOR_LENGTH) badCursor('The cursor would be too long.', 500);
+  if (cursor.length > MAX_CURSOR_LENGTH) badCursor('The cursor would be too long.', 400, 'Sort by a shorter field.');
   return cursor;
 }
 

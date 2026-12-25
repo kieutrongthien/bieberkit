@@ -158,8 +158,11 @@ describe('DATA-11 cursor round trip', () => {
     expect(codeOf(() => encodeCursor(Array.from({ length: 8 }, (_, i) => i)))).toBeUndefined();
   });
 
-  it('DATA-11 refuses a cursor that would be longer than 1,024 characters', () => {
-    expect(codeOf(() => encodeCursor(['x'.repeat(2000)]))).toBe('DATA_CURSOR_INVALID');
+  it('DATA-11 refuses a cursor that would be longer than 8,192 characters, and says what to do', () => {
+    expect(codeOf(() => encodeCursor(['x'.repeat(6000)]))).toBeUndefined();
+    expect(() => encodeCursor(['x'.repeat(7000)])).toThrowError(
+      expect.objectContaining({ code: 'DATA_CURSOR_INVALID', status: 400, fix: 'Sort by a shorter field.' }),
+    );
   });
 });
 
@@ -184,7 +187,7 @@ describe('DATA-11 decodeCursor refuses what this server did not produce', () => 
     ['a bigint tag with extra keys', text({ v: 1, p: [{ b: '12', c: 1 }] })],
     ['too many values', text({ v: 1, p: [1, 2, 3, 4, 5, 6, 7, 8, 9] })],
     ['extra keys', text({ v: 1, p: [1], x: 1 })],
-    ['too long', 'A'.repeat(1025)],
+    ['too long', 'A'.repeat(8193)],
   ] as const)('DATA-11 %s is DATA_CURSOR_INVALID', (_name, cursor) => {
     expect(() => decodeCursor(cursor)).toThrowError(
       expect.objectContaining({ code: 'DATA_CURSOR_INVALID', status: 400 }),

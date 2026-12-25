@@ -24,7 +24,7 @@
 
 import { HttpError, defineRoute } from '@bieberkit/http';
 import type { RouteContext, RouteDef } from '@bieberkit/http';
-import { pageSize } from '@bieberkit/data';
+import { MAX_CURSOR_LENGTH, pageSize } from '@bieberkit/data';
 import { limitActor } from '@bieberkit/auth';
 import { recordAudit, runInTransaction } from '@bieberkit/data/orm';
 import { Readable } from 'node:stream';
@@ -107,7 +107,7 @@ export const entries: RouteDef = defineRoute({
         ...filterQuery,
         ...afterQuery,
         pageSize: { type: 'integer', minimum: 1 },
-        cursor: { type: 'string', maxLength: 1024 },
+        cursor: { type: 'string', maxLength: MAX_CURSOR_LENGTH },
         withTotal: { type: 'boolean' },
       },
       additionalProperties: false,

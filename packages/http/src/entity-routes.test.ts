@@ -24,6 +24,7 @@
 
 import { OutboxEntry, AuditLog, entityOfSchema } from '@bieberkit/data/orm';
 import type { OrmSchema } from '@bieberkit/data/orm';
+import { defineEntity, f } from '@bieberkit/data';
 import { describe, expect, it } from 'vitest';
 import { authorizerWithout, entityApp, USER } from './entity-app.ts';
 import type { EntityApp } from './entity-app.ts';
@@ -313,6 +314,54 @@ describe('13.1 list', () => {
     expect(rows(second).map((row) => row['code'])).toEqual(['K05', 'K06', 'K07', 'K08', 'K09']);
     const big = json((await app.server.inject({ method: 'GET', url: `${BASE}?pageSize=500` })).body);
     expect(big.meta?.['pageSize']).toBe(100);
+  });
+
+  it('DATA-11 a list sorted by a long text goes on to its next page', async () => {
+    const Title = defineEntity({
+      name: 'crm.Title',
+      table: 'crm_titles',
+      api: { list: true, create: true },
+      fields: { id: f.id(), text: f.string({ max: 255 }).index() },
+    });
+    const app = await entityApp({}, undefined, [Title]);
+    const url = '/api/v1/crm/titles';
+    for (const letter of ['a', 'b', 'c']) {
+      const made = await app.server.inject({ method: 'POST', url, payload: { text: letter + 'ế'.repeat(254) } });
+      expect(made.statusCode).toBe(201);
+    }
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const after = cursor === undefined ? '' : `&cursor=${cursor}`;
+      const page = await app.server.inject({ method: 'GET', url: `${url}?sort=text&pageSize=1${after}` });
+      expect(page.statusCode).toBe(200);
+      const body = json(page.body);
+      seen.push(...rows(body).map((row) => String(row['text']).slice(0, 1)));
+      const next = body.meta?.['nextCursor'];
+      cursor = typeof next === 'string' ? next : undefined;
+    } while (cursor !== undefined && seen.length < 5);
+    expect(seen).toEqual(['a', 'b', 'c']);
+    expect((await app.server.inject({ method: 'GET', url: `${url}?sort=text&pageSize=1&page=1` })).statusCode).toBe(
+      200,
+    );
+  });
+
+  it('DATA-11 a text that is too long for a cursor is no failure of the server, and page numbers still work', async () => {
+    const Essay = defineEntity({
+      name: 'crm.Essay',
+      table: 'crm_essays',
+      api: { list: true, create: true },
+      fields: { id: f.id(), text: f.string({ max: 3000 }).index() },
+    });
+    const app = await entityApp({}, undefined, [Essay]);
+    const url = '/api/v1/crm/essays';
+    for (const letter of ['a', 'b'])
+      await app.server.inject({ method: 'POST', url, payload: { text: letter + 'ế'.repeat(2999) } });
+    const first = await app.server.inject({ method: 'GET', url: `${url}?sort=text&pageSize=1` });
+    expect([first.statusCode, json(first.body).code]).toEqual([400, 'DATA_CURSOR_INVALID']);
+    const second = await app.server.inject({ method: 'GET', url: `${url}?sort=text&pageSize=1&page=1` });
+    expect(second.statusCode).toBe(200);
+    expect(rows(json(second.body))).toHaveLength(1);
   });
 
   it('13.1 takes a page number, and says which page it is', async () => {

@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { MAX_CURSOR_LENGTH } from '@bieberkit/data';
 import { defineRoute, ValidationFailed } from '@bieberkit/http';
 import { attachmentOf } from '@bieberkit/storage';
 import { SORTS } from '../services/listing.ts';
@@ -102,7 +103,7 @@ export const fileRoutes: readonly RouteDef[] = [
           createdFrom: { type: 'string', format: 'date-time' },
           createdTo: { type: 'string', format: 'date-time' },
           pageSize: { type: 'integer', minimum: 1 },
-          cursor: { type: 'string', maxLength: 1024 },
+          cursor: { type: 'string', maxLength: MAX_CURSOR_LENGTH },
           withTotal: { type: 'boolean' },
         },
         additionalProperties: false,

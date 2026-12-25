@@ -25,7 +25,7 @@
 import { readConnection } from './read-your-writes.ts';
 import type { EntityManager } from '@mikro-orm/core';
 import { QueryOrder, ReferenceKind, wrap } from '@mikro-orm/core';
-import { dataError } from '../errors.ts';
+import { DataError, dataError } from '../errors.ts';
 import { decodeCursor, encodeCursor, pageSize } from '../query/page.ts';
 import type { CursorValue } from '../query/page.ts';
 import { fold } from '../text/fold.ts';
@@ -445,10 +445,17 @@ export async function listPage(em: EntityManager, schema: OrmSchema, options: Li
 
   const shown = entities.slice(0, limit);
   const last = shown.at(-1);
-  const nextCursor =
-    entities.length > limit && last !== undefined
-      ? encodeCursor([signature, ...order.map((item) => cursorValue(last[item.field.lookup]))])
-      : null;
+  const position = (row: Row): string | null => {
+    try {
+      return encodeCursor([signature, ...order.map((item) => cursorValue(row[item.field.lookup]))]);
+    } catch (error) {
+      // A page that was asked for by its number goes on by the next number, so it does without the position.
+      if (options.offset !== undefined && error instanceof DataError && error.code === 'DATA_CURSOR_INVALID')
+        return null;
+      throw error;
+    }
+  };
+  const nextCursor = entities.length > limit && last !== undefined ? position(last) : null;
   const wanted = options.select === undefined ? undefined : new Set([...options.select, 'id']);
   const plainRows = shown.map((entity): Row => wrap(entity).toObject());
   hideDeleted(meta.properties, options.populate ?? [], plainRows);

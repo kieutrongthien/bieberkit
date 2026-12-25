@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { MAX_CURSOR_LENGTH } from '@bieberkit/data';
 import { defineRoute } from '@bieberkit/http';
 import type { RouteDef } from '@bieberkit/http';
 import { byId, idOf, many, noContent, one } from './shared.ts';
@@ -53,7 +54,7 @@ export const folderRoutes: readonly RouteDef[] = [
         properties: {
           parentId: { type: 'string', format: 'uuid' },
           pageSize: { type: 'integer', minimum: 1 },
-          cursor: { type: 'string', maxLength: 1024 },
+          cursor: { type: 'string', maxLength: MAX_CURSOR_LENGTH },
         },
         additionalProperties: false,
       },
