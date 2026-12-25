@@ -42,6 +42,7 @@ export default defineConfig({
         'admin.spec.ts',
         'screens.spec.ts',
         'forms.spec.ts',
+        'lists.spec.ts',
         'accessibility.spec.ts',
         'identity.spec.ts',
         'account.spec.ts',
