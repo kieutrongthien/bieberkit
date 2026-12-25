@@ -74,3 +74,20 @@ test('UI-11 a date and time does not move when another field is saved', async ()
   await saveForm(page, ACCOUNT_LIST);
   expect(await readRow(page, ACCOUNTS, id)).toMatchObject({ meeting: '2026-06-01T11:30:00.000Z' });
 });
+
+test('UI-11 an amount of money is shown and changed in the form', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  const price = { amount: '1500000', currency: 'VND' };
+  const id = String((await makeRow(page, ACCOUNTS, { code: 'MONEY-1', name: 'Priced', price }))['id']);
+  await page.goto(`/admin/crm/accounts/${id}`);
+  await expect(page.getByLabel('price')).toHaveValue('1500000');
+  await page.getByLabel('price').fill('2000000');
+  await saveForm(page, ACCOUNT_LIST);
+  expect(await readRow(page, ACCOUNTS, id)).toMatchObject({ price: { amount: '2000000', currency: 'VND' } });
+
+  await page.goto(`/admin/crm/accounts/${id}`);
+  await page.getByLabel('price').fill('');
+  await saveForm(page, ACCOUNT_LIST);
+  expect(await readRow(page, ACCOUNTS, id)).toMatchObject({ price: null });
+});

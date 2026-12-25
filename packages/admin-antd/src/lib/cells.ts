@@ -28,6 +28,8 @@ export interface CellWords {
   readonly timeZone: string;
   readonly yes: string;
   readonly no: string;
+  /** An amount with its currency. */
+  readonly money: (amount: string, currency: string) => string;
   /** The name of a choice of a `oneOf` or a state. */
   readonly choice: (value: string) => string;
 }
@@ -44,7 +46,7 @@ export function cellText(words: CellWords, field: { readonly kind: string }, val
   if (typeof value === 'boolean') return value ? words.yes : words.no;
   if (typeof value === 'object') {
     return isMoney(value)
-      ? `${String(Reflect.get(value, 'amount'))} ${String(Reflect.get(value, 'currency'))}`
+      ? words.money(String(Reflect.get(value, 'amount')), String(Reflect.get(value, 'currency')))
       : JSON.stringify(value);
   }
   if (typeof value !== 'string') return typeof value === 'number' || typeof value === 'bigint' ? String(value) : '';

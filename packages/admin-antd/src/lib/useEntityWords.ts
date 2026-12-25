@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { formatMoney } from '@bieberkit/admin-core';
 import type { MetaField } from '@bieberkit/admin-core';
 import { useMemo } from 'react';
 import { cellText } from './cells.ts';
@@ -49,6 +50,7 @@ export function useEntityWords(): EntityWords {
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       yes: t('common.yes'),
       no: t('common.no'),
+      money: (amount: string, currency: string): string => formatMoney(locale, amount, currency),
       choice,
     };
     return {

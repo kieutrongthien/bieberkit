@@ -43,7 +43,7 @@ const field: MetaField = {
   sortable: false,
 };
 
-const draw = (registry: Registry, currentField: MetaField = field): string =>
+const draw = (registry: Registry, currentField: MetaField = field, value: unknown = 'm-17'): string =>
   renderToStaticMarkup(
     createElement(
       ClientContext.Provider,
@@ -54,7 +54,7 @@ const draw = (registry: Registry, currentField: MetaField = field): string =>
         createElement(
           RegistryContext.Provider,
           { value: registry },
-          createElement(Control, { field: currentField, value: 'm-17' }),
+          createElement(Control, { field: currentField, value }),
         ),
       ),
     ),
@@ -136,5 +136,34 @@ describe('UI-11 a date and time in the zone of the person', () => {
     expect(toControl(meeting, null)).toBe(null);
     expect(toControl(meeting, undefined)).toBe(undefined);
     expect(toControl(meeting, 'soon')).toBe('soon');
+  });
+});
+
+describe('UI-11 an amount of money', () => {
+  const price: MetaField = { ...field, key: 'price', kind: 'money', widget: 'money', currency: 'VND' };
+
+  it('UI-11 the control holds the amount as text, and gives the amount with its currency', () => {
+    expect(toControl(price, { amount: '1500000', currency: 'VND' })).toBe('1500000');
+    expect(toControl(price, null)).toBe(null);
+    expect(fromControl(price, '2000000')).toEqual({ amount: '2000000', currency: 'VND' });
+  });
+
+  it('UI-11 no number carries the digits of an amount', () => {
+    const eur: MetaField = { ...price, currency: 'EUR' };
+    const amount = '9007199254740993.10';
+    expect(fromControl(eur, toControl(eur, { amount, currency: 'EUR' }))).toEqual({ amount, currency: 'EUR' });
+  });
+
+  it('UI-11 an empty control is no value, and one that was not touched gives the value that it started from', () => {
+    const before = { amount: '12.50', currency: 'EUR' };
+    expect(fromControl(price, '')).toBe(null);
+    expect(fromControl(price, null, before)).toBe(null);
+    expect(fromControl(price, '12.50', before)).toBe(before);
+  });
+
+  it('UI-11 is drawn with its amount and the currency beside it', () => {
+    const markup = draw(composeAdmin<AdminComponent>([]).admin, price, '1500000');
+    expect(markup).toContain('value="1500000"');
+    expect(markup).toContain('VND');
   });
 });

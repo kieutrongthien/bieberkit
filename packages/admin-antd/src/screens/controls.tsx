@@ -48,17 +48,23 @@ function localTime(instant: string): string {
 export function toControl(field: MetaField, value: unknown): unknown {
   if (field.widget === 'datetime' && typeof value === 'string') return localTime(value);
   if (field.widget === 'date' && typeof value === 'string') return value.slice(0, 10);
+  // The control of money holds the amount as text, and the currency is of the field (DATA-22).
+  if (field.widget === 'money' && typeof value === 'object' && value !== null) return Reflect.get(value, 'amount');
   return value;
 }
 
 /**
- * The value that the API takes: an instant in ISO form. `before` is the value of the API that the control started from. A control holds
+ * The value that the API takes: an instant in ISO form, and money as its amount and currency. `before` is the value of the API that the control started from. A control holds
  * less than it: no seconds, and one text for the two instants of an hour that the end of summer time repeats. So a control that was not
  * changed gives `before` back, and a save of another field does not move the instant.
  */
 export function fromControl(field: MetaField, value: unknown, before?: unknown): unknown {
-  if (field.widget !== 'datetime' || typeof value !== 'string' || value === '') return value;
-  return toControl(field, before) === value ? before : new Date(value).toISOString();
+  if (field.widget === 'money' && (value === '' || value === null || value === undefined)) return null;
+  if (typeof value !== 'string' || value === '') return value;
+  if (field.widget !== 'datetime' && field.widget !== 'money') return value;
+  if (toControl(field, before) === value) return before;
+  if (field.widget === 'datetime') return new Date(value).toISOString();
+  return { amount: value, ...(field.currency === undefined ? {} : { currency: field.currency }) };
 }
 
 /**
@@ -163,6 +169,19 @@ export function Control(props: ControlProps): JSX.Element {
           {...identity}
           style={{ width: '100%' }}
           value={typeof props.value === 'number' ? props.value : null}
+          onChange={(value) => onChange?.(value)}
+        />
+      );
+    // The amount stays text from the API to the API: a number of JavaScript would lose digits of a large one.
+    case 'money':
+      return (
+        <InputNumber<string>
+          {...identity}
+          stringMode
+          controls={false}
+          style={{ width: '100%' }}
+          suffix={field.currency}
+          value={text ?? null}
           onChange={(value) => onChange?.(value)}
         />
       );
