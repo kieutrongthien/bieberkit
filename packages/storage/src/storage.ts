@@ -26,8 +26,8 @@ import { Readable } from 'node:stream';
 import { currentTenantId } from '@bieberkit/data/orm';
 import { checkContent, resolvePolicy, ruleFor, SNIFF_BYTES } from './content.ts';
 import type { StoragePolicy } from './content.ts';
-import { checkPath, checkTtl, extensionOf, storageError } from './contract.ts';
-import type { Disk, SignedUpload, StorageError, StoredFile, Visibility } from './contract.ts';
+import { checkPath, checkTtl, extensionOf, StorageError, storageError } from './contract.ts';
+import type { Disk, SignedUpload, StoredFile, Visibility } from './contract.ts';
 
 export interface StorageOptions {
   readonly disk: Disk;
@@ -74,7 +74,10 @@ export interface Storage {
       readonly maxBytes?: number;
     },
   ): Promise<SignedUpload>;
-  /** Checks what the browser sent, keeps it, or deletes it and throws `STORAGE_UPLOAD_REJECTED` (S-01, S-02). */
+  /**
+   * Checks what the browser sent, keeps it, or deletes it and throws `STORAGE_UPLOAD_REJECTED` (S-01, S-02). An error of the disk is
+   * thrown as it is and the file stays, so that the upload can be confirmed again.
+   */
   confirmUpload(
     path: string,
     options?: { readonly visibility?: Visibility; readonly maxBytes?: number },
@@ -85,6 +88,12 @@ export interface Storage {
 }
 
 const MINUTE = 60_000;
+/** The codes of a file that the policy does not take. */
+const REFUSALS: ReadonlySet<string> = new Set([
+  'STORAGE_TOO_LARGE',
+  'STORAGE_CONTENT_MISMATCH',
+  'STORAGE_TYPE_NOT_ALLOWED',
+]);
 const SIGNED_READ_MAX_MS = 7 * 24 * 60 * MINUTE;
 const SIGNED_UPLOAD_MAX_MS = 60 * MINUTE;
 const VISIBILITIES: readonly Visibility[] = ['private', 'public'];
@@ -432,12 +441,14 @@ export function createStorage(options: StorageOptions): Storage {
           const head = await readHead(key, found.size);
           await checkContent(rule, head, found.size <= SNIFF_BYTES);
         } catch (error) {
+          // Only what the policy refuses is deleted. A fault of the disk says nothing about the file, which can be confirmed again.
+          if (!(error instanceof StorageError && REFUSALS.has(error.code))) throw error;
           await disk.delete(key);
           throw storageError(
             'STORAGE_UPLOAD_REJECTED',
             422,
             'The uploaded file was refused and deleted.',
-            error instanceof Error ? error.message : 'Send a file that the policy allows.',
+            error.message,
             error,
           );
         }
