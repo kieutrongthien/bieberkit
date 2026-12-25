@@ -232,22 +232,31 @@ function valueOf(field: Known, mode: 'ci' | 'ci_ai' | undefined, value: unknown)
   return field.instant ? toInstant(value) : value;
 }
 
+/** Writes the name of a column as the dialect quotes it: `quoteIdentifier` of the platform of the ORM. */
+type Quote = (name: string) => string;
+
 /**
  * The rows whose text starts with `text`, where a sign of a pattern is a character like any other. `!` is an escape that every dialect
  * takes, and the condition still reads the index of the column, as a `like` with a fixed start does.
  */
-function startsWith(field: Known, mode: 'ci' | 'ci_ai' | undefined, text: unknown): Row {
+function startsWith(field: Known, mode: 'ci' | 'ci_ai' | undefined, text: unknown, quote: Quote): Row {
   if (!field.text || typeof text !== 'string')
     return queryInvalid(`$startsWith needs a text and a text field, for ${field.name}.`, 'Give text, or use $eq.');
   const start = field.compared && mode !== undefined ? fold(mode, text) : text;
   const pattern = `${start.replaceAll(/[!%_]/g, (sign) => `!${sign}`)}%`;
   // The names of the compiler: a field is a column in snake case, and its folded text is the column beside it.
-  const column = `${snake(field.name)}${field.compared ? '_cmp' : ''}`;
-  return { [raw((alias) => `${alias}.?? like ? escape '!'`, [column, pattern])]: [] };
+  // It is written into the statement and not given as a `??`, which the query log would show as it stands.
+  const column = quote(`${snake(field.name)}${field.compared ? '_cmp' : ''}`);
+  return { [raw((alias) => `${alias}.${column} like ? escape '!'`, [pattern])]: [] };
 }
 
 /** Checks every field of a filter against the index rule, and turns compared fields into lookups on their shadow column. */
-export function translateWhere(schema: OrmSchema, known: ReadonlyMap<string, Known>, where: unknown): Row {
+export function translateWhere(
+  schema: OrmSchema,
+  known: ReadonlyMap<string, Known>,
+  where: unknown,
+  quote: Quote,
+): Row {
   if (!isPlain(where)) return queryInvalid('A filter must be an object.', 'Write the filter as { field: value }.');
   const def = entityOfSchema(schema);
   const out: Row = {};
@@ -256,8 +265,8 @@ export function translateWhere(schema: OrmSchema, known: ReadonlyMap<string, Kno
     if (key === '$and' || key === '$or') {
       if (!Array.isArray(value))
         return queryInvalid(`${key} needs a list of filters.`, 'Write { $or: [{ ... }, { ... }] }.');
-      out[key] = value.map((item) => translateWhere(schema, known, item));
-    } else if (key === '$not') out[key] = translateWhere(schema, known, value);
+      out[key] = value.map((item) => translateWhere(schema, known, item, quote));
+    } else if (key === '$not') out[key] = translateWhere(schema, known, value, quote);
     else if (key.startsWith('$'))
       return queryInvalid(`${key} is not an operator of a filter.`, 'Use $and, $or or $not at the top.');
     else {
@@ -266,7 +275,7 @@ export function translateWhere(schema: OrmSchema, known: ReadonlyMap<string, Kno
       const folding = mode === 'exact' ? undefined : mode;
       if (isPlain(value) && '$startsWith' in value) {
         const { $startsWith: text, ...rest } = value;
-        started.push(startsWith(field, folding, text));
+        started.push(startsWith(field, folding, text, quote));
         if (Object.keys(rest).length > 0) out[field.lookup] = valueOf(field, folding, rest);
       } else out[field.lookup] = valueOf(field, folding, value);
     }
@@ -410,7 +419,10 @@ export async function listPage(em: EntityManager, schema: OrmSchema, options: Li
     if (options.cursor !== undefined)
       return queryInvalid('An offset and a cursor cannot be used together.', 'Use a page number or a cursor.');
   }
-  const where = options.where === undefined ? {} : translateWhere(schema, known, options.where);
+  const where =
+    options.where === undefined
+      ? {}
+      : translateWhere(schema, known, options.where, (name) => em.getPlatform().quoteIdentifier(name));
   const scope = options.scope === undefined ? {} : translateScope(schema, known, options.scope);
   const base: Row = Object.keys(scope).length === 0 ? where : { $and: [where, scope] };
   const order = orderOf(known, options.sort);
