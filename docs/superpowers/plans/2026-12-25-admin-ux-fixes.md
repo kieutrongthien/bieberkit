@@ -121,15 +121,15 @@ Each task has the same steps, so they are written once: **(1)** write the tests 
 
 **Files:** `packages/admin-antd/src/screens/FormScreen.tsx` (`moveHere`), `e2e/screens.spec.ts`.
 
-- [ ] Browser test `UI-13 the lines stay after a move of the state`: a ticket with one line; close it, change the title, press "Discard": the line is there, and the title is the one of the server.
-- [ ] Change: after the transition the form keeps the collections of the old `base`, which the move did not change, takes the other fields of the answer, and removes the queries `['row', entity.name, id]`. Unsaved changes of the person stay.
+- [x] Browser test `UI-13 the lines stay after a move of the state`: a ticket with one line; close it, change the title, press "Discard": the line is there, and the title is the one of the server.
+- [x] Change: after the transition the form keeps the collections of the old `base`, which the move did not change, takes the other fields of the answer, and removes the queries `['row', entity.name, id]`. Unsaved changes of the person stay.
 
 ### Task U5: a record is not opened from an old copy
 
 **Files:** `packages/admin-antd/src/screens/FormScreen.tsx` (`FormScreen`), `packages/admin-antd/src/screens/moves.tsx`, `e2e/screens.spec.ts`.
 
-- [ ] Browser test `UI-18 a record that was opened before shows what it is now`: open, go back, another person changes the name, open again: the form shows the new name and a save answers 200.
-- [ ] Change: the query of the form has `gcTime: 0`, so a form always starts from an answer of the server. `useRowChanges` removes `['row', entity.name]` after a change.
+- [x] Browser test `UI-18 a record that was opened before shows what it is now`: open, go back, another person changes the name, open again: the form shows the new name and a save answers 200.
+- [x] Change: the query of the form has `gcTime: 0`, so a form always starts from an answer of the server. `useRowChanges` removes `['row', entity.name]` after a change.
 
 ### Task U6: a draft knows what it was made from
 
@@ -147,9 +147,9 @@ Each task has the same steps, so they are written once: **(1)** write the tests 
 
 **Interfaces:** `lineProblemsOf(problems, collections: readonly string[]): { collection: string; index: number; field: string | undefined; message: string }[]`
 
-- [ ] Tests: `body.notes.3.text` is `{ collection: 'notes', index: 3, field: 'text' }`; `body.notes` has no field and goes above the table.
-- [ ] Browser test `UI-11 a line that the server refuses says why`, with a mocked 400.
-- [ ] Change: `LinesEditor` takes these problems and draws them where it draws its own. A problem that has no field on the screen is told in a message, so none is ever silent. The first field with a problem gets the focus.
+- [x] Tests: `body.notes.3.text` is `{ collection: 'notes', index: 3, field: 'text' }`; `body.notes` has no field and goes above the table.
+- [x] Browser test `UI-11 a line that the server refuses says why`, with a mocked 400.
+- [x] Change: `LinesEditor` takes these problems and draws them where it draws its own. A problem that has no field on the screen is told in a message, so none is ever silent. The first field with a problem gets the focus.
 
 ### Task U8: the list keeps its place
 
@@ -157,38 +157,38 @@ Each task has the same steps, so they are written once: **(1)** write the tests 
 
 **Interfaces:** `SavedView` gains `page?: number` and `pageSize?: number`, which `viewToSearch` and `viewFromSearch` write and read and `sameView` ignores; `MAX_DEPTH = 10_000`; `lastPage(total: number, pageSize: number): number`, never deeper than `MAX_DEPTH` rows.
 
-- [ ] Tests: page 1 and the default size are not in the address; `lastPage(10126, 25)` is `400`; `lastPage(0, 25)` is `1`.
-- [ ] Browser tests: Back from a record opens the page it was opened from; a save returns to the list with its filters and its page; deleting the last row of a page shows the page before; choosing on two pages holds both; a refetch that fails keeps the rows and says so above them.
-- [ ] Change: the page is in the address. A filter pushes an entry of the history, and a page replaces it. The form goes back to the address that it was opened from, else to the list. The pager stops at `lastPage`, and a sentence says to filter when there are more. The list uses `useSelection`, and `DataList` draws the error over the rows.
+- [x] Tests: page 1 and the default size are not in the address; `lastPage(10126, 25)` is `400`; `lastPage(0, 25)` is `1`.
+- [x] Browser tests: Back from a record opens the page it was opened from; a save returns to the list with its filters and its page; deleting the last row of a page shows the page before; choosing on two pages holds both; a refetch that fails keeps the rows and says so above them.
+- [x] Change: the page is in the address. A filter pushes an entry of the history, and a page replaces it. The form goes back to the address that it was opened from, else to the list. The pager stops at `lastPage`, and a sentence says to filter when there are more. The list uses `useSelection`, and `DataList` draws the error over the rows.
 
 ### Task U9: one way to search and filter a list
 
 **Files:** `packages/admin-antd/src/screens/ListScreen.tsx`, `packages/admin-antd/src/components/FilterBar.tsx`, `e2e/screens.spec.ts`, `docs/modules/admin-ux.md`.
 
-- [ ] Browser tests: an entity with `searchable` has a search box that filters by `q`, and `/` moves the focus to it; one without has none; a filter by a date takes a date from a picker; a filter "one of" picks its choices by name; a relation filter names the record in its tag (R2); a second filter with the same field and operator replaces the first; a day chosen for a `dateTime` finds the whole day of the person.
-- [ ] Change: the private `FilterBar` of `ListScreen` goes. The search and the choices of `oneOf`, boolean and relation fields are in the shared one, and the other conditions are behind "More filters". The saved views become one button, as on the Users screen, so that they do not stand before the search. `q` is part of `SavedView`.
+- [x] Browser tests: an entity with `searchable` has a search box that filters by `q`, and `/` moves the focus to it; one without has none; a filter by a date takes a date from a picker; a filter "one of" picks its choices by name; a relation filter names the record in its tag (R2); a second filter with the same field and operator replaces the first; a day chosen for a `dateTime` finds the whole day of the person.
+- [x] Change: the private `FilterBar` of `ListScreen` goes. The search and the choices of `oneOf`, boolean and relation fields are in the shared one, and the other conditions are behind "More filters". The saved views become one button, as on the Users screen, so that they do not stand before the search. `q` is part of `SavedView`.
 
 ### Task U10: a conflict and an error speak the language of the person
 
 **Files:** `packages/admin-antd/src/screens/FormScreen.tsx`, `packages/admin-core/src/validation.ts`, `packages/admin-core/src/lists.ts` (`filterProblem`), the messages in three languages, tests beside them.
 
-- [ ] Tests: a conflict shows no UUID: the name when a plugin gives one, else `conflict.unknownUser`; the time is in the zone of the browser. `filterProblem` gives a key and values, not a sentence. `HTTP_CONFLICT`, `HTTP_FORBIDDEN`, `HTTP_VALIDATION_FAILED`, `DATA_VERSION_STALE` and `HTTP_INTERNAL` have a text in en, vi and zh; another code shows the text of the server.
-- [ ] Change: `errorText(t, error)` in `admin-core` maps a code to a message, and every `message.error(error.message)` of the screens uses it.
+- [x] Tests: a conflict shows no UUID: the name when a plugin gives one, else `conflict.unknownUser`; the time is in the zone of the browser. `filterProblem` gives a key and values, not a sentence. `HTTP_CONFLICT`, `HTTP_FORBIDDEN`, `HTTP_VALIDATION_FAILED`, `DATA_VERSION_STALE` and `HTTP_INTERNAL` have a text in en, vi and zh; another code shows the text of the server.
+- [x] Change: `errorText(t, error)` in `admin-core` maps a code to a message, and every `message.error(error.message)` of the screens uses it.
 
 ### Task U11: a queued bulk change tells how it ended
 
 **Files:** `packages/admin-core/src/client.ts`, `packages/admin-antd/src/screens/moves.tsx`, tests beside them, `e2e/screens.spec.ts`.
 
-- [ ] Test `API-14 a bulk change of 101 rows ends with its result`: the notice names how many rows changed and how many failed, with the reasons, and the list is read again.
-- [ ] Change: ask `/api/v1/_jobs/:id` with the waits of `backoffMs` until it is `done` or `dead`, as `useExportRun` does for an export. Leaving the page stops the asking and not the job.
+- [x] Test `API-14 a bulk change of 101 rows ends with its result`: the notice names how many rows changed and how many failed, with the reasons, and the list is read again.
+- [x] Change: ask `/api/v1/_jobs/:id` with the waits of `backoffMs` until it is `done` or `dead`, as `useExportRun` does for an export. Leaving the page stops the asking and not the job.
 
 ### Task U12: small things
 
 **Files:** `plugins/media/src/admin/lib/rules.ts`, test `rules.test.ts`; `packages/admin-antd/src/app/app.css`; `e2e/frame.spec.ts`.
 
-- [ ] Test `MED-01 a name keeps its letters`: `Báo cáo quý.pdf` is `Bao cao quy.pdf`, `Đơn đặt hàng.pdf` is `Don dat hang.pdf`, `报告.pdf` is `file.pdf`. The route takes single spaces between words (`FILENAME` in `plugins/media/src/routes/files.ts`).
-- [ ] Change: remove the marks (`\p{M}`) after `NFKD`, map `đ` and `Đ` to `d` and `D`, and keep the extension when nothing else is left. To keep the original name for display needs a column, so that is a proposal and not part of this task.
-- [ ] The title in the header of a phone ends in "…": the `li` has `overflow: hidden`, and its `ol` and link also need `min-width: 0`.
+- [x] Test `MED-01 a name keeps its letters`: `Báo cáo quý.pdf` is `Bao cao quy.pdf`, `Đơn đặt hàng.pdf` is `Don dat hang.pdf`, `报告.pdf` is `file.pdf`. The route takes single spaces between words (`FILENAME` in `plugins/media/src/routes/files.ts`).
+- [x] Change: remove the marks (`\p{M}`) after `NFKD`, map `đ` and `Đ` to `d` and `D`, and keep the extension when nothing else is left. To keep the original name for display needs a column, so that is a proposal and not part of this task.
+- [x] The title in the header of a phone ends in "…": the `li` has `overflow: hidden`, and its `ol` and link also need `min-width: 0`.
 
 ## Not reviewed
 
