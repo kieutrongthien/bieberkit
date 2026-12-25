@@ -265,11 +265,12 @@ The permission is `permissions.<action>` of the entity, and when it is missing `
 
 ### Errors of slice 2
 
-| Code                         | Status | Fix                                                            |
-| ---------------------------- | ------ | -------------------------------------------------------------- |
-| `HTTP_PRECONDITION_REQUIRED` | 428    | Send `If-Match` with the version that you read                 |
-| `HTTP_PAGE_TOO_DEEP`         | 400    | Use `cursor` to go deeper than 10 000 rows                     |
-| `HTTP_FIELDS_INVALID`        | 400    | `fields` and `include` name fields and relations of the entity |
+| Code                         | Status | Fix                                                               |
+| ---------------------------- | ------ | ----------------------------------------------------------------- |
+| `HTTP_PRECONDITION_REQUIRED` | 428    | Send `If-Match` with the version that you read                    |
+| `HTTP_PAGE_TOO_DEEP`         | 400    | Use `cursor` to go deeper than 10 000 rows                        |
+| `HTTP_FIELDS_INVALID`        | 400    | `fields` and `include` name fields and relations of the entity    |
+| `HTTP_INLINE_TOO_MANY`       | 409    | A record with more than 200 lines: save it without the collection |
 
 ### Found while implementing slice 2
 

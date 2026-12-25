@@ -251,6 +251,15 @@ export async function writeInline(
     ]);
   }
   const held = mode === 'update' ? await childEntities(em, link.schema, link.back, String(parent['id'])) : [];
+  if (held.length > MAX_INLINE_ROWS) {
+    // An answer shows the first lines only, and a line that is not sent is removed: this save would remove what nobody saw.
+    throw new HttpError(
+      'HTTP_INLINE_TOO_MANY',
+      409,
+      `This record has more than ${String(MAX_INLINE_ROWS)} lines in ${link.name}, so they cannot be saved with it.`,
+      `Save the record without ${link.name}, and change the lines one by one or by an import.`,
+    );
+  }
   const existing = held.length === 0 ? [] : ((await visibleLines(em, link, caller, held))?.rows ?? []);
   const byId = new Map(existing.map((row) => [String(row['id']), row]));
   const kept = new Set<string>();

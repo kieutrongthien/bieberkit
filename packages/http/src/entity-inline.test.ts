@@ -22,9 +22,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { requestContext } from '@bieberkit/core';
+import { entityOfSchema } from '@bieberkit/data/orm';
 import { describe, expect, it } from 'vitest';
 import { entityApp } from './entity-app.ts';
 import type { EntityApp } from './entity-app.ts';
+import { TENANT } from './testing.ts';
 
 const BASE = '/api/v1/crm/accounts';
 
@@ -62,6 +65,9 @@ const patch = (app: EntityApp, row: { id?: string; version?: number }, payload: 
     headers: { 'if-match': String(row.version) },
     payload,
   });
+
+const asTenant = <T>(run: () => Promise<T>): Promise<T> =>
+  requestContext.run({ requestId: 'inline', tenantId: TENANT }, run);
 
 const texts = (notes: Note[] | undefined): string[] => (notes ?? []).map((note) => note.text);
 
@@ -151,6 +157,33 @@ describe('MOD-09 what a line may not be', () => {
     const app = await entityApp();
     const notes = Array.from({ length: 201 }, (_, n) => ({ text: `n${String(n)}` }));
     expect((await create(app, { notes })).statusCode).toBe(400);
+  });
+
+  it('MOD-09 a record with more lines than the limit refuses a save of its lines, so that none is removed unseen', async () => {
+    const app = await entityApp();
+    const notes = Array.from({ length: 200 }, (_, n) => ({ text: `n${String(n)}` }));
+    const made = json((await create(app, { notes })).body).data;
+    // One more by another way in, such as an import or a script.
+    const schema = app.schemas.find((one) => entityOfSchema(one).name === 'crm.AccountNote');
+    if (schema === undefined) throw new Error('The sample has lines.');
+    await asTenant(async () => {
+      const em = app.db.fork();
+      em.create(schema, { text: 'unseen', account: made?.id });
+      await em.flush();
+    });
+    const count = (): Promise<number> => asTenant(() => app.db.fork().count(schema, {}));
+    expect(await count()).toBe(201);
+
+    const shown = (await read(app, String(made?.id))).data;
+    expect(shown?.notes).toHaveLength(200);
+    const refused = await patch(app, shown ?? {}, {
+      notes: shown?.notes?.map(({ id, text }) => ({ id, text })),
+    });
+    expect(refused.statusCode).toBe(409);
+    expect(json(refused.body).code).toBe('HTTP_INLINE_TOO_MANY');
+    expect(await count()).toBe(201);
+    expect((await patch(app, shown ?? {}, { name: 'Renamed' })).statusCode).toBe(200);
+    expect(await count()).toBe(201);
   });
 
   it('MOD-09 a person who may not create the lines may not create the record with them, and no record is made', async () => {
