@@ -230,6 +230,34 @@ describeDialects('Q-02 the database driver on its own', ({ open }) => {
     await worker.stop();
   });
 
+  it('Q-04 purge removes the dead jobs only when it is told how old, and leaves the ones that still wait', async () => {
+    const db = await open([]);
+    let clock = 10_000_000_000;
+    const bad = defineJob({
+      name: 'db.purge-dead',
+      input: empty,
+      attempts: 1,
+      handler: async () => {
+        throw new Error('x');
+      },
+    });
+    const queue = await createQueue({ driver: 'database', jobs: [bad], db, now: () => clock });
+    const worker = queue.createWorker({ pollMs: 20 });
+    worker.start();
+    await queue.dispatch(bad, {}, { jobId: 'old' });
+    await waitFor(async () => (await queue.stats()).default.dead === 1);
+    clock += 20 * 86_400_000;
+    await queue.dispatch(bad, {}, { jobId: 'new' });
+    await waitFor(async () => (await queue.stats()).default.dead === 2);
+    await worker.stop();
+    clock += 11 * 86_400_000;
+    await queue.dispatch(bad, {}, { jobId: 'waits' });
+    expect(await queue.purge()).toBe(0);
+    expect(await queue.purge({ deadOlderThanMs: 30 * 86_400_000 })).toBe(1);
+    expect((await queue.deadLetters()).jobs.map((job) => job.id)).toEqual(['new']);
+    expect((await queue.stats()).default).toMatchObject({ waiting: 1, dead: 1 });
+  });
+
   it('Q-02 refuses a job id that is not 1 to 200 visible characters, and a delay that is not a number of 0 or more', async () => {
     const db = await open([]);
     const job = defineJob({ name: 'db.ids', input: empty, handler: async () => undefined });

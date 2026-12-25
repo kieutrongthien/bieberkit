@@ -45,7 +45,7 @@ interface Queue {
   publisher: OutboxPublisher                         // for the dispatcher of the outbox
   createWorker({ queues?, concurrency?, pollMs?, leaseMs?, heartbeatMs?, stopTimeoutMs? }): Worker
   deadLetters({ queue?, limit?, cursor? }): Promise<{ jobs, nextCursor }>
-  retry(jobId); discard(jobId); stats(); purge({ olderThanMs? }); close()
+  retry(jobId); discard(jobId); stats(); purge({ olderThanMs?, deadOlderThanMs? }); close()
 }
 registerOutbox(db, queue, options?): OutboxDispatcher   // the dispatcher of the outbox with the publisher of the queue
 createScheduler(queue, schedules, { db, owner?, lockMs?, now? }): Promise<Scheduler>     // tick(at?), start(), stop()
@@ -67,7 +67,7 @@ queueContractSuite(name, make, { skip? })            // the nine cases of ADR 00
 6. **The worker has slots for each queue (Q-03).** Each queue has its own loop and its own number of slots (`concurrency` is one number for every queue, or a number for each), so a busy `reports` never keeps `critical` waiting. `stop()` waits for the jobs that run, up to `stopTimeoutMs`. `crash()` is for tests: it leaves what runs unfinished and the lease unreleased.
 7. **The outbox glue (Q-06, MOD-18).** `queue.subscribe(event, job)` says that an event is a job. The publisher inserts the job with the transaction that claimed the outbox row, with `job_id = ob-<id>`, so the move is one commit and a redelivered row cannot run twice. An input that the job refuses keeps the row. An event may have several jobs, and `queue.subscribe('*', job)` gives a job every event; a job that is on the event and on `*` runs once. With one job the id stays `ob-<id>`; with several each job has `ob-<id>:<job name>`, so that the deliveries are deduplicated apart. An event that no job asked for is not delivered by this dispatcher and is removed with its batch.
 8. **The scheduler (Q-07).** Schedules are five field cron expressions in UTC. The lock of a schedule is a row of `bk_locks`, taken by `update ... where until < now` and a read of the owner, held for 50 s, and the job id names the tick (`sched:<name>:<minute>`). A tick that was missed is skipped. The table is made for every driver, not only `database`, and a schedule that fails does not stop the others of its minute: the tick goes to `onError` once (the server logs it) and is tried again every second until it passes or the minute is over.
-9. **Dead letters (Q-04).** `deadLetters` pages by a cursor, newest first. `retry` puts a job back with its deliveries counted from zero, `discard` deletes it, and both refuse a job that is not dead (`QUEUE_JOB_NOT_DEAD`, 409) or does not exist (`QUEUE_JOB_NOT_FOUND`, 404). The routes and the screen are M1.8.
+9. **Dead letters (Q-04).** `deadLetters` pages by a cursor, newest first. `retry` puts a job back with its deliveries counted from zero, `discard` deletes it, and both refuse a job that is not dead (`QUEUE_JOB_NOT_DEAD`, 409) or does not exist (`QUEUE_JOB_NOT_FOUND`, 404). The routes and the screen are M1.8. `purge({ deadOlderThanMs })` deletes the ones that died longer ago; without the option dead jobs stay. The job `server.housekeeping` calls it every day with the setting `queue.dead-retention-days` (30, from `QUEUE_DEAD_RETENTION_DAYS`).
 10. **The `sync` driver** runs the job in the process that dispatches it, with the same checks, the same context and the same backoff, and answers when the job is finished or dead. It has no crash and no second worker.
 
 ## Errors

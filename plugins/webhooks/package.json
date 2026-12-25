@@ -112,6 +112,7 @@
     "conflicts": [],
     "env": [
       "WEBHOOKS_ALLOW_HOSTS",
+      "WEBHOOKS_RETENTION_DAYS",
       "WEBHOOKS_TIMEOUT_MS"
     ],
     "tables": [

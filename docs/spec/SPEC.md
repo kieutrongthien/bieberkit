@@ -459,6 +459,7 @@ All runtime configuration comes from environment variables, validated once at bo
 | `TRANSFER_MAX_ROWS` | integer | `50000` | Most rows of one export or import (IO-05) |
 | `TRANSFER_RETENTION_HOURS` | integer | `24` | Hours that an exported file is kept (IO-05) |
 | `DOCUMENTS_RETENTION_HOURS` | integer | `24` | Hours that a rendered PDF is kept, from 1 to 168 (DOC-07) |
+| `QUEUE_DEAD_RETENTION_DAYS` | integer | `30` | Days that a job that failed for good is kept (Q-04) |
 | `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT` | strings | empty | `S3_ENDPOINT` for R2 and MinIO |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | strings | empty | Secrets |
 | `S3_FORCE_PATH_STYLE` | boolean | `false` | MinIO |
@@ -1101,7 +1102,7 @@ await queue.dispatch(sendInvoice, { invoiceId })
 - **Q-01** Delivery is at least once. Handlers MUST be idempotent, and the framework passes a stable `jobId` to help. BullMQ keeps completed jobs for at least 1 hour and never uses `removeOnComplete: true`, so a redelivered outbox row cannot run twice. The attempt number is informational and is not a delivery count (ADR 0010).
 - **Q-02** Job input is validated on dispatch and again on execution.
 - **Q-03** Named queues `critical`, `default` and `reports` exist by default, so long jobs never block urgent ones. Workers choose queues with `--queues`.
-- **Q-04** Failed jobs land in a dead-letter list visible in the admin UI, with retry and discard actions.
+- **Q-04** Failed jobs land in a dead-letter list visible in the admin UI, with retry and discard actions. The scheduler deletes one that died longer ago than the days of the setting `queue.dead-retention-days`, 30 by default, which starts from `QUEUE_DEAD_RETENTION_DAYS`.
 - **Q-05** The `database` driver claims jobs with `SELECT ... FOR UPDATE SKIP LOCKED` on PostgreSQL, MySQL 8.4 and MariaDB. On SQLite it claims inside a `BEGIN IMMEDIATE` transaction, provided by the driver override of ADR 0008, which is safe because SQLite has a single writer.
 - **Q-06** Jobs dispatched inside a database transaction are enqueued only after commit (outbox), so a rollback never leaves an orphan job. An outbox event may have several jobs, and a subscription to `*` is every event; the same job twice for one event is `QUEUE_SUBSCRIPTION_DUPLICATE`.
 - **Q-07** Schedules run only in the `scheduler` role and take a distributed lock per tick, so a second scheduler cannot run the same tick twice. With every queue driver (`sync`, `database` and `redis`) the lock is a row in `bk_locks` of the database of the project, taken by an `UPDATE ... WHERE until < now` followed by a read of the owner, so the migrate role makes that table for each driver. A tick that fails is reported to the log and the next minute is ticked again (ADR 0010 named a Valkey lock for the `redis` driver; this replaces it).
@@ -1166,6 +1167,7 @@ await queue.dispatch(sendInvoice, { invoiceId })
 - **WH-03** Inbound integrations (ERP, payment, e-invoice providers) are plugins that verify signatures and enqueue work instead of processing inside the request. `@bieberkit/plugin-webhooks` exports `verifySignature` for them: a time outside the tolerance, a wrong secret or a changed body is refused, in constant time.
 
 * **WH-04** `http.fetch` applies default timeouts (5 s to connect, 30 s in total), retries only idempotent requests, and opens a circuit breaker per host after repeated failures.
+* **WH-05** The job `webhooks.prune`, on the schedule `23 4 * * *`, deletes in every tenant the rows of the log of deliveries that are older than the days of the setting `webhooks.retention-days`, 30 by default, which starts from `WEBHOOKS_RETENTION_DAYS`.
 
 ### 15.9 Import and export
 
@@ -1838,6 +1840,7 @@ Open questions:
 | 0.8.111 | 2026-12-25 | API-08 and API-13: the tag of a record has a digest of the answer after the version, and the current record of a 412 is masked as a read (AUTHZ-03) |
 | 0.8.112 | 2026-12-25 | §13.1: an `Idempotency-Key` belongs to a tenant too (DATA-19) |
 | 0.8.113 | 2026-12-25 | SEC-10: a file of the admin with a hash in its name does not count for the limit of an address, because an opened screen asks for some 40 and people share an address |
+| 0.8.115 | 2026-12-25 | Q-04 and WH-05: dead jobs and the log of webhook deliveries are kept for 30 days, a setting each |
 | 0.8.114 | 2026-12-25 | UI-03, UI-05, UI-18 and UI-40: the place of a list in its address, one bar and one table for every list, refusals in the language of the person, and a conflict that shows no id |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |
 | 0.8.93 | 2026-12-22 | SEC-10: the per-address and per-person limits of section 13.4 are on in every project, and `bieberkit doctor` warns about `TRUST_PROXY` in production (M3.1 review finding) |

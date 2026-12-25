@@ -25,13 +25,14 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
-import { emitEvent, runAsTenant, runInTransaction } from '@bieberkit/data/orm';
+import { emitEvent, runAsTenant, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import { createTestApp, describeDialects } from '@bieberkit/testing';
 import type { Client, TestApp, TestAppOptions } from '@bieberkit/testing';
-import plugin, { backoffMs, deliverJob, MAX_ATTEMPTS, verifySignature } from './index.ts';
+import plugin, { backoffMs, deliverJob, Delivery, MAX_ATTEMPTS, pruneJob, verifySignature } from './index.ts';
 
 const ENDPOINTS = '/api/v1/webhooks/endpoints';
 const DELIVERIES = '/api/v1/webhooks/deliveries';
+const OTHER_TENANT = '0190f6b2-7c4e-7000-8000-0000000000b2';
 
 interface Received {
   readonly headers: IncomingMessage['headers'];
@@ -209,7 +210,7 @@ describeDialects('WH the webhooks plugin', ({ open }) => {
 
   it('DATA-09 an event of one tenant does not reach the endpoint of another, and the log is of its own tenant', async () => {
     const { app, manager } = await world();
-    const other = app.withTenant('0190f6b2-7c4e-7000-8000-0000000000b2');
+    const other = app.withTenant(OTHER_TENANT);
     const otherManager = await other.actingAs(other.newUser(), ['manager']);
     const mine = await receiver();
     const theirs = await receiver();
@@ -263,6 +264,42 @@ describeDialects('WH the webhooks plugin', ({ open }) => {
       [2, 'failed', 500],
       [3, 'success', 200],
     ]);
+    await app.close();
+  });
+
+  it('WH-05 the log is kept for thirty days, or as long as the administrator says, in every tenant', async () => {
+    const settingValues: Record<string, unknown> = {};
+    const { app, manager } = await world({ settingValues });
+    const hook = await receiver();
+    const { id } = await make(manager, hook.url);
+    const other = app.withTenant(OTHER_TENANT);
+    const theirs = await other.actingAs(other.newUser(), ['manager']);
+    await make(theirs, hook.url);
+    const age = async (event: string, days: number): Promise<void> => {
+      await runInUnitOfWork(app.db, (em) =>
+        app.db.asSystem('test: age a delivery', () =>
+          em.nativeUpdate(
+            em.getMetadata().getByClassName(Delivery.name).class,
+            { event },
+            { createdAt: new Date(Date.now() - days * 86_400_000) },
+          ),
+        ),
+      );
+    };
+    for (const event of ['crm.old', 'crm.new']) await emit(app, event);
+    await emit(app, 'crm.theirs', {}, OTHER_TENANT);
+    await age('crm.old', 31);
+    await age('crm.new', 29);
+    await age('crm.theirs', 31);
+    await app.queue.dispatch(pruneJob, {});
+    expect((await rows(manager)).map((row) => row['event'])).toEqual(['crm.new']);
+    expect(await rows(theirs)).toEqual([]);
+
+    settingValues['webhooks.retention-days'] = 7;
+    await app.queue.dispatch(pruneJob, {});
+    expect(await rows(manager)).toEqual([]);
+    expect((await manager.get(`${ENDPOINTS}/${id}`)).status).toBe(200);
+    expect(plugin.module.contributions['schedules']).toEqual([{ job: pruneJob, cron: '23 4 * * *' }]);
     await app.close();
   });
 

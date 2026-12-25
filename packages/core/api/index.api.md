@@ -133,6 +133,7 @@ interface CoreEnvValues {
   TRANSFER_MAX_ROWS: number;
   TRANSFER_RETENTION_HOURS: number;
   DOCUMENTS_RETENTION_HOURS: number;
+  QUEUE_DEAD_RETENTION_DAYS: number;
   S3_BUCKET: string | undefined;
   S3_REGION: string | undefined;
   S3_ENDPOINT: string | undefined;

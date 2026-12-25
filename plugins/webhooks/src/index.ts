@@ -32,13 +32,16 @@ import { subscriptions } from './events/subscriptions.ts';
 import { bound } from './jobs/context.ts';
 import { deliverJob } from './jobs/deliver.ts';
 import { dispatchJob } from './jobs/dispatch.ts';
+import { pruneJob } from './jobs/prune.ts';
 import { routes } from './routes/index.ts';
 import { createWebhooksService } from './services/webhooks.ts';
 import type { WebhooksService } from './services/types.ts';
+import { webhookSettings } from './settings/deliveries.ts';
 export { Delivery } from './entities/delivery.ts';
 export { Endpoint } from './entities/endpoint.ts';
 export { deliverJob } from './jobs/deliver.ts';
 export { dispatchJob } from './jobs/dispatch.ts';
+export { pruneJob } from './jobs/prune.ts';
 export { matchesEvent, isEventPattern } from './services/patterns.ts';
 export { backoffMs, MAX_ATTEMPTS } from './services/schedule.ts';
 export { signBody, verifySignature, SIGNATURE_TOLERANCE_SECONDS } from './services/signature.ts';
@@ -88,16 +91,22 @@ const plugin: PluginDef = definePlugin({
       .int({ min: 100, max: 60_000 })
       .default(15_000)
       .describe('Milliseconds that one call to an endpoint may take, before it is a failed attempt (WH-04)'),
+    WEBHOOKS_RETENTION_DAYS: env
+      .int({ min: 1, max: 3650 })
+      .default(30)
+      .describe('Days that the log of deliveries is kept before the prune job deletes it (WH-05)'),
   },
   permissions: ['webhooks.read', 'webhooks.manage'],
   entities: [Endpoint, Delivery],
   routes,
-  jobs: [dispatchJob, deliverJob],
+  settings: webhookSettings,
+  jobs: [dispatchJob, deliverJob, pruneJob],
   subscriptions,
+  schedules: [{ job: pruneJob, cron: '23 4 * * *' }],
   services: {
     webhooks: {
       scope: 'singleton',
-      deps: ['database', 'queue', 'pluginEnv'],
+      deps: ['database', 'queue', 'pluginEnv', 'settingReader'],
       create(services) {
         const allowed = services.pluginEnv['WEBHOOKS_ALLOW_HOSTS'];
         const hosts = Array.isArray(allowed) ? allowed.filter((host): host is string => typeof host === 'string') : [];
@@ -108,6 +117,7 @@ const plugin: PluginDef = definePlugin({
           fetch: createHttpFetch({ allow: hosts, timeoutMs: typeof timeout === 'number' ? timeout : 15_000 }),
           plainHosts: hosts,
           deliverJob,
+          settings: services.settingReader,
         });
         bound.current = service;
         return service;

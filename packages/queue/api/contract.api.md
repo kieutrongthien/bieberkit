@@ -136,6 +136,7 @@ interface Queue {
   stats(): Promise<QueueStats>;
   purge(options?: {
     olderThanMs?: number;
+    deadOlderThanMs?: number;
   }): Promise<number>;
   settle(): Promise<void>;
   close(): Promise<void>;

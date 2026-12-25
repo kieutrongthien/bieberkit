@@ -25,7 +25,8 @@
 import { purgeRateLimits } from '@bieberkit/auth';
 import { purgeProcessed } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
-import { defineJob } from '@bieberkit/queue';
+import type { SettingReader } from '@bieberkit/core';
+import { defineJob, queueDeadRetentionDays } from '@bieberkit/queue';
 import type { JobDef, Queue, Schedule } from '@bieberkit/queue';
 import * as z from 'zod';
 import { ServerError } from './errors.ts';
@@ -33,22 +34,27 @@ import { ServerError } from './errors.ts';
 const NAME = 'server.housekeeping';
 /** Once a day, at an hour with few people and a minute that nothing else has. */
 const CRON = '11 4 * * *';
+const DAY_MS = 86_400_000;
 
 /**
  * Deletes what the framework writes down for a time and never reads again: the finished jobs and the ids of the handled events after
- * seven days (MOD-18), and the counters of the rate limits after one. Each is tried, so that one that fails does not stop the others.
+ * seven days (MOD-18), the dead jobs after the days of a setting (Q-04), and the counters of the rate limits after one. Each is tried, so that one that fails does not stop the others.
  */
 export function housekeepingJob(options: {
   readonly db: Database;
   /** Asked when the job runs: the queue is made with its jobs, so it is not there when the job is. */
   readonly queue: () => Queue;
+  /** Asked at each run, so what an administrator stores holds from the next one (SET-05). */
+  readonly settings: SettingReader;
 }): JobDef<Record<string, never>> {
+  const purgeJobs = async (): Promise<number> =>
+    options.queue().purge({ deadOlderThanMs: (await options.settings.read(queueDeadRetentionDays)) * DAY_MS });
   return defineJob<Record<string, never>>({
     name: NAME,
     input: z.object({}),
     handler: async (_input, { log }) => {
       const tasks: readonly (readonly [string, () => Promise<number>])[] = [
-        ['jobs', () => options.queue().purge()],
+        ['jobs', purgeJobs],
         ['processed events', () => purgeProcessed(options.db)],
         ['rate limits', () => purgeRateLimits(options.db)],
       ];

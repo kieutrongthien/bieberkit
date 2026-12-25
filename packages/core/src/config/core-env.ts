@@ -66,6 +66,7 @@ export interface CoreEnvValues {
   TRANSFER_MAX_ROWS: number;
   TRANSFER_RETENTION_HOURS: number;
   DOCUMENTS_RETENTION_HOURS: number;
+  QUEUE_DEAD_RETENTION_DAYS: number;
   S3_BUCKET: string | undefined;
   S3_REGION: string | undefined;
   S3_ENDPOINT: string | undefined;
@@ -193,6 +194,10 @@ export const coreEnv: EnvSchema<CoreEnvValues> = defineEnv({
     .int({ min: 1, max: 168 })
     .default(24)
     .describe('Hours that a rendered PDF is kept before it is removed (DOC-07)'),
+  QUEUE_DEAD_RETENTION_DAYS: env
+    .int({ min: 1, max: 3650 })
+    .default(30)
+    .describe('Days that a job that failed for good is kept before it is removed (Q-04)'),
   S3_BUCKET: env.string().optional().describe('S3 bucket'),
   S3_REGION: env.string().optional().describe('S3 region'),
   S3_ENDPOINT: env.string().optional().describe('S3 endpoint, for R2 and MinIO'),

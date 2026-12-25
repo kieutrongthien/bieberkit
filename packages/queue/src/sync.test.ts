@@ -97,6 +97,26 @@ describe('Q-02 the sync driver', () => {
     expect(await queue.purge()).toBe(1);
   });
 
+  it('Q-04 purge keeps the dead jobs, and removes the old ones when it is told how old', async () => {
+    let clock = 0;
+    const bad = defineJob({
+      name: 'sync.dead',
+      input: z.object({}),
+      attempts: 1,
+      handler: async () => {
+        throw new Error('nope');
+      },
+    });
+    const queue = await createQueue({ driver: 'sync', jobs: [bad], now: () => clock });
+    await queue.dispatch(bad, {}, { jobId: 'old' });
+    clock = 20;
+    await queue.dispatch(bad, {}, { jobId: 'new' });
+    clock = 31;
+    expect(await queue.purge()).toBe(0);
+    expect(await queue.purge({ deadOlderThanMs: 30 })).toBe(1);
+    expect((await queue.deadLetters()).jobs.map((dead) => dead.id)).toEqual(['new']);
+  });
+
   it('Q-02 refuses a driver that does not exist and the database driver without a database', async () => {
     await expect(createQueue({ driver: 'database', jobs: [] })).rejects.toMatchObject({
       code: 'QUEUE_DRIVER_UNSUPPORTED',

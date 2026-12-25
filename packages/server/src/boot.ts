@@ -63,7 +63,7 @@ import {
   registerOpenApi,
 } from '@bieberkit/http';
 import type { Fragment, HttpServer, RouteDef } from '@bieberkit/http';
-import { createScheduler, createWorkerPool, registerOutbox, schedulesOf } from '@bieberkit/queue';
+import { createScheduler, createWorkerPool, queueSettings, registerOutbox, schedulesOf } from '@bieberkit/queue';
 import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { createValkeyRealtime } from '@bieberkit/queue/redis';
@@ -283,7 +283,11 @@ export async function boot(options: BootOptions): Promise<Running> {
     // The runs of the workflows that the modules declare live in the database, and these jobs carry them out (WF-02, WF-04).
     const workflows = createWorkflows({ db, workflows: contributed<WorkflowDef<never>>(modules, 'workflows'), logger });
     // The rows that the framework writes down and never reads again (MOD-18).
-    const housekeeping = housekeepingJob({ db, queue: () => platform.queue });
+    const housekeeping = housekeepingJob({
+      db,
+      queue: () => platform.queue,
+      settings: createSettingReader(() => container.services),
+    });
     const platform: RuntimePlatform = await createRuntimePlatform(env, {
       jobs: [
         ...contributed<JobDef>(modules, 'jobs'),
@@ -330,6 +334,7 @@ export async function boot(options: BootOptions): Promise<Running> {
         ...securitySettings,
         ...transferSettings,
         ...documentsSettings,
+        ...queueSettings,
         ...contributed<SettingDef>(modules, 'settings'),
       ],
     });

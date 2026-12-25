@@ -197,8 +197,11 @@ export interface Queue {
   retry(jobId: string): Promise<void>;
   discard(jobId: string): Promise<void>;
   stats(): Promise<QueueStats>;
-  /** Removes finished jobs older than `olderThanMs` (7 days by default). Dead jobs stay until they are discarded. */
-  purge(options?: { olderThanMs?: number }): Promise<number>;
+  /**
+   * Removes finished jobs older than `olderThanMs` (7 days by default), and answers how many jobs it removed. Dead jobs stay until they
+   * are discarded, unless `deadOlderThanMs` says after how long they go too (Q-04).
+   */
+  purge(options?: { olderThanMs?: number; deadOlderThanMs?: number }): Promise<number>;
   /**
    * Resolves when the jobs that this process started from the outbox have finished. The sync driver runs such a job after the
    * transaction that published it, as the other drivers do, so the job may use the database; they have nothing to wait for (BPL-04).

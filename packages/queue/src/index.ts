@@ -58,6 +58,7 @@ export { createScheduler } from './scheduler.ts';
 export { schedulesOf } from './schedules.ts';
 export type { ScheduleContribution } from './schedules.ts';
 export type { Schedule, Scheduler, SchedulerOptions } from './scheduler.ts';
+export { queueDeadRetentionDays, queueSettings } from './settings.ts';
 export { JOBS_TABLE, LOCKS_TABLE, QUEUE_PLUGIN, queueMigrationSteps } from './tables.ts';
 
 import type { JobDef } from './contract.ts';

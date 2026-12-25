@@ -27,6 +27,7 @@ import { AuthRateLimit } from '@bieberkit/auth';
 import { OutboxProcessed, runInUnitOfWork } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import { createLogger } from '@bieberkit/core';
+import type { SettingDef, SettingReader } from '@bieberkit/core';
 import { createQueue } from '@bieberkit/queue';
 import type { Queue } from '@bieberkit/queue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -79,7 +80,8 @@ async function fill(db: Database): Promise<void> {
     for (const [name, status, age] of [
       ['done-old', 'done', 8 * DAY],
       ['done-new', 'done', 6 * DAY],
-      ['dead-old', 'dead', 8 * DAY],
+      ['dead-old', 'dead', 31 * DAY],
+      ['dead-new', 'dead', 29 * DAY],
       ['waiting-old', 'waiting', 8 * DAY],
     ] as const) {
       const at = now - age;
@@ -106,7 +108,9 @@ async function left(db: Database): Promise<Record<string, string[]>> {
   };
 }
 
-const KEPT = { processed: ['new'], limits: ['new'], jobs: ['dead-old', 'done-new', 'waiting-old'] };
+const KEPT = { processed: ['new'], limits: ['new'], jobs: ['dead-new', 'done-new', 'waiting-old'] };
+/** The settings as they are while nobody has set one. */
+const settings: SettingReader = { read: async (setting) => setting.default };
 const context = {
   jobId: 'j',
   attempt: 1,
@@ -115,13 +119,26 @@ const context = {
 } as const;
 
 describe('MOD-18 the tables that only grow', () => {
-  it('MOD-18 what is older than seven days is deleted, and nothing else', async () => {
+  it('MOD-18 Q-04 what is older than seven days is deleted, a dead job after thirty, and nothing else', async () => {
     const db = await started('migrate');
     await fill(db);
     const queue = await createQueue({ driver: 'database', db, jobs: [] });
     queues.push(queue);
-    await housekeepingJob({ db, queue: () => queue }).handler({}, context);
+    await housekeepingJob({ db, queue: () => queue, settings }).handler({}, context);
     expect(await left(db)).toEqual(KEPT);
+  });
+
+  it('SET-05 Q-04 dead jobs are kept as long as the administrator says', async () => {
+    const db = await started('migrate');
+    await fill(db);
+    const queue = await createQueue({ driver: 'database', db, jobs: [] });
+    queues.push(queue);
+    const values: Record<string, unknown> = { 'queue.dead-retention-days': 60 };
+    // The value is of the type of the setting that has this key.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const read = async <T>(setting: SettingDef<T>): Promise<T> => (values[setting.key] ?? setting.default) as T;
+    await housekeepingJob({ db, queue: () => queue, settings: { read } }).handler({}, context);
+    expect((await left(db))['jobs']).toEqual(['dead-new', 'dead-old', 'done-new', 'waiting-old']);
   });
 
   it('MOD-18 a table that cannot be cleaned does not stop the others, and the job says that it failed', async () => {
@@ -130,7 +147,7 @@ describe('MOD-18 the tables that only grow', () => {
     const real = await createQueue({ driver: 'database', db, jobs: [] });
     queues.push(real);
     const queue: Queue = { ...real, purge: async () => Promise.reject(new Error('the queue is away')) };
-    const run = Promise.resolve(housekeepingJob({ db, queue: () => queue }).handler({}, context));
+    const run = Promise.resolve(housekeepingJob({ db, queue: () => queue, settings }).handler({}, context));
     await expect(run).rejects.toMatchObject({ code: 'BK_HOUSEKEEPING_FAILED' });
     expect(await left(db)).toMatchObject({ processed: ['new'], limits: ['new'] });
   });

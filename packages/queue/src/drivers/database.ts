@@ -125,6 +125,15 @@ export async function createDatabaseQueue(db: Database, shared: Shared): Promise
     );
   };
 
+  const remove = async (status: 'done' | 'dead', olderThanMs: number): Promise<number> => {
+    const result = await kysely
+      .deleteFrom(JOBS_TABLE)
+      .where('status', '=', status)
+      .where('finished_at', '<', shared.now() - olderThanMs)
+      .executeTakeFirst();
+    return Number(result.numDeletedRows);
+  };
+
   const workers = new Set<Worker>();
 
   return {
@@ -240,13 +249,8 @@ export async function createDatabaseQueue(db: Database, shared: Shared): Promise
       return out;
     },
     async purge(options = {}) {
-      const before = shared.now() - (options.olderThanMs ?? SEVEN_DAYS_MS);
-      const result = await kysely
-        .deleteFrom(JOBS_TABLE)
-        .where('status', '=', 'done')
-        .where('finished_at', '<', before)
-        .executeTakeFirst();
-      return Number(result.numDeletedRows);
+      const done = await remove('done', options.olderThanMs ?? SEVEN_DAYS_MS);
+      return done + (options.deadOlderThanMs === undefined ? 0 : await remove('dead', options.deadOlderThanMs));
     },
     async settle() {
       // A job of the outbox is a row of the queue table, run by a worker: there is nothing to wait for here.

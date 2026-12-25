@@ -97,6 +97,13 @@ describe('CFG-01 core keys', () => {
       expect(() => readCoreEnv({ DOCUMENTS_RETENTION_HOURS: bad }, { random })).toThrow(EnvValidationError);
   });
 
+  it('Q-04 QUEUE_DEAD_RETENTION_DAYS is read, starts at 30 and keeps its bounds of 1 to 3650', () => {
+    expect(readCoreEnv({}, { random }).env.QUEUE_DEAD_RETENTION_DAYS).toBe(30);
+    expect(readCoreEnv({ QUEUE_DEAD_RETENTION_DAYS: '7' }, { random }).env.QUEUE_DEAD_RETENTION_DAYS).toBe(7);
+    for (const bad of ['0', '3651'])
+      expect(() => readCoreEnv({ QUEUE_DEAD_RETENTION_DAYS: bad }, { random })).toThrow(EnvValidationError);
+  });
+
   it('CFG-01 TRUST_PROXY accepts a boolean or a hop count', () => {
     expect(readCoreEnv({ TRUST_PROXY: 'true' }, { random }).env.TRUST_PROXY).toBe(true);
     expect(readCoreEnv({ TRUST_PROXY: '2' }, { random }).env.TRUST_PROXY).toBe(2);

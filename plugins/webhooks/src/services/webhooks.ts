@@ -23,6 +23,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
+import type { SettingReader } from '@bieberkit/core';
 import { isUuid, uuid7 } from '@bieberkit/data';
 import { currentTenantId, recordAudit, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
@@ -31,6 +32,7 @@ import type { HttpFetch } from '@bieberkit/http';
 import type { JobDef, Queue } from '@bieberkit/queue';
 import { Delivery } from '../entities/delivery.ts';
 import { Endpoint } from '../entities/endpoint.ts';
+import { retentionDays } from '../settings/deliveries.ts';
 import { isEventPattern, matchesEvent } from './patterns.ts';
 import { classOf, read } from './records.ts';
 import type { EntityManager, Row } from './records.ts';
@@ -51,6 +53,8 @@ import type {
 const MAX_PATTERNS = 20;
 const PAGE = 50;
 const MAX_PAGE = 100;
+/** How many rows of the log one transaction deletes. A delete by the time alone would lock the whole table on MySQL. */
+const PRUNE_BATCH = 1000;
 
 const invalid = (message: string, fix: string): never => {
   throw new HttpError('WEBHOOK_INVALID', 400, message, fix);
@@ -162,6 +166,7 @@ export interface WebhooksOptions {
   readonly plainHosts: readonly string[];
   /** The job that makes the call, which the dispatch job queues. */
   readonly deliverJob: JobDef<DeliveryInput>;
+  readonly settings: SettingReader;
 }
 
 export function createWebhooksService(options: WebhooksOptions): WebhooksService {
@@ -348,6 +353,26 @@ export function createWebhooksService(options: WebhooksOptions): WebhooksService
           'The endpoint is called again after a wait, until the last attempt.',
         );
       }
+    },
+
+    async prune(): Promise<number> {
+      const before = new Date(Date.now() - (await options.settings.read(retentionDays)) * 86_400_000);
+      return db.asSystem('webhooks: delete the deliveries past their retention', async () => {
+        for (let deleted = 0; ;) {
+          const batch = await runInTransaction(db, async (em) => {
+            const cls = classOf(em, Delivery.name);
+            const old: unknown[] = await em.find(
+              cls,
+              { createdAt: { $lt: before } },
+              { orderBy: { id: 'asc' }, limit: PRUNE_BATCH },
+            );
+            if (old.length > 0) await em.nativeDelete(cls, { id: { $in: old.map((row) => String(read(row, 'id'))) } });
+            return old.length;
+          });
+          deleted += batch;
+          if (batch < PRUNE_BATCH) return deleted;
+        }
+      });
     },
   };
 }

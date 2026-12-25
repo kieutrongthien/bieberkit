@@ -58,7 +58,7 @@ import type { Message, PreparedMessage } from '@bieberkit/mail';
 import type { Database, OrmSchema } from '@bieberkit/data/orm';
 import { compositionRoutes, createHttpServer, registerEntityRoutes } from '@bieberkit/http';
 import type { Fragment, HttpServer, Principal, RouteDef } from '@bieberkit/http';
-import { applySubscriptions, createQueue, createWorkerPool } from '@bieberkit/queue';
+import { applySubscriptions, createQueue, createWorkerPool, queueSettings } from '@bieberkit/queue';
 import { createDatabaseSearch, createSearchIndexing } from '@bieberkit/search';
 import type { SearchEngine } from '@bieberkit/search';
 import { createWorkflows } from '@bieberkit/workflows';
@@ -329,7 +329,12 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     container.register('settingDeclarations', {
       scope: 'singleton',
       // Those of the transfers are declared as the server declares them: the app reads them.
-      create: () => [...transferSettings, ...documentsSettings, ...contributed<SettingDef>(modules, 'settings')],
+      create: () => [
+        ...transferSettings,
+        ...documentsSettings,
+        ...queueSettings,
+        ...contributed<SettingDef>(modules, 'settings'),
+      ],
     });
     container.register('settingReader', { scope: 'singleton', create: () => settings });
     const { system } = options;

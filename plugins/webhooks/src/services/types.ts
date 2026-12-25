@@ -100,4 +100,6 @@ export interface WebhooksService {
   dispatch(event: WebhookEvent): Promise<number>;
   /** One attempt. A failed one is recorded and thrown, so that the queue waits and tries again. */
   deliver(input: DeliveryInput, run: { readonly jobId: string; readonly attempt: number }): Promise<void>;
+  /** Deletes, in every tenant, the attempts that are older than the retention, and answers how many (WH-05). */
+  prune(): Promise<number>;
 }

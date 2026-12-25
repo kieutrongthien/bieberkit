@@ -63,6 +63,8 @@ GET    /api/v1/webhooks/deliveries?endpointId&pageSize&cursor   webhooks.read, n
 7. **WH-03 Verify.** `verifySignature` reads the header, refuses a time more than `toleranceSeconds` (300) from now, and compares every `v1` value in constant time. A plugin of a provider reads the raw body, verifies, and queues a job with the delivery id as the job id, and does nothing else in the request.
 8. **DATA-09 Tenants.** `Endpoint` and `Delivery` are tenant entities. An event reaches only the endpoints of its own tenant, and the log is read by that tenant only.
 
+9. **WH-05 Retention.** `webhooks.prune` runs daily at 04:23 UTC and deletes the attempts older than `webhooks.retention-days` in every tenant, 1000 rows in a transaction: a delete by the time alone would lock the whole table on MySQL, because `created_at` has no index.
+
 ## Errors
 
 | Code                         | Status | Fix                                                                         |
@@ -74,7 +76,7 @@ GET    /api/v1/webhooks/deliveries?endpointId&pageSize&cursor   webhooks.read, n
 
 ## Configuration
 
-`WEBHOOKS_ALLOW_HOSTS` (empty): host names, addresses and ranges that may be called although they are private, and hosts that may be called over http. `WEBHOOKS_TIMEOUT_MS` (15000): the time of one call. The tables `bk_webhook_endpoints` and `bk_webhook_deliveries` come with the schema of the entities. The permissions are `webhooks.read` and `webhooks.manage`.
+`WEBHOOKS_ALLOW_HOSTS` (empty): host names, addresses and ranges that may be called although they are private, and hosts that may be called over http. `WEBHOOKS_TIMEOUT_MS` (15000): the time of one call. `WEBHOOKS_RETENTION_DAYS` (30): the days that the log is kept, until an administrator stores the setting `webhooks.retention-days`. The tables `bk_webhook_endpoints` and `bk_webhook_deliveries` come with the schema of the entities. The permissions are `webhooks.read` and `webhooks.manage`.
 
 ## Tests
 
@@ -84,6 +86,6 @@ The retry cases cut the wait to one millisecond with a spy on the job, because t
 
 ## Open questions
 
-- Turning an endpoint off after many dead deliveries, and pruning the log.
+- Turning an endpoint off after many dead deliveries.
 - Several secrets at once during a rotation (the verify function already accepts several `v1` values).
 - A receiver that wants only the record id, and not the payload.
