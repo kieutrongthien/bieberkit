@@ -51,6 +51,7 @@ export declare function fromMinor(minor: bigint, currency: string): string;
 export declare const MAX_PAGE_SIZE = 100;
 export declare const DEFAULT_PAGE_SIZE = 25;
 type CursorValue = string | number | bigint | boolean | null;
+export declare const MAX_CURSOR_LENGTH = 8192;
 export declare function pageSize(requested: unknown, fallback?: number): number;
 export declare function encodeCursor(position: readonly CursorValue[]): string;
 export declare function decodeCursor(cursor: string): readonly CursorValue[];

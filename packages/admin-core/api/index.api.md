@@ -28,111 +28,6 @@
 Generated from the built declaration files by `pnpm api:update`. Do not edit by hand. A change here is a change to the public API and needs a changeset (spec section 22.3).
 
 ```ts
-interface ValueProblem {
-  readonly code: "required" | "tooShort" | "tooLong" | "tooSmall" | "tooBig" | "pattern";
-  readonly values: Readonly<Record<string, number>>;
-}
-export declare function problemOf(field: MetaField, value: unknown, required?: boolean): ValueProblem | undefined;
-type Line = Record<string, unknown>;
-export declare const MAX_LINES = 200;
-export declare const editableInline: (entity: MetaEntity) => readonly MetaInline[];
-export declare function initialLines(entity: MetaEntity, row?: Row): Record<string, Line[]>;
-export declare function linesBody(entity: MetaEntity, lines: Readonly<Record<string, readonly Line[]>>, changed: ReadonlySet<string>): Record<string, Row[]>;
-export declare function lineProblems(inline: MetaInline, line: Readonly<Line>): {
-  key: string;
-  problem: ValueProblem;
-}[];
-export declare function linesChanged(inline: MetaInline, start: readonly Line[], now: readonly Line[]): boolean;
-interface LineConflict {
-  readonly id: string;
-  readonly field: string | undefined;
-  readonly mine: unknown;
-  readonly theirs: unknown;
-}
-export declare function reapplyLines(inline: MetaInline, base: readonly Line[], mine: readonly Line[], theirs: readonly Line[]): {
-  lines: Line[];
-  conflicts: LineConflict[];
-};
-export declare const newLine: (inline: MetaInline) => Line;
-interface DraftStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-type Values = Readonly<Record<string, unknown>>;
-type Lines = Readonly<Record<string, readonly Line[]>>;
-interface DraftRecord {
-  readonly base?: Values;
-  readonly lines?: Lines;
-  readonly baseLines?: Lines;
-}
-export declare function isDirty(initial: Values, current: Values): boolean;
-export declare const draftKey: (entity: string, id: string | undefined, userId: string) => string;
-export declare function saveDraft(storage: DraftStorage, key: string, values: Values, now: number, skip?: ReadonlySet<string>, record?: DraftRecord): void;
-export declare function loadDraft(storage: DraftStorage, key: string, now: number): Record<string, unknown> | undefined;
-export declare function loadDraftRecord(storage: DraftStorage, key: string, now: number): DraftRecord;
-export declare function clearDraft(storage: DraftStorage, key: string): void;
-interface Conflict {
-  readonly key: string;
-  readonly base: unknown;
-  readonly mine: unknown;
-  readonly theirs: unknown;
-}
-export declare function reapply(base: Values, mine: Values, theirs: Values): {
-  values: Record<string, unknown>;
-  conflicts: Conflict[];
-};
-type FilterOperator = "eq" | "ne" | "in" | "lt" | "lte" | "gt" | "gte" | "null";
-interface Filter {
-  readonly field: string;
-  readonly op: FilterOperator;
-  readonly value: string;
-}
-export declare function operatorsOf(kind: string): readonly FilterOperator[];
-export declare function filterProblem(entity: MetaEntity, filter: Filter): string | undefined;
-export declare function filterParams(entity: MetaEntity, filters: readonly Filter[]): Record<string, string>;
-interface SavedView {
-  readonly name: string;
-  readonly filters: readonly Filter[];
-  readonly sort?: string;
-}
-export declare const viewsKey: (entity: string, userId: string) => string;
-export declare function loadViews(storage: DraftStorage, key: string): SavedView[];
-export declare function saveView(storage: DraftStorage, key: string, view: SavedView): void;
-export declare function deleteView(storage: DraftStorage, key: string, name: string): void;
-export declare const sameView: (a: SavedView, b: SavedView) => boolean;
-export declare function viewToSearch(view: SavedView): {
-  filters?: readonly Filter[];
-  sort?: string;
-};
-export declare function viewFromSearch(search: Readonly<Record<string, unknown>>): SavedView;
-interface CsvColumn {
-  readonly key: string;
-  readonly title: string;
-}
-export declare function csvOf(columns: readonly CsvColumn[], rows: readonly Readonly<Record<string, unknown>>[]): string;
-export declare function exportPages(total: number, pageSize: number, limit: number): {
-  pages: number;
-  truncated: boolean;
-};
-interface BulkOutcome {
-  readonly id: string;
-  readonly status: string;
-  readonly version?: number;
-  readonly error?: {
-    readonly code: string;
-    readonly message: string;
-  };
-}
-export declare function bulkSummary(outcomes: readonly BulkOutcome[]): {
-  ok: number;
-  failed: {
-    id: string;
-    message: string;
-  }[];
-};
-export declare const PAGE_SIZES: readonly number[];
-export declare const shouldVirtualize: (rows: number) => boolean;
 type When = {
   readonly field: string;
   readonly eq: unknown;
@@ -261,6 +156,130 @@ type BulkResult = {
   readonly kind: "queued";
   readonly jobId: string;
 };
+interface ValueProblem {
+  readonly code: "required" | "tooShort" | "tooLong" | "tooSmall" | "tooBig" | "pattern";
+  readonly values: Readonly<Record<string, number>>;
+}
+export declare function problemOf(field: MetaField, value: unknown, required?: boolean): ValueProblem | undefined;
+type Line = Record<string, unknown>;
+export declare const MAX_LINES = 200;
+export declare const editableInline: (entity: MetaEntity) => readonly MetaInline[];
+export declare function initialLines(entity: MetaEntity, row?: Row): Record<string, Line[]>;
+export declare function linesBody(entity: MetaEntity, lines: Readonly<Record<string, readonly Line[]>>, changed: ReadonlySet<string>): Record<string, Row[]>;
+export declare function lineProblems(inline: MetaInline, line: Readonly<Line>): {
+  key: string;
+  problem: ValueProblem;
+}[];
+export declare function linesChanged(inline: MetaInline, start: readonly Line[], now: readonly Line[]): boolean;
+interface LineConflict {
+  readonly id: string;
+  readonly field: string | undefined;
+  readonly mine: unknown;
+  readonly theirs: unknown;
+}
+export declare function reapplyLines(inline: MetaInline, base: readonly Line[], mine: readonly Line[], theirs: readonly Line[]): {
+  lines: Line[];
+  conflicts: LineConflict[];
+};
+export declare const newLine: (inline: MetaInline) => Line;
+interface DraftStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+type Values = Readonly<Record<string, unknown>>;
+type Lines = Readonly<Record<string, readonly Line[]>>;
+interface DraftRecord {
+  readonly base?: Values;
+  readonly lines?: Lines;
+  readonly baseLines?: Lines;
+}
+export declare function isDirty(initial: Values, current: Values): boolean;
+export declare const draftKey: (entity: string, id: string | undefined, userId: string) => string;
+export declare function saveDraft(storage: DraftStorage, key: string, values: Values, now: number, skip?: ReadonlySet<string>, record?: DraftRecord): void;
+export declare function loadDraft(storage: DraftStorage, key: string, now: number): Record<string, unknown> | undefined;
+export declare function loadDraftRecord(storage: DraftStorage, key: string, now: number): DraftRecord;
+export declare function clearDraft(storage: DraftStorage, key: string): void;
+interface Conflict {
+  readonly key: string;
+  readonly base: unknown;
+  readonly mine: unknown;
+  readonly theirs: unknown;
+}
+export declare function reapply(base: Values, mine: Values, theirs: Values): {
+  values: Record<string, unknown>;
+  conflicts: Conflict[];
+};
+type FilterOperator = "eq" | "ne" | "in" | "lt" | "lte" | "gt" | "gte" | "null";
+interface Filter {
+  readonly field: string;
+  readonly op: FilterOperator;
+  readonly value: string;
+}
+export declare function operatorsOf(kind: string): readonly FilterOperator[];
+interface FilterFault {
+  readonly key: `filter.${"notOpen" | "condition" | "wholeNumber" | "number" | "yesOrNo" | "day" | "choice"}`;
+  readonly values: {
+    readonly field: string;
+  };
+}
+export declare function filterFault(entity: MetaEntity, filter: Filter): FilterFault | undefined;
+export declare function filterProblem(entity: MetaEntity, filter: Filter): string | undefined;
+export declare function filterParams(entity: MetaEntity, filters: readonly Filter[]): Record<string, string>;
+export declare function withFilters(filters: readonly Filter[], added: readonly Filter[]): Filter[];
+export declare function dayFilters(field: string, op: FilterOperator, day: string): Filter[];
+interface SavedView {
+  readonly name: string;
+  readonly filters: readonly Filter[];
+  readonly q?: string;
+  readonly sort?: string;
+  readonly page?: number;
+  readonly pageSize?: number;
+}
+export declare const viewsKey: (entity: string, userId: string) => string;
+export declare const MAX_SEARCH = 100;
+export declare function loadViews(storage: DraftStorage, key: string): SavedView[];
+export declare function saveView(storage: DraftStorage, key: string, kept: SavedView): void;
+export declare function deleteView(storage: DraftStorage, key: string, name: string): void;
+export declare const sameView: (a: SavedView, b: SavedView) => boolean;
+export declare function viewToSearch(view: SavedView): {
+  filters?: readonly Filter[];
+  q?: string;
+  sort?: string;
+  page?: number;
+  pageSize?: number;
+};
+export declare function viewFromSearch(search: Readonly<Record<string, unknown>>): SavedView;
+interface CsvColumn {
+  readonly key: string;
+  readonly title: string;
+}
+export declare function csvOf(columns: readonly CsvColumn[], rows: readonly Readonly<Record<string, unknown>>[]): string;
+export declare function exportPages(total: number, pageSize: number, limit: number): {
+  pages: number;
+  truncated: boolean;
+};
+interface BulkOutcome {
+  readonly id: string;
+  readonly status: string;
+  readonly version?: number;
+  readonly error?: {
+    readonly code: string;
+    readonly message: string;
+  };
+}
+export declare function bulkSummary(outcomes: readonly BulkOutcome[]): {
+  ok: number;
+  failed: {
+    id: string;
+    code: string;
+    message: string;
+  }[];
+};
+export declare const PAGE_SIZES: readonly number[];
+export declare const MAX_DEPTH = 1e4;
+export declare function lastPage(total: number, pageSize: number): number;
+export declare const shouldVirtualize: (rows: number) => boolean;
 interface FieldProblem {
   readonly path: string;
   readonly code: string;
@@ -350,12 +369,9 @@ declare const en: {
   readonly "list.filterValue": "Value";
   readonly "list.filterAdd": "Add filter";
   readonly "list.filterClear": "Clear filters";
+  readonly "list.search": "Search by {fields}";
+  readonly "list.more": "More filters";
   readonly "list.filterNull": "Empty or not";
-  readonly "list.views": "Saved views";
-  readonly "list.viewName": "Name of the view";
-  readonly "list.viewSave": "Save view";
-  readonly "list.viewDelete": "Delete view";
-  readonly "list.viewSaved": "View saved";
   readonly "list.selected": "{count} selected";
   readonly "list.deleteSelected": "Delete selected";
   readonly "common.retry": "Try again";
@@ -369,14 +385,30 @@ declare const en: {
   readonly "list.bulkDone": "{count} rows done";
   readonly "list.bulkFailed": "{count} rows were not changed: {why}";
   readonly "list.bulkQueued": "This is a large change. It runs in the background.";
+  readonly "list.bulkDead": "The change in the background did not finish. Look at the rows before you try again.";
+  readonly "list.bulkLost": "The result of the change in the background could not be read. Reload the list later.";
+  readonly "filter.notOpen": "The list cannot be filtered by {field}.";
+  readonly "filter.condition": "{field} does not take this condition.";
+  readonly "filter.wholeNumber": "{field} must be a whole number.";
+  readonly "filter.number": "{field} must be a number.";
+  readonly "filter.yesOrNo": "{field}: choose yes or no.";
+  readonly "filter.day": "{field}: choose a day.";
+  readonly "filter.choice": "{field}: choose from the list.";
+  readonly "filter.empty": "{field}: enter a value.";
   readonly "list.moves": "Move to";
   readonly "list.moved": "{name} done";
   readonly "list.notMoved": "The move was not made";
   readonly "list.setField": "Change a field";
   readonly "list.apply": "Apply";
   readonly "list.notChanged": "The rows were not changed";
-  readonly "list.selectRow": "Select {name}";
   readonly "list.sort": "Sort by";
+  readonly "list.tooDeep": "Only the first {count} rows can be paged through. Use a filter to find the others.";
+  readonly "list.views": "Saved views";
+  readonly "list.viewName": "Name of the view";
+  readonly "list.viewSave": "Save view";
+  readonly "list.viewDelete": "Delete view";
+  readonly "list.viewSaved": "View saved";
+  readonly "list.selectRow": "Select {name}";
   readonly "detail.details": "Details";
   readonly "detail.newRelated": "New {name}";
   readonly "detail.noRelated": "Nothing yet";
@@ -594,6 +626,11 @@ declare const en: {
   readonly "error.notFound": "This page was not found";
   readonly "error.notFoundHelp": "The address may be wrong, or the page was moved.";
   readonly "error.home": "Go to the start";
+  readonly "error.conflict": "Another record has this value already, or the record is in use elsewhere.";
+  readonly "error.forbidden": "You may not do this.";
+  readonly "error.invalid": "Some values are not valid.";
+  readonly "error.stale": "Someone else changed this record. Read it again, then make your change.";
+  readonly "error.internal": "The server had a problem. Try again later.";
   readonly "form.leave": "You have unsaved changes. Leave this page?";
   readonly "form.draftFound": "A draft of this form was found on this browser.";
   readonly "form.draftConflicts": "Others changed these since the draft was kept. The form has your values.";
@@ -855,6 +892,21 @@ export declare function askDocument(client: Pick<AdminClient, "request">, docume
 export declare function readDocument(client: Pick<AdminClient, "request">, id: string): Promise<DocumentAnswer>;
 export declare function cancelDocument(client: Pick<AdminClient, "request">, id: string): Promise<void>;
 export declare function documentProblem(reason: unknown): MessageKey;
+type BulkJobAnswer = {
+  readonly state: "running";
+} | {
+  readonly state: "done";
+  readonly outcomes: readonly BulkOutcome[];
+} | {
+  readonly state: "failed";
+};
+export declare function readBulkJob(client: Pick<AdminClient, "request">, id: string): Promise<BulkJobAnswer>;
+type Texts$1 = (key: MessageKey) => string;
+export declare function codeText(t: Texts$1, error: {
+  readonly code: string;
+  readonly message: string;
+}): string;
+export declare function errorText(t: Texts$1, error: unknown): string;
 export declare const MOST_CHOSEN = 1e3;
 type ExportFormat = "csv" | "xlsx";
 interface ExportAsked {
@@ -1047,5 +1099,5 @@ export declare function currentEntry(groups: readonly MenuGroup[], path: string)
   readonly entry: MenuEntry;
 } | undefined;
 export declare const packageName = "@bieberkit/admin-core";
-export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DocumentAnswer, type DraftRecord, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type LineConflict, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type PrintableDocument, type PrintedFile, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Signal, type SignalOptions, type SignalStream, type SignalStreamConstructor, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
+export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkJobAnswer, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DocumentAnswer, type DraftRecord, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterFault, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type LineConflict, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type PrintableDocument, type PrintedFile, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Signal, type SignalOptions, type SignalStream, type SignalStreamConstructor, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
 ```

@@ -57,7 +57,9 @@ interface MemoryIdempotencyOptions {
   readonly ttlMs?: number;
   readonly now?: () => number;
 }
-export declare function createMemoryIdempotencyStore(options?: MemoryIdempotencyOptions): IdempotencyStore;
+export declare function createMemoryIdempotencyStore(options?: MemoryIdempotencyOptions): IdempotencyStore & {
+  readonly size: number;
+};
 interface CorsOptions {
   readonly origins: readonly string[];
   readonly credentials?: boolean;
