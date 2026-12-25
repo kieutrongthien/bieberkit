@@ -218,3 +218,28 @@ test('UI-17 a draft of an older version, which does not say what it was made fro
   await page.getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'name' })).toHaveValue('Before');
 });
+
+test('UI-13 the lines stay after a move of the state, and so does what was not saved', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  const id = String((await makeRow(page, TICKETS, { title: 'MOVE-1', notes: [{ text: 'first', hours: 1 }] }))['id']);
+  await page.goto(`/admin/crm/tickets/${id}`);
+  const title = page.getByRole('textbox', { name: 'title' });
+  await title.fill('MOVE-1 mine');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('reason').fill('done with it');
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByRole('button', { name: 'Reopen', exact: true })).toBeVisible();
+  await expect(title).toHaveValue('MOVE-1 mine');
+  const line = page.getByRole('textbox', { name: 'Work note 1 text' });
+  await expect(line).toHaveValue('first');
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(title).toHaveValue('MOVE-1');
+  await expect(line).toHaveValue('first');
+
+  // A save after the move changes the title and leaves the line alone.
+  await title.fill('MOVE-1 renamed');
+  await saveForm(page, TICKET_LIST);
+  expect(await readRow(page, TICKETS, id)).toMatchObject({ title: 'MOVE-1 renamed', status: 'closed' });
+  expect((await notesOf(page, id)).map((note) => note['text'])).toEqual(['first']);
+});

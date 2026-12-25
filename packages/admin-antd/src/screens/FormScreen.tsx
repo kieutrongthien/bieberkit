@@ -408,7 +408,14 @@ function Editor(props: {
   /** A move of the state field from the detail: the row of the answer is the row that the form is checked against from now on. */
   const moveHere = async (row: Row, transition: MetaTransition, input?: Row): Promise<boolean> => {
     try {
-      const saved = await client.transition(entity, String(row['id']), transition.name, Number(row['version']), input);
+      const answer = await client.transition(entity, String(row['id']), transition.name, Number(row['version']), input);
+      // The answer of a move holds the fields of the record and not its lines, which a move leaves as they were.
+      const kept = Object.fromEntries(
+        (entity.inline ?? []).flatMap(({ name }) => (base?.[name] === undefined ? [] : [[name, base[name]]])),
+      );
+      const saved: Row = { ...kept, ...answer };
+      // What was typed and not saved stays, and every other field takes what the move gave it.
+      form.setFieldsValue(controls(reapply(initial, current(), initialValues(entity, saved)).values));
       setBase(saved);
       void message.success(t('list.moved', { name: words.choice(transition.name) }));
       await queries.invalidateQueries({ queryKey: ['list', entity.name] });
