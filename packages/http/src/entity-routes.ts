@@ -787,8 +787,10 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       handler: async (ctx) => {
         const groupKeys = namesOf(textOf(ctx.query['groupBy']));
         const sumKeys = namesOf(textOf(ctx.query['sum']));
-        // A field with a mask is read only by a caller who may read it, in a group and in a sum as in a list (AUTHZ-03).
-        for (const name of [...groupKeys, ...sumKeys].map(nameOfKey)) {
+        const where = whereOf(ctx.query, reader);
+        // A field with a mask is read only by a caller who may read it, in a group, a sum and a filter as in a list (AUTHZ-03): the
+        // count of a filter says what the field holds.
+        for (const name of new Set([...groupKeys.map(nameOfKey), ...sumKeys.map(nameOfKey), ...Object.keys(where)])) {
           const mask = def.permissions.fields?.[name]?.read;
           if (mask !== undefined && !(await ctx.can(mask))) {
             throw new HttpError(
@@ -805,7 +807,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           aggregate(em, schema, {
             groupBy: groupKeys.map(nameOfKey),
             sum: sumKeys.map(nameOfKey),
-            where: whereOf(ctx.query, reader),
+            where,
             ...(read.scope === undefined ? {} : { scope: read.scope }),
             ...(count === undefined ? {} : { count }),
           }),
