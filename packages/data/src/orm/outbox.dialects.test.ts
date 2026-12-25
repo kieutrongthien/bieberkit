@@ -23,6 +23,7 @@
  */
 
 import { sql } from 'kysely';
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import type { EntityManager } from '@mikro-orm/core';
 import { SqlEntityManager } from '@mikro-orm/sql';
 import { requestContext } from '@bieberkit/core';
@@ -61,6 +62,21 @@ function collector(): { messages: OutboxMessage[]; publisher: OutboxPublisher } 
 function sqlOf(em: EntityManager): SqlEntityManager {
   if (!(em instanceof SqlEntityManager)) throw new Error('This test needs a SQL database.');
   return em;
+}
+
+async function insertTwiceAndGoOn(em: EntityManager): Promise<void> {
+  await sqlOf(em).execute('insert into handled (n) values (1)');
+  const error = await failureOf(() =>
+    em.transactional(async (inner) => {
+      await sqlOf(inner).execute('insert into handled (n) values (1)');
+    }),
+  );
+  expect(error).toBeInstanceOf(UniqueConstraintViolationException);
+}
+
+async function insertTwice(em: EntityManager): Promise<void> {
+  await sqlOf(em).execute('insert into handled (n) values (1)');
+  await sqlOf(em).execute('insert into handled (n) values (1)');
 }
 
 interface Deferred {
@@ -438,6 +454,24 @@ describeDialects('MOD-18 outbox dispatcher', ({ dialect, openFramework }) => {
         throw new Error('late failure');
       }),
     );
+    expect((await sql`select n from handled`.execute(kysely)).rows).toHaveLength(1);
+  });
+
+  it('MOD-18 a unique violation of the handler is thrown, and the event is delivered again', async () => {
+    const db = await openFramework();
+    await sql`create table handled (n integer primary key)`.execute(await kyselyOf(db.orm.em));
+    const event = uuid7();
+    const error = await failureOf(() => processOnce(db, 'mail', event, insertTwice));
+    expect(error).toBeInstanceOf(UniqueConstraintViolationException);
+    expect(await db.fork().count(OutboxProcessed)).toBe(0);
+    expect(await processOnce(db, 'mail', event, async () => undefined)).toBe(true);
+  });
+
+  it('MOD-18 a handler that takes back a unique violation of its own has handled the event', async () => {
+    const db = await openFramework();
+    const kysely = await kyselyOf(db.orm.em);
+    await sql`create table handled (n integer primary key)`.execute(kysely);
+    expect(await processOnce(db, 'mail', uuid7(), insertTwiceAndGoOn)).toBe(true);
     expect((await sql`select n from handled`.execute(kysely)).rows).toHaveLength(1);
   });
 

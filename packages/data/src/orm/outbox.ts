@@ -401,10 +401,14 @@ export async function outboxLag(db: Database, now: () => number = Date.now): Pro
   };
 }
 
+/** Another delivery wrote the record of this event first. It leaves the transaction by a throw, because PostgreSQL has aborted it. */
+class AlreadyHandled extends Error {}
+
 /**
  * Runs `handler` for an event once per subscriber, however often the outbox delivers it (MOD-18). The record and the writes of
- * the handler commit together: a handler that throws leaves no record, so the next delivery runs it again. Returns `false`
- * when this subscriber already handled the event.
+ * the handler commit together: a handler that throws leaves no record, so the next delivery runs it again. That holds for a unique
+ * violation of the handler too: only the one of the record itself says that this subscriber already handled the event. Returns `false`
+ * then.
  */
 export async function processOnce(
   db: Database,
@@ -416,12 +420,16 @@ export async function processOnce(
     return await db.fork().transactional(async (em) => {
       if ((await em.count(OutboxProcessed, { subscriber, eventId })) > 0) return false;
       em.create(OutboxProcessed, { subscriber, eventId, processedAt: Date.now() });
-      await em.flush();
+      try {
+        await em.flush();
+      } catch (error) {
+        throw error instanceof UniqueConstraintViolationException ? new AlreadyHandled() : error;
+      }
       await handler(em);
       return true;
     });
   } catch (error) {
-    if (error instanceof UniqueConstraintViolationException) return false;
+    if (error instanceof AlreadyHandled) return false;
     throw error;
   }
 }
