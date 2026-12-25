@@ -25,6 +25,42 @@
 
 # @bieberkit/transfer
 
+## 1.2.0
+
+### Patch Changes
+
+- 38c2462: A list that is sorted by a long text goes on to its next page: a cursor may be 8,192 characters (`MAX_CURSOR_LENGTH`) in the place of 1,024 (DATA-11). Before, some 250 letters with Vietnamese marks were enough for a 500. A text that is longer still is a 400 `DATA_CURSOR_INVALID` that says to sort by a shorter field, and a page that is asked for by its number works.
+- bb75a3a: A job that passes its `timeoutMs` is told to stop (Q-16, ADR 0071). Before, it went on while its retry started. The handler gets `context.signal`, which is aborted at the timeout, and the next delivery waits until the handler has ended, at most 10 seconds. `http.fetch` takes a `signal`. A bulk call, an export and the delivery of a webhook listen to it: a bulk call that runs out of time now changes no row. A handler needs no change; a test that builds a `JobContext` by hand has to add a `signal`.
+- Updated dependencies [a1fb2bb]
+- Updated dependencies [ff40d94]
+- Updated dependencies [a8d429d]
+- Updated dependencies [17f5b46]
+- Updated dependencies [e692a8b]
+- Updated dependencies [05adaf5]
+- Updated dependencies [439fa00]
+- Updated dependencies [2a77760]
+- Updated dependencies [4b08e5e]
+- Updated dependencies [6e4ac5b]
+- Updated dependencies [b0e8364]
+- Updated dependencies [4732da8]
+- Updated dependencies [38c2462]
+- Updated dependencies [a335dae]
+- Updated dependencies [53399cd]
+- Updated dependencies [16b1d49]
+- Updated dependencies [2b0b1c1]
+- Updated dependencies [2b15f3a]
+- Updated dependencies [b703703]
+- Updated dependencies [467167c]
+- Updated dependencies [6e592e4]
+- Updated dependencies [21fdcd2]
+- Updated dependencies [6266928]
+- Updated dependencies [bb75a3a]
+  - @bieberkit/http@1.2.0
+  - @bieberkit/storage@1.2.0
+  - @bieberkit/data@1.2.0
+  - @bieberkit/core@1.2.0
+  - @bieberkit/queue@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

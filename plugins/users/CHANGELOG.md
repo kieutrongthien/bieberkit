@@ -25,6 +25,56 @@
 
 # @bieberkit/plugin-users
 
+## 1.2.0
+
+### Patch Changes
+
+- 38c2462: A list that is sorted by a long text goes on to its next page: a cursor may be 8,192 characters (`MAX_CURSOR_LENGTH`) in the place of 1,024 (DATA-11). Before, some 250 letters with Vietnamese marks were enough for a 500. A text that is longer still is a 400 `DATA_CURSOR_INVALID` that says to sort by a shorter field, and a page that is asked for by its number works.
+- 53399cd: A required text refuses a value of white space only (SCH-09). Before, `{"name": "   "}` was stored for `f.string({ min: 1 })`. The routes, the imports and the forms of the admin now answer `required` at the field, also for a field that its `requiredWhen` asks for, a required custom field and the name of a person. Nothing is trimmed, an empty text is still for `min` to judge, and an optional field takes what it took. **A client that sends spaces to pass a required field now gets 400.** Stored rows stay as they are; an update that sends such a value again is refused. The OpenAPI document has a `pattern` for these fields.
+- Updated dependencies [a1fb2bb]
+- Updated dependencies [1efa345]
+- Updated dependencies [ff40d94]
+- Updated dependencies [a8d429d]
+- Updated dependencies [17f5b46]
+- Updated dependencies [7235f5f]
+- Updated dependencies [3176dd9]
+- Updated dependencies [05adaf5]
+- Updated dependencies [5d4fafa]
+- Updated dependencies [9785c73]
+- Updated dependencies [7b8d864]
+- Updated dependencies [439fa00]
+- Updated dependencies [23b8f4d]
+- Updated dependencies [49ddcc2]
+- Updated dependencies [2a77760]
+- Updated dependencies [4b08e5e]
+- Updated dependencies [6e4ac5b]
+- Updated dependencies [b0e8364]
+- Updated dependencies [b817333]
+- Updated dependencies [e352e8c]
+- Updated dependencies [38c2462]
+- Updated dependencies [53399cd]
+- Updated dependencies [16b1d49]
+- Updated dependencies [2b0b1c1]
+- Updated dependencies [e7b6be5]
+- Updated dependencies [f6eb111]
+- Updated dependencies [2b15f3a]
+- Updated dependencies [b28de5a]
+- Updated dependencies [b703703]
+- Updated dependencies [467167c]
+- Updated dependencies [b2f4f76]
+- Updated dependencies [6e592e4]
+- Updated dependencies [21fdcd2]
+- Updated dependencies [6266928]
+- Updated dependencies [bb75a3a]
+  - @bieberkit/http@1.2.0
+  - @bieberkit/admin-core@1.2.0
+  - @bieberkit/admin-antd@1.2.0
+  - @bieberkit/auth@1.2.0
+  - @bieberkit/data@1.2.0
+  - @bieberkit/core@1.2.0
+  - @bieberkit/queue@1.2.0
+  - @bieberkit/transfer@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

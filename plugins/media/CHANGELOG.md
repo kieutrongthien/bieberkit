@@ -25,6 +25,59 @@
 
 # @bieberkit/plugin-media
 
+## 1.2.0
+
+### Patch Changes
+
+- 7b8d864: A file that is sent from the admin keeps a name that people can read (MED-01): `Báo cáo quý.pdf` is `Bao cao quy.pdf` and not `Ba_o_ca_o_quy_.pdf`, words are apart by a space, and a long name keeps its extension. The long title of a page in the header of a phone ends in "…" inside the header (UI-16).
+- 38c2462: A list that is sorted by a long text goes on to its next page: a cursor may be 8,192 characters (`MAX_CURSOR_LENGTH`) in the place of 1,024 (DATA-11). Before, some 250 letters with Vietnamese marks were enough for a 500. A text that is longer still is a 400 `DATA_CURSOR_INVALID` that says to sort by a shorter field, and a page that is asked for by its number works.
+- a335dae: `GET /api/v1/media/media/:id/content`, the route that streams a file for a disk that cannot sign URLs, answers a `Range` with `206` and `Content-Range`, and `416` past the end of the file, so a video can be sought (S-07). A download is audited once, when a read starts at the first byte, and not at each seek. `@bieberkit/storage` exports `byteRangeOf(header, size)` and the type `ByteRange`, which the local disk and this route share.
+- 6c87d7b: The database sums what a tenant holds for the media quota (MED-07). Before, each upload, the media screen and the home page read every file of the tenant into the memory of the server: with 100,000 files that took more than a second, and now takes about ten milliseconds. The check before an upload URL reads the primary database, so a replica that is behind cannot let two uploads pass the quota together.
+- Updated dependencies [a1fb2bb]
+- Updated dependencies [1efa345]
+- Updated dependencies [ff40d94]
+- Updated dependencies [a8d429d]
+- Updated dependencies [17f5b46]
+- Updated dependencies [e692a8b]
+- Updated dependencies [7235f5f]
+- Updated dependencies [05adaf5]
+- Updated dependencies [5d4fafa]
+- Updated dependencies [9785c73]
+- Updated dependencies [7b8d864]
+- Updated dependencies [439fa00]
+- Updated dependencies [23b8f4d]
+- Updated dependencies [49ddcc2]
+- Updated dependencies [2a77760]
+- Updated dependencies [4b08e5e]
+- Updated dependencies [6e4ac5b]
+- Updated dependencies [b0e8364]
+- Updated dependencies [b817333]
+- Updated dependencies [e352e8c]
+- Updated dependencies [4732da8]
+- Updated dependencies [38c2462]
+- Updated dependencies [a335dae]
+- Updated dependencies [53399cd]
+- Updated dependencies [16b1d49]
+- Updated dependencies [2b0b1c1]
+- Updated dependencies [e7b6be5]
+- Updated dependencies [f6eb111]
+- Updated dependencies [2b15f3a]
+- Updated dependencies [b28de5a]
+- Updated dependencies [b703703]
+- Updated dependencies [467167c]
+- Updated dependencies [b2f4f76]
+- Updated dependencies [6e592e4]
+- Updated dependencies [21fdcd2]
+- Updated dependencies [6266928]
+- Updated dependencies [bb75a3a]
+  - @bieberkit/http@1.2.0
+  - @bieberkit/admin-core@1.2.0
+  - @bieberkit/admin-antd@1.2.0
+  - @bieberkit/storage@1.2.0
+  - @bieberkit/data@1.2.0
+  - @bieberkit/core@1.2.0
+  - @bieberkit/queue@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

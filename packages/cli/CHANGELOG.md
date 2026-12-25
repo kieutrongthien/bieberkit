@@ -25,6 +25,48 @@
 
 # bieberkit
 
+## 1.2.0
+
+### Patch Changes
+
+- Updated dependencies [a1fb2bb]
+- Updated dependencies [1efa345]
+- Updated dependencies [ff40d94]
+- Updated dependencies [a8d429d]
+- Updated dependencies [17f5b46]
+- Updated dependencies [7235f5f]
+- Updated dependencies [3176dd9]
+- Updated dependencies [05adaf5]
+- Updated dependencies [5d4fafa]
+- Updated dependencies [9785c73]
+- Updated dependencies [439fa00]
+- Updated dependencies [2a77760]
+- Updated dependencies [4b08e5e]
+- Updated dependencies [6e4ac5b]
+- Updated dependencies [b0e8364]
+- Updated dependencies [e352e8c]
+- Updated dependencies [38c2462]
+- Updated dependencies [53399cd]
+- Updated dependencies [16b1d49]
+- Updated dependencies [2b0b1c1]
+- Updated dependencies [f6eb111]
+- Updated dependencies [2b15f3a]
+- Updated dependencies [b703703]
+- Updated dependencies [467167c]
+- Updated dependencies [6e592e4]
+- Updated dependencies [21fdcd2]
+- Updated dependencies [6266928]
+- Updated dependencies [bb75a3a]
+  - @bieberkit/http@1.2.0
+  - @bieberkit/admin-core@1.2.0
+  - @bieberkit/auth@1.2.0
+  - @bieberkit/server@1.2.0
+  - @bieberkit/data@1.2.0
+  - @bieberkit/core@1.2.0
+  - @bieberkit/queue@1.2.0
+  - create-bieberkit@1.2.0
+  - @bieberkit/mcp@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes

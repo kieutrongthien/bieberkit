@@ -25,6 +25,14 @@
 
 # @bieberkit/plugin-theme
 
+## 1.2.0
+
+### Patch Changes
+
+- Updated dependencies [b0e8364]
+  - @bieberkit/core@1.2.0
+  - @bieberkit/content@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

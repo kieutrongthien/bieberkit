@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/core",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Kernel, container, config, lifecycle and events.",
   "keywords": [
     "bieberkit"

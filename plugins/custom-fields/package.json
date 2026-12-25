@@ -1,6 +1,6 @@
 {
   "name": "@bieberkit/plugin-custom-fields",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Custom fields that an administrator adds to an entity without code: text, number, date, boolean and select, kept in one JSON column and checked on every write.",
   "keywords": [
     "bieberkit",

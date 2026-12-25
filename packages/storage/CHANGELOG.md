@@ -25,6 +25,27 @@
 
 # @bieberkit/storage
 
+## 1.2.0
+
+### Minor Changes
+
+- a335dae: `GET /api/v1/media/media/:id/content`, the route that streams a file for a disk that cannot sign URLs, answers a `Range` with `206` and `Content-Range`, and `416` past the end of the file, so a video can be sought (S-07). A download is audited once, when a read starts at the first byte, and not at each seek. `@bieberkit/storage` exports `byteRangeOf(header, size)` and the type `ByteRange`, which the local disk and this route share.
+
+### Patch Changes
+
+- e692a8b: `confirmUpload` deletes a file only when the policy refuses its size, its type or its content (S-02). An error of the disk, such as a connection that dropped, is thrown as it is and the file stays, so the upload can be confirmed again. Before, any error deleted the file and answered `STORAGE_UPLOAD_REJECTED`.
+- 4732da8: The local disk answers a `Range` of a file: `206` with `Content-Range` for `bytes=a-b`, `bytes=a-` and `bytes=-n`, and `416` for a range that starts past the end. Every answer says `Accept-Ranges: bytes`. The route `/api/v1/_storage/...` used to answer the whole file with `200` whatever the `Range`, so a `<video>` of the admin could not be sought on the local disk (S-07). A header that cannot be read, several ranges and a request with `If-Range` still get the whole file. An S3 disk is read at the bucket and is not changed.
+- Updated dependencies [05adaf5]
+- Updated dependencies [439fa00]
+- Updated dependencies [b0e8364]
+- Updated dependencies [38c2462]
+- Updated dependencies [53399cd]
+- Updated dependencies [b703703]
+- Updated dependencies [467167c]
+- Updated dependencies [21fdcd2]
+  - @bieberkit/data@1.2.0
+  - @bieberkit/core@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

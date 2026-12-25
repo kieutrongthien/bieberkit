@@ -25,6 +25,42 @@
 
 # @bieberkit/http
 
+## 1.2.0
+
+### Minor Changes
+
+- 53399cd: A required text refuses a value of white space only (SCH-09). Before, `{"name": "   "}` was stored for `f.string({ min: 1 })`. The routes, the imports and the forms of the admin now answer `required` at the field, also for a field that its `requiredWhen` asks for, a required custom field and the name of a person. Nothing is trimmed, an empty text is still for `min` to judge, and an optional field takes what it took. **A client that sends spaces to pass a required field now gets 400.** Stored rows stay as they are; an update that sends such a value again is refused. The OpenAPI document has a `pattern` for these fields.
+- bb75a3a: A job that passes its `timeoutMs` is told to stop (Q-16, ADR 0071). Before, it went on while its retry started. The handler gets `context.signal`, which is aborted at the timeout, and the next delivery waits until the handler has ended, at most 10 seconds. `http.fetch` takes a `signal`. A bulk call, an export and the delivery of a webhook listen to it: a bulk call that runs out of time now changes no row. A handler needs no change; a test that builds a `JobContext` by hand has to add a `signal`.
+
+### Patch Changes
+
+- a1fb2bb: The aggregate route refuses a filter by a field that the caller may not read, with 403, as the list does (AUTHZ-03). Before, the count of a filter told what the field held.
+- ff40d94: A bulk update that names a file is refused when the file is not there, was not uploaded or is of a type that the field does not take, as an update of one record is (UI-11). The check is made at the request, before any row changes or a job is queued.
+- a8d429d: A realtime stream asks for its session every 25 seconds on a busy stream too (RT-01). Before, a stream that got a signal more often than that was never checked, and stayed open after the sign out.
+- 17f5b46: The circuit breaker of `http.fetch` takes the next call as its trial when a trial ended in `HTTP_FETCH_BLOCKED`, and closes when the trial ended in `HTTP_FETCH_TOO_LARGE`, because the host answered (WH-04). Before, both left the host refused with `HTTP_FETCH_CIRCUIT_OPEN` until the process was started again.
+- 2a77760: A file of the admin with a hash in its name does not count for the 1,200 requests a minute of an address (SEC-10). Before, some 30 opened screens in a minute from one office were enough for a 429, and the screen did not load. The page, the API and a name that is not a file still count. A handler that is given to `mount` or `fallback` can leave out requests of its own with `uncounted`.
+- 4b08e5e: An `Idempotency-Key` belongs to a tenant too: the same person who sends the same key in another tenant runs the request, and is not told the answer of the first tenant (DATA-19).
+- 6e4ac5b: A save of the lines of a record that has more than 200 of them answers 409 `HTTP_INLINE_TOO_MANY` and changes nothing (MOD-09). Before, an answer showed the first 200 lines, and a form that sent them back deleted the others. A save without the collection works as before.
+- 16b1d49: `http.fetch` no longer sends credentials past the origin that was called (SEC-06). A redirect from https to http on the same host kept `authorization`, so it went in clear text, and a redirect to another host kept `cookie` and `proxy-authorization`. The three headers are now left out when a redirect changes the scheme, the host or the port.
+- 2b0b1c1: A NUL character in the query, the parameters or the body of a request is a 400 `HTTP_VALIDATION_FAILED` that names the value (SEC-04). Before, it reached the database, and PostgreSQL made a 500 of it.
+- 2b15f3a: All web processes of a project answer for one `Idempotency-Key`: the server keeps the answers in the cache of the project (§13.1). Before, each process had a store of its own, so a retry that reached another replica did the write again. Several web processes need `CACHE_DRIVER=redis`, which the check of the environment asks for in production already. An answer that cannot be kept, because the cache is away, is still sent, and is logged. The memory store of `@bieberkit/http` drops the keys that expired.
+- 467167c: The ETag of one record is `W/"<version>-<digest of the answer>"` in the place of `W/"<version>"` (API-08). Before, a caller who lost the right to a field still got a 304 for the copy that had it. `If-Match` takes the new tag, the old one and a bare version, so a client that sends back what it read changes nothing. A client that cut the version out of the tag reads `version` of the record instead.
+- 21fdcd2: The search of a list (`q`) finds `_`, `%` and `\` as the characters that they are, so `nguyen_v` finds `nguyen_van` (UI-11). Before, the signs were left out of the text. A filter of the data layer has `$startsWith`, which takes a text as it is and reads the index as `$like` does.
+- 6266928: The `current` record of a 412 `DATA_VERSION_STALE` has only the fields that the caller may read, and only `id` and `version` for a caller who may not read the record (AUTHZ-02, AUTHZ-03). Before, a person who could update an entity and not read one of its fields was told the value of it by a stale save.
+- Updated dependencies [05adaf5]
+- Updated dependencies [439fa00]
+- Updated dependencies [b0e8364]
+- Updated dependencies [38c2462]
+- Updated dependencies [53399cd]
+- Updated dependencies [b703703]
+- Updated dependencies [467167c]
+- Updated dependencies [6e592e4]
+- Updated dependencies [21fdcd2]
+- Updated dependencies [bb75a3a]
+  - @bieberkit/data@1.2.0
+  - @bieberkit/core@1.2.0
+  - @bieberkit/queue@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

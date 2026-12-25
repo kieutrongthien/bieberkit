@@ -25,6 +25,45 @@
 
 # @bieberkit/admin-antd
 
+## 1.2.0
+
+### Minor Changes
+
+- 1efa345: A change of more than 100 rows, which runs in the background, says how it ended (API-14). The list asks for the result of the job, tells how many rows changed and how many did not, with the reasons, and is read again. Before, it said only that the change had started. `@bieberkit/admin-core` exports `readBulkJob`, and each row that failed in `bulkSummary` has its `code`.
+- 9785c73: A conflict and a refusal speak the language of the person (UI-05, UI-18). The refusals that a person meets have a text in English, Vietnamese and Chinese: a value that is used already, a thing that is not allowed, values that are not valid, a record that someone else changed, and a problem of the server. Another code keeps the text of the server. The box of a conflict shows no id of a user, and its time is in the zone of the browser and not in UTC. A filter that is refused says why in the language of the person, with the name of the field.
+
+  `@bieberkit/admin-core` exports `errorText`, `codeText` and `filterFault`, which gives a key of the messages where `filterProblem` gives an English sentence. The sentences of `filterProblem` are new ones.
+
+- e352e8c: The generic list keeps its place (UI-03, UI-12, UI-19). The page and its size are in the address, so Back from a record and a save return to the same page with the same filters. A filter can be undone with Back. Rows can be chosen on more than one page. A delete of the last row of a page shows the page before. A list that cannot be read again keeps its rows, with the error above them. The pager offers no page that the API refuses, and says to filter when there are more than 10,000 rows. The list draws its rows with `DataList`, as the other screens do; on a phone it can be sorted by the columns that it shows.
+
+  `SavedView` takes `page` and `pageSize`, `@bieberkit/admin-core` exports `lastPage` and `MAX_DEPTH`, and `DataList` takes `errorTitle`. The message `list.selectRow` is deprecated: `table.chooseRow` takes its place.
+
+- f6eb111: The generic list has one bar to search and filter it, the `FilterBar` of the other screens (UI-03, UI-11). An entity with `searchable` fields has a search box, which `/` takes the focus to. The fields that offer a choice stand in the bar, and every other condition is under "More filters": a date is taken from a picker, "is one of" picks its choices and its records by name, a tag names the record that a relation points at, a condition takes the place of the one with the same field and operator, and a day of a date and time is the whole day of the person. The saved views are one button.
+
+  `SavedView` takes `q`. `@bieberkit/admin-core` exports `withFilters`, `dayFilters` and `MAX_SEARCH`. A choice of `FilterBar` takes `control`, its search takes `maxLength` and `inputRef`, and the bar takes `filtered` and `onClear`. The messages `list.views`, `list.viewName`, `list.viewSave`, `list.viewDelete` and `list.viewSaved` are deprecated: the texts of `table.view…` take their place.
+
+### Patch Changes
+
+- 7235f5f: "Keep my changes on top of theirs" keeps the lines that another person added, changed or removed (UI-18, MOD-09). Before, the form sent only the lines that it had, so the line of the other person was deleted. The box of the conflict names the collections that differ and what both sides changed in a line. `@bieberkit/admin-core` exports `reapplyLines(inline, base, mine, theirs)`, the merge behind it.
+- 5d4fafa: A restored draft of the generic form keeps what others saved since (UI-17). The draft holds what the form started from, so only what the person typed is put on top of the record as it is now, and a field that both changed is named. Before, a draft put every old value back over the newer ones. The lines of the form are in the draft too, except those of a collection with a personal or encrypted field. In `@bieberkit/admin-core`, `saveDraft` takes this as an optional last argument (`DraftRecord`), and `loadDraftRecord` reads it.
+- 7b8d864: A file that is sent from the admin keeps a name that people can read (MED-01): `Báo cáo quý.pdf` is `Bao cao quy.pdf` and not `Ba_o_ca_o_quy_.pdf`, words are apart by a space, and a long name keeps its extension. The long title of a page in the header of a phone ends in "…" inside the header (UI-16).
+- 23b8f4d: The generic form shows a `dateTime` field in the zone of the person, and a save of another field leaves it as it was (UI-11). Before, the form showed the time in UTC and read it back as local time, so each save moved the instant by the offset of the person: seven hours back in Vietnam. **Check the `dateTime` values that people outside of UTC saved in the generic form**: the audit log has the values before each save.
+- 49ddcc2: The generic form has a control for a `money` field: it shows the amount with the currency beside it, and sends `{ amount, currency }` (UI-11). Before, the field looked empty and a save of an amount was refused with 400. A list and a detail write the amount in the way of the language, such as `₫1,500,000`.
+- b817333: The lines of a record stay after a move of its state from the form (UI-13, MOD-09). The answer of a move holds no lines, and the form took that for a record without any: "Discard" emptied the table, and the next save deleted the lines. The fields that the move changed are shown at once, and what was typed and not saved stays.
+- e7b6be5: The banner of an offline browser stays until a request is answered or the browser says that the network is back (UI-19). Before, it went away as soon as a screen started to read again what it already held.
+- b28de5a: A record that was opened before shows what it is now (UI-18). The form started from the row that the browser still had from the earlier visit, so it showed old values, and a save ended in a conflict that was none.
+- b2f4f76: What the server refuses in a line of a record is shown at the line, and what has no field on the screen is told in a message (UI-11). Before, the form showed nothing at all. The first field with a problem takes the focus, also when the form itself finds the problem.
+- Updated dependencies [1efa345]
+- Updated dependencies [7235f5f]
+- Updated dependencies [5d4fafa]
+- Updated dependencies [9785c73]
+- Updated dependencies [e352e8c]
+- Updated dependencies [53399cd]
+- Updated dependencies [f6eb111]
+  - @bieberkit/admin-core@1.2.0
+  - @bieberkit/content@1.2.0
+  - @bieberkit/tokens@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes
