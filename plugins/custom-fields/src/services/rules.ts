@@ -91,6 +91,11 @@ export function problemsOf(rules: readonly Rule[], values: Readonly<Record<strin
       if (rule.required && !rule.archived) out.push({ key: rule.key, message: 'Is required.' });
       continue;
     }
+    // White space only is no value of a required text (SCH-09).
+    if (rule.required && !rule.archived && typeof value === 'string' && value !== '' && value.trim() === '') {
+      out.push({ key: rule.key, message: 'Is required.' });
+      continue;
+    }
     if (!fits(rule, value)) out.push({ key: rule.key, message: wrongType[rule.type] });
   }
   return out;

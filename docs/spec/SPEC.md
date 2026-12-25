@@ -728,6 +728,7 @@ The field DSL (`f.*`) is the single source of truth, and it belongs to BieberKit
 - **SCH-06** Ajv validators and fast-json-stringify serializers are emitted as standalone modules at build. The web role loads them instead of compiling thousands of schemas at boot, which protects the cold start target. The generated validators `require` Ajv's runtime helpers and `ajv-formats`, so both ship in the web role.
 - **SCH-07** `f.custom({ column, jsonSchema, zod, tsType, admin })` is the only way to add a field kind in version 1. `zod` is a schema value. An option that receives a library namespace (`(z) => ...`) is not allowed, because it keeps all of the library in the client bundle (28 KB against 426 KB measured, ADR 0009).
 - **SCH-08** Entity files import only `@bieberkit/data`. Hand-written MikroORM entities, the escape hatch, live in separate `*.orm.ts` files and are registered next to generated entities, and `orm: { indexes, properties }` on an entity merges extra metadata into the generated schema. `bieberkit check` reports both uses (ADR 0009).
+- **SCH-09** A required text (`f.string`, `f.text`) refuses a value of white space only on a create and an update, with the code `required`. The value is refused and never trimmed, an empty text is for `min` to judge, and an optional text takes what it is given. White space only is no value for `requiredWhen` either.
 
 ### 10.7 Workflows
 
@@ -1841,6 +1842,7 @@ Open questions:
 | 0.8.111 | 2026-12-25 | API-08 and API-13: the tag of a record has a digest of the answer after the version, and the current record of a 412 is masked as a read (AUTHZ-03) |
 | 0.8.112 | 2026-12-25 | §13.1: an `Idempotency-Key` belongs to a tenant too (DATA-19) |
 | 0.8.113 | 2026-12-25 | SEC-10: a file of the admin with a hash in its name does not count for the limit of an address, because an opened screen asks for some 40 and people share an address |
+| 0.8.117 | 2026-12-25 | New SCH-09: a required text refuses white space only |
 | 0.8.116 | 2026-12-25 | New Q-16: a job over its timeout is told to stop, and its next delivery waits for it (ADR 0071) |
 | 0.8.115 | 2026-12-25 | Q-04 and WH-05: dead jobs and the log of webhook deliveries are kept for 30 days, a setting each |
 | 0.8.114 | 2026-12-25 | UI-03, UI-05, UI-18 and UI-40: the place of a list in its address, one bar and one table for every list, refusals in the language of the person, and a conflict that shows no id |

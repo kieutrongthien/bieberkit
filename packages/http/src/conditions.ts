@@ -28,6 +28,9 @@ import { ValidationFailed } from './problem.ts';
 
 type Row = Record<string, unknown>;
 
+/** No value for a field that is required: white space only counts as none (SCH-09). For a condition, `isUnset` is what counts. */
+const isMissing = (value: unknown): boolean => isUnset(typeof value === 'string' ? value.trim() : value);
+
 /**
  * Applies the `visibleWhen` and `requiredWhen` of the fields of `def` to a write. `current` holds what the row is before the write, by
  * the names of the fields (the defaults for a create, the row for an update) and `body` is what was sent, by the keys of the API.
@@ -50,7 +53,7 @@ export function enforceConditions(def: EntityDef<string>, current: Readonly<Row>
       delete out[field.key];
       continue;
     }
-    if (requiredWhen !== undefined && evaluateWhen(requiredWhen, values) && isUnset(values[field.name])) {
+    if (requiredWhen !== undefined && evaluateWhen(requiredWhen, values) && isMissing(values[field.name])) {
       issues.push({
         path: `body.${field.key}`,
         keyword: 'required',

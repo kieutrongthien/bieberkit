@@ -25,8 +25,8 @@
 import { minorUnitOf } from '../numbers/scaled.ts';
 import type { EntityDef } from './define-entity.ts';
 import type { FieldDef } from './fields.ts';
-import { decimalPattern, EMAIL_PATTERN, MONEY_DIGITS, UTC_INSTANT_PATTERN } from './patterns.ts';
-import { apiFields, assertMode } from './shape.ts';
+import { decimalPattern, EMAIL_PATTERN, MONEY_DIGITS, NOT_BLANK_PATTERN, UTC_INSTANT_PATTERN } from './patterns.ts';
+import { apiFields, assertMode, refusesBlank } from './shape.ts';
 import type { SchemaMode } from './shape.ts';
 
 export type JsonSchema = Record<string, unknown>;
@@ -120,6 +120,7 @@ export function toJsonSchema(def: EntityDef<string>, mode: SchemaMode): JsonSche
     if (mode !== 'read' && !field.writable) continue;
     const isOptional = field.def.optional === true;
     let schema = valueSchema(field.def, mode);
+    if (refusesBlank(field.def, mode)) schema = { ...schema, pattern: NOT_BLANK_PATTERN };
     if (isOptional) schema = nullable(schema);
     if (mode === 'create' && field.def.default !== undefined) schema = { ...schema, default: field.def.default };
     properties[field.key] = schema;

@@ -73,7 +73,7 @@ export const meRoutes: readonly RouteDef[] = [
     schema: {
       body: {
         type: 'object',
-        properties: { name: { type: 'string', minLength: 1, maxLength: 120 } },
+        properties: { name: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' } },
         required: ['name'],
         additionalProperties: false,
       },

@@ -54,6 +54,13 @@ describe('UI-11 a field that its condition requires', () => {
     expect((await post(app, { active: false, reason: 'closed' })).statusCode).toBe(201);
   });
 
+  it('SCH-09 white space is no value for a field that its condition requires', async () => {
+    const app = await entityApp();
+    const blank = await post(app, { active: false, reason: '   ' });
+    expect(blank.statusCode).toBe(400);
+    expect(json(blank.body).errors).toEqual([expect.objectContaining({ path: 'body.reason', code: 'required' })]);
+  });
+
   it('UI-11 is not required when its condition does not hold', async () => {
     const app = await entityApp();
     expect((await post(app, { active: true })).statusCode).toBe(201);

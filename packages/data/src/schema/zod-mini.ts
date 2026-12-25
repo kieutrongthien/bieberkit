@@ -26,8 +26,8 @@ import * as z from 'zod/mini';
 import { minorUnitOf } from '../numbers/scaled.ts';
 import type { EntityDef } from './define-entity.ts';
 import type { FieldDef } from './fields.ts';
-import { decimalPattern, EMAIL_PATTERN, MONEY_DIGITS } from './patterns.ts';
-import { apiFields, assertMode } from './shape.ts';
+import { decimalPattern, EMAIL_PATTERN, MONEY_DIGITS, NOT_BLANK_PATTERN } from './patterns.ts';
+import { apiFields, assertMode, refusesBlank } from './shape.ts';
 import type { SchemaMode } from './shape.ts';
 
 type Schema = z.ZodMiniType;
@@ -45,13 +45,16 @@ function moneySchema(def: FieldDef, mode: SchemaMode): Schema {
   return z.strictObject({ amount, currency: mode === 'read' ? z.literal(currency) : z.optional(z.literal(currency)) });
 }
 
+const NOT_BLANK = z.regex(new RegExp(NOT_BLANK_PATTERN, 'u'));
+
 /** The schema of a value of this kind, without nullability, default or requiredness. */
 function valueSchema(def: FieldDef, mode: SchemaMode): Schema {
+  const blank = refusesBlank(def, mode) ? [NOT_BLANK] : [];
   switch (def.kind) {
     case 'string':
-      return text(z.minLength(def.min ?? 0), z.maxLength(def.max ?? 0));
+      return text(z.minLength(def.min ?? 0), z.maxLength(def.max ?? 0), ...blank);
     case 'text':
-      return text(z.maxLength(def.max ?? 0));
+      return text(z.maxLength(def.max ?? 0), ...blank);
     case 'email':
       return text(z.maxLength(def.max ?? 254), z.regex(new RegExp(EMAIL_PATTERN)));
     case 'oneOf':

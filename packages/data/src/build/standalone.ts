@@ -28,6 +28,7 @@ import { join } from 'node:path';
 import { dataError } from '../errors.ts';
 import type { EntityDef } from '../schema/define-entity.ts';
 import { normalizeInput } from '../schema/normalize.ts';
+import { NOT_BLANK_PATTERN } from '../schema/patterns.ts';
 import { hashOf } from './emit.ts';
 import type { StandaloneManifest } from './emit.ts';
 
@@ -91,12 +92,16 @@ function pathOf(error: AjvError): string {
 
 /** The issues of a failed Ajv validator, with the path of each as `balance.amount`. */
 export function issuesOf(errors: readonly AjvError[] | null | undefined): ValidationIssue[] {
-  return (errors ?? []).map((error) => ({
-    path: pathOf(error),
-    keyword: error.keyword,
-    message: error.message ?? error.keyword,
-    params: error.params,
-  }));
+  return (errors ?? []).map((error) => {
+    // White space only is a value that is missing, and a person reads that better than a pattern (SCH-09).
+    const blank = error.keyword === 'pattern' && error.params['pattern'] === NOT_BLANK_PATTERN;
+    return {
+      path: pathOf(error),
+      keyword: blank ? 'required' : error.keyword,
+      message: blank ? 'must not be blank' : (error.message ?? error.keyword),
+      params: error.params,
+    };
+  });
 }
 
 function unknownBuild(what: string): never {

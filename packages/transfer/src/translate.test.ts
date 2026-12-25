@@ -132,6 +132,14 @@ describe('IO-02 the sentences of an import', () => {
       expect([...seen], `the rule ${keyword}`).toContain(keyword);
   });
 
+  it('SCH-09 a required text of white space only says that the value is required', () => {
+    const validate = createAjv().compile({ ...toJsonSchema(Thing, 'update'), $id: 'urn:say:blank' });
+    expect(validate({ text: '  ' })).toBe(false);
+    expect(problemsOf(new ValidationFailed(issuesOf(validate.errors)), 'vi')).toMatchObject([
+      { message: 'Cần có giá trị này.' },
+    ]);
+  });
+
   it('IO-02 say what is wrong once: the other branch of a value that may be empty is not said', () => {
     const validate = createAjv().compile({ ...toJsonSchema(Thing, 'update'), $id: 'urn:say:once' });
     expect(validate({ optionalMoney: { amount: '1.234' } })).toBe(false);

@@ -153,6 +153,23 @@ describe('13.1 create', () => {
     expect(row?.['createdBy']).toBe(USER.id);
   });
 
+  it('SCH-09 a required text of white space only is refused at its field, on a create and on an update', async () => {
+    const app = await entityApp();
+    const problem = { path: 'body.name', message: 'must not be blank' };
+    const refused = await app.server.inject({ method: 'POST', url: BASE, payload: valid({ name: '   ' }) });
+    expect(refused.statusCode).toBe(400);
+    expect(JSON.parse(refused.body)).toMatchObject({ errors: [problem] });
+    const made = json((await app.server.inject({ method: 'POST', url: BASE, payload: valid() })).body).data;
+    const update = await app.server.inject({
+      method: 'PATCH',
+      url: `${BASE}/${String(made?.id)}`,
+      headers: { 'if-match': String(made?.['version']) },
+      payload: { name: '\u3000' },
+    });
+    expect(update.statusCode).toBe(400);
+    expect(JSON.parse(update.body)).toMatchObject({ errors: [problem] });
+  });
+
   it('13.1 never writes the tenant, the delete token or a shadow column', async () => {
     const app = await entityApp();
     const response = await app.server.inject({ method: 'POST', url: BASE, payload: valid() });

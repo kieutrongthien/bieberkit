@@ -81,6 +81,20 @@ test('UI-11 a date and time does not move when another field is saved', async ()
   expect(await readRow(page, ACCOUNTS, id)).toMatchObject({ meeting: '2026-06-01T11:30:00.000Z' });
 });
 
+test('SCH-09 spaces do not fill a required field: the form says so and sends nothing', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  const id = String((await makeRow(page, ACCOUNTS, { code: 'BLANK-1', name: 'Named' }))['id']);
+  await page.goto(`/admin/crm/accounts/${id}`);
+  const name = page.getByRole('textbox', { name: 'name' });
+  await expect(name).toHaveValue('Named');
+  await name.fill('   ');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('This field is required')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/admin/crm/accounts/${id}$`));
+  expect(await readRow(page, ACCOUNTS, id)).toMatchObject({ name: 'Named' });
+});
+
 test('UI-11 an amount of money is shown and changed in the form', async () => {
   const page = shared;
   await page.goto('/admin/');

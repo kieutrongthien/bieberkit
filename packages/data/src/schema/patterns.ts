@@ -43,3 +43,6 @@ export function decimalPattern(precision: number, scale: number): string {
   const integer = whole === 0 ? '0' : `\\d{1,${whole}}`;
   return `^-?${integer}${scale === 0 ? '' : `(\\.\\d{1,${scale}})?`}$`;
 }
+
+/** A text that is not white space only (SCH-09). An empty text passes: how short a text may be is for `min`. */
+export const NOT_BLANK_PATTERN: string = '^$|\\S';
