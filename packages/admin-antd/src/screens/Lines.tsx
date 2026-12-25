@@ -74,7 +74,7 @@ export function LinesEditor(props: {
                     id={`${inline.name}-${String(line.index)}-${field.key}`}
                     value={toControl(field, line[field.key])}
                     checked={line[field.key] === true}
-                    onChange={(value) => set(line.index, field.key, fromControl(field, value))}
+                    onChange={(value) => set(line.index, field.key, fromControl(field, value, line[field.key]))}
                     label={`${name} ${String(line.index + 1)} ${words.field(inline.entity, field)}`}
                   />
                   {problem === undefined ? null : (

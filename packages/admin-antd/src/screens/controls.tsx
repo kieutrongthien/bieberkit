@@ -34,17 +34,31 @@ import type { ChangeEvent, JSX } from 'react';
 import { useT } from '../lib/language.tsx';
 import { useEntityWords } from '../lib/useEntityWords.ts';
 
-/** The value of a field as its control holds it: a `datetime-local` input wants `YYYY-MM-DDTHH:mm`. */
+const two = (part: number): string => String(part).padStart(2, '0');
+
+/** An instant as a `datetime-local` input wants it: `YYYY-MM-DDTHH:mm` in the zone of the person. What is not an instant stays. */
+function localTime(instant: string): string {
+  const at = new Date(instant);
+  if (Number.isNaN(at.getTime())) return instant;
+  const day = `${String(at.getFullYear()).padStart(4, '0')}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  return `${day}T${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+/** The value of a field as its control holds it. */
 export function toControl(field: MetaField, value: unknown): unknown {
-  if (field.widget === 'datetime' && typeof value === 'string') return value.slice(0, 16);
+  if (field.widget === 'datetime' && typeof value === 'string') return localTime(value);
   if (field.widget === 'date' && typeof value === 'string') return value.slice(0, 10);
   return value;
 }
 
-/** The value that the API takes: an instant in ISO form. */
-export function fromControl(field: MetaField, value: unknown): unknown {
-  if (field.widget === 'datetime' && typeof value === 'string' && value !== '') return new Date(value).toISOString();
-  return value;
+/**
+ * The value that the API takes: an instant in ISO form. `before` is the value of the API that the control started from. A control holds
+ * less than it: no seconds, and one text for the two instants of an hour that the end of summer time repeats. So a control that was not
+ * changed gives `before` back, and a save of another field does not move the instant.
+ */
+export function fromControl(field: MetaField, value: unknown, before?: unknown): unknown {
+  if (field.widget !== 'datetime' || typeof value !== 'string' || value === '') return value;
+  return toControl(field, before) === value ? before : new Date(value).toISOString();
 }
 
 /**

@@ -41,6 +41,7 @@ export default defineConfig({
       testMatch: [
         'admin.spec.ts',
         'screens.spec.ts',
+        'forms.spec.ts',
         'accessibility.spec.ts',
         'identity.spec.ts',
         'account.spec.ts',

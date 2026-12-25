@@ -27,9 +27,9 @@ import type { MetaField } from '@bieberkit/admin-core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientContext } from '../lib/context.ts';
-import { Control, problemFields } from './controls.tsx';
+import { Control, fromControl, problemFields, toControl } from './controls.tsx';
 import { RegistryContext } from '../slots/slots.tsx';
 import type { AdminComponent, Registry } from '../slots/slots.tsx';
 
@@ -102,5 +102,39 @@ describe('CF-03 UI-03 where a problem of the API is shown', () => {
       { name: 'title', errors: ['must not be empty'] },
       { name: 'elsewhere.deep', errors: ['x'] },
     ]);
+  });
+});
+
+describe('UI-11 a date and time in the zone of the person', () => {
+  const meeting: MetaField = { ...field, key: 'meeting', kind: 'dateTime', widget: 'datetime' };
+  beforeEach(() => void vi.stubEnv('TZ', 'Asia/Ho_Chi_Minh'));
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it('UI-11 the control shows the time of the person, and gives the same instant back', () => {
+    expect(toControl(meeting, '2026-06-01T10:00:00.000Z')).toBe('2026-06-01T17:00');
+    expect(toControl(meeting, '2026-06-01T20:30:00.000Z')).toBe('2026-06-02T03:30');
+    expect(fromControl(meeting, '2026-06-01T17:00')).toBe('2026-06-01T10:00:00.000Z');
+  });
+
+  it('UI-11 an instant that was not touched keeps its seconds', () => {
+    const before = '2026-06-01T10:00:42.123Z';
+    expect(fromControl(meeting, toControl(meeting, before), before)).toBe(before);
+    expect(fromControl(meeting, '2026-06-01T18:00', before)).toBe('2026-06-01T11:00:00.000Z');
+    expect(fromControl(meeting, '', before)).toBe('');
+  });
+
+  it('UI-11 an instant in the hour that the end of summer time repeats does not move', () => {
+    vi.stubEnv('TZ', 'Europe/Berlin');
+    // 02:30 is there twice on this night: at 00:30Z and at 01:30Z.
+    for (const before of ['2026-10-25T00:30:00.000Z', '2026-10-25T01:30:00.000Z']) {
+      expect(toControl(meeting, before)).toBe('2026-10-25T02:30');
+      expect(fromControl(meeting, '2026-10-25T02:30', before)).toBe(before);
+    }
+  });
+
+  it('UI-11 no value, and a value that is not an instant, stay as they are', () => {
+    expect(toControl(meeting, null)).toBe(null);
+    expect(toControl(meeting, undefined)).toBe(undefined);
+    expect(toControl(meeting, 'soon')).toBe('soon');
   });
 });

@@ -39,6 +39,8 @@ export const Account = defineEntity({
     active: f.boolean().default(true).index(),
     since: f.date().optional().index(),
     note: f.text({ max: 500 }).optional(),
+    meeting: f.dateTime().optional(),
+    price: f.money({ currency: 'VND' }).optional(),
     // Drawn by the control that the plugin gives (UI-04).
     rating: f.int({ min: 0, max: 5 }).optional().admin({ widget: 'rating' }),
     // Files of the media library (UI-11).

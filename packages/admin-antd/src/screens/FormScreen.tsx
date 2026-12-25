@@ -137,6 +137,9 @@ function Editor(props: {
   const meta = useMeta();
   const controls = (values: Readonly<Record<string, unknown>>): Record<string, unknown> =>
     Object.fromEntries(fields.map((field) => [field.key, toControl(field, values[field.key])]));
+  /** What the controls hold, as the API takes it. A control that was not changed gives the value that it started from. */
+  const taken = (held: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+    Object.fromEntries(fields.map((field) => [field.key, fromControl(field, held[field.key], initial[field.key])]));
   const session = queries.getQueryData(['session']);
   const key = draftKey(
     entity.name,
@@ -151,15 +154,10 @@ function Editor(props: {
   const offered = draft !== undefined && isDirty(initial, draft) ? draft : undefined;
 
   const current = (): Record<string, unknown> =>
-    Object.fromEntries(fields.map((field) => [field.key, fromControl(field, form.getFieldValue(field.key))]));
+    taken(Object.fromEntries(fields.map((field) => [field.key, form.getFieldValue(field.key)])));
   // What the form shows and asks for follows what it holds, so a change of one field can show or hide another (UI-11).
   const watched: Record<string, unknown> | undefined = Form.useWatch([], form);
-  const states = statesOf(
-    fields,
-    Object.fromEntries(
-      fields.map((field) => [field.key, fromControl(field, (watched ?? controls(initial))[field.key])]),
-    ),
-  );
+  const states = statesOf(fields, taken(watched ?? controls(initial)));
 
   const editLines = (name: string, next: readonly Line[]): void => {
     const all = { ...lines, [name]: next };
@@ -206,7 +204,7 @@ function Editor(props: {
   const save = async (values: Record<string, unknown>): Promise<void> => {
     setBusy(true);
     setConflict(undefined);
-    const converted = Object.fromEntries(fields.map((field) => [field.key, fromControl(field, values[field.key])]));
+    const converted = taken(values);
     try {
       // A field that its condition hides is not sent: the server would drop it, and a clear of a hidden field would be a write (UI-11).
       const { visible } = statesOf(fields, converted);
