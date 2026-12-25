@@ -378,6 +378,29 @@ describeDialects('WH the webhooks plugin', ({ open }) => {
     await app.close();
   });
 
+  it('WH-01 the endpoints past the first hundred are on the next page', async () => {
+    const { app, manager, reader } = await world();
+    const made: string[] = [];
+    for (let n = 0; n < 101; n += 1) made.push((await make(manager, 'https://example.com/hook')).id);
+    const first = await reader.get(ENDPOINTS);
+    expect(listOf(first.body)).toHaveLength(100);
+    const { nextCursor, ...meta }: Record<string, unknown> = Object(first.body['meta']);
+    expect(meta).toEqual({ pageSize: 100 });
+    const second = await reader.get(`${ENDPOINTS}?cursor=${String(nextCursor)}`);
+    expect(second.body['meta']).toEqual({ pageSize: 100, nextCursor: null });
+    const seen = [...listOf(first.body), ...listOf(second.body)].map((row) => row['id']);
+    // The newest first, each of them once.
+    expect(seen).toEqual(made.toReversed());
+
+    const small = await reader.get(`${ENDPOINTS}?pageSize=2`);
+    expect(listOf(small.body).map((row) => row['id'])).toEqual(seen.slice(0, 2));
+    expect(small.body['meta']).toEqual({ pageSize: 2, nextCursor: seen[1] });
+    const bad = await reader.get(`${ENDPOINTS}?cursor=nowhere`);
+    expect([bad.status, bad.body['code']]).toEqual([400, 'WEBHOOK_INVALID']);
+    expect((await reader.get(`${ENDPOINTS}?pageSize=101`)).status).toBe(400);
+    await app.close();
+  });
+
   it('WH-01 a new secret replaces the old one at once, and is shown once', async () => {
     const { app, manager } = await world();
     const hook = await receiver();

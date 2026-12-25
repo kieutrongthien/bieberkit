@@ -50,6 +50,7 @@ export type {
   DeliveryPage,
   DeliveryView,
   EndpointChanges,
+  EndpointPage,
   EndpointView,
   EndpointWithSecret,
   NewEndpoint,

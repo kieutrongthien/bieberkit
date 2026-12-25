@@ -1164,7 +1164,7 @@ await queue.dispatch(sendInvoice, { invoiceId })
 
 ### 15.8 Webhooks and integrations
 
-- **WH-01** The `webhooks` plugin delivers selected events to external URLs, signed with HMAC-SHA256 and a timestamp, retried through the queue with exponential backoff, and logged per delivery. An endpoint belongs to a tenant and lists patterns (`*`, a name, or `x.*`); the call is a POST of JSON with `X-BieberKit-Event`, `X-BieberKit-Delivery` (the same on every attempt) and `X-BieberKit-Signature: t=<unix seconds>,v1=<hex>` over `<t>.<body>`. There are 8 attempts, waiting 10 s and doubling to an hour, a row of the log for each, and the eighth failure is dead. The secret is encrypted, shown once and never read back.
+- **WH-01** The `webhooks` plugin delivers selected events to external URLs, signed with HMAC-SHA256 and a timestamp, retried through the queue with exponential backoff, and logged per delivery. An endpoint belongs to a tenant and lists patterns (`*`, a name, or `x.*`); the list of endpoints is read page by page with a cursor; the call is a POST of JSON with `X-BieberKit-Event`, `X-BieberKit-Delivery` (the same on every attempt) and `X-BieberKit-Signature: t=<unix seconds>,v1=<hex>` over `<t>.<body>`. There are 8 attempts, waiting 10 s and doubling to an hour, a row of the log for each, and the eighth failure is dead. The secret is encrypted, shown once and never read back.
 - **WH-02** Outbound webhook calls use the SSRF-guarded `http.fetch` helper (SEC-06).
 - **WH-03** Inbound integrations (ERP, payment, e-invoice providers) are plugins that verify signatures and enqueue work instead of processing inside the request. `@bieberkit/plugin-webhooks` exports `verifySignature` for them: a time outside the tolerance, a wrong secret or a changed body is refused, in constant time.
 
@@ -1842,6 +1842,7 @@ Open questions:
 | 0.8.111 | 2026-12-25 | API-08 and API-13: the tag of a record has a digest of the answer after the version, and the current record of a 412 is masked as a read (AUTHZ-03) |
 | 0.8.112 | 2026-12-25 | §13.1: an `Idempotency-Key` belongs to a tenant too (DATA-19) |
 | 0.8.113 | 2026-12-25 | SEC-10: a file of the admin with a hash in its name does not count for the limit of an address, because an opened screen asks for some 40 and people share an address |
+| 0.8.118 | 2026-12-25 | WH-01: the list of webhook endpoints has pages |
 | 0.8.117 | 2026-12-25 | New SCH-09: a required text refuses white space only |
 | 0.8.116 | 2026-12-25 | New Q-16: a job over its timeout is told to stop, and its next delivery waits for it (ADR 0071) |
 | 0.8.115 | 2026-12-25 | Q-04 and WH-05: dead jobs and the log of webhook deliveries are kept for 30 days, a setting each |

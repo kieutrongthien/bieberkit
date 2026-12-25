@@ -64,6 +64,12 @@ export interface DeliveryView {
   readonly createdAt: string;
 }
 
+export interface EndpointPage {
+  readonly data: readonly EndpointView[];
+  readonly pageSize: number;
+  readonly nextCursor: string | null;
+}
+
 export interface DeliveryPage {
   readonly data: readonly DeliveryView[];
   readonly pageSize: number;
@@ -90,6 +96,12 @@ export interface DeliveryInput {
 
 export interface WebhooksService {
   create(input: NewEndpoint): Promise<EndpointWithSecret>;
+  /** One page of the endpoints, the newest first: at most `limit` of them, 100 when it is left out. */
+  endpoints(query?: { limit?: number; cursor?: string }): Promise<EndpointPage>;
+  /**
+   * The newest 100 endpoints.
+   * @deprecated Use `endpoints`, which says when there are more.
+   */
   list(): Promise<readonly EndpointView[]>;
   get(id: string): Promise<EndpointView>;
   update(id: string, changes: EndpointChanges): Promise<EndpointView>;

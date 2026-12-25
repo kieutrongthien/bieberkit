@@ -43,6 +43,7 @@ import type {
   DeliveryPage,
   DeliveryView,
   EndpointChanges,
+  EndpointPage,
   EndpointView,
   EndpointWithSecret,
   NewEndpoint,
@@ -148,6 +149,21 @@ function deliveryOf(row: unknown): DeliveryView {
   };
 }
 
+const sizeOf = (limit: number): number => Math.min(Math.max(Math.trunc(limit), 1), MAX_PAGE);
+
+/** The condition of the rows after a cursor, which is the id of the last row that was read. */
+function after(cursor: string | undefined): Row {
+  if (cursor === undefined) return {};
+  if (!isUuid(cursor)) return invalid('The cursor is not valid.', 'Use the nextCursor of the last page.');
+  return { id: { $lt: cursor } };
+}
+
+/** The page of `rows`, which were read with one row more than `size` to know whether there are more. */
+function pageOf<T extends { readonly id: string }>(rows: readonly unknown[], size: number, view: (row: unknown) => T) {
+  const data = rows.slice(0, size).map(view);
+  return { data, pageSize: size, nextCursor: rows.length > size ? (data.at(-1)?.id ?? null) : null };
+}
+
 async function find(em: EntityManager, id: string): Promise<Row> {
   if (!isUuid(id)) return notFound();
   const row: unknown = await em.findOne(classOf(em, Endpoint.name), { id });
@@ -172,6 +188,16 @@ export interface WebhooksOptions {
 export function createWebhooksService(options: WebhooksOptions): WebhooksService {
   const { db, queue, deliverJob } = options;
   const listed = new Set(options.plainHosts.map((host) => host.toLowerCase()));
+
+  const endpointPage = (query: { limit?: number; cursor?: string } = {}): Promise<EndpointPage> =>
+    runInUnitOfWork(db, async (em) => {
+      const size = sizeOf(query.limit ?? MAX_PAGE);
+      const rows = await em.find(classOf(em, Endpoint.name), after(query.cursor), {
+        orderBy: { id: 'desc' },
+        limit: size + 1,
+      });
+      return pageOf(rows, size, viewOf);
+    });
 
   return {
     async create(input: NewEndpoint): Promise<EndpointWithSecret> {
@@ -198,10 +224,9 @@ export function createWebhooksService(options: WebhooksOptions): WebhooksService
       return { ...view, secret };
     },
 
-    list: () =>
-      runInUnitOfWork(db, async (em) =>
-        (await em.find(classOf(em, Endpoint.name), {}, { orderBy: { id: 'desc' }, limit: MAX_PAGE })).map(viewOf),
-      ),
+    endpoints: endpointPage,
+
+    list: async () => (await endpointPage()).data,
 
     get: (id) => runInUnitOfWork(db, async (em) => viewOf(await find(em, id))),
 
@@ -244,20 +269,17 @@ export function createWebhooksService(options: WebhooksOptions): WebhooksService
 
     deliveries: (query) =>
       runInUnitOfWork(db, async (em): Promise<DeliveryPage> => {
-        const size = Math.min(Math.max(Math.trunc(query.limit ?? PAGE), 1), MAX_PAGE);
+        const size = sizeOf(query.limit ?? PAGE);
         if (query.endpointId !== undefined && !isUuid(query.endpointId)) return notFound();
-        if (query.cursor !== undefined && !isUuid(query.cursor))
-          return invalid('The cursor is not valid.', 'Use the nextCursor of the last page.');
         const rows = await em.find(
           classOf(em, Delivery.name),
           {
             ...(query.endpointId === undefined ? {} : { endpointId: query.endpointId }),
-            ...(query.cursor === undefined ? {} : { id: { $lt: query.cursor } }),
+            ...after(query.cursor),
           },
           { orderBy: { id: 'desc' }, limit: size + 1 },
         );
-        const data = rows.slice(0, size).map(deliveryOf);
-        return { data, pageSize: size, nextCursor: rows.length > size ? (data.at(-1)?.id ?? null) : null };
+        return pageOf(rows, size, deliveryOf);
       }),
 
     async dispatch(event: WebhookEvent): Promise<number> {

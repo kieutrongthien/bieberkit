@@ -122,3 +122,29 @@ export const delivery = {
     'createdAt',
   ],
 } as const;
+
+/** Which page of a list to answer. */
+export const pageQuery = {
+  pageSize: { type: 'integer', minimum: 1, maximum: 100 },
+  cursor: { type: 'string', maxLength: 64 },
+} as const;
+
+/** One page of a list, and the cursor of the next one. */
+export const pageAnswer = (items: object): JsonSchema => ({
+  type: 'object',
+  properties: {
+    data: { type: 'array', items },
+    meta: {
+      type: 'object',
+      properties: { pageSize: { type: 'integer' }, nextCursor: { type: ['string', 'null'] } },
+      required: ['pageSize', 'nextCursor'],
+    },
+  },
+  required: ['data', 'meta'],
+});
+
+/** The page that a checked query asks for. */
+export const pageOf = (query: Readonly<Record<string, unknown>>): { limit?: number; cursor?: string } => ({
+  ...(typeof query['pageSize'] === 'number' ? { limit: query['pageSize'] } : {}),
+  ...(typeof query['cursor'] === 'string' ? { cursor: query['cursor'] } : {}),
+});

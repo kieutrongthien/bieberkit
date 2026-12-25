@@ -24,7 +24,7 @@
 
 import { defineRoute } from '@bieberkit/http';
 import type { RouteDef } from '@bieberkit/http';
-import { BASE, delivery } from './shared.ts';
+import { BASE, delivery, pageAnswer, pageOf, pageQuery } from './shared.ts';
 
 export const deliveryRoutes: readonly RouteDef[] = [
   defineRoute({
@@ -36,32 +36,17 @@ export const deliveryRoutes: readonly RouteDef[] = [
         type: 'object',
         properties: {
           endpointId: { type: 'string', format: 'uuid' },
-          pageSize: { type: 'integer', minimum: 1, maximum: 100 },
-          cursor: { type: 'string', maxLength: 64 },
+          ...pageQuery,
         },
         additionalProperties: false,
       },
-      response: {
-        200: {
-          type: 'object',
-          properties: {
-            data: { type: 'array', items: delivery },
-            meta: {
-              type: 'object',
-              properties: { pageSize: { type: 'integer' }, nextCursor: { type: ['string', 'null'] } },
-              required: ['pageSize', 'nextCursor'],
-            },
-          },
-          required: ['data', 'meta'],
-        },
-      },
+      response: { 200: pageAnswer(delivery) },
     },
     async handler(ctx) {
-      const { endpointId, pageSize, cursor } = ctx.query;
+      const { endpointId } = ctx.query;
       const page = await ctx.services.webhooks.deliveries({
         ...(typeof endpointId === 'string' ? { endpointId } : {}),
-        ...(typeof pageSize === 'number' ? { limit: pageSize } : {}),
-        ...(typeof cursor === 'string' ? { cursor } : {}),
+        ...pageOf(ctx.query),
       });
       return { data: page.data, meta: { pageSize: page.pageSize, nextCursor: page.nextCursor } };
     },
