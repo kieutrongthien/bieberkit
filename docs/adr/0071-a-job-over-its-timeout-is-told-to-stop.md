@@ -24,7 +24,7 @@
 
 # 0071. A job over its timeout is told to stop
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-25
 - Deciders: Bieber Kieu
 - Requirements: Q-01, Q-05, Q-16, WF-03, WH-04, API-14
