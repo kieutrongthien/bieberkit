@@ -54,7 +54,10 @@ export function isDeadlock(error: unknown): boolean {
   return false;
 }
 
-/** Runs `run` again after a deadlock, up to five times. Any other error is thrown at once. */
+/**
+ * Runs `run` again after a deadlock, up to five times. Any other error is thrown at once. A deadlock ends the transaction that it
+ * happens in, so `run` is a whole transaction or a statement that is in none, and never one statement of a transaction.
+ */
 export async function retryOnDeadlock<T>(run: () => Promise<T>): Promise<T> {
   for (let attempt = 1; ; attempt += 1) {
     try {
@@ -295,35 +298,38 @@ export function createOutboxDispatcher(db: Database, options: OutboxDispatcherOp
     const now = clock();
     let claimed = 0;
     try {
-      await kysely.transaction().execute(async (trx) => {
-        let query = trx
-          .selectFrom(OUTBOX_TABLE)
-          .selectAll()
-          .where('available_at', '<=', now)
-          .orderBy('available_at')
-          .orderBy('created_at')
-          .orderBy('id')
-          .limit(batchSize);
-        if (db.dialect !== 'sqlite') query = query.forUpdate().skipLocked();
-        const rows: Row[] = await query.execute();
-        claimed = rows.length;
-        for (const row of rows) {
-          try {
-            await options.publisher.publish(toMessage(row), trx);
-          } catch (error) {
-            throw new PublishFailure(row, error);
+      // A deadlock ends the whole transaction, with the claim and all that the publisher wrote in it. So the batch starts again from the
+      // claim: a statement that is tried again on its own would run outside of any transaction, and delete a row that nobody has (ADR 0010).
+      await retryOnDeadlock(() =>
+        kysely.transaction().execute(async (trx) => {
+          let query = trx
+            .selectFrom(OUTBOX_TABLE)
+            .selectAll()
+            .where('available_at', '<=', now)
+            .orderBy('available_at')
+            .orderBy('created_at')
+            .orderBy('id')
+            .limit(batchSize);
+          if (db.dialect !== 'sqlite') query = query.forUpdate().skipLocked();
+          const rows: Row[] = await query.execute();
+          claimed = rows.length;
+          for (const row of rows) {
+            try {
+              await options.publisher.publish(toMessage(row), trx);
+            } catch (error) {
+              throw new PublishFailure(row, error);
+            }
           }
-        }
-        const ids = rows.map((row) => row['id']);
-        if (ids.length === 0) return;
-        if (db.dialect === 'mysql') {
-          // Range deletes deadlock between dispatchers on MySQL and MariaDB, so each row goes by its own key (ADR 0010).
-          for (const id of ids)
-            await retryOnDeadlock(() => trx.deleteFrom(OUTBOX_TABLE).where('id', '=', id).execute());
-        } else {
-          await trx.deleteFrom(OUTBOX_TABLE).where('id', 'in', ids).execute();
-        }
-      });
+          const ids = rows.map((row) => row['id']);
+          if (ids.length === 0) return;
+          if (db.dialect === 'mysql') {
+            // Range deletes deadlock between dispatchers on MySQL and MariaDB, so each row goes by its own key (ADR 0010).
+            for (const id of ids) await trx.deleteFrom(OUTBOX_TABLE).where('id', '=', id).execute();
+          } else {
+            await trx.deleteFrom(OUTBOX_TABLE).where('id', 'in', ids).execute();
+          }
+        }),
+      );
     } catch (error) {
       if (!(error instanceof PublishFailure)) throw error;
       const attempts = (numberOf(error.row['attempts']) ?? 0) + 1;

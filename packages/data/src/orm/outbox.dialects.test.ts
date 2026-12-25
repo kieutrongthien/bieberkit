@@ -296,6 +296,76 @@ describeDialects('MOD-18 outbox dispatcher', ({ dialect, openFramework }) => {
     expect(await db.fork().count(OutboxEntry)).toBe(3);
   });
 
+  it('MOD-18 a deadlock starts the whole batch again, so what the publisher wrote is there and the row is no failed one', async () => {
+    const db = await openFramework();
+    await emitMany(db, 2);
+    await sqlOf(db.fork()).execute('create table published (id varchar(36) not null)');
+    const seen: string[] = [];
+    let broken = 0;
+    const publisher: OutboxPublisher = {
+      async publish(message, trx) {
+        seen.push(message.id);
+        await sql`insert into published (id) values (${message.id})`.execute(trx);
+        if (seen.length === 2) {
+          broken += 1;
+          throw Object.assign(new Error('deadlock'), { errno: 1213 });
+        }
+      },
+    };
+    const result = await createOutboxDispatcher(db, { publisher }).dispatchOnce();
+    expect(result).toEqual({ claimed: 2, delivered: 2, failed: 0 });
+    expect(broken).toBe(1);
+    expect(seen).toEqual([seen[0], seen[1], seen[0], seen[1]]);
+    const written = await sql<{ id: string }>`select id from published`.execute(await kyselyOf(db.orm.em));
+    expect(written.rows.map((row) => row.id)).toEqual([seen[0], seen[1]]);
+    expect(await db.fork().count(OutboxEntry)).toBe(0);
+  });
+
+  it.runIf(dialect === 'mysql')(
+    'MOD-18 a delete that MySQL ends for a deadlock does not lose the event',
+    { timeout: 30_000 },
+    async () => {
+      const db = await openFramework();
+      await emitMany(db, 1);
+      const kysely = await kyselyOf(db.orm.em);
+      await sql`create table published (id varchar(36) not null)`.execute(kysely);
+      await sql`create table busy (id int primary key, n int not null)`.execute(kysely);
+      await sql`insert into busy (id, n) values (0, 0)`.execute(kysely);
+      await sql`create table heavy (id int auto_increment primary key, n int not null)`.execute(kysely);
+      // The delete of a row needs a row that the other transaction holds. That is how two locks cross at this statement.
+      await sql`create trigger outbox_delete before delete on bk_outbox for each row update busy set n = n + 1 where id = 0`.execute(
+        kysely,
+      );
+      const claimed = deferred();
+      const held = deferred();
+      let published = 0;
+      const publisher: OutboxPublisher = {
+        async publish(message, trx) {
+          await sql`insert into published (id) values (${message.id})`.execute(trx);
+          published += 1;
+          claimed.resolve();
+          await held.promise;
+        },
+      };
+      const dispatching = createOutboxDispatcher(db, { publisher }).dispatchOnce();
+      await claimed.promise;
+      const other = kysely.transaction().execute(async (trx) => {
+        await sql`update busy set n = n + 1 where id = 0`.execute(trx);
+        // MySQL ends the transaction that changed fewer rows, so this one is the heavier.
+        await sql`insert into heavy (n) values ${sql.join(Array.from({ length: 200 }, () => sql`(1)`))}`.execute(trx);
+        const waiting = sql`select id from bk_outbox for update`.execute(trx);
+        held.resolve();
+        await waiting;
+      });
+      const [result] = await Promise.all([dispatching, other]);
+      expect(result).toEqual({ claimed: 1, delivered: 1, failed: 0 });
+      expect((await sql`select id from published`.execute(kysely)).rows).toHaveLength(1);
+      expect(await db.fork().count(OutboxEntry)).toBe(0);
+      // The transaction was ended once, or the locks never crossed and this proves nothing.
+      expect(published).toBe(2);
+    },
+  );
+
   it('MOD-18 two dispatchers at once never deliver a row twice', async () => {
     const db = await openFramework();
     await emitMany(db, 300);
