@@ -69,23 +69,25 @@ queueContractSuite(name, make, { skip? })            // the nine cases of ADR 00
 8. **The scheduler (Q-07).** Schedules are five field cron expressions in UTC. The lock of a schedule is a row of `bk_locks`, taken by `update ... where until < now` and a read of the owner, held for 50 s, and the job id names the tick (`sched:<name>:<minute>`). A tick that was missed is skipped. The table is made for every driver, not only `database`, and a schedule that fails does not stop the others of its minute: the tick goes to `onError` once (the server logs it) and is tried again every second until it passes or the minute is over.
 9. **Dead letters (Q-04).** `deadLetters` pages by a cursor, newest first. `retry` puts a job back with its deliveries counted from zero, `discard` deletes it, and both refuse a job that is not dead (`QUEUE_JOB_NOT_DEAD`, 409) or does not exist (`QUEUE_JOB_NOT_FOUND`, 404). The routes and the screen are M1.8. `purge({ deadOlderThanMs })` deletes the ones that died longer ago; without the option dead jobs stay. The job `server.housekeeping` calls it every day with the setting `queue.dead-retention-days` (30, from `QUEUE_DEAD_RETENTION_DAYS`).
 10. **The `sync` driver** runs the job in the process that dispatches it, with the same checks, the same context and the same backoff, and answers when the job is finished or dead. It has no crash and no second worker.
+11. **The timeout (Q-16, ADR 0071).** `context.signal` is aborted when a delivery passes `timeoutMs`, with a `QUEUE_JOB_TIMEOUT` as its reason. Give it to what can be cancelled (`http.fetch`, a task of the pool) and call `signal.throwIfAborted()` between the parts of a long job. The delivery ends when the handler has, or after a grace as long as the timeout and at most 10 s, and the lease is kept until then, so a handler that listens never runs beside its own retry. One that does not listen is left behind with a warning. What a handler returns after its timeout is not kept.
 
 ## Errors
 
-| Code                       | Status  | Fix                                                                                                     |
-| -------------------------- | ------- | ------------------------------------------------------------------------------------------------------- |
-| `QUEUE_INPUT_INVALID`      | 400     | Send the input that the job declares                                                                    |
-| `QUEUE_JOB_INVALID`        | 500/400 | The name, the queue, the attempts, the id or the delay of a job                                         |
-| `QUEUE_SCHEDULE_FAILED`    | 500     | Schedules of a minute that were not dispatched, by name. The others were, and the minute is tried again |
-| `QUEUE_JOB_UNKNOWN`        | 500     | Give the job to `createQueue`                                                                           |
-| `QUEUE_DRIVER_UNSUPPORTED` | 500     | Use `sync` or `database` (`redis` comes with slice Q2)                                                  |
-| `QUEUE_JOB_NOT_FOUND`      | 404     | Check the id of the job                                                                                 |
-| `QUEUE_JOB_NOT_DEAD`       | 409     | Only a dead job can be retried or discarded                                                             |
-| `QUEUE_CRON_INVALID`       | 500     | Write five fields: minute hour day month weekday                                                        |
+| Code                       | Status  | Fix                                                                                                           |
+| -------------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `QUEUE_INPUT_INVALID`      | 400     | Send the input that the job declares                                                                          |
+| `QUEUE_JOB_INVALID`        | 500/400 | The name, the queue, the attempts, the id or the delay of a job                                               |
+| `QUEUE_SCHEDULE_FAILED`    | 500     | Schedules of a minute that were not dispatched, by name. The others were, and the minute is tried again       |
+| `QUEUE_JOB_UNKNOWN`        | 500     | Give the job to `createQueue`                                                                                 |
+| `QUEUE_DRIVER_UNSUPPORTED` | 500     | Use `sync` or `database` (`redis` comes with slice Q2)                                                        |
+| `QUEUE_JOB_NOT_FOUND`      | 404     | Check the id of the job                                                                                       |
+| `QUEUE_JOB_TIMEOUT`        | 504     | Raise `timeoutMs` of the job, or split its work. It is the error of the delivery and the reason of its signal |
+| `QUEUE_JOB_NOT_DEAD`       | 409     | Only a dead job can be retried or discarded                                                                   |
+| `QUEUE_CRON_INVALID`       | 500     | Write five fields: minute hour day month weekday                                                              |
 
 ## Tests
 
-`define-job`, `cron`, `sync`, `database.dialects` (the nine cases of ADR 0010 and the rules of this driver), `worker.dialects`, `outbox.dialects`, `scheduler.dialects`. The contract suite is `queueContractSuite` and the `sync` driver skips the cases that need a crash, a second worker or queues that run beside each other (6, 7 and 8).
+`define-job`, `cron`, `sync`, `database.dialects` (the eleven cases of the contract suite and the rules of this driver), `worker.dialects`, `outbox.dialects`, `scheduler.dialects`. The contract suite is `queueContractSuite` and the `sync` driver skips the cases that need a crash, a second worker or queues that run beside each other (6, 7 and 8).
 
 ## Left out of slice Q1
 

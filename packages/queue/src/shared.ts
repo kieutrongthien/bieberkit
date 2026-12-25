@@ -195,6 +195,8 @@ export type Outcome =
   | { readonly ok: false; readonly retry: boolean; readonly error: string; readonly cause: unknown };
 
 const MAX_RESULT_BYTES = 1024 * 1024;
+/** The longest time that a handler has to end after its signal was aborted. A job with a shorter timeout has that time (Q-16). */
+const MAX_GRACE_MS = 10_000;
 
 /** The result of a job as JSON text, or `undefined` when there is none, or it is not JSON, or it is over 1 MiB (it is logged, and the job is still done). */
 function encodeResult(shared: Shared, name: string, value: unknown): string | undefined {
@@ -218,10 +220,28 @@ function encodeResult(shared: Shared, name: string, value: unknown): string | un
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Whether `work` ended, well or not, within `ms`. */
+async function endsWithin(work: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  const over = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), ms);
+  });
+  const ended = await Promise.race([
+    work.then(
+      () => true,
+      () => true,
+    ),
+    over,
+  ]);
+  clearTimeout(timer);
+  return ended;
+}
+
 /**
  * Runs one delivery of a job as the code that dispatched it. The input is checked again, and a job whose stored input no longer fits
  * its schema is not retried, because the same input cannot start to pass (Q-02). A handler that throws, or that runs over its
- * timeout, is a failed delivery to retry.
+ * timeout, is a failed delivery to retry. At the timeout its signal is aborted, and the delivery ends when the handler has, or after
+ * a grace: whoever calls this keeps its lease until then, so the next delivery does not run beside one that is stopping (Q-16).
  */
 export async function runDelivery(
   shared: Shared,
@@ -235,6 +255,7 @@ export async function runDelivery(
       error: `The job ${delivery.name} is not registered with this worker.`,
       cause: new Error(`The job ${delivery.name} is not registered with this worker.`),
     };
+  const stop = new AbortController();
   let input: unknown;
   try {
     input = await checkInput(job.name, job.input, JSON.parse(delivery.input));
@@ -249,6 +270,7 @@ export async function runDelivery(
     ...(delivery.context.userId === undefined ? {} : { userId: delivery.context.userId }),
     requestId,
     log: shared.logger.child({ jobId: delivery.jobId, job: job.name }),
+    signal: stop.signal,
   };
   // The delivery is a span of the trace that dispatched the job. Without a tracer the log lines still carry that trace.
   const caller = parseTraceparent(delivery.context.traceparent);
@@ -262,17 +284,29 @@ export async function runDelivery(
   let timer: NodeJS.Timeout | undefined;
   let failed = false;
   try {
-    const value: unknown = await shared.tracer.within(span, () =>
-      Promise.race([
-        runAs(delivery.context, requestId, async () => job.handler(input, context), trace),
-        new Promise<never>((_resolve, reject) => {
-          timer = setTimeout(
-            () => reject(new Error(`The job ran over its timeout of ${job.timeoutMs} ms.`)),
-            job.timeoutMs,
+    const value: unknown = await shared.tracer.within(span, async () => {
+      const running = runAs(delivery.context, requestId, async () => job.handler(input, context), trace);
+      const late = new Promise<'late'>((resolve) => {
+        timer = setTimeout(() => {
+          // Aborted here and not after the race, so that a handler that ends because of it cannot win.
+          resolve('late');
+          stop.abort(
+            queueError(
+              'QUEUE_JOB_TIMEOUT',
+              504,
+              `The job ran over its timeout of ${job.timeoutMs} ms.`,
+              'Raise timeoutMs of the job, or split its work.',
+            ),
           );
-        }),
-      ]),
-    );
+        }, job.timeoutMs);
+      });
+      const first = await Promise.race([running.then((answer) => ({ answer })), late]);
+      if (first !== 'late') return first.answer;
+      if (!(await endsWithin(running, Math.min(job.timeoutMs, MAX_GRACE_MS)))) {
+        context.log.warn('a job goes on after its timeout, because it does not listen to its signal');
+      }
+      throw stop.signal.reason;
+    });
     const result = encodeResult(shared, job.name, value);
     return result === undefined ? { ok: true } : { ok: true, result };
   } catch (error) {

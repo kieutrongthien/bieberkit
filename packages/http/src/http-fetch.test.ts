@@ -314,6 +314,35 @@ describe('WH-04 timeouts and size', () => {
     expect(failure.code).toBe('HTTP_FETCH_TIMEOUT');
   });
 
+  it('Q-16 stops at once when the caller aborts, throws the reason, and neither tries again nor blames the host', async () => {
+    let calls = 0;
+    let answer = false;
+    const server = await listen((_request, response) => {
+      calls += 1;
+      if (answer) response.writeHead(200).end('ok');
+    });
+    const client = createHttpFetch({ ...LOCAL, retries: 2, backoffMs: 1, failureThreshold: 1 });
+    const stop = new AbortController();
+    const reason = new Error('The job ran over its timeout.');
+    setTimeout(() => stop.abort(reason), 40);
+    await expect(client.fetch(server.url, { signal: stop.signal })).rejects.toBe(reason);
+    expect(calls).toBe(1);
+    await expect(client.fetch(server.url, { signal: stop.signal })).rejects.toBe(reason);
+    expect(calls).toBe(1);
+    answer = true;
+    expect((await client.fetch(server.url)).status).toBe(200);
+  });
+
+  it('Q-16 does not wait for its next try when the caller aborts', async () => {
+    const server = await listen((_request, response) => void response.writeHead(503).end());
+    const client = createHttpFetch({ ...LOCAL, retries: 1, backoffMs: 5000 });
+    const started = performance.now();
+    await expect(client.fetch(server.url, { signal: AbortSignal.timeout(80) })).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
   it('WH-04 gives up when the connection is not made in time', async () => {
     const http = createHttpFetch({
       allow: ['127.0.0.1'],

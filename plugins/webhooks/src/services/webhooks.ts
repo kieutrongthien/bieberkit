@@ -321,6 +321,7 @@ export function createWebhooksService(options: WebhooksOptions): WebhooksService
             'x-bieberkit-signature': signBody({ secret: target.secret, body: input.body }),
           },
           body: input.body,
+          ...(run.signal === undefined ? {} : { signal: run.signal }),
         });
         statusCode = response.status;
         await response.body?.cancel();
@@ -355,10 +356,11 @@ export function createWebhooksService(options: WebhooksOptions): WebhooksService
       }
     },
 
-    async prune(): Promise<number> {
+    async prune(signal): Promise<number> {
       const before = new Date(Date.now() - (await options.settings.read(retentionDays)) * 86_400_000);
       return db.asSystem('webhooks: delete the deliveries past their retention', async () => {
         for (let deleted = 0; ;) {
+          signal?.throwIfAborted();
           const batch = await runInTransaction(db, async (em) => {
             const cls = classOf(em, Delivery.name);
             const old: unknown[] = await em.find(

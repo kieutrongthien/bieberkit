@@ -94,6 +94,8 @@ export interface EntityRoutesContext {
   readonly bulk?: BulkQueue;
   /** True for the routes that a queued job runs: a bulk call is then run whatever its size, as the principal that queued it. */
   readonly background?: true;
+  /** The signal of the job that runs the routes: a bulk call that is told to stop writes nothing (Q-16). */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -1136,6 +1138,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
         [];
       const saved: { id: string; row: Row }[] = [];
       for (const entry of requested) {
+        context.signal?.throwIfAborted();
         const id = String(entry['id']);
         const row = byId.get(id);
         if (row === undefined) {
@@ -1216,6 +1219,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
         saved.push({ id, row });
         outcomes.push({ id, status: 'ok' });
       }
+      context.signal?.throwIfAborted();
       await em.flush();
       for (const outcome of outcomes) {
         const row = saved.find((item) => item.id === outcome.id)?.row;

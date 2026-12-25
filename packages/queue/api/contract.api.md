@@ -58,6 +58,7 @@ interface JobContext {
   readonly userId?: string;
   readonly requestId: string;
   readonly log: Logger;
+  readonly signal: AbortSignal;
 }
 interface JobInput<Input> {
   readonly name: string;

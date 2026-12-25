@@ -27,6 +27,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import { Transform } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { BkError } from '@bieberkit/core';
 
 /** An error of an outbound call. `status` is the status that a route that passes it on would answer with. */
@@ -135,6 +136,8 @@ export interface HttpFetchInit {
   readonly headers?: Record<string, string> | Headers | [string, string][];
   readonly body?: string | Uint8Array;
   readonly redirect?: 'follow' | 'manual' | 'error';
+  /** Ends the call, its body and its retries when it is aborted, and the call throws the reason, as `fetch` does. */
+  readonly signal?: AbortSignal;
 }
 
 export interface HttpFetch {
@@ -188,7 +191,15 @@ interface Circuit {
 const IDEMPOTENT = new Set(['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS']);
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const NO_BODY = new Set([204, 205, 304]);
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+/** Waits, and throws the reason of `signal` when it is aborted before or while it waits. */
+async function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  try {
+    await sleep(ms, undefined, signal === undefined ? {} : { signal });
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw error;
+  }
+}
 
 const systemLookup = async (host: string): Promise<readonly ResolvedAddress[]> =>
   (await dns.promises.lookup(host, { all: true, verbatim: true })).flatMap((entry) =>
@@ -361,7 +372,8 @@ export function createHttpFetch(options: HttpFetchOptions = {}): HttpFetch {
 
   /** One attempt: the request and the redirects that it asks for, within the time of an attempt. */
   async function attempt(url: URL, init: HttpFetchInit): Promise<Response> {
-    const signal = AbortSignal.timeout(timeout);
+    const time = AbortSignal.timeout(timeout);
+    const signal = init.signal === undefined ? time : AbortSignal.any([time, init.signal]);
     let current = url;
     let method = (init.method ?? 'GET').toUpperCase();
     let body = init.body;
@@ -422,12 +434,18 @@ export function createHttpFetch(options: HttpFetchOptions = {}): HttpFetch {
       const idempotent =
         IDEMPOTENT.has((init.method ?? 'GET').toUpperCase()) || new Headers(init.headers).has('idempotency-key');
       for (let n = 0; ; n += 1) {
+        init.signal?.throwIfAborted();
         const trial = open(url.host);
         const last = n >= retries || !idempotent;
         let response: Response;
         try {
           response = await attempt(url, init);
         } catch (error) {
+          if (init.signal?.aborted === true) {
+            // The caller gave up, which says nothing about the host.
+            if (trial) release(url.host);
+            throw init.signal.reason;
+          }
           if (error instanceof HttpFetchError && error.code === 'HTTP_FETCH_BLOCKED') {
             if (trial) release(url.host);
             throw error;
@@ -442,13 +460,13 @@ export function createHttpFetch(options: HttpFetchOptions = {}): HttpFetch {
           const again =
             error instanceof HttpFetchError && (error.code === 'HTTP_FETCH_TIMEOUT' || error.cause !== undefined);
           if (last || !again) throw error;
-          await sleep(backoff * 2 ** n);
+          await pause(backoff * 2 ** n, init.signal);
           continue;
         }
         record(url.host, response.status >= 500);
         if (!last && (response.status === 502 || response.status === 503 || response.status === 504)) {
           await response.body?.cancel();
-          await sleep(backoff * 2 ** n);
+          await pause(backoff * 2 ** n, init.signal);
           continue;
         }
         return response;

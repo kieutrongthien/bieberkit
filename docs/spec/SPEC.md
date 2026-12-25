@@ -1110,10 +1110,11 @@ await queue.dispatch(sendInvoice, { invoiceId })
 
 * **Q-10** Every job carries the `tenantId` and the acting user or system actor of the code that dispatched it. Workers restore that context before running, so tenant filters, permission checks and audit entries behave exactly as in the original request.
 
-- **Q-11** Every queue driver passes the shared contract suite of nine tests: context restored (Q-10), `jobId` deduplication, retries with backoff, dead letters, delay, queue isolation, redelivery after a crash, exactly one run per job with two workers, and throughput (ADR 0010).
+- **Q-11** Every queue driver passes the shared contract suite: context restored (Q-10), `jobId` deduplication, retries with backoff, dead letters, delay, queue isolation, redelivery after a crash, exactly one run per job with two workers, throughput (ADR 0010), the result of a job (Q-15) and its timeout (Q-16).
 - **Q-13** A worker on PostgreSQL MAY be woken by a notification that is sent in the transaction of the insert and delivered at the commit, so a job that another process adds starts at once. The poll stays as the fallback, and a source that cannot connect never stops the worker (ADR 0019).
 - **Q-14** The `redis` driver is BullMQ on Valkey, imported only in `@bieberkit/queue/redis`. It passes the same contract suite as the other drivers, keeps the job ids that callers choose (Q-01), and gives a job of a worker that died to another worker. Its instance needs `maxmemory-policy noeviction` (Q-08).
 - **Q-15** A handler may return JSON, which the queue keeps with the job (at most 1 MiB, for 7 days), and `queue.status(jobId)` answers where a job is, its result and its error, with the tenant and the user that dispatched it.
+- **Q-16** At its `timeoutMs` a delivery fails and the `signal` of its handler is aborted. The next delivery waits until the handler has ended, for as long as the timeout and at most 10 seconds, and what a handler returns after its timeout is not kept (ADR 0071).
 
 ### 15.2 Cache
 
@@ -1840,6 +1841,7 @@ Open questions:
 | 0.8.111 | 2026-12-25 | API-08 and API-13: the tag of a record has a digest of the answer after the version, and the current record of a 412 is masked as a read (AUTHZ-03) |
 | 0.8.112 | 2026-12-25 | §13.1: an `Idempotency-Key` belongs to a tenant too (DATA-19) |
 | 0.8.113 | 2026-12-25 | SEC-10: a file of the admin with a hash in its name does not count for the limit of an address, because an opened screen asks for some 40 and people share an address |
+| 0.8.116 | 2026-12-25 | New Q-16: a job over its timeout is told to stop, and its next delivery waits for it (ADR 0071) |
 | 0.8.115 | 2026-12-25 | Q-04 and WH-05: dead jobs and the log of webhook deliveries are kept for 30 days, a setting each |
 | 0.8.114 | 2026-12-25 | UI-03, UI-05, UI-18 and UI-40: the place of a list in its address, one bar and one table for every list, refusals in the language of the person, and a conflict that shows no id |
 | 0.8.94 | 2026-12-22 | SEC-12 is enforced by `tools/check-workflows.ts`; the release workflow refuses the tag suffix `latest` and checks the hash of `SHA256SUMS` through a job output (review findings A5, C1, C2) |

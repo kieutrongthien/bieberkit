@@ -31,8 +31,8 @@ import { boundOf } from './context.ts';
 export const pruneJob: JobDef<Record<string, never>> = defineJob<Record<string, never>>({
   name: 'webhooks.prune',
   input: z.object({}),
-  async handler(_input, { log }) {
-    const deleted = await boundOf().prune();
+  async handler(_input, { log, signal }) {
+    const deleted = await boundOf().prune(signal);
     log.info('old webhook deliveries were deleted', { deleted });
   },
 });

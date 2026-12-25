@@ -303,6 +303,26 @@ describeDialects('WH the webhooks plugin', ({ open }) => {
     await app.close();
   });
 
+  it('Q-16 a delivery that is told to stop leaves the call, and is in the log as failed', async () => {
+    const { app, manager } = await world({
+      pluginEnv: { WEBHOOKS_ALLOW_HOSTS: ['127.0.0.1'], WEBHOOKS_TIMEOUT_MS: 5000 },
+    });
+    const hook = await receiver(() => 'hang');
+    const { id } = await make(manager, hook.url);
+    const started = performance.now();
+    await expect(
+      runAsTenant(app.tenant, async () =>
+        deliverJob.handler(
+          { endpointId: id, eventId: 'e-stop', event: 'crm.deal.won', body: '{}' },
+          { jobId: 'wh-stop', attempt: 1, requestId: 'r-1', log: app.logger, signal: AbortSignal.timeout(80) },
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'WEBHOOK_DELIVERY_FAILED' });
+    expect(performance.now() - started).toBeLessThan(2500);
+    expect(await rows(manager)).toMatchObject([{ status: 'failed', attempt: 1 }]);
+    await app.close();
+  });
+
   it('WH-01 the eighth failure is dead, in the log and in the dead letters', async () => {
     const { app, manager } = await world();
     const hook = await receiver(() => 503);

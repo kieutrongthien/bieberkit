@@ -497,7 +497,7 @@ An outbound `fetch` that webhooks and integrations use.
 - **No DNS rebinding.** The connection goes to the address that was checked, not to a second lookup: the check is in the `lookup` of the socket.
 - **The allowlist.** `allow` takes host names and addresses or ranges (`internal.example.com`, `10.1.2.3`, `10.0.0.0/8`). A host name in it may resolve to a blocked range. An address or range in it is allowed even when it is blocked.
 - **Redirects.** At most 3, each checked as a new request. A redirect to another scheme than http and https is refused.
-- **Timeouts and size.** 5 s to connect and 30 s in all (WH-04), and a response of more than 10 MiB is cut off.
+- **Timeouts and size.** 5 s to connect and 30 s in all (WH-04), and a response of more than 10 MiB is cut off. The `signal` of a call ends it, its body and the wait before a retry; the call throws the reason of the signal, and the circuit of the host does not count it (Q-16).
 - **Retries.** Only a request that is idempotent: GET, HEAD, PUT, DELETE and OPTIONS, and a POST that sends `Idempotency-Key`. Two retries after a network error or a 502, 503 or 504, with a wait that doubles from 200 ms.
 - **A circuit breaker for each host.** After 5 failures in a row (a network error, a timeout or a 5xx) the host is open for 30 s, and calls fail at once with `HTTP_FETCH_CIRCUIT_OPEN`. After that one trial goes through: a success closes the circuit, and a failure opens it again.
 

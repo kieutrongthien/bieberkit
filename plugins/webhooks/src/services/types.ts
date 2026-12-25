@@ -99,7 +99,10 @@ export interface WebhooksService {
   /** Queues a delivery for each enabled endpoint of the tenant of the event that has a pattern that matches. Answers how many. */
   dispatch(event: WebhookEvent): Promise<number>;
   /** One attempt. A failed one is recorded and thrown, so that the queue waits and tries again. */
-  deliver(input: DeliveryInput, run: { readonly jobId: string; readonly attempt: number }): Promise<void>;
+  deliver(
+    input: DeliveryInput,
+    run: { readonly jobId: string; readonly attempt: number; readonly signal?: AbortSignal },
+  ): Promise<void>;
   /** Deletes, in every tenant, the attempts that are older than the retention, and answers how many (WH-05). */
-  prune(): Promise<number>;
+  prune(signal?: AbortSignal): Promise<number>;
 }

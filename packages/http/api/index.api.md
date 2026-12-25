@@ -298,6 +298,7 @@ interface HttpFetchInit {
   readonly headers?: Record<string, string> | Headers | [string, string][];
   readonly body?: string | Uint8Array;
   readonly redirect?: "follow" | "manual" | "error";
+  readonly signal?: AbortSignal;
 }
 interface HttpFetch {
   fetch(input: string | URL, init?: HttpFetchInit): Promise<Response>;
@@ -344,6 +345,7 @@ interface EntityRoutesContext {
   readonly schemas: readonly OrmSchema[];
   readonly bulk?: BulkQueue;
   readonly background?: true;
+  readonly signal?: AbortSignal;
 }
 interface EntityWriter {
   prepare(ctx: RouteContext, mode: "create" | "update", body: Readonly<Record<string, unknown>>): Promise<Row>;

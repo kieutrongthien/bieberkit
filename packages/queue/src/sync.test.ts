@@ -27,7 +27,7 @@
 import { randomUUID } from 'node:crypto';
 import * as z from 'zod/mini';
 import { describe, expect, it } from 'vitest';
-import { createMemoryReporter, requestContext } from '@bieberkit/core';
+import { createLogger, createMemoryReporter, requestContext } from '@bieberkit/core';
 import { defineJob, QueueError } from './contract.ts';
 import { createQueue } from './queue.ts';
 import { queueContractSuite } from './testing/index.ts';
@@ -115,6 +115,59 @@ describe('Q-02 the sync driver', () => {
     expect(await queue.purge()).toBe(0);
     expect(await queue.purge({ deadOlderThanMs: 30 })).toBe(1);
     expect((await queue.deadLetters()).jobs.map((dead) => dead.id)).toEqual(['new']);
+  });
+
+  it('Q-16 a handler that does not listen to its signal is left behind after the grace, with a warning, and what it answers is not kept', async () => {
+    const warnings: string[] = [];
+    const logger = createLogger({ level: 'warn', role: 'worker', write: (line) => void warnings.push(line) });
+    let runs = 0;
+    const deaf = defineJob({
+      name: 'sync.deaf',
+      input: z.object({}),
+      timeoutMs: 40,
+      attempts: 2,
+      backoffMs: () => 1,
+      handler: async () => {
+        runs += 1;
+        if (runs > 1) return { run: runs };
+        await new Promise((resolve) => setTimeout(resolve, 400));
+        return { run: 1 };
+      },
+    });
+    const queue = await createQueue({ driver: 'sync', jobs: [deaf], logger });
+    const started = performance.now();
+    await queue.dispatch(deaf, {}, { jobId: 'deaf' });
+    expect(performance.now() - started).toBeLessThan(350);
+    expect(await queue.status('deaf')).toMatchObject({ status: 'done', attempts: 2, result: { run: 2 } });
+    expect(warnings).toEqual([expect.stringContaining('sync.deaf')]);
+  });
+
+  it('Q-16 a handler that ends in the grace is still a failed delivery, and one that ends in time is never told to stop', async () => {
+    const seen: boolean[] = [];
+    const late = defineJob({
+      name: 'sync.late',
+      input: z.object({}),
+      timeoutMs: 40,
+      attempts: 1,
+      handler: async (_input, { signal }) => {
+        await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+        return { half: true };
+      },
+    });
+    const quick = defineJob({
+      name: 'sync.quick',
+      input: z.object({}),
+      timeoutMs: 40,
+      handler: (_input, { signal }) => {
+        signal.addEventListener('abort', () => seen.push(true));
+      },
+    });
+    const queue = await createQueue({ driver: 'sync', jobs: [late, quick] });
+    await queue.dispatch(late, {}, { jobId: 'late' });
+    expect(await queue.status('late')).toMatchObject({ status: 'dead', error: expect.stringContaining('40 ms') });
+    await queue.dispatch(quick, {});
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    expect(seen).toEqual([]);
   });
 
   it('Q-02 refuses a driver that does not exist and the database driver without a database', async () => {
