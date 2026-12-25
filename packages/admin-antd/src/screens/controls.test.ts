@@ -29,7 +29,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientContext } from '../lib/context.ts';
-import { Control, fromControl, problemFields, toControl } from './controls.tsx';
+import { Control, fromControl, lineProblemsOf, problemFields, toControl } from './controls.tsx';
 import { RegistryContext } from '../slots/slots.tsx';
 import type { AdminComponent, Registry } from '../slots/slots.tsx';
 
@@ -101,6 +101,22 @@ describe('CF-03 UI-03 where a problem of the API is shown', () => {
       { name: 'customFields', errors: ['region: Is required.', 'size: Must be a number.'] },
       { name: 'title', errors: ['must not be empty'] },
       { name: 'elsewhere.deep', errors: ['x'] },
+    ]);
+  });
+});
+
+describe('UI-11 the problems of the lines of a record', () => {
+  it('UI-11 a problem of a line names the collection, the line and the field, and one of the collection has no field', () => {
+    const problems = [
+      { path: 'body.notes.3.text', message: 'too long' },
+      { path: 'body.notes.0', message: 'not yours' },
+      { path: 'body.notes', message: 'too many' },
+      { path: 'body.title', message: 'of the record' },
+    ];
+    expect(lineProblemsOf(problems, ['notes'])).toEqual([
+      { collection: 'notes', index: 3, field: 'text', message: 'too long' },
+      { collection: 'notes', index: 0, field: undefined, message: 'not yours' },
+      { collection: 'notes', index: -1, field: undefined, message: 'too many' },
     ]);
   });
 });

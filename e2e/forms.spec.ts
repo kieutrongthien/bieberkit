@@ -269,3 +269,42 @@ test('UI-18 a record that was opened before shows what it is now', async () => {
   await saveForm(page, ACCOUNT_LIST);
   expect(await readRow(page, ACCOUNTS, id)).toMatchObject({ name: 'After', note: 'on top' });
 });
+
+test('UI-11 a line that the server refuses says why, and what has no field on the screen is told too', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  const row = await makeRow(page, TICKETS, { title: 'WHY-1', notes: [{ text: 'one', hours: 1 }] });
+  await page.goto(`/admin/crm/tickets/${String(row['id'])}`);
+  await page.getByRole('button', { name: 'Add Work note' }).click();
+  await page.getByRole('textbox', { name: 'Work note 2 text' }).fill('two');
+  await page.route(`**${TICKETS}/*`, (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({
+          status: 400,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'The request is not valid.',
+            status: 400,
+            code: 'HTTP_VALIDATION_FAILED',
+            errors: [
+              { path: 'body.notes.1.text', code: 'taken', message: 'is a note that is there already' },
+              { path: 'body.notes', code: 'max', message: 'has more notes than the plan allows' },
+              { path: 'body.secretField', code: 'odd', message: 'is not what we expect' },
+            ],
+          }),
+        })
+      : route.continue(),
+  );
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const cell = page.getByRole('cell').filter({ has: page.getByRole('textbox', { name: 'Work note 2 text' }) });
+  await expect(cell.getByRole('alert')).toHaveText('is a note that is there already');
+  await expect(page.getByRole('group', { name: 'Work note' })).toContainText('has more notes than the plan allows');
+  await expect(page.getByText(/^secret ?field: is not what we expect$/i)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Work note 2 text' })).toBeFocused();
+  await page.unroute(`**${TICKETS}/*`);
+  // What was said about a line goes when the line is changed.
+  await page.getByRole('textbox', { name: 'Work note 2 text' }).fill('another');
+  await expect(cell.getByRole('alert')).toHaveCount(0);
+  await saveForm(page, TICKET_LIST);
+});

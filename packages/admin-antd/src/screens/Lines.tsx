@@ -26,9 +26,18 @@ import { lineProblems, MAX_LINES, newLine } from '@bieberkit/admin-core';
 import type { Line, MetaInline } from '@bieberkit/admin-core';
 import { Button, Table, theme } from 'antd';
 import type { JSX } from 'react';
-import { Control, fromControl, toControl } from './controls.tsx';
+import { Control, fromControl, lineControlId, toControl } from './controls.tsx';
+import type { RefusedLine } from './controls.tsx';
 import { useLanguage, useT } from '../lib/language.tsx';
 import { useEntityWords } from '../lib/useEntityWords.ts';
+
+/** What is wrong, in red and read out, or nothing. */
+const wrong = (texts: readonly string[]): JSX.Element | null =>
+  texts.length === 0 ? null : (
+    <div role="alert" style={{ color: 'var(--ant-color-error, #cf1322)' }}>
+      {texts.join(' ')}
+    </div>
+  );
 
 /**
  * The editable table of one collection. The lines are held by the form that owns this, and a change gives it the new list. A line has the
@@ -40,8 +49,10 @@ export function LinesEditor(props: {
   readonly onChange: (lines: readonly Line[]) => void;
   /** Show what is wrong with each line: after a first try to save. */
   readonly checked: boolean;
+  /** What the server said about the lines of this collection at the last save. */
+  readonly refused?: readonly RefusedLine[];
 }): JSX.Element {
-  const { inline, lines, onChange, checked } = props;
+  const { inline, lines, onChange, checked, refused = [] } = props;
   const t = useT();
   const words = useEntityWords();
   const { locale } = useLanguage();
@@ -49,9 +60,22 @@ export function LinesEditor(props: {
   const set = (at: number, key: string, value: unknown): void =>
     onChange(lines.map((line, index) => (index === at ? { ...line, [key]: value } : line)));
   const name = inline.label[locale] ?? inline.label['en'] ?? inline.entity.split('.').at(-1) ?? inline.entity;
+  // What has no control to stand under is told above the table, with the line that it is about.
+  const drawn = new Set(inline.fields.filter((field) => !field.readOnly).map((field) => field.key));
+  const above = refused.filter((one) => one.index < 0 || one.field === undefined || !drawn.has(one.field));
 
   return (
     <div role="group" aria-label={name}>
+      {wrong(
+        above.map((one) => {
+          const field = inline.fields.find((item) => item.key === one.field);
+          const where = [
+            ...(one.index < 0 ? [] : [`${name} ${String(one.index + 1)}`]),
+            ...(one.field === undefined ? [] : [field === undefined ? one.field : words.field(inline.entity, field)]),
+          ].join(' ');
+          return where === '' ? one.message : `${where}: ${one.message}`;
+        }),
+      )}
       <Table<Line & { readonly index: number }>
         size="small"
         pagination={false}
@@ -71,17 +95,18 @@ export function LinesEditor(props: {
                   <Control
                     field={field}
                     entity={inline.entity}
-                    id={`${inline.name}-${String(line.index)}-${field.key}`}
+                    id={lineControlId(inline.name, line.index, field.key)}
                     value={toControl(field, line[field.key])}
                     checked={line[field.key] === true}
                     onChange={(value) => set(line.index, field.key, fromControl(field, value, line[field.key]))}
                     label={`${name} ${String(line.index + 1)} ${words.field(inline.entity, field)}`}
                   />
-                  {problem === undefined ? null : (
-                    <div role="alert" style={{ color: 'var(--ant-color-error, #cf1322)' }}>
-                      {t(`problem.${problem.problem.code}`, problem.problem.values)}
-                    </div>
-                  )}
+                  {wrong([
+                    ...(problem === undefined ? [] : [t(`problem.${problem.problem.code}`, problem.problem.values)]),
+                    ...refused
+                      .filter((one) => one.index === line.index && one.field === field.key)
+                      .map((one) => one.message),
+                  ])}
                 </div>
               );
             },

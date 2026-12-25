@@ -89,6 +89,32 @@ export function problemFields(
   return [...shown].map(([name, errors]) => ({ name, errors }));
 }
 
+/** What the API said about the lines of a record. */
+export interface RefusedLine {
+  readonly collection: string;
+  /** The place of the line in the collection, and `-1` for what was said about the collection as a whole. */
+  readonly index: number;
+  readonly field: string | undefined;
+  readonly message: string;
+}
+
+/** The problems that are about the lines of a record (`body.notes.3.text`), which no item of the form is named after (UI-11). */
+export function lineProblemsOf(
+  problems: readonly { readonly path: string; readonly message: string }[],
+  collections: readonly string[],
+): RefusedLine[] {
+  return problems.flatMap(({ path, message }) => {
+    const [collection = '', at, field, ...rest] = path.replace(/^body\./, '').split('.');
+    if (!collections.includes(collection)) return [];
+    const index = at === undefined || !/^\d+$/.test(at) ? -1 : Number(at);
+    return [{ collection, index, field, message: rest.length === 0 ? message : `${rest.join('.')}: ${message}` }];
+  });
+}
+
+/** The id of the control of one field of one line. */
+export const lineControlId = (collection: string, index: number, field: string): string =>
+  `${collection}-${String(index)}-${field}`;
+
 /** What `Form.Item` hands to its child: the id for the label, and the value with the function that changes it. */
 export interface ControlProps {
   readonly field: MetaField;

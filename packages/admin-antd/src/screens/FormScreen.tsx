@@ -58,7 +58,8 @@ import { useLeaveGuard } from '../lib/useLeaveGuard.ts';
 import { Alert, App, Button, Card, Descriptions, Form, Result, Space, Table, Tabs } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { Control, fromControl, problemFields, rulesOf, toControl } from './controls.tsx';
+import { Control, fromControl, lineControlId, lineProblemsOf, problemFields, rulesOf, toControl } from './controls.tsx';
+import type { RefusedLine } from './controls.tsx';
 import { useClient, useEntity, useMeta } from '../lib/context.ts';
 import { RowMoves } from './moves.tsx';
 import { FormSection } from '../components/FormSection.tsx';
@@ -151,6 +152,8 @@ function Editor(props: {
   // The lines that the form edits with the record, by collection, and whether a first try to save has shown what is wrong with them.
   const [lines, setLines] = useState<Record<string, readonly Line[]>>(() => initialLines(entity, props.row));
   const [tried, setTried] = useState(false);
+  /** What the server said about the lines at the last save. It goes from a line when the line changes. */
+  const [refused, setRefused] = useState<readonly RefusedLine[]>([]);
   const collections = editableInline(entity);
   const startLines = initialLines(entity, base);
   /** The collections whose lines are not what the form started from. */
@@ -246,6 +249,10 @@ function Editor(props: {
   const editLines = (name: string, next: readonly Line[]): void => {
     const all = { ...lines, [name]: next };
     setLines(all);
+    const before = lines[name] ?? [];
+    setRefused(
+      refused.filter((one) => one.collection !== name || (one.index >= 0 && before[one.index] === next[one.index])),
+    );
     keepDraft(current(), all);
   };
 
@@ -299,9 +306,43 @@ function Editor(props: {
   });
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  /** The focus goes to the first control that has a problem: a field of the record, else a field of a line. */
+  const focusProblem = (
+    name: string | undefined,
+    line: { collection: string; index: number; field: string } | undefined,
+  ): void => {
+    if (name !== undefined) form.scrollToField(name, { focus: true });
+    else if (line !== undefined)
+      document.getElementById(lineControlId(line.collection, line.index, line.field))?.focus();
+  };
+
+  /** Puts what the API refused where the person can see it: at the field, at the line, or in a message when it has neither. */
+  const showProblems = (problems: AdminApiError['problems']): void => {
+    const names = collections.map((inline) => inline.name);
+    const ofLines = lineProblemsOf(problems, names);
+    setRefused(ofLines);
+    const drawn = fields.map((field) => field.key).filter((name) => states.visible.has(name));
+    const named = problemFields(
+      problems.filter((problem) => lineProblemsOf([problem], names).length === 0),
+      fields.map((field) => field.key),
+    );
+    const atFields = named.filter((one) => drawn.includes(one.name));
+    form.setFields(atFields);
+    for (const one of named.filter((item) => !drawn.includes(item.name)))
+      void message.error(
+        ['', 'body'].includes(one.name) ? one.errors.join(' ') : `${nameOf(one.name)}: ${one.errors.join(' ')}`,
+      );
+    const line = ofLines.find((one) => one.index >= 0 && one.field !== undefined);
+    focusProblem(
+      drawn.find((name) => atFields.some((one) => one.name === name)),
+      line?.field === undefined ? undefined : { ...line, field: line.field },
+    );
+  };
+
   const save = async (values: Record<string, unknown>): Promise<void> => {
     setBusy(true);
     setConflict(undefined);
+    setRefused([]);
     const converted = taken(values);
     try {
       // A field that its condition hides is not sent: the server would drop it, and a clear of a hidden field would be a write (UI-11).
@@ -311,10 +352,14 @@ function Editor(props: {
       );
       // A line that the API would refuse is shown, and nothing is sent.
       setTried(true);
-      if (
-        collections.some((inline) => (lines[inline.name] ?? []).some((line) => lineProblems(inline, line).length > 0))
-      ) {
+      const invalid = collections.flatMap((inline) =>
+        (lines[inline.name] ?? []).flatMap((line, index) =>
+          lineProblems(inline, line).map((problem) => ({ collection: inline.name, index, field: problem.key })),
+        ),
+      );
+      if (invalid.length > 0) {
         void message.error(t('lines.invalid'));
+        focusProblem(undefined, invalid[0]);
         return;
       }
       Object.assign(
@@ -338,12 +383,7 @@ function Editor(props: {
         // The row of a 412 has no lines, so the record is read again: what others did to its lines is a part of the conflict.
         await client.get(entity, String(base?.['id'])).then(setConflict, () => message.error(error.message));
       } else if (error instanceof AdminApiError && error.problems.length > 0) {
-        form.setFields(
-          problemFields(
-            error.problems,
-            fields.map((field) => field.key),
-          ),
-        );
+        showProblems(error.problems);
       } else {
         void message.error(error instanceof Error ? error.message : t('form.notSaved'));
       }
@@ -392,6 +432,7 @@ function Editor(props: {
     setConflict(undefined);
     setLines(theirLines);
     setTried(false);
+    setRefused([]);
   };
   const keepMine = (): void => {
     if (conflict === undefined || merge === undefined) return;
@@ -530,6 +571,7 @@ function Editor(props: {
         form={form}
         layout="vertical"
         initialValues={controls(initial)}
+        scrollToFirstError={{ focus: true }}
         onValuesChange={changed}
         onFinish={(values) => void save(values)}
       >
@@ -557,6 +599,7 @@ function Editor(props: {
               inline={inline}
               lines={lines[inline.name] ?? []}
               checked={tried}
+              refused={refused.filter((one) => one.collection === inline.name)}
               onChange={(next) => editLines(inline.name, next)}
             />
           </FormSection>
@@ -585,6 +628,7 @@ function Editor(props: {
     form.setFieldsValue(controls(initial));
     setLines(startLines);
     setTried(false);
+    setRefused([]);
     setOverlaps([]);
     clearTimeout(timer.current);
     clearDraft(window.localStorage, key);
