@@ -323,6 +323,9 @@ export const en = {
   'error.home': 'Go to the start',
   'form.leave': 'You have unsaved changes. Leave this page?',
   'form.draftFound': 'A draft of this form was found on this browser.',
+  'form.draftConflicts': 'Others changed these since the draft was kept. The form has your values.',
+  'form.draftOld':
+    'This draft does not say what the record was then, so it may take a newer change back. Check the values before you save.',
   'form.draftRestore': 'Restore the draft',
   'form.draftDiscard': 'Discard it',
   'conflict.changedBy': 'Changed by {who} on {when}',

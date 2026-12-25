@@ -136,3 +136,85 @@ test('UI-18 keeping my changes does not delete the line that another person adde
   await saveForm(page, TICKET_LIST);
   expect((await notesOf(page, id)).map((note) => note['text'])).toEqual(['first', 'theirs', 'mine']);
 });
+
+/** The draft is kept a moment after the last key. The page is then left without the question about unsaved changes. */
+async function leaveWithDraft(page: Page, key: string): Promise<void> {
+  await expect
+    .poll(() => page.evaluate((id) => Object.keys(localStorage).some((name) => name.endsWith(id)), key))
+    .toBe(true);
+  await page.goto('/admin/');
+}
+
+test('UI-17 a restored draft keeps what others saved since', async () => {
+  const page = shared;
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.goto('/admin/');
+  const row = await makeRow(page, ACCOUNTS, { code: 'DRF-1', name: 'Before', visits: 1 });
+  const id = String(row['id']);
+  await page.goto(`/admin/crm/accounts/${id}`);
+  await page.getByRole('textbox', { name: 'name' }).fill('From the draft');
+  await leaveWithDraft(page, id);
+  const other = await callApi(
+    page,
+    'PATCH',
+    `${ACCOUNTS}/${id}`,
+    { visits: 99, note: 'theirs' },
+    { 'if-match': String(row['version']) },
+  );
+  expect(other.status).toBe(200);
+  await page.goto(`/admin/crm/accounts/${id}`);
+  await page.getByRole('button', { name: 'Restore the draft' }).click();
+  await saveForm(page, ACCOUNT_LIST);
+  expect(await readRow(page, ACCOUNTS, id)).toMatchObject({ name: 'From the draft', visits: 99, note: 'theirs' });
+});
+
+test('UI-17 a draft has the lines too, and a field that both changed is told when it is restored', async () => {
+  const page = shared;
+  const made = await makeRow(page, TICKETS, { title: 'DRF-2', notes: [{ text: 'first', hours: 1 }] });
+  const id = String(made['id']);
+  await page.goto(`/admin/crm/tickets/${id}`);
+  await page.getByRole('textbox', { name: 'title' }).fill('DRF-2 mine');
+  await page.getByRole('button', { name: 'Add Work note' }).click();
+  await page.getByRole('textbox', { name: 'Work note 2 text' }).fill('mine');
+  await leaveWithDraft(page, id);
+  const [first] = await notesOf(page, id);
+  const other = await callApi(
+    page,
+    'PATCH',
+    `${TICKETS}/${id}`,
+    {
+      title: 'DRF-2 theirs',
+      notes: [
+        { id: first?.['id'], text: 'first', hours: 1 },
+        { text: 'theirs', hours: 2 },
+      ],
+    },
+    { 'if-match': String(made['version']) },
+  );
+  expect(other.status).toBe(200);
+  await page.goto(`/admin/crm/tickets/${id}`);
+  await page.getByRole('button', { name: 'Restore the draft' }).click();
+  await expect(page.getByRole('alert').getByRole('row', { name: 'title DRF-2 mine DRF-2 theirs' })).toBeVisible();
+  await saveForm(page, TICKET_LIST);
+  expect(await readRow(page, TICKETS, id)).toMatchObject({ title: 'DRF-2 mine' });
+  expect((await notesOf(page, id)).map((note) => note['text'])).toEqual(['first', 'theirs', 'mine']);
+});
+
+test('UI-17 a draft of an older version, which does not say what it was made from, is offered with a warning', async () => {
+  const page = shared;
+  const id = String((await makeRow(page, ACCOUNTS, { code: 'DRF-3', name: 'Before' }))['id']);
+  await page.goto(`/admin/crm/accounts/${id}`);
+  await page.getByRole('textbox', { name: 'name' }).fill('From an old draft');
+  await leaveWithDraft(page, id);
+  await page.evaluate((end) => {
+    const key = Object.keys(localStorage).find((name) => name.endsWith(end)) ?? '';
+    const { at, values } = JSON.parse(localStorage.getItem(key) ?? '{}');
+    localStorage.setItem(key, JSON.stringify({ at, values }));
+  }, id);
+  await page.goto(`/admin/crm/accounts/${id}`);
+  await expect(page.getByText('This draft does not say what the record was then')).toBeVisible();
+  await page.getByRole('button', { name: 'Restore the draft' }).click();
+  await expect(page.getByRole('textbox', { name: 'name' })).toHaveValue('From an old draft');
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'name' })).toHaveValue('Before');
+});

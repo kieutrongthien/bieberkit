@@ -324,6 +324,9 @@ export const vi: Dictionary = {
   'error.home': 'Về trang chủ',
   'form.leave': 'Bạn có thay đổi chưa lưu. Rời khỏi trang này?',
   'form.draftFound': 'Tìm thấy bản nháp của biểu mẫu này trên trình duyệt.',
+  'form.draftConflicts': 'Người khác đã sửa các mục này sau khi bản nháp được lưu. Biểu mẫu đang giữ giá trị của bạn.',
+  'form.draftOld':
+    'Bản nháp này không ghi lại bản gốc, nên có thể ghi đè thay đổi mới hơn. Hãy kiểm tra các giá trị trước khi lưu.',
   'form.draftRestore': 'Khôi phục bản nháp',
   'form.draftDiscard': 'Bỏ bản nháp',
   'conflict.changedBy': '{who} đã sửa lúc {when}',

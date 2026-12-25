@@ -92,7 +92,8 @@ export { keysOf, openSignals, openSignalsFor } from './realtime.ts';
 export type { Signal, SignalOptions, SignalStream, SignalStreamConstructor } from './realtime.ts';
 export { backoffMs, chunkReload, connection, isChunkError, isNetworkFailure, shouldRetry } from './resilience.ts';
 export type { Connection, ConnectionEvent } from './resilience.ts';
-export { clearDraft, draftKey, isDirty, loadDraft, reapply, saveDraft } from './drafts.ts';
+export { clearDraft, draftKey, isDirty, loadDraft, loadDraftRecord, reapply, saveDraft } from './drafts.ts';
+export type { DraftRecord } from './drafts.ts';
 export type { Conflict, DraftStorage } from './drafts.ts';
 export { shortcutOf } from './shortcuts.ts';
 export type { KeyPress, Shortcut } from './shortcuts.ts';
@@ -167,7 +168,7 @@ export {
   newLine,
   reapplyLines,
 } from './inline.ts';
-export type { Line } from './inline.ts';
+export type { Line, LineConflict } from './inline.ts';
 export { labelText } from './labels.ts';
 export { cursorOf, firstPage, listOf, nextPage, previousPage, queryOf } from './cursor.ts';
 export type { CursorPages, ListAnswer } from './cursor.ts';

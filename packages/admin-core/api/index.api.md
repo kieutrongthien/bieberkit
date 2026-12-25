@@ -28,16 +28,49 @@
 Generated from the built declaration files by `pnpm api:update`. Do not edit by hand. A change here is a change to the public API and needs a changeset (spec section 22.3).
 
 ```ts
+interface ValueProblem {
+  readonly code: "required" | "tooShort" | "tooLong" | "tooSmall" | "tooBig" | "pattern";
+  readonly values: Readonly<Record<string, number>>;
+}
+export declare function problemOf(field: MetaField, value: unknown, required?: boolean): ValueProblem | undefined;
+type Line = Record<string, unknown>;
+export declare const MAX_LINES = 200;
+export declare const editableInline: (entity: MetaEntity) => readonly MetaInline[];
+export declare function initialLines(entity: MetaEntity, row?: Row): Record<string, Line[]>;
+export declare function linesBody(entity: MetaEntity, lines: Readonly<Record<string, readonly Line[]>>, changed: ReadonlySet<string>): Record<string, Row[]>;
+export declare function lineProblems(inline: MetaInline, line: Readonly<Line>): {
+  key: string;
+  problem: ValueProblem;
+}[];
+export declare function linesChanged(inline: MetaInline, start: readonly Line[], now: readonly Line[]): boolean;
+interface LineConflict {
+  readonly id: string;
+  readonly field: string | undefined;
+  readonly mine: unknown;
+  readonly theirs: unknown;
+}
+export declare function reapplyLines(inline: MetaInline, base: readonly Line[], mine: readonly Line[], theirs: readonly Line[]): {
+  lines: Line[];
+  conflicts: LineConflict[];
+};
+export declare const newLine: (inline: MetaInline) => Line;
 interface DraftStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
 type Values = Readonly<Record<string, unknown>>;
+type Lines = Readonly<Record<string, readonly Line[]>>;
+interface DraftRecord {
+  readonly base?: Values;
+  readonly lines?: Lines;
+  readonly baseLines?: Lines;
+}
 export declare function isDirty(initial: Values, current: Values): boolean;
 export declare const draftKey: (entity: string, id: string | undefined, userId: string) => string;
-export declare function saveDraft(storage: DraftStorage, key: string, values: Values, now: number, skip?: ReadonlySet<string>): void;
+export declare function saveDraft(storage: DraftStorage, key: string, values: Values, now: number, skip?: ReadonlySet<string>, record?: DraftRecord): void;
 export declare function loadDraft(storage: DraftStorage, key: string, now: number): Record<string, unknown> | undefined;
+export declare function loadDraftRecord(storage: DraftStorage, key: string, now: number): DraftRecord;
 export declare function clearDraft(storage: DraftStorage, key: string): void;
 interface Conflict {
   readonly key: string;
@@ -563,6 +596,8 @@ declare const en: {
   readonly "error.home": "Go to the start";
   readonly "form.leave": "You have unsaved changes. Leave this page?";
   readonly "form.draftFound": "A draft of this form was found on this browser.";
+  readonly "form.draftConflicts": "Others changed these since the draft was kept. The form has your values.";
+  readonly "form.draftOld": "This draft does not say what the record was then, so it may take a newer change back. Check the values before you save.";
   readonly "form.draftRestore": "Restore the draft";
   readonly "form.draftDiscard": "Discard it";
   readonly "conflict.changedBy": "Changed by {who} on {when}";
@@ -570,6 +605,8 @@ declare const en: {
   readonly "conflict.field": "Field";
   readonly "conflict.mine": "Your value";
   readonly "conflict.theirs": "Their value";
+  readonly "conflict.lines": "Lines: {count}";
+  readonly "conflict.lineRemoved": "removed";
   readonly "conflict.keepMine": "Keep my changes on top of theirs";
   readonly "conflict.takeTheirs": "Discard mine and take theirs";
   readonly "account.mine": "My account";
@@ -924,11 +961,6 @@ export declare function commonTransitions(entity: MetaEntity, rows: readonly Row
 export declare function inputFieldsOf(schema: Readonly<Record<string, unknown>> | undefined): readonly MetaField[];
 export declare function patchRow(rows: readonly Row[], id: string, patch: Readonly<Record<string, unknown>>): Row[];
 export declare function transitionPatch(entity: MetaEntity, transition: MetaTransition, row: Row): Record<string, unknown>;
-interface ValueProblem {
-  readonly code: "required" | "tooShort" | "tooLong" | "tooSmall" | "tooBig" | "pattern";
-  readonly values: Readonly<Record<string, number>>;
-}
-export declare function problemOf(field: MetaField, value: unknown, required?: boolean): ValueProblem | undefined;
 export declare const isUnset: (value: unknown) => boolean;
 export declare function evaluateWhen(when: When, values: Readonly<Record<string, unknown>>): boolean;
 interface FieldStates {
@@ -950,17 +982,6 @@ export declare function readOnlyOf(entity: MetaEntity, row: Row): {
   readonly key: string;
   readonly value: unknown;
 }[];
-type Line = Record<string, unknown>;
-export declare const MAX_LINES = 200;
-export declare const editableInline: (entity: MetaEntity) => readonly MetaInline[];
-export declare function initialLines(entity: MetaEntity, row?: Row): Record<string, Line[]>;
-export declare function linesBody(entity: MetaEntity, lines: Readonly<Record<string, readonly Line[]>>, changed: ReadonlySet<string>): Record<string, Row[]>;
-export declare function lineProblems(inline: MetaInline, line: Readonly<Line>): {
-  key: string;
-  problem: ValueProblem;
-}[];
-export declare function linesChanged(inline: MetaInline, start: readonly Line[], now: readonly Line[]): boolean;
-export declare const newLine: (inline: MetaInline) => Line;
 export declare function labelText(label: MetaLabel | undefined, locale: string, fallback?: string): string;
 interface CursorPages {
   readonly trail: readonly (string | undefined)[];
@@ -1026,5 +1047,5 @@ export declare function currentEntry(groups: readonly MenuGroup[], path: string)
   readonly entry: MenuEntry;
 } | undefined;
 export declare const packageName = "@bieberkit/admin-core";
-export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DocumentAnswer, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type PrintableDocument, type PrintedFile, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Signal, type SignalOptions, type SignalStream, type SignalStreamConstructor, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
+export { type AdminClient, type AdminClientOptions, type AdminPart, type AdminPartInput, type AdminProblem, type AdminRegistry, type AdminSettings, type AdminView, type BrandSettings, type BulkOperation, type BulkOutcome, type BulkResult, type Conflict, type Connection, type ConnectionEvent, type Contribution, type CsvColumn, type CursorPages, type Dictionary, type DocumentAnswer, type DraftRecord, type DraftStorage, en as ENGLISH, type ErrorReport, type ExportAnswer, type ExportAsked, type ExportFormat, type ExportedFile, type FieldProblem, type FieldStates, type Filter, type FilterOperator, type GateState, type ImportColumnRight, type ImportPolicy, type ImportProblemRow, type ImportRights, type ImportState, type ImportStep, type ImportView, type KeyPress, type Line, type LineConflict, type ListAnswer, type ListParams, type Load, type Locale, type Look, type LookReader, type MenuContribution, type MenuEntry, type MenuGroup, type MenuGroupSettings, type MenuPage, type MessageKey, type Meta, type MetaEntity, type MetaField, type MetaInline, type MetaLabel, type MetaTransition, type NameResolver, type Owned, type Page, type PageContribution, type PrintableDocument, type PrintedFile, type Related, type RequestInput, type Row, type SavedView, type SessionUser, type Shortcut, type Signal, type SignalOptions, type SignalStream, type SignalStreamConstructor, type Texts, type ValueProblem, type Vital, type VitalReport, type When };
 ```

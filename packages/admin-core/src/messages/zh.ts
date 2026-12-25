@@ -322,6 +322,8 @@ export const zh: Dictionary = {
   'error.home': '返回首页',
   'form.leave': '您有未保存的更改，确定离开此页面？',
   'form.draftFound': '在此浏览器上找到了该表单的草稿。',
+  'form.draftConflicts': '草稿保存后，其他人更改了这些内容。表单中是您的值。',
+  'form.draftOld': '此草稿没有记录当时的原始内容，可能会覆盖较新的更改。保存前请检查各项的值。',
   'form.draftRestore': '恢复草稿',
   'form.draftDiscard': '丢弃草稿',
   'conflict.changedBy': '{who}于{when}修改',

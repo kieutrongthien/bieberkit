@@ -40,6 +40,7 @@ import {
   linesBody,
   linesChanged,
   loadDraft,
+  loadDraftRecord,
   prefillOf,
   reapply,
   reapplyLines,
@@ -49,7 +50,7 @@ import {
   shortcutOf,
   statesOf,
 } from '@bieberkit/admin-core';
-import type { Line, MetaEntity, MetaInline, MetaTransition, Row } from '@bieberkit/admin-core';
+import type { Line, LineConflict, MetaEntity, MetaInline, MetaTransition, Row } from '@bieberkit/admin-core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { PrintButton } from '../components/PrintButton.tsx';
@@ -79,6 +80,31 @@ const isTyping = (target: EventTarget | null): boolean =>
 
 const isSession = (value: unknown): value is { readonly id: string } =>
   typeof value === 'object' && value !== null && typeof Reflect.get(value, 'id') === 'string';
+
+interface Difference {
+  readonly key: string;
+  readonly name: string;
+  readonly mine: string;
+  readonly theirs: string;
+}
+
+/** What differs between the form and the record as others left it. */
+function Differences(props: { readonly rows: readonly Difference[] }): JSX.Element {
+  const t = useT();
+  return (
+    <Table<Difference>
+      size="small"
+      pagination={false}
+      rowKey="key"
+      dataSource={[...props.rows]}
+      columns={[
+        { title: t('conflict.field'), dataIndex: 'name' },
+        { title: t('conflict.mine'), dataIndex: 'mine' },
+        { title: t('conflict.theirs'), dataIndex: 'theirs' },
+      ]}
+    />
+  );
+}
 
 function Editor(props: {
   readonly entity: MetaEntity;
@@ -159,8 +185,57 @@ function Editor(props: {
   const skip = new Set(
     fields.filter((field) => field.pii === true || field.encrypted === true).map((field) => field.key),
   );
-  const [draft, setDraft] = useState(() => loadDraft(window.localStorage, key, Date.now()));
-  const offered = draft !== undefined && isDirty(initial, draft) ? draft : undefined;
+  const [draft, setDraft] = useState(() => {
+    const values = loadDraft(window.localStorage, key, Date.now());
+    return values === undefined ? undefined : { ...loadDraftRecord(window.localStorage, key, Date.now()), values };
+  });
+  /** What others changed since the draft was kept and the draft changed too: told when it is restored. */
+  const [overlaps, setOverlaps] = useState<readonly Difference[]>([]);
+  const nameOfLines = (inline: MetaInline): string => labelOf({ ...entity, label: inline.label }, locale);
+  const lineDifferences = (inline: MetaInline, conflicts: readonly LineConflict[]): Difference[] =>
+    conflicts.map((item) => {
+      const field = inline.fields.find((one) => one.key === item.field);
+      const side = (value: unknown): string =>
+        field === undefined ? lineText(inline, value) : words.value(field, value);
+      return {
+        key: `${inline.name}.${item.id}.${item.field ?? ''}`,
+        name:
+          field === undefined ? nameOfLines(inline) : `${nameOfLines(inline)}: ${words.field(inline.entity, field)}`,
+        mine: side(item.mine),
+        theirs: side(item.theirs),
+      };
+    });
+  /** The draft on top of the record as it is now, or `undefined` when it would change nothing. */
+  const restored = ((): { values: Row; lines: Record<string, readonly Line[]>; overlaps: Difference[] } | undefined => {
+    if (draft === undefined) return undefined;
+    // A draft of an older version has no `base`, and then its values are taken as they are.
+    const merged =
+      draft.base === undefined
+        ? { values: { ...initial, ...draft.values }, conflicts: [] }
+        : reapply(draft.base, draft.values, initial);
+    const merges = collections.flatMap((inline) => {
+      const mine = draft.lines?.[inline.name];
+      const now = startLines[inline.name] ?? [];
+      return mine === undefined
+        ? []
+        : [{ inline, now, ...reapplyLines(inline, draft.baseLines?.[inline.name] ?? [], mine, now) }];
+    });
+    if (!isDirty(initial, merged.values) && !merges.some((one) => linesChanged(one.inline, one.now, one.lines)))
+      return undefined;
+    return {
+      values: merged.values,
+      lines: Object.fromEntries(merges.map((one) => [one.inline.name, one.lines])),
+      overlaps: [
+        ...merged.conflicts.map((item) => ({
+          key: item.key,
+          name: nameOf(item.key),
+          mine: shown(item.key, item.mine),
+          theirs: shown(item.key, item.theirs),
+        })),
+        ...merges.flatMap((one) => lineDifferences(one.inline, one.conflicts)),
+      ],
+    };
+  })();
 
   const current = (): Record<string, unknown> =>
     taken(Object.fromEntries(fields.map((field) => [field.key, form.getFieldValue(field.key)])));
@@ -171,20 +246,34 @@ function Editor(props: {
   const editLines = (name: string, next: readonly Line[]): void => {
     const all = { ...lines, [name]: next };
     setLines(all);
-    setDirty(isDirty(initial, current()) || changedLines(all).size > 0);
+    keepDraft(current(), all);
   };
 
-  const changed = (): void => {
-    const values = current();
-    const now = isDirty(initial, values);
-    setDirty(now || changedLines().size > 0);
+  /** A draft is kept a moment after the last key, and goes when the form is the same as the row again. */
+  const keepDraft = (values: Row, all: Readonly<Record<string, readonly Line[]>>): void => {
+    const touched = changedLines(all);
+    const now = isDirty(initial, values) || touched.size > 0;
+    setDirty(now);
+    // The lines of a collection with a personal or encrypted field do not rest in the browser either (PDP-01).
+    const kept = collections.filter(
+      ({ name, fields: held }) =>
+        touched.has(name) && !held.some((field) => field.pii === true || field.encrypted === true),
+    );
+    const linesFrom = (from: Readonly<Record<string, readonly Line[]>>): Record<string, readonly Line[]> =>
+      Object.fromEntries(kept.map(({ name }) => [name, from[name] ?? []]));
     clearTimeout(timer.current);
-    // A draft is kept a moment after the last key, and goes when the form is the same as the row again.
     timer.current = setTimeout(() => {
-      if (now) saveDraft(window.localStorage, key, values, Date.now(), skip);
+      if (now)
+        saveDraft(window.localStorage, key, values, Date.now(), skip, {
+          base: initial,
+          lines: linesFrom(all),
+          baseLines: linesFrom(startLines),
+        });
       else clearDraft(window.localStorage, key);
     }, 600);
   };
+
+  const changed = (): void => keepDraft(current(), lines);
 
   // Leaving with changes asks first, in the application and in the browser (UI-17).
   useLeaveGuard(dirty, leaving);
@@ -282,25 +371,14 @@ function Editor(props: {
   const lineRows = lineMerges
     .filter(({ inline, mine, others }) => linesChanged(inline, others, mine))
     .flatMap(({ inline, mine, others, conflicts }) => {
-      const name = labelOf({ ...entity, label: inline.label }, locale);
       return [
         {
           key: inline.name,
-          name,
+          name: nameOfLines(inline),
           mine: t('conflict.lines', { count: mine.length }),
           theirs: t('conflict.lines', { count: others.length }),
         },
-        ...conflicts.map((item) => {
-          const field = inline.fields.find((one) => one.key === item.field);
-          const side = (value: unknown): string =>
-            field === undefined ? lineText(inline, value) : words.value(field, value);
-          return {
-            key: `${inline.name}.${item.id}.${item.field ?? ''}`,
-            name: field === undefined ? name : `${name}: ${words.field(inline.entity, field)}`,
-            mine: side(item.mine),
-            theirs: side(item.theirs),
-          };
-        }),
+        ...lineDifferences(inline, conflicts),
       ];
     });
   const who = typeof conflict?.['updatedBy'] === 'string' ? conflict['updatedBy'] : t('conflict.unknownUser');
@@ -310,6 +388,8 @@ function Editor(props: {
     if (conflict === undefined) return;
     setBase(conflict);
     form.setFieldsValue(controls(theirs));
+    setOverlaps([]);
+    clearTimeout(timer.current);
     clearDraft(window.localStorage, key);
     setDirty(false);
     setConflict(undefined);
@@ -376,11 +456,8 @@ function Editor(props: {
             <Space orientation="vertical" style={{ width: '100%' }}>
               {when === '' ? null : <span>{t('conflict.changedBy', { who, when })}</span>}
               {differing.length + lineRows.length === 0 ? null : (
-                <Table
-                  size="small"
-                  pagination={false}
-                  rowKey="key"
-                  dataSource={[
+                <Differences
+                  rows={[
                     ...differing.map((field) => ({
                       key: field.key,
                       name: nameOf(field.key),
@@ -388,11 +465,6 @@ function Editor(props: {
                       theirs: shown(field.key, theirs[field.key]),
                     })),
                     ...lineRows,
-                  ]}
-                  columns={[
-                    { title: t('conflict.field'), dataIndex: 'name' },
-                    { title: t('conflict.mine'), dataIndex: 'mine' },
-                    { title: t('conflict.theirs'), dataIndex: 'theirs' },
                   ]}
                 />
               )}
@@ -406,19 +478,22 @@ function Editor(props: {
           }
         />
       )}
-      {offered === undefined ? null : (
+      {restored === undefined ? null : (
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
           message={t('form.draftFound')}
+          {...(updating && draft?.base === undefined ? { description: t('form.draftOld') } : {})}
           action={
             <Space>
               <Button
                 size="small"
                 type="primary"
                 onClick={() => {
-                  form.setFieldsValue(controls(offered));
+                  form.setFieldsValue(controls(restored.values));
+                  setLines({ ...lines, ...restored.lines });
+                  setOverlaps(restored.overlaps);
                   setDraft(undefined);
                   setDirty(true);
                 }}
@@ -436,6 +511,15 @@ function Editor(props: {
               </Button>
             </Space>
           }
+        />
+      )}
+      {overlaps.length === 0 ? null : (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('form.draftConflicts')}
+          description={<Differences rows={overlaps} />}
         />
       )}
       <Form<Record<string, unknown>>
@@ -497,6 +581,7 @@ function Editor(props: {
     form.setFieldsValue(controls(initial));
     setLines(startLines);
     setTried(false);
+    setOverlaps([]);
     clearTimeout(timer.current);
     clearDraft(window.localStorage, key);
     setDirty(false);
