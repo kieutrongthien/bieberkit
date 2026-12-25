@@ -30,6 +30,7 @@ import {
   exportPages,
   filterParams,
   filterProblem,
+  lastPage,
   loadViews,
   operatorsOf,
   PAGE_SIZES,
@@ -246,5 +247,38 @@ describe('UI-12 long lists', () => {
     expect([shouldVirtualize(25), shouldVirtualize(200), shouldVirtualize(201)]).toEqual([false, false, true]);
     expect(Math.max(...PAGE_SIZES)).toBeLessThanOrEqual(100);
     expect(PAGE_SIZES).toContain(25);
+  });
+});
+
+describe('UI-03 the page of a list', () => {
+  it('UI-03 the page and its size are in the address, and page 1 and the first size are not', () => {
+    const view: SavedView = { name: '', filters: [] };
+    expect(viewToSearch({ ...view, page: 1, pageSize: 25 })).toEqual({});
+    expect(viewToSearch({ ...view, page: 3, pageSize: 50 })).toEqual({ page: 3, pageSize: 50 });
+    expect(viewFromSearch({ page: 3, pageSize: 50 })).toEqual({ ...view, page: 3, pageSize: 50 });
+    expect(viewFromSearch({ page: '3', pageSize: '50' })).toEqual({ ...view, page: 3, pageSize: 50 });
+  });
+
+  it('UI-03 what is no page and no size that the list offers is left out', () => {
+    for (const page of [0, -1, 1.5, 'x', '', null, {}, 1])
+      expect(viewFromSearch({ page })).toEqual({ name: '', filters: [] });
+    for (const pageSize of [25, 30, 1000, 'many'])
+      expect(viewFromSearch({ pageSize })).toEqual({ name: '', filters: [] });
+  });
+
+  it('UI-03 two views that differ in their page only are the same view, and a saved view holds no page', () => {
+    const view: SavedView = { name: 'a', filters: [], sort: 'name' };
+    expect(sameView({ ...view, page: 4 }, view)).toBe(true);
+    const storage = memory();
+    saveView(storage, 'k', { ...view, page: 4, pageSize: 50 });
+    expect(loadViews(storage, 'k')).toEqual([view]);
+  });
+
+  it('UI-12 the last page is never deeper than the API reads', () => {
+    expect(lastPage(10_126, 25)).toBe(400);
+    expect(lastPage(10_126, 100)).toBe(100);
+    expect(lastPage(26, 25)).toBe(2);
+    expect(lastPage(25, 25)).toBe(1);
+    expect(lastPage(0, 25)).toBe(1);
   });
 });

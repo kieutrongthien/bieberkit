@@ -106,11 +106,15 @@ export function filterParams(entity: MetaEntity, filters: readonly Filter[]): Re
   return params;
 }
 
-/** A named set of filters and a sort that a person keeps (UI-03). */
+/** A named set of filters and a sort that a person keeps (UI-03). An address holds the page too, and a view that is kept does not. */
 export interface SavedView {
   readonly name: string;
   readonly filters: readonly Filter[];
   readonly sort?: string;
+  /** The page of the list, from 1. Not set for the first. */
+  readonly page?: number;
+  /** One of `PAGE_SIZES`. Not set for the first of them. */
+  readonly pageSize?: number;
 }
 
 const MAX_VIEWS = 20;
@@ -164,8 +168,9 @@ function keep(storage: DraftStorage, key: string, views: readonly SavedView[]): 
   }
 }
 
-/** Saves a view. A view of the same name is replaced where it stands, and beyond twenty the oldest goes. */
-export function saveView(storage: DraftStorage, key: string, view: SavedView): void {
+/** Saves a view, without the page. A view of the same name is replaced where it stands, and beyond twenty the oldest goes. */
+export function saveView(storage: DraftStorage, key: string, kept: SavedView): void {
+  const { page: _page, pageSize: _pageSize, ...view } = kept;
   const views = loadViews(storage, key);
   const at = views.findIndex((candidate) => candidate.name === view.name);
   if (at === -1) views.push(view);
@@ -181,7 +186,7 @@ export function deleteView(storage: DraftStorage, key: string, name: string): vo
   );
 }
 
-/** Whether two views hold the same filters, in the same order, and the same sort. The name does not count. */
+/** Whether two views hold the same filters, in the same order, and the same sort. The name and the page do not count. */
 export const sameView = (a: SavedView, b: SavedView): boolean =>
   (a.sort ?? '') === (b.sort ?? '') &&
   a.filters.length === b.filters.length &&
@@ -191,12 +196,22 @@ export const sameView = (a: SavedView, b: SavedView): boolean =>
   );
 
 /** The search of the address for a view, so that a link opens the same list. A router writes the filters as JSON in the address. */
-export function viewToSearch(view: SavedView): { filters?: readonly Filter[]; sort?: string } {
+export function viewToSearch(view: SavedView): {
+  filters?: readonly Filter[];
+  sort?: string;
+  page?: number;
+  pageSize?: number;
+} {
   return {
     ...(view.filters.length === 0 ? {} : { filters: view.filters }),
     ...(view.sort === undefined || view.sort === '' ? {} : { sort: view.sort }),
+    ...(view.page === undefined || view.page <= 1 ? {} : { page: view.page }),
+    ...(view.pageSize === undefined || view.pageSize === PAGE_SIZES[0] ? {} : { pageSize: view.pageSize }),
   };
 }
+
+const countOf = (value: unknown): number =>
+  typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value)) ? Number(value) : 0;
 
 /** The view that an address holds. The filters may come as the JSON text or as the array that a router has already parsed. Anything else is no filter. */
 export function viewFromSearch(search: Readonly<Record<string, unknown>>): SavedView {
@@ -210,7 +225,15 @@ export function viewFromSearch(search: Readonly<Record<string, unknown>>): Saved
   }
   const filters = filtersOf(raw) ?? [];
   const sort = search['sort'];
-  return { name: '', filters, ...(typeof sort === 'string' && sort !== '' ? { sort } : {}) };
+  const page = countOf(search['page']);
+  const pageSize = countOf(search['pageSize']);
+  return {
+    name: '',
+    filters,
+    ...(typeof sort === 'string' && sort !== '' ? { sort } : {}),
+    ...(Number.isSafeInteger(page) && page > 1 ? { page } : {}),
+    ...(PAGE_SIZES.indexOf(pageSize) > 0 ? { pageSize } : {}),
+  };
 }
 
 export interface CsvColumn {
@@ -267,6 +290,14 @@ export function bulkSummary(outcomes: readonly BulkOutcome[]): {
 
 /** The sizes of a page that a person may choose. The API takes up to 100 (API-14). */
 export const PAGE_SIZES: readonly number[] = [25, 50, 100];
+
+/** How many rows of a list can be reached by a page number. The API refuses a deeper page (API-14). */
+export const MAX_DEPTH = 10_000;
+
+/** The last page that a list of `total` rows can show: 1 when it is empty, and never one that the API refuses. */
+export function lastPage(total: number, pageSize: number): number {
+  return Math.max(1, Math.min(Math.ceil(total / pageSize), Math.floor(MAX_DEPTH / pageSize)));
+}
 
 /** The number of rows above which a table draws only the rows in view (UI-12). */
 export const VIRTUAL_ABOVE = 200;

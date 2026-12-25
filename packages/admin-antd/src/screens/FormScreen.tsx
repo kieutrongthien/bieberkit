@@ -54,6 +54,7 @@ import type { Line, LineConflict, MetaEntity, MetaInline, MetaTransition, Row } 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { PrintButton } from '../components/PrintButton.tsx';
+import { useOpenedFrom } from '../lib/opened-from.ts';
 import { useLeaveGuard } from '../lib/useLeaveGuard.ts';
 import { Alert, App, Button, Card, Descriptions, Form, Result, Space, Table, Tabs } from 'antd';
 import { useEffect, useRef, useState } from 'react';
@@ -166,6 +167,9 @@ function Editor(props: {
   const leaving = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const where = entity.path.replace('/api/v1/', '');
+  // Where a save and a cancel go: the address that the form was opened from, with the page and the filters of the list, else the list.
+  const list = `/${where}`;
+  const from = useOpenedFrom() ?? { to: list, search: {} };
   const updating = base !== undefined;
   const fields = formFieldsOf(entity);
   const canSave = updating ? allows(entity, 'update') : allows(entity, 'create');
@@ -266,8 +270,8 @@ function Editor(props: {
       ({ name, fields: held }) =>
         touched.has(name) && !held.some((field) => field.pii === true || field.encrypted === true),
     );
-    const linesFrom = (from: Readonly<Record<string, readonly Line[]>>): Record<string, readonly Line[]> =>
-      Object.fromEntries(kept.map(({ name }) => [name, from[name] ?? []]));
+    const linesFrom = (source: Readonly<Record<string, readonly Line[]>>): Record<string, readonly Line[]> =>
+      Object.fromEntries(kept.map(({ name }) => [name, source[name] ?? []]));
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       if (now)
@@ -377,7 +381,7 @@ function Editor(props: {
       clearDraft(window.localStorage, key);
       leaving.current = true;
       void message.success(t('form.saved'));
-      await navigate({ to: `/${where}` });
+      await navigate(from);
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 412) {
         // The row of a 412 has no lines, so the record is read again: what others did to its lines is a part of the conflict.
@@ -615,7 +619,7 @@ function Editor(props: {
                 {t('form.save')}
               </Button>
             ) : null}
-            <Button onClick={() => void navigate({ to: `/${where}` })}>{t('common.cancel')}</Button>
+            <Button onClick={() => void navigate(from)}>{t('common.cancel')}</Button>
           </Space>
         )}
       </Form>
@@ -642,7 +646,7 @@ function Editor(props: {
             ? titled || labelOf(entity, locale)
             : t(updating ? 'form.edit' : 'form.new', { name: labelOf(entity, locale) })
         }
-        back={{ to: `/${where}`, label: labelOf(entity, locale) }}
+        back={{ to: list, ...(from.to === list ? { search: from.search } : {}), label: labelOf(entity, locale) }}
         {...(titled === '' || viewing ? {} : { description: titled })}
         {...(id === undefined ? {} : { actions: <PrintButton entity={entity.name} id={id} /> })}
       />
