@@ -83,6 +83,7 @@ interface Known {
   readonly compared: boolean;
   readonly text: boolean;
   readonly instant: boolean;
+  readonly kind: string;
 }
 
 const OPERATORS: readonly string[] = [
@@ -133,6 +134,7 @@ export function knownFields(schema: OrmSchema): Map<string, Known> {
       compared: false,
       text: false,
       instant,
+      kind: name,
     });
   standard('id', false);
   standard('createdAt', true);
@@ -156,6 +158,7 @@ export function knownFields(schema: OrmSchema): Map<string, Known> {
       compared,
       text: field.kind === 'string' || field.kind === 'email',
       instant: field.kind === 'dateTime',
+      kind: field.kind,
     });
   }
   return known;
@@ -184,9 +187,30 @@ function lookupOf(known: ReadonlyMap<string, Known>, name: string): Known {
 function toInstant(value: unknown): unknown {
   if (typeof value !== 'string') return value;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime()))
+  // The years that a column of every dialect takes.
+  const year = date.getUTCFullYear();
+  if (Number.isNaN(year) || year < 1 || year > 9999)
     return queryInvalid('A date in the query is not valid.', 'Write an instant as ISO 8601 text in UTC.');
   return date;
+}
+
+/** A day of the calendar as `2026-01-31`, of a year that a column of every dialect takes. */
+function isDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || text.startsWith('0000')) return false;
+  const date = new Date(`${text}T00:00:00.000Z`);
+  // JavaScript reads February 30 as a day of March.
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
+/** A value to compare a field with. One that no column can hold is refused here, because the database would answer it with an error. */
+function operandOf(field: Known, value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => operandOf(field, item));
+  if (field.instant) return toInstant(value);
+  if (field.kind === 'date' && typeof value === 'string' && !isDay(value))
+    return queryInvalid(`${field.name} is compared with a day that does not exist.`, 'Write a day as 2026-01-31.');
+  if (typeof value === 'number' && !Number.isFinite(value))
+    return queryInvalid(`${field.name} is compared with a number that is too large.`, 'Give a smaller number.');
+  return value;
 }
 
 function foldedText(field: Known, value: unknown, mode: 'ci' | 'ci_ai'): string {
@@ -225,11 +249,11 @@ function valueOf(field: Known, mode: 'ci' | 'ci_ai' | undefined, value: unknown)
         return queryInvalid(`${operator} is not an operator.`, `Use ${OPERATORS.join(', ')}.`);
       if (operator === '$like' && !field.text)
         return queryInvalid(`$like needs a text field, and ${field.name} is not.`, 'Use $eq or $in.');
-      out[operator] = field.instant ? (Array.isArray(operand) ? operand.map(toInstant) : toInstant(operand)) : operand;
+      out[operator] = operandOf(field, operand);
     }
     return out;
   }
-  return field.instant ? toInstant(value) : value;
+  return operandOf(field, value);
 }
 
 /** Writes the name of a column as the dialect quotes it: `quoteIdentifier` of the platform of the ORM. */

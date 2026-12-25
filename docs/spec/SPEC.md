@@ -973,7 +973,7 @@ The API is REST over JSON on Fastify 5, described by an OpenAPI 3.1 document gen
 | Versioning | Major version in the path. Breaking changes need a new major path, old one kept for one framework major |
 | List | `GET` with `page` and `pageSize` (default 25, max 100), or `cursor` for large tables |
 | Sorting | `sort=-createdAt,name` |
-| Filtering | `filter[tier][eq]=gold`, `filter[createdAt][gte]=2026-01-01`. Operators: `eq`, `ne`, `in`, `lt`, `lte`, `gt`, `gte`, `null`. Only fields declared `filterable()` or `sortable()` are accepted, and both imply an index (DATA-07). Text search uses `q=` and the search contract (section 15.7) |
+| Filtering | `filter[tier][eq]=gold`, `filter[createdAt][gte]=2026-01-01`. Operators: `eq`, `ne`, `in`, `lt`, `lte`, `gt`, `gte`, `null`. Only fields declared `filterable()` or `sortable()` are accepted, and both imply an index (DATA-07). A value that no column can hold, such as a day that does not exist, is refused with 400 (SEC-04). Text search uses `q=` and the search contract (section 15.7) |
 | Relations and fields | `include=owner`, `fields=code,name` |
 | Success body | `{ "data": ..., "meta": { "page", "pageSize" } }`, plus `total` only when `withTotal=true` (DATA-11) and `nextCursor` for cursor lists |
 | Errors | RFC 9457 `application/problem+json` with `type`, `title`, `status`, `detail`, a stable `code` and `traceId` |
@@ -1842,6 +1842,7 @@ Open questions:
 | 0.8.111 | 2026-12-25 | API-08 and API-13: the tag of a record has a digest of the answer after the version, and the current record of a 412 is masked as a read (AUTHZ-03) |
 | 0.8.112 | 2026-12-25 | §13.1: an `Idempotency-Key` belongs to a tenant too (DATA-19) |
 | 0.8.113 | 2026-12-25 | SEC-10: a file of the admin with a hash in its name does not count for the limit of an address, because an opened screen asks for some 40 and people share an address |
+| 0.8.121 | 2026-12-25 | SEC-04: a filter with a value that no column can hold is a 400 |
 | 0.8.120 | 2026-12-25 | MOD-18: after a deadlock the outbox starts the whole batch again (ADR 0010, amended) |
 | 0.8.119 | 2026-12-25 | MED-07: the quota is summed by the database, and the check before an upload URL reads the primary database |
 | 0.8.118 | 2026-12-25 | WH-01: the list of webhook endpoints has pages |

@@ -368,13 +368,13 @@ DatabaseOptions.queryLog?: (sql: string) => void  // for tests that count querie
 
 ### Errors of slice 4
 
-| Code                     | Status | Fix                                                                             |
-| ------------------------ | ------ | ------------------------------------------------------------------------------- |
-| `DATA_QUERY_INVALID`     | 400    | The query names a field or an operator that does not exist. Check the name      |
-| `DATA_FIELD_NOT_INDEXED` | 400    | Filter and sort only by an indexed field. Add `.index()` to the field (DATA-07) |
-| `DATA_SORT_INVALID`      | 400    | Sort by a field that is always set, such as a required field or `createdAt`     |
-| `DATA_LOCALE_INVALID`    | 400    | Use a language tag such as `vi` or `pt-BR`                                      |
-| `DATA_FIELD_INVALID`     | 500    | Only localized fields have translations (also raised by builders)               |
+| Code                     | Status | Fix                                                                                                                                                                                                               |
+| ------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATA_QUERY_INVALID`     | 400    | The query names a field or an operator that does not exist, or a value that no column can hold (a day that does not exist, a year outside of 1 to 9999, a number that is too large). Check the name and the value |
+| `DATA_FIELD_NOT_INDEXED` | 400    | Filter and sort only by an indexed field. Add `.index()` to the field (DATA-07)                                                                                                                                   |
+| `DATA_SORT_INVALID`      | 400    | Sort by a field that is always set, such as a required field or `createdAt`                                                                                                                                       |
+| `DATA_LOCALE_INVALID`    | 400    | Use a language tag such as `vi` or `pt-BR`                                                                                                                                                                        |
+| `DATA_FIELD_INVALID`     | 500    | Only localized fields have translations (also raised by builders)                                                                                                                                                 |
 
 ### Found while implementing slice 4
 
