@@ -42,13 +42,14 @@ import {
   loadDraft,
   prefillOf,
   reapply,
+  reapplyLines,
   readOnlyOf,
   relatedOf,
   saveDraft,
   shortcutOf,
   statesOf,
 } from '@bieberkit/admin-core';
-import type { Line, MetaEntity, MetaTransition, Row } from '@bieberkit/admin-core';
+import type { Line, MetaEntity, MetaInline, MetaTransition, Row } from '@bieberkit/admin-core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { PrintButton } from '../components/PrintButton.tsx';
@@ -111,6 +112,14 @@ function Editor(props: {
     const field = entity.fields.find((one) => one.key === key);
     return nameFor(field ?? {}, value) ?? words.value(field ?? { kind: 'string' }, value);
   };
+  /** A line in one text: its values, or that it was removed. */
+  const lineText = (inline: MetaInline, line: unknown): string =>
+    line === undefined
+      ? t('conflict.lineRemoved')
+      : inline.fields
+          .map((field) => words.value(field, Reflect.get(Object(line), field.key)))
+          .filter((value) => value !== '')
+          .join(', ');
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   // The lines that the form edits with the record, by collection, and whether a first try to save has shown what is wrong with them.
@@ -240,7 +249,8 @@ function Editor(props: {
       await navigate({ to: `/${where}` });
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 412) {
-        setConflict(error.current ?? {});
+        // The row of a 412 has no lines, so the record is read again: what others did to its lines is a part of the conflict.
+        await client.get(entity, String(base?.['id'])).then(setConflict, () => message.error(error.message));
       } else if (error instanceof AdminApiError && error.problems.length > 0) {
         form.setFields(
           problemFields(
@@ -260,6 +270,39 @@ function Editor(props: {
   const merge = conflict === undefined ? undefined : reapply(initial, current(), theirs);
   const differing =
     merge === undefined ? [] : fields.filter((field) => isDirty({ v: current()[field.key] }, { v: theirs[field.key] }));
+  const theirLines = conflict === undefined ? {} : initialLines(entity, conflict);
+  const lineMerges =
+    conflict === undefined
+      ? []
+      : (entity.inline ?? []).map((inline) => {
+          const [mine, others] = [lines[inline.name] ?? [], theirLines[inline.name] ?? []];
+          return { inline, mine, others, ...reapplyLines(inline, startLines[inline.name] ?? [], mine, others) };
+        });
+  /** What the box says about the lines: the collections that differ, and in each what both sides changed. */
+  const lineRows = lineMerges
+    .filter(({ inline, mine, others }) => linesChanged(inline, others, mine))
+    .flatMap(({ inline, mine, others, conflicts }) => {
+      const name = labelOf({ ...entity, label: inline.label }, locale);
+      return [
+        {
+          key: inline.name,
+          name,
+          mine: t('conflict.lines', { count: mine.length }),
+          theirs: t('conflict.lines', { count: others.length }),
+        },
+        ...conflicts.map((item) => {
+          const field = inline.fields.find((one) => one.key === item.field);
+          const side = (value: unknown): string =>
+            field === undefined ? lineText(inline, value) : words.value(field, value);
+          return {
+            key: `${inline.name}.${item.id}.${item.field ?? ''}`,
+            name: field === undefined ? name : `${name}: ${words.field(inline.entity, field)}`,
+            mine: side(item.mine),
+            theirs: side(item.theirs),
+          };
+        }),
+      ];
+    });
   const who = typeof conflict?.['updatedBy'] === 'string' ? conflict['updatedBy'] : t('conflict.unknownUser');
   const when = typeof conflict?.['updatedAt'] === 'string' ? formatDateTime(locale, conflict['updatedAt']) : '';
 
@@ -270,14 +313,14 @@ function Editor(props: {
     clearDraft(window.localStorage, key);
     setDirty(false);
     setConflict(undefined);
-    // The answer of a 412 is the row without its lines, so the lines are read again.
-    if (collections.length > 0)
-      void client.get(entity, String(conflict['id'])).then((row) => setLines(initialLines(entity, row)));
+    setLines(theirLines);
+    setTried(false);
   };
   const keepMine = (): void => {
     if (conflict === undefined || merge === undefined) return;
     setBase(conflict);
     form.setFieldsValue(controls(merge.values));
+    setLines(Object.fromEntries(lineMerges.map((merged) => [merged.inline.name, merged.lines])));
     setConflict(undefined);
     setDirty(true);
   };
@@ -332,17 +375,20 @@ function Editor(props: {
           description={
             <Space orientation="vertical" style={{ width: '100%' }}>
               {when === '' ? null : <span>{t('conflict.changedBy', { who, when })}</span>}
-              {differing.length === 0 ? null : (
+              {differing.length + lineRows.length === 0 ? null : (
                 <Table
                   size="small"
                   pagination={false}
                   rowKey="key"
-                  dataSource={differing.map((field) => ({
-                    key: field.key,
-                    name: nameOf(field.key),
-                    mine: shown(field.key, current()[field.key]),
-                    theirs: shown(field.key, theirs[field.key]),
-                  }))}
+                  dataSource={[
+                    ...differing.map((field) => ({
+                      key: field.key,
+                      name: nameOf(field.key),
+                      mine: shown(field.key, current()[field.key]),
+                      theirs: shown(field.key, theirs[field.key]),
+                    })),
+                    ...lineRows,
+                  ]}
                   columns={[
                     { title: t('conflict.field'), dataIndex: 'name' },
                     { title: t('conflict.mine'), dataIndex: 'mine' },

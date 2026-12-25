@@ -330,6 +330,8 @@ export const en = {
   'conflict.field': 'Field',
   'conflict.mine': 'Your value',
   'conflict.theirs': 'Their value',
+  'conflict.lines': 'Lines: {count}',
+  'conflict.lineRemoved': 'removed',
   'conflict.keepMine': 'Keep my changes on top of theirs',
   'conflict.takeTheirs': 'Discard mine and take theirs',
   'account.mine': 'My account',

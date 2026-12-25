@@ -23,7 +23,15 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { editableInline, initialLines, lineProblems, linesBody, linesChanged, newLine } from './inline.ts';
+import {
+  editableInline,
+  initialLines,
+  lineProblems,
+  linesBody,
+  linesChanged,
+  newLine,
+  reapplyLines,
+} from './inline.ts';
 import type { MetaEntity, MetaField, MetaInline } from './types.ts';
 
 const field = (key: string, extra: Partial<MetaField> = {}): MetaField => ({
@@ -134,5 +142,64 @@ describe('MOD-09 what is wrong with a line, and whether the lines changed', () =
     expect(linesChanged(NOTES, start, [])).toBe(true);
     expect(linesChanged(NOTES, start, [{ id: 'n2', text: 'a' }])).toBe(true);
     expect(linesChanged(NOTES, [], [{ text: 'new' }])).toBe(true);
+  });
+});
+
+const line = (id: string, text: string, version = 1): Record<string, unknown> => ({ id, text, position: 0, version });
+const priced = (amount: string): Record<string, unknown> => ({ id: 'n1', price: { amount, currency: 'EUR' } });
+
+describe('UI-18 the lines of a person on top of those of the others', () => {
+  const base = [line('n1', 'one'), line('n2', 'two')];
+
+  it('UI-18 a line that others added stays, and one that I added comes after it', () => {
+    const mine = [...base, { text: 'mine' }];
+    const theirs = [...base, line('n3', 'new')];
+    expect(reapplyLines(NOTES, base, mine, theirs)).toEqual({ lines: [...theirs, { text: 'mine' }], conflicts: [] });
+  });
+
+  it('UI-18 a line that only one side changed takes that change, with the version of the others', () => {
+    const mine = [line('n1', 'ONE'), line('n2', 'two')];
+    const theirs = [line('n1', 'one', 2), line('n2', 'TWO', 2)];
+    expect(reapplyLines(NOTES, base, mine, theirs)).toEqual({
+      lines: [line('n1', 'ONE', 2), line('n2', 'TWO', 2)],
+      conflicts: [],
+    });
+  });
+
+  it('UI-18 a field that both changed keeps mine and is told', () => {
+    const mine = [line('n1', 'mine'), line('n2', 'two')];
+    const theirs = [line('n1', 'their', 2), line('n2', 'two')];
+    const merged = reapplyLines(NOTES, base, mine, theirs);
+    expect(merged.lines[0]).toEqual(line('n1', 'mine', 2));
+    expect(merged.conflicts).toEqual([{ id: 'n1', field: 'text', mine: 'mine', theirs: 'their' }]);
+  });
+
+  it('UI-18 a line that I removed goes, and stays when others changed it, which is told', () => {
+    const mine = [line('n2', 'two')];
+    // A new version with the same values is not a change.
+    expect(reapplyLines(NOTES, base, mine, [line('n1', 'one', 2), line('n2', 'two')])).toEqual({
+      lines: [line('n2', 'two')],
+      conflicts: [],
+    });
+    const theirs = [line('n1', 'their', 2), line('n2', 'two')];
+    expect(reapplyLines(NOTES, base, mine, theirs)).toEqual({
+      lines: theirs,
+      conflicts: [{ id: 'n1', field: undefined, mine: undefined, theirs: theirs[0] }],
+    });
+  });
+
+  it('UI-18 a line that others removed goes, and one that I changed comes back as a new line, which is told', () => {
+    expect(reapplyLines(NOTES, base, base, [line('n1', 'one')])).toEqual({ lines: [line('n1', 'one')], conflicts: [] });
+    const mine = [line('n1', 'one'), line('n2', 'mine')];
+    expect(reapplyLines(NOTES, base, mine, [line('n1', 'one')])).toEqual({
+      lines: [line('n1', 'one'), { text: 'mine', position: 0 }],
+      conflicts: [{ id: 'n2', field: undefined, mine: mine[1], theirs: undefined }],
+    });
+  });
+
+  it('MOD-09 a value that is an object is compared by what it holds', () => {
+    const inline: MetaInline = { ...NOTES, fields: [field('price', { kind: 'money', widget: 'money' })] };
+    expect(linesChanged(inline, [priced('1.00')], [priced('1.00')])).toBe(false);
+    expect(linesChanged(inline, [priced('1.00')], [priced('2.00')])).toBe(true);
   });
 });

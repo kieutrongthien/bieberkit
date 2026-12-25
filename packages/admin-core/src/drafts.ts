@@ -48,7 +48,8 @@ function normal(value: unknown): unknown {
   return value;
 }
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
+/** Whether two values are the same to a form: an empty one is no value, and an object is compared by what it holds. */
+export const same = (a: unknown, b: unknown): boolean => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
 
 /** Whether a form has a value that differs from the one that it started with (UI-17). */
 export function isDirty(initial: Values, current: Values): boolean {

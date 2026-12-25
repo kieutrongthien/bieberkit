@@ -157,7 +157,16 @@ export type { FieldStates } from './when.ts';
 export type { ValueProblem } from './validation.ts';
 export { prefillOf, readOnlyOf, relatedDefaults, relatedFilter, relatedOf } from './related.ts';
 export type { Related } from './related.ts';
-export { editableInline, initialLines, lineProblems, linesBody, linesChanged, MAX_LINES, newLine } from './inline.ts';
+export {
+  editableInline,
+  initialLines,
+  lineProblems,
+  linesBody,
+  linesChanged,
+  MAX_LINES,
+  newLine,
+  reapplyLines,
+} from './inline.ts';
 export type { Line } from './inline.ts';
 export { labelText } from './labels.ts';
 export { cursorOf, firstPage, listOf, nextPage, previousPage, queryOf } from './cursor.ts';

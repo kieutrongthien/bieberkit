@@ -331,6 +331,8 @@ export const vi: Dictionary = {
   'conflict.field': 'Trường',
   'conflict.mine': 'Giá trị của bạn',
   'conflict.theirs': 'Giá trị của họ',
+  'conflict.lines': 'Số dòng: {count}',
+  'conflict.lineRemoved': 'đã xóa',
   'conflict.keepMine': 'Giữ thay đổi của tôi trên bản của họ',
   'conflict.takeTheirs': 'Bỏ thay đổi của tôi, lấy bản của họ',
   'account.mine': 'Tài khoản của tôi',

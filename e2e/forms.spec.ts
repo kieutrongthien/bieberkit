@@ -54,6 +54,12 @@ async function saveForm(page: Page, list: RegExp): Promise<void> {
   await expect(page).toHaveURL(list);
 }
 
+/** The work notes of a ticket as the API answers them now. */
+async function notesOf(page: Page, id: string): Promise<Record<string, unknown>[]> {
+  const notes = (await readRow(page, TICKETS, id))['notes'];
+  return Array.isArray(notes) ? notes.map((note) => recordOf(note)) : [];
+}
+
 const ACCOUNT_LIST = /\/admin\/crm\/accounts$/;
 
 test('UI-11 a date and time does not move when another field is saved', async () => {
@@ -90,4 +96,43 @@ test('UI-11 an amount of money is shown and changed in the form', async () => {
   await page.getByLabel('price').fill('');
   await saveForm(page, ACCOUNT_LIST);
   expect(await readRow(page, ACCOUNTS, id)).toMatchObject({ price: null });
+});
+
+const TICKETS = '/api/v1/crm/tickets';
+const TICKET_LIST = /\/admin\/crm\/tickets$/;
+
+test('UI-18 keeping my changes does not delete the line that another person added', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  const made = await makeRow(page, TICKETS, { title: 'LINES-1', notes: [{ text: 'first', hours: 1 }] });
+  const id = String(made['id']);
+  await page.goto(`/admin/crm/tickets/${id}`);
+  await expect(page.getByRole('textbox', { name: 'Work note 1 text' })).toHaveValue('first');
+
+  const [first] = await notesOf(page, id);
+  const other = await callApi(
+    page,
+    'PATCH',
+    `${TICKETS}/${id}`,
+    {
+      notes: [
+        { id: first?.['id'], text: 'first', hours: 1 },
+        { text: 'theirs', hours: 2 },
+      ],
+    },
+    { 'if-match': String(made['version']) },
+  );
+  expect(other.status, JSON.stringify(other.body)).toBe(200);
+
+  await page.getByRole('button', { name: 'Add Work note' }).click();
+  await page.getByRole('textbox', { name: 'Work note 2 text' }).fill('mine');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Someone else changed this row')).toBeVisible();
+  // The box names the collection that differs, and how many lines each side has.
+  await expect(page.getByRole('alert').getByRole('row', { name: 'Work note Lines: 2 Lines: 2' })).toBeVisible();
+  await page.getByRole('button', { name: 'Keep my changes on top of theirs' }).click();
+  await expect(page.getByRole('textbox', { name: 'Work note 2 text' })).toHaveValue('theirs');
+  await expect(page.getByRole('textbox', { name: 'Work note 3 text' })).toHaveValue('mine');
+  await saveForm(page, TICKET_LIST);
+  expect((await notesOf(page, id)).map((note) => note['text'])).toEqual(['first', 'theirs', 'mine']);
 });

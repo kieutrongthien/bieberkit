@@ -329,6 +329,8 @@ export const zh: Dictionary = {
   'conflict.field': '字段',
   'conflict.mine': '您的值',
   'conflict.theirs': '对方的值',
+  'conflict.lines': '行数：{count}',
+  'conflict.lineRemoved': '已删除',
   'conflict.keepMine': '在对方的版本上保留我的更改',
   'conflict.takeTheirs': '放弃我的更改，采用对方的版本',
   'account.mine': '我的账户',
