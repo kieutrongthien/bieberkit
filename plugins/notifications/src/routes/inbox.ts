@@ -24,7 +24,7 @@
 
 import { HttpError, defineRoute } from '@bieberkit/http';
 import type { RouteContext, RouteDef } from '@bieberkit/http';
-import { decodeCursor, encodeCursor, isUuid, pageSize } from '@bieberkit/data';
+import { MAX_CURSOR_LENGTH, decodeCursor, encodeCursor, isUuid, pageSize } from '@bieberkit/data';
 import { runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import { ME, audit, classOf, meOf, text } from './shared.ts';
 import type { EntityManager } from './shared.ts';
@@ -104,7 +104,7 @@ export const inboxRoutes: readonly RouteDef[] = [
           unread: { type: 'boolean' },
           category: { type: 'string', maxLength: 60 },
           pageSize: { type: 'integer', minimum: 1 },
-          cursor: { type: 'string', maxLength: 1024 },
+          cursor: { type: 'string', maxLength: MAX_CURSOR_LENGTH },
           withTotal: { type: 'boolean' },
         },
         additionalProperties: false,

@@ -35,7 +35,7 @@ A job is a named function with a validated input that the worker role runs. Deli
 
 1. `bieberkit make:job <module>.<name>` (the name is lower case with dashes). It writes `jobs/<name>.ts` and lists the job in `module.ts` between the markers.
 2. Declare the input with Zod mini (`import * as z from 'zod/mini'`). It is checked when the job is dispatched and again before the handler runs.
-3. Write `handler: async (input, context) => { ... }`. `context` has `log`, `jobId`, `attempt`, `tenantId`, `userId` and `requestId`. A job gets no services: a service of the module binds what the job needs when the container makes it ([the example](references/job.md)).
+3. Write `handler: async (input, context) => { ... }`. `context` has `log`, `jobId`, `attempt`, `tenantId`, `userId`, `requestId` and `signal`. A job gets no services: a service of the module binds what the job needs when the container makes it ([the example](references/job.md)).
 4. Start it in one of three ways:
    - **From an event** (the usual way): add `subscriptions: [{ event: 'crm.deal.won', job }]` to the module. The event is written by `emitEvent` in the transaction of the service (`bieberkit-services-and-events`).
    - **On a clock**: add `schedules: [{ job, cron: '0 6 * * *', input: {} }]`. Five fields, in UTC. Only the `scheduler` role runs them, and a missed tick is skipped.
@@ -51,6 +51,7 @@ A job is a named function with a validated input that the worker role runs. Deli
 - Keep the input small: ids and what changed, not whole rows. Read the row again in the job.
 - A job that throws is retried until `attempts` runs out, then it is dead. The admin and `queue.deadLetters()` list dead jobs; `queue.retry(id)` and `queue.discard(id)` act on them.
 - A schedule, and an event emitted outside a request, have no tenant. A job over a `tenant: true` entity then fails with `DATA_TENANT_REQUIRED`: carry the tenant id in the input and use `runAsTenant(id, fn)`, or `db.asSystem('why', fn)` for every tenant.
+- At `timeoutMs` the delivery fails and `context.signal` is aborted. Give the signal to `http.fetch`, and call `signal.throwIfAborted()` between the parts of a long job. A job that does not listen goes on, and after at most 10 seconds its retry runs beside it.
 
 ## Common errors
 

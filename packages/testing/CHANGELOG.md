@@ -25,6 +25,50 @@
 
 # @bieberkit/testing
 
+## 1.2.0
+
+### Patch Changes
+
+- b0e8364: Dead jobs and the log of webhook deliveries are deleted after 30 days (Q-04, WH-05). Before, they stayed for ever. Each has a setting, `queue.dead-retention-days` and `webhooks.retention-days`, which starts from `QUEUE_DEAD_RETENTION_DAYS` and `WEBHOOKS_RETENTION_DAYS`. **The first run after the upgrade deletes what is older than 30 days**: set a longer time before you upgrade if you need older ones. `queue.purge` takes `deadOlderThanMs`; without it dead jobs stay, as before.
+- Updated dependencies [a1fb2bb]
+- Updated dependencies [ff40d94]
+- Updated dependencies [a8d429d]
+- Updated dependencies [17f5b46]
+- Updated dependencies [e692a8b]
+- Updated dependencies [3176dd9]
+- Updated dependencies [05adaf5]
+- Updated dependencies [439fa00]
+- Updated dependencies [2a77760]
+- Updated dependencies [4b08e5e]
+- Updated dependencies [6e4ac5b]
+- Updated dependencies [b0e8364]
+- Updated dependencies [4732da8]
+- Updated dependencies [38c2462]
+- Updated dependencies [a335dae]
+- Updated dependencies [53399cd]
+- Updated dependencies [16b1d49]
+- Updated dependencies [2b0b1c1]
+- Updated dependencies [2b15f3a]
+- Updated dependencies [b703703]
+- Updated dependencies [467167c]
+- Updated dependencies [6e592e4]
+- Updated dependencies [21fdcd2]
+- Updated dependencies [6266928]
+- Updated dependencies [bb75a3a]
+  - @bieberkit/http@1.2.0
+  - @bieberkit/storage@1.2.0
+  - @bieberkit/auth@1.2.0
+  - @bieberkit/data@1.2.0
+  - @bieberkit/core@1.2.0
+  - @bieberkit/queue@1.2.0
+  - @bieberkit/transfer@1.2.0
+  - @bieberkit/cache@1.2.0
+  - @bieberkit/documents@1.2.0
+  - @bieberkit/search@1.2.0
+  - @bieberkit/workflows@1.2.0
+  - @bieberkit/content@1.2.0
+  - @bieberkit/mail@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

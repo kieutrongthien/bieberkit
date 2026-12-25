@@ -40,10 +40,9 @@ import type { JSX } from 'react';
 import { DeliveryLog } from '../components/DeliveryLog.tsx';
 import { EndpointForm } from '../components/EndpointForm.tsx';
 import { SecretDialog } from '../components/SecretDialog.tsx';
-import { readEndpoints } from '../lib/read.ts';
+import { ENDPOINTS_PATH as API, allEndpoints } from '../lib/read.ts';
 import type { EndpointRow } from '../lib/read.ts';
 
-const API = '/api/v1/webhooks/endpoints';
 const KEY = ['webhooks'] as const;
 
 export default function WebhooksPage(): JSX.Element {
@@ -59,7 +58,7 @@ export default function WebhooksPage(): JSX.Element {
   const [secret, setSecret] = useState<string>();
   const list = useQuery({
     queryKey: [...KEY, 'endpoints'],
-    queryFn: async () => readEndpoints(await client.request('GET', API)),
+    queryFn: () => allEndpoints(client),
   });
   const refresh = () => cache.invalidateQueries({ queryKey: KEY });
   const remove = useMutation({

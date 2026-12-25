@@ -24,6 +24,7 @@
 
 import type { EntityDef } from './define-entity.ts';
 import type { FieldDef } from './fields.ts';
+import { NOT_BLANK_PATTERN } from './patterns.ts';
 
 export type SchemaMode = 'create' | 'update' | 'read';
 
@@ -55,3 +56,10 @@ export function assertMode(mode: string): asserts mode is SchemaMode {
     throw new TypeError(`"${mode}" is not a schema mode. Use create, update or read.`);
   }
 }
+
+/** Whether a write of this field refuses white space only: a required text, unless its own default is that. */
+export const refusesBlank = (def: FieldDef, mode: SchemaMode): boolean =>
+  mode !== 'read' &&
+  (def.kind === 'string' || def.kind === 'text') &&
+  def.optional !== true &&
+  (typeof def.default !== 'string' || new RegExp(NOT_BLANK_PATTERN, 'u').test(def.default));

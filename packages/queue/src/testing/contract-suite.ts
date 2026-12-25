@@ -35,7 +35,7 @@ export interface ContractSubject {
 }
 
 export interface ContractOptions {
-  /** The cases (1 to 9) that the driver does not offer, with the reason in the name of the driver. The `sync` driver has no crash and no second worker. */
+  /** The cases (1 to 11) that the driver does not offer, with the reason in the name of the driver. The `sync` driver has no crash and no second worker. */
   readonly skip?: readonly number[];
 }
 
@@ -53,7 +53,7 @@ async function waitFor(done: () => boolean | Promise<boolean>, timeoutMs = 20_00
 const empty = z.object({});
 
 /**
- * Registers the nine cases of ADR 0010 for a driver (Q-11), and a tenth for the result of a job. `make` gives a queue for the jobs of one test. The cases are numbered as
+ * Registers the nine cases of ADR 0010 for a driver (Q-11), a tenth for the result of a job and an eleventh for its timeout (Q-16). `make` gives a queue for the jobs of one test. The cases are numbered as
  * in the ADR, so a failure names the guarantee that the driver breaks.
  */
 export function queueContractSuite(
@@ -361,6 +361,47 @@ export function queueContractSuite(
       await worker.stop();
       await close();
     });
+
+    run(
+      11,
+      'a handler that runs over its timeout is told to stop, and its next delivery waits until it has (Q-16)',
+      async () => {
+        const reasons: unknown[] = [];
+        let runs = 0;
+        let running = 0;
+        let most = 0;
+        const job = defineJob({
+          name: 'contract.timeout',
+          input: empty,
+          timeoutMs: 150,
+          attempts: 2,
+          backoffMs: () => 1,
+          handler: async (_input, { signal }) => {
+            runs += 1;
+            running += 1;
+            most = Math.max(most, running);
+            try {
+              if (runs > 1) return;
+              await new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve(), { once: true }));
+              reasons.push(signal.reason);
+              // What a handler does before it ends: close a file, roll back.
+              await new Promise((resolve) => setTimeout(resolve, 60));
+            } finally {
+              running -= 1;
+            }
+          },
+        });
+        const { queue, close } = await make([job]);
+        const worker = queue.createWorker({ pollMs: 10 });
+        worker.start();
+        await queue.dispatch(job, {}, { jobId: 'late-1' });
+        await waitFor(async () => (await queue.status('late-1'))?.status === 'done');
+        expect(reasons).toEqual([expect.objectContaining({ code: 'QUEUE_JOB_TIMEOUT' })]);
+        expect({ runs, most }).toEqual({ runs: 2, most: 1 });
+        await worker.stop();
+        await close();
+      },
+    );
 
     run(
       9,

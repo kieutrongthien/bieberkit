@@ -25,6 +25,29 @@
 
 # @bieberkit/admin-core
 
+## 1.2.0
+
+### Minor Changes
+
+- 1efa345: A change of more than 100 rows, which runs in the background, says how it ended (API-14). The list asks for the result of the job, tells how many rows changed and how many did not, with the reasons, and is read again. Before, it said only that the change had started. `@bieberkit/admin-core` exports `readBulkJob`, and each row that failed in `bulkSummary` has its `code`.
+- 7235f5f: "Keep my changes on top of theirs" keeps the lines that another person added, changed or removed (UI-18, MOD-09). Before, the form sent only the lines that it had, so the line of the other person was deleted. The box of the conflict names the collections that differ and what both sides changed in a line. `@bieberkit/admin-core` exports `reapplyLines(inline, base, mine, theirs)`, the merge behind it.
+- 5d4fafa: A restored draft of the generic form keeps what others saved since (UI-17). The draft holds what the form started from, so only what the person typed is put on top of the record as it is now, and a field that both changed is named. Before, a draft put every old value back over the newer ones. The lines of the form are in the draft too, except those of a collection with a personal or encrypted field. In `@bieberkit/admin-core`, `saveDraft` takes this as an optional last argument (`DraftRecord`), and `loadDraftRecord` reads it.
+- 9785c73: A conflict and a refusal speak the language of the person (UI-05, UI-18). The refusals that a person meets have a text in English, Vietnamese and Chinese: a value that is used already, a thing that is not allowed, values that are not valid, a record that someone else changed, and a problem of the server. Another code keeps the text of the server. The box of a conflict shows no id of a user, and its time is in the zone of the browser and not in UTC. A filter that is refused says why in the language of the person, with the name of the field.
+
+  `@bieberkit/admin-core` exports `errorText`, `codeText` and `filterFault`, which gives a key of the messages where `filterProblem` gives an English sentence. The sentences of `filterProblem` are new ones.
+
+- e352e8c: The generic list keeps its place (UI-03, UI-12, UI-19). The page and its size are in the address, so Back from a record and a save return to the same page with the same filters. A filter can be undone with Back. Rows can be chosen on more than one page. A delete of the last row of a page shows the page before. A list that cannot be read again keeps its rows, with the error above them. The pager offers no page that the API refuses, and says to filter when there are more than 10,000 rows. The list draws its rows with `DataList`, as the other screens do; on a phone it can be sorted by the columns that it shows.
+
+  `SavedView` takes `page` and `pageSize`, `@bieberkit/admin-core` exports `lastPage` and `MAX_DEPTH`, and `DataList` takes `errorTitle`. The message `list.selectRow` is deprecated: `table.chooseRow` takes its place.
+
+- f6eb111: The generic list has one bar to search and filter it, the `FilterBar` of the other screens (UI-03, UI-11). An entity with `searchable` fields has a search box, which `/` takes the focus to. The fields that offer a choice stand in the bar, and every other condition is under "More filters": a date is taken from a picker, "is one of" picks its choices and its records by name, a tag names the record that a relation points at, a condition takes the place of the one with the same field and operator, and a day of a date and time is the whole day of the person. The saved views are one button.
+
+  `SavedView` takes `q`. `@bieberkit/admin-core` exports `withFilters`, `dayFilters` and `MAX_SEARCH`. A choice of `FilterBar` takes `control`, its search takes `maxLength` and `inputRef`, and the bar takes `filtered` and `onClear`. The messages `list.views`, `list.viewName`, `list.viewSave`, `list.viewDelete` and `list.viewSaved` are deprecated: the texts of `table.view…` take their place.
+
+### Patch Changes
+
+- 53399cd: A required text refuses a value of white space only (SCH-09). Before, `{"name": "   "}` was stored for `f.string({ min: 1 })`. The routes, the imports and the forms of the admin now answer `required` at the field, also for a field that its `requiredWhen` asks for, a required custom field and the name of a person. Nothing is trimmed, an empty text is still for `min` to judge, and an optional field takes what it took. **A client that sends spaces to pass a required field now gets 400.** Stored rows stay as they are; an update that sends such a value again is refused. The OpenAPI document has a `pattern` for these fields.
+
 ## 1.1.0
 
 No changes in this release.

@@ -27,6 +27,7 @@ import { expect, it, vi } from 'vitest';
 import { rawKysely } from '@bieberkit/data/orm';
 import { sql } from 'kysely';
 import { defineJob } from './contract.ts';
+import type { Queue } from './contract.ts';
 import { createQueue } from './queue.ts';
 import { createScheduler } from './scheduler.ts';
 import { JOBS_TABLE, LOCKS_TABLE } from './tables.ts';
@@ -107,6 +108,82 @@ describeDialects('Q-07 the scheduler', ({ open }) => {
       scheduler.start();
       await vi.advanceTimersByTimeAsync(1000);
       await vi.waitFor(() => expect(failures).toHaveLength(1));
+    } finally {
+      await scheduler.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('Q-07 a schedule that cannot be dispatched does not stop the others, and is named in the error', async () => {
+    const db = await open([]);
+    const queue = await createQueue({ driver: 'database', jobs: [job], db });
+    const every = { cron: '* * * * *', job };
+    const scheduler = await createScheduler(
+      queue,
+      [
+        // The input is not what the job takes, so the dispatch throws.
+        { ...every, name: 'bad', input: 'no object' },
+        { ...every, name: 'two', input: {} },
+        { ...every, name: 'three', input: {} },
+      ],
+      { db },
+    );
+    await expect(scheduler.tick(new Date(START))).rejects.toMatchObject({
+      code: 'QUEUE_SCHEDULE_FAILED',
+      message: expect.stringContaining('bad'),
+      cause: { errors: [expect.anything()] },
+    });
+    const rows = await (await rawKysely(db)).selectFrom(JOBS_TABLE).select('job_id').execute();
+    expect(rows.map((row) => String(row['job_id']).split(':')[1])).toEqual(expect.arrayContaining(['three', 'two']));
+    expect(rows).toHaveLength(2);
+  });
+
+  it('Q-07 a tick that failed is tried again within its minute, told once, and sends nothing twice', async () => {
+    const db = await open([]);
+    const real = await createQueue({ driver: 'database', jobs: [job], db });
+    const sent: string[] = [];
+    let down = true;
+    const queue: Queue = {
+      ...real,
+      dispatch: async (def, input, options) => {
+        const name = String(options?.jobId).split(':')[1] ?? '';
+        if (name === 'flaky' && down) throw new Error('database down');
+        sent.push(name);
+        return real.dispatch(def, input, options);
+      },
+    };
+    const failures: unknown[] = [];
+    let now = START;
+    const every = { cron: '* * * * *', job, input: {} };
+    const scheduler = await createScheduler(
+      queue,
+      [
+        { ...every, name: 'flaky' },
+        { ...every, name: 'steady' },
+      ],
+      { db, now: () => now, onError: (error) => failures.push(error) },
+    );
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const second = async (): Promise<void> => {
+      now += 1000;
+      await vi.advanceTimersByTimeAsync(1000);
+      // The tick talks to the database, which no fake timer moves.
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    };
+    try {
+      scheduler.start();
+      await second();
+      await second();
+      expect(sent).toEqual(['steady']);
+      down = false;
+      await second();
+      await second();
+      expect(sent).toEqual(['steady', 'flaky']);
+      expect(failures).toHaveLength(1);
+      // The next minute is a tick of its own.
+      now = START + MINUTE;
+      await second();
+      expect(sent).toEqual(['steady', 'flaky', 'flaky', 'steady']);
     } finally {
       await scheduler.stop();
       vi.useRealTimers();

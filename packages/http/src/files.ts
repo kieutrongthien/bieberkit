@@ -67,7 +67,13 @@ export function fileFieldsOf(def: EntityDef<string>): readonly { key: string; ac
  * `null` must be the id of a file of this tenant that has been uploaded and confirmed, of a type that the field takes. It is the media
  * plugin that knows the files, so a record that names one when the plugin is not installed is refused as a server problem.
  */
-export async function checkFiles(def: EntityDef<string>, ctx: RouteContext, body: Readonly<Row>): Promise<void> {
+export async function checkFiles(
+  def: EntityDef<string>,
+  ctx: RouteContext,
+  body: Readonly<Row>,
+  /** Where the body is in the request, for the paths of the problems. */
+  place = 'body',
+): Promise<void> {
   const given = fileFieldsOf(def).flatMap((field) => {
     const id = body[field.key];
     return typeof id === 'string' ? [{ ...field, id }] : [];
@@ -87,17 +93,17 @@ export async function checkFiles(def: EntityDef<string>, ctx: RouteContext, body
     try {
       const found = await media.get(file.id);
       if (found.status !== 'ready')
-        issues.push({ path: `body.${file.key}`, keyword: 'file', message: 'is a file that was not uploaded' });
+        issues.push({ path: `${place}.${file.key}`, keyword: 'file', message: 'is a file that was not uploaded' });
       else if (!acceptsType(file.accept, found.contentType))
         issues.push({
-          path: `body.${file.key}`,
+          path: `${place}.${file.key}`,
           keyword: 'accept',
           message: `is ${found.contentType}, and this field takes ${file.accept.join(', ')}`,
         });
     } catch (error) {
       // A file that is not there, or that is not of this tenant, is the same to the caller: it is not a file that they may use.
       if (error instanceof HttpError && error.status !== 404 && error.status !== 403) throw error;
-      issues.push({ path: `body.${file.key}`, keyword: 'file', message: 'is not a file that you may use' });
+      issues.push({ path: `${place}.${file.key}`, keyword: 'file', message: 'is not a file that you may use' });
     }
   }
   if (issues.length > 0) throw new ValidationFailed(issues);

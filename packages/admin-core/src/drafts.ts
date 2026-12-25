@@ -22,6 +22,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { Line } from './inline.ts';
+
 /** What a draft needs of a browser storage. `localStorage` has it. */
 export interface DraftStorage {
   getItem(key: string): string | null;
@@ -30,6 +32,19 @@ export interface DraftStorage {
 }
 
 type Values = Readonly<Record<string, unknown>>;
+
+type Lines = Readonly<Record<string, readonly Line[]>>;
+
+/**
+ * What a draft holds besides the values of the form: the values that the form started from, and the lines of the collections that were
+ * changed, with those that they started from. With it a draft can be put on top of a record that others changed since (`reapply`,
+ * `reapplyLines`), and does not take their change back.
+ */
+export interface DraftRecord {
+  readonly base?: Values;
+  readonly lines?: Lines;
+  readonly baseLines?: Lines;
+}
 
 const MAX_DRAFT_CHARS = 100_000;
 const DRAFT_TTL_MS = 7 * 86_400_000;
@@ -48,7 +63,8 @@ function normal(value: unknown): unknown {
   return value;
 }
 
-const same = (a: unknown, b: unknown): boolean => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
+/** Whether two values are the same to a form: an empty one is no value, and an object is compared by what it holds. */
+export const same = (a: unknown, b: unknown): boolean => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
 
 /** Whether a form has a value that differs from the one that it started with (UI-17). */
 export function isDirty(initial: Values, current: Values): boolean {
@@ -61,16 +77,22 @@ export function isDirty(initial: Values, current: Values): boolean {
 export const draftKey = (entity: string, id: string | undefined, userId: string): string =>
   `bk-draft:${userId}:${entity}:${id ?? 'new'}`;
 
-/** Keeps the values of a form, except the fields that must not rest in a browser. A draft that is too big, or a storage that refuses, is skipped. */
+/** Keeps the values of a form and what they were made from, except the fields that must not rest in a browser. The lines are given without the collections that must not. A draft that is too big, or a storage that refuses, is skipped. */
 export function saveDraft(
   storage: DraftStorage,
   key: string,
   values: Values,
   now: number,
   skip: ReadonlySet<string> = new Set(),
+  record: DraftRecord = {},
 ): void {
-  const kept = Object.fromEntries(Object.entries(values).filter(([name]) => !skip.has(name)));
-  const text = JSON.stringify({ at: now, values: kept });
+  const kept = (all: Values): Values => Object.fromEntries(Object.entries(all).filter(([name]) => !skip.has(name)));
+  const text = JSON.stringify({
+    ...record,
+    at: now,
+    values: kept(values),
+    ...(record.base === undefined ? {} : { base: kept(record.base) }),
+  });
   try {
     if (text.length > MAX_DRAFT_CHARS) storage.removeItem(key);
     else storage.setItem(key, text);
@@ -82,8 +104,11 @@ export function saveDraft(
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The draft of a form, if there is one and it is not older than a week. An old or broken one is dropped. */
-export function loadDraft(storage: DraftStorage, key: string, now: number): Record<string, unknown> | undefined {
+function readDraft(
+  storage: DraftStorage,
+  key: string,
+  now: number,
+): { readonly found: Values; readonly values: Record<string, unknown> } | undefined {
   try {
     const text = storage.getItem(key);
     if (text === null) return undefined;
@@ -94,12 +119,31 @@ export function loadDraft(storage: DraftStorage, key: string, now: number): Reco
       isRecord(found['values']) &&
       now - found['at'] <= DRAFT_TTL_MS
     )
-      return found['values'];
+      return { found, values: found['values'] };
     storage.removeItem(key);
   } catch {
     // A text that is not a draft, or a storage that refuses: there is none.
   }
   return undefined;
+}
+
+/** The draft of a form, if there is one and it is not older than a week. An old or broken one is dropped. */
+export function loadDraft(storage: DraftStorage, key: string, now: number): Record<string, unknown> | undefined {
+  return readDraft(storage, key, now)?.values;
+}
+
+/** What the draft was made from. A draft of an older version says nothing about it. */
+export function loadDraftRecord(storage: DraftStorage, key: string, now: number): DraftRecord {
+  const found = readDraft(storage, key, now)?.found ?? {};
+  const linesOf = (name: 'lines' | 'baseLines'): DraftRecord => {
+    const given = found[name];
+    if (!isRecord(given)) return {};
+    const lines = Object.entries(given).flatMap(([collection, all]) =>
+      Array.isArray(all) ? [[collection, all.filter(isRecord)] as const] : [],
+    );
+    return { [name]: Object.fromEntries(lines) };
+  };
+  return { ...(isRecord(found['base']) ? { base: found['base'] } : {}), ...linesOf('lines'), ...linesOf('baseLines') };
 }
 
 export function clearDraft(storage: DraftStorage, key: string): void {

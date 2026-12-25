@@ -81,6 +81,7 @@ export type {
   StageContext,
   StageHook,
   StageName,
+  Uncounted,
 } from './server.ts';
 
 export {

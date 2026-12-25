@@ -295,6 +295,57 @@ describeDialects('MED the media plugin', ({ open }) => {
     await app.close();
   });
 
+  it('MED-02 S-07 the content route answers a Range with 206, 416 past the end, and audits a download once, not each seek', async () => {
+    const { app, uploader } = await world({ disk: { signing: false }, pluginEnv: { MEDIA_AUDIT_DOWNLOADS: true } });
+    const made = await uploader.post(MEDIA, { filename: 'notes.txt', contentType: 'text/plain', size: TEXT.length });
+    const id = String(dataOf(made.body)['id']);
+    await app.services.storage.put(pathOf({ id, filename: 'notes.txt', tenantId: app.tenant }), TEXT);
+    expect((await uploader.post(`${MEDIA}/${id}/confirm`, {})).status).toBe(200);
+    const reader = app.newUser();
+    await app.actingAs(reader, ['reader']);
+    const get = (range?: string, extra: Record<string, string> = {}) =>
+      app.server.inject({
+        method: 'GET',
+        url: `${MEDIA}/${id}/content`,
+        headers: {
+          [USER_HEADER]: reader.id,
+          [TENANT_HEADER]: app.tenant,
+          ...(range === undefined ? {} : { range }),
+          ...extra,
+        },
+      });
+    const whole = await get();
+    expect([whole.statusCode, whole.headers['accept-ranges'], whole.body]).toEqual([200, 'bytes', 'hello, world\n']);
+    const middle = await get('bytes=7-11');
+    expect([middle.statusCode, middle.headers['content-range'], middle.headers['content-length'], middle.body]).toEqual(
+      [206, 'bytes 7-11/13', '5', 'world'],
+    );
+    expect(middle.headers['content-type']).toBe('text/plain');
+    expect(middle.headers['x-content-type-options']).toBe('nosniff');
+    expect(String(middle.headers['content-disposition'])).toMatch(/^attachment; filename="notes.txt"/);
+    const tail = await get('bytes=-6');
+    expect([tail.statusCode, tail.headers['content-range'], tail.body]).toEqual([206, 'bytes 7-12/13', 'world\n']);
+    const past = await get('bytes=13-');
+    expect([past.statusCode, past.headers['content-range'], past.body]).toEqual([416, 'bytes */13', '']);
+    // A header that cannot be read, and a request that waits on a validator, get the whole file.
+    expect((await get('bytes=0-1,4-5')).body).toBe('hello, world\n');
+    expect((await get('bytes=0-1', { 'if-range': '"x"' })).body).toBe('hello, world\n');
+    // The permission holds for a Range.
+    const anonymous = await app.server.inject({
+      method: 'GET',
+      url: `${MEDIA}/${id}/content`,
+      headers: { [TENANT_HEADER]: app.tenant, range: 'bytes=0-1' },
+    });
+    expect(anonymous.statusCode).toBe(401);
+    // Each read from the first byte counts once: the whole file, and the two answers that fell back to it. A seek into the file, a
+    // tail and a refused range do not.
+    expect((await audits(app)).filter((action) => action === 'media.file.downloaded')).toHaveLength(3);
+    const start = await get('bytes=0-3');
+    expect([start.statusCode, start.body]).toEqual([206, 'hell']);
+    expect((await audits(app)).filter((action) => action === 'media.file.downloaded')).toHaveLength(4);
+    await app.close();
+  });
+
   it('SEC-23 a filename with a quote, a semicolon, a line break or a path is refused when the record is made', async () => {
     const { app, uploader } = await world({ disk: { signing: false } });
     for (const filename of [
@@ -637,6 +688,37 @@ describeDialects('MED the media plugin', ({ open }) => {
     expect((await elsewhere.post(MEDIA, { filename: 'c.png', contentType: 'image/png', size: 1 })).status).toBe(201);
     // Before the URL the quota counts the other files only, so a file inside the quota is signed.
     expect((await uploader.post(`${MEDIA}/${second}/upload-url`, {})).status).toBe(200);
+    await app.close();
+  });
+
+  it('MED-07 two records that were made at the same moment and pass the quota together get no upload URL', async () => {
+    const queries: string[] = [];
+    const { app, uploader, manager } = await world({
+      pluginEnv: { MEDIA_MAX_SIZE_MB: 2, MEDIA_TENANT_QUOTA_MB: 2 },
+      open: (schemas) => open(schemas, { queryLog: (text) => void queries.push(text) }),
+    });
+    const made: string[] = [];
+    for (const filename of ['a.png', 'b.png'])
+      made.push(
+        String(dataOf((await uploader.post(MEDIA, { filename, contentType: 'image/png', size: 1 })).body)['id']),
+      );
+    // What two requests leave that each counted before the other was committed: 3 MB of a quota of 2.
+    await app.db.orm.em.getConnection().execute(`update bk_media set size = ${String(1.5 * 1024 * 1024)}`);
+    for (const id of made) {
+      const refused = await uploader.post(`${MEDIA}/${id}/upload-url`, {});
+      expect([refused.status, refused.body['code']]).toEqual([422, 'MEDIA_QUOTA_EXCEEDED']);
+    }
+    // Once one of them is gone, the other fits.
+    expect((await manager.delete(`${MEDIA}/${String(made[0])}`, 1)).status).toBe(204);
+    queries.length = 0;
+    expect((await uploader.post(`${MEDIA}/${String(made[1])}/upload-url`, {})).status).toBe(200);
+    // The count is made in a transaction, so on the primary database: a replica that is behind may not have the other record.
+    const begin = queries.findIndex((text) => /^(begin|start transaction)/i.test(text));
+    const sum = queries.findIndex((text) => /\bsum\s*\(/i.test(text));
+    const end = queries.findIndex((text, index) => index > begin && /^commit/i.test(text));
+    expect(begin).toBeGreaterThanOrEqual(0);
+    expect(sum).toBeGreaterThan(begin);
+    expect(end).toBeGreaterThan(sum);
     await app.close();
   });
 

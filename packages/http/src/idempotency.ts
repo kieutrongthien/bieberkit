@@ -60,13 +60,29 @@ interface Entry {
   response: StoredResponse | undefined;
 }
 
-export function createMemoryIdempotencyStore(options: MemoryIdempotencyOptions = {}): IdempotencyStore {
+/** How often at most the expired keys are looked for. */
+const SWEEP_MS = 60_000;
+
+/** The store of one process: `size` is how many keys it holds. A key that expired is dropped by the next request with any key. */
+export function createMemoryIdempotencyStore(
+  options: MemoryIdempotencyOptions = {},
+): IdempotencyStore & { readonly size: number } {
   const ttl = options.ttlMs ?? 24 * 3_600_000;
   const now = options.now ?? Date.now;
   const entries = new Map<string, Entry>();
+  let sweptAt = now();
+  const sweep = (at: number): void => {
+    if (at - sweptAt < SWEEP_MS) return;
+    sweptAt = at;
+    for (const [key, entry] of entries) if (entry.expires <= at) entries.delete(key);
+  };
   return {
+    get size() {
+      return entries.size;
+    },
     async begin(key, fingerprint) {
       const at = now();
+      sweep(at);
       const found = entries.get(key);
       if (found !== undefined && found.expires <= at) entries.delete(key);
       const live = entries.get(key);

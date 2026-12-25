@@ -34,17 +34,37 @@ import type { ChangeEvent, JSX } from 'react';
 import { useT } from '../lib/language.tsx';
 import { useEntityWords } from '../lib/useEntityWords.ts';
 
-/** The value of a field as its control holds it: a `datetime-local` input wants `YYYY-MM-DDTHH:mm`. */
+const two = (part: number): string => String(part).padStart(2, '0');
+
+/** An instant as a `datetime-local` input wants it: `YYYY-MM-DDTHH:mm` in the zone of the person. What is not an instant stays. */
+function localTime(instant: string): string {
+  const at = new Date(instant);
+  if (Number.isNaN(at.getTime())) return instant;
+  const day = `${String(at.getFullYear()).padStart(4, '0')}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  return `${day}T${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+/** The value of a field as its control holds it. */
 export function toControl(field: MetaField, value: unknown): unknown {
-  if (field.widget === 'datetime' && typeof value === 'string') return value.slice(0, 16);
+  if (field.widget === 'datetime' && typeof value === 'string') return localTime(value);
   if (field.widget === 'date' && typeof value === 'string') return value.slice(0, 10);
+  // The control of money holds the amount as text, and the currency is of the field (DATA-22).
+  if (field.widget === 'money' && typeof value === 'object' && value !== null) return Reflect.get(value, 'amount');
   return value;
 }
 
-/** The value that the API takes: an instant in ISO form. */
-export function fromControl(field: MetaField, value: unknown): unknown {
-  if (field.widget === 'datetime' && typeof value === 'string' && value !== '') return new Date(value).toISOString();
-  return value;
+/**
+ * The value that the API takes: an instant in ISO form, and money as its amount and currency. `before` is the value of the API that the control started from. A control holds
+ * less than it: no seconds, and one text for the two instants of an hour that the end of summer time repeats. So a control that was not
+ * changed gives `before` back, and a save of another field does not move the instant.
+ */
+export function fromControl(field: MetaField, value: unknown, before?: unknown): unknown {
+  if (field.widget === 'money' && (value === '' || value === null || value === undefined)) return null;
+  if (typeof value !== 'string' || value === '') return value;
+  if (field.widget !== 'datetime' && field.widget !== 'money') return value;
+  if (toControl(field, before) === value) return before;
+  if (field.widget === 'datetime') return new Date(value).toISOString();
+  return { amount: value, ...(field.currency === undefined ? {} : { currency: field.currency }) };
 }
 
 /**
@@ -68,6 +88,32 @@ export function problemFields(
   }
   return [...shown].map(([name, errors]) => ({ name, errors }));
 }
+
+/** What the API said about the lines of a record. */
+export interface RefusedLine {
+  readonly collection: string;
+  /** The place of the line in the collection, and `-1` for what was said about the collection as a whole. */
+  readonly index: number;
+  readonly field: string | undefined;
+  readonly message: string;
+}
+
+/** The problems that are about the lines of a record (`body.notes.3.text`), which no item of the form is named after (UI-11). */
+export function lineProblemsOf(
+  problems: readonly { readonly path: string; readonly message: string }[],
+  collections: readonly string[],
+): RefusedLine[] {
+  return problems.flatMap(({ path, message }) => {
+    const [collection = '', at, field, ...rest] = path.replace(/^body\./, '').split('.');
+    if (!collections.includes(collection)) return [];
+    const index = at === undefined || !/^\d+$/.test(at) ? -1 : Number(at);
+    return [{ collection, index, field, message: rest.length === 0 ? message : `${rest.join('.')}: ${message}` }];
+  });
+}
+
+/** The id of the control of one field of one line. */
+export const lineControlId = (collection: string, index: number, field: string): string =>
+  `${collection}-${String(index)}-${field}`;
 
 /** What `Form.Item` hands to its child: the id for the label, and the value with the function that changes it. */
 export interface ControlProps {
@@ -149,6 +195,19 @@ export function Control(props: ControlProps): JSX.Element {
           {...identity}
           style={{ width: '100%' }}
           value={typeof props.value === 'number' ? props.value : null}
+          onChange={(value) => onChange?.(value)}
+        />
+      );
+    // The amount stays text from the API to the API: a number of JavaScript would lose digits of a large one.
+    case 'money':
+      return (
+        <InputNumber<string>
+          {...identity}
+          stringMode
+          controls={false}
+          style={{ width: '100%' }}
+          suffix={field.currency}
+          value={text ?? null}
           onChange={(value) => onChange?.(value)}
         />
       );

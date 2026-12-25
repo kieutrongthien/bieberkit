@@ -40,6 +40,17 @@ export async function signIn(page: Page, path = '/admin/'): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
 }
 
+let addresses = 0;
+
+/**
+ * Gives the page an address that no test had before. Every request but one for a hashed file of the admin counts for its address
+ * (SEC-10), and a file of tests that opens a screen each second can pass the 1200 a minute: the next one then finds a page of 429.
+ */
+export async function ownAddress(page: Page): Promise<void> {
+  addresses += 1;
+  await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.77.${String(addresses >> 8)}.${String(addresses & 255)}` });
+}
+
 /** A call to the API from the page itself, so that the browser sends what it sends for the admin: the cookie and the fetch metadata. */
 export async function callApi(
   page: Page,

@@ -32,6 +32,7 @@ import { ruleFor } from '../../content.ts';
 import type { ResolvedPolicy } from '../../content.ts';
 import { checkPath, storageError, StorageError } from '../../contract.ts';
 import { attachmentOf } from '../../disposition.ts';
+import { byteRangeOf } from '../../range.ts';
 import type { Disk } from '../../contract.ts';
 
 export interface LocalUrlOptions {
@@ -244,7 +245,7 @@ export function localHandler(
     }
   };
 
-  const read = async (method: string, key: string, query: URLSearchParams): Promise<Response> => {
+  const read = async (method: string, key: string, query: URLSearchParams, headers: Headers): Promise<Response> => {
     const open = key.startsWith('public/') && !query.has('sig');
     const download = open ? '' : check('GET', key, query).download;
     const file = join(input.root, key);
@@ -252,15 +253,38 @@ export function localHandler(
     if (found === undefined || !found.isFile()) return missing();
     const type = typeOf(key);
     const disposition = download !== '' ? attachmentOf(download) : INLINE.has(type) ? 'inline' : 'attachment';
-    const body = method === 'HEAD' ? null : (Readable.toWeb(createReadStream(file)) as ReadableStream<Uint8Array>);
+    // A Range is honored for a GET and a HEAD, unless the request waits on a validator that this file does not have (RFC 9110, 13.1.5).
+    const part = headers.has('if-range') ? undefined : byteRangeOf(headers.get('range'), found.size);
+    const common: Record<string, string> = {
+      'content-type': type,
+      'content-disposition': disposition,
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "sandbox; default-src 'none'",
+      'cache-control': open ? `public, max-age=${String(PUBLIC_SECONDS)}` : 'private, no-store',
+      'accept-ranges': 'bytes',
+    };
+    if (part === 'unsatisfiable') {
+      return new Response(null, {
+        status: 416,
+        headers: { ...common, 'content-range': `bytes */${String(found.size)}` },
+      });
+    }
+    const start = part?.[0] ?? 0;
+    const end = part?.[1] ?? found.size - 1;
+    const body =
+      method === 'HEAD'
+        ? null
+        : (Readable.toWeb(
+            createReadStream(file, part === undefined ? {} : { start, end }),
+          ) as ReadableStream<Uint8Array>);
     return new Response(body, {
+      status: part === undefined ? 200 : 206,
       headers: {
-        'content-type': type,
-        'content-length': String(found.size),
-        'content-disposition': disposition,
-        'x-content-type-options': 'nosniff',
-        'content-security-policy': "sandbox; default-src 'none'",
-        'cache-control': open ? `public, max-age=${String(PUBLIC_SECONDS)}` : 'private, no-store',
+        ...common,
+        'content-length': String(part === undefined ? found.size : end - start + 1),
+        ...(part === undefined
+          ? {}
+          : { 'content-range': `bytes ${String(start)}-${String(end)}/${String(found.size)}` }),
       },
     });
   };
@@ -288,7 +312,7 @@ export function localHandler(
       const key = keyOfPath(url.pathname.slice(input.prefix.length + 1));
       if (request.method === 'PUT') return await write(request, key, url.searchParams);
       if (request.method === 'GET' || request.method === 'HEAD')
-        return await read(request.method, key, url.searchParams);
+        return await read(request.method, key, url.searchParams, request.headers);
       return refused();
     } catch (error) {
       if (error instanceof StorageError) return problem(error);

@@ -36,5 +36,6 @@ export const deliverJob: JobDef<DeliveryInput> = defineJob<DeliveryInput>({
   attempts: MAX_ATTEMPTS,
   backoffMs,
   timeoutMs: 60_000,
-  handler: (input, context) => boundOf().deliver(input, { jobId: context.jobId, attempt: context.attempt }),
+  handler: (input, context) =>
+    boundOf().deliver(input, { jobId: context.jobId, attempt: context.attempt, signal: context.signal }),
 });

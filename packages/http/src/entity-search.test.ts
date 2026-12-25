@@ -67,11 +67,16 @@ describe('UI-11 the search of a list', () => {
     expect(await names(app, 'q=zzz')).toEqual([]);
   });
 
-  it('UI-11 the signs of a pattern are left out of the text, so a person cannot make a pattern, and a text of only signs is no search', async () => {
+  it('UI-11 the signs of a pattern are characters like any other, so a person finds them and cannot make a pattern', async () => {
     const app = await seeded();
-    expect((await names(app, 'q=%25')).length).toBe(7);
-    expect(await names(app, 'q=a_')).toEqual(['a_b', 'Acme Corp']);
-    expect(await names(app, 'q=%25acme')).toEqual(['Acme Corp']);
+    for (const name of ['nguyen_van', 'nguyenxvan', 'c:\\temp', 'wow! it works']) await make(app, name);
+    expect(await names(app, 'q=nguyen_v')).toEqual(['nguyen_van']);
+    expect(await names(app, 'q=a_')).toEqual(['a_b']);
+    expect(await names(app, 'q=100%25')).toEqual(['100% Pure']);
+    expect(await names(app, 'q=%25')).toEqual([]);
+    expect(await names(app, 'q=%25acme')).toEqual([]);
+    expect(await names(app, 'q=c:%5Ct')).toEqual(['c:\\temp']);
+    expect(await names(app, 'q=wow!')).toEqual(['wow! it works']);
   });
 
   it('UI-11 goes with the filters, the sort and the page of a list', async () => {

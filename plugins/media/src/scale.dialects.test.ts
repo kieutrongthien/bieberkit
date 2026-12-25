@@ -42,7 +42,8 @@ describeDialects('OPS-05 the media list at 100 000 files', ({ open, dialect }) =
       const app = await createTestApp({
         modules: [plugin.module],
         open: (schemas) => open(schemas, { queryLog: (text) => void queries.push(text) }),
-        roles: { reader: ['media.read'] },
+        roles: { reader: ['media.read'], uploader: ['media.upload'] },
+        pluginEnv: { MEDIA_TENANT_QUOTA_MB: 100_000 },
       });
       const schema = app.schemas.find((each) => entityOfSchema(each).name === Media.name);
       if (schema === undefined) throw new Error('The media entity did not compile.');
@@ -85,6 +86,32 @@ describeDialects('OPS-05 the media list at 100 000 files', ({ open, dialect }) =
         expect(queries.filter((text) => /\bcount\s*\(/i.test(text))).toEqual([]);
         const plan = await planOf(app.db, String(select));
         expect(fullScans(plan, dialect), `${filter || 'no filter'}: ${plan.join(' | ')}`).toEqual([]);
+      }
+      // The quota is summed by the database: what the tenant holds is never read into the process, however many files there are (MED-07).
+      const uploader = await app.actingAs(app.newUser(), ['uploader']);
+      const held = ROWS * 1000 + (ROWS * (ROWS - 1)) / 2;
+      const file = { filename: 'one-more.png', contentType: 'image/png', size: 10 };
+      const calls = {
+        limits: async () => {
+          const { status, body } = await uploader.get('/api/v1/media/limits');
+          expect([status, Reflect.get(Object(body['data']), 'usedBytes')]).toEqual([200, held]);
+        },
+        create: async () => expect((await uploader.post(LIST, file)).status).toBe(201),
+      };
+      for (const [name, call] of Object.entries(calls)) {
+        queries.length = 0;
+        const started = performance.now();
+        await call();
+        const took = performance.now() - started;
+        expect(took, `${name} took ${String(took)} ms`).toBeLessThan(BOUND_MS);
+        // MySQL has no RETURNING, so the ORM reads the version of the new row back by its id. That is one row and not the files.
+        const reads = queries.filter(
+          (text) =>
+            /^select\b.*from\s+["`]?bk_media\b/is.test(text) &&
+            !/\bwhere\s+(?:["`]?\w+["`]?\.)?["`]?id["`]?\s*(?:=|in\b)/i.test(text),
+        );
+        expect(reads, `${name} reads the files once`).toHaveLength(1);
+        expect(reads[0], `${name} reads a sum`).toMatch(/\bsum\s*\(/i);
       }
       await app.close();
     },

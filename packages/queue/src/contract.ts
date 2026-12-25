@@ -77,6 +77,12 @@ export interface JobContext {
   readonly userId?: string;
   readonly requestId: string;
   readonly log: Logger;
+  /**
+   * Aborted when the delivery passes `timeoutMs` of the job (Q-16). Give it to what can be cancelled, such as `http.fetch`, and call
+   * `signal.throwIfAborted()` between the parts of a long job. The next delivery waits until the handler has ended, for as long as
+   * the timeout and at most 10 seconds; a handler that goes on after that runs beside it.
+   */
+  readonly signal: AbortSignal;
 }
 
 export interface JobInput<Input> {
@@ -89,7 +95,7 @@ export interface JobInput<Input> {
   readonly attempts?: number;
   /** Milliseconds to wait after the nth failed delivery. Defaults to 200 ms doubled each time, at most an hour. */
   readonly backoffMs?: (attempt: number) => number;
-  /** A handler that runs longer is a failed delivery. Defaults to 5 minutes. */
+  /** A handler that runs longer is a failed delivery, and `context.signal` is aborted. Defaults to 5 minutes. */
   readonly timeoutMs?: number;
   /** Must be idempotent: delivery is at least once (Q-01). */
   handler(input: Input, context: JobContext): Promise<JobResult | void> | JobResult | void;
@@ -197,8 +203,11 @@ export interface Queue {
   retry(jobId: string): Promise<void>;
   discard(jobId: string): Promise<void>;
   stats(): Promise<QueueStats>;
-  /** Removes finished jobs older than `olderThanMs` (7 days by default). Dead jobs stay until they are discarded. */
-  purge(options?: { olderThanMs?: number }): Promise<number>;
+  /**
+   * Removes finished jobs older than `olderThanMs` (7 days by default), and answers how many jobs it removed. Dead jobs stay until they
+   * are discarded, unless `deadOlderThanMs` says after how long they go too (Q-04).
+   */
+  purge(options?: { olderThanMs?: number; deadOlderThanMs?: number }): Promise<number>;
   /**
    * Resolves when the jobs that this process started from the outbox have finished. The sync driver runs such a job after the
    * transaction that published it, as the other drivers do, so the job may use the database; they have nothing to wait for (BPL-04).

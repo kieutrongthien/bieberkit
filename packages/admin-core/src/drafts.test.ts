@@ -23,7 +23,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { clearDraft, draftKey, isDirty, loadDraft, reapply, saveDraft } from './drafts.ts';
+import { clearDraft, draftKey, isDirty, loadDraft, loadDraftRecord, reapply, saveDraft } from './drafts.ts';
 import type { DraftStorage } from './drafts.ts';
 
 const memory = (): DraftStorage & { readonly data: Map<string, string> } => {
@@ -76,6 +76,28 @@ describe('UI-17 the local draft', () => {
     const storage = memory();
     saveDraft(storage, key, { name: 'Ann', nationalId: '123' }, 1_000, new Set(['nationalId']));
     expect(loadDraft(storage, key, 2_000)).toEqual({ name: 'Ann' });
+  });
+
+  it('UI-17 a draft keeps what it was made from and the lines, so that it can be put on top of a record that others changed', () => {
+    const storage = memory();
+    const record = {
+      base: { name: 'An', nationalId: '123' },
+      lines: { notes: [{ id: 'n1', text: 'mine' }] },
+      baseLines: { notes: [{ id: 'n1', text: 'first' }] },
+    };
+    saveDraft(storage, key, { name: 'Ann' }, 1_000, new Set(['nationalId']), record);
+    expect(loadDraft(storage, key, 2_000)).toEqual({ name: 'Ann' });
+    expect(loadDraftRecord(storage, key, 2_000)).toEqual({ ...record, base: { name: 'An' } });
+    expect(storage.data.get(key)).not.toContain('123');
+  });
+
+  it('UI-17 a draft that does not say what it was made from, as one of an older version, is still a draft', () => {
+    const storage = memory();
+    storage.data.set(key, JSON.stringify({ at: 1_000, values: { name: 'Ann' } }));
+    expect(loadDraft(storage, key, 2_000)).toEqual({ name: 'Ann' });
+    expect(loadDraftRecord(storage, key, 2_000)).toEqual({});
+    storage.data.set(key, JSON.stringify({ at: 1_000, values: {}, base: 3, lines: { notes: 'x', more: [1, {}] } }));
+    expect(loadDraftRecord(storage, key, 2_000)).toEqual({ lines: { more: [{}] } });
   });
 
   it('UI-17 a draft that is too big, a storage that refuses and a text that is not a draft are all quiet', () => {

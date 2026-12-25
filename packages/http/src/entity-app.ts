@@ -28,12 +28,13 @@ import type { Database } from '@bieberkit/data/orm';
 import type { OrmSchema } from '@bieberkit/data/orm';
 import { defineEntity, f } from '@bieberkit/data';
 import type { EntityDef } from '@bieberkit/data';
+import type { BulkQueue } from './bulk.ts';
 import { registerEntityRoutes } from './entity-routes.ts';
 import type { HttpServerOptions } from './server.ts';
 import { testServer, TENANT } from './testing.ts';
 import type { MemoryLogger } from './testing.ts';
 import type { HttpEnv, HttpServer } from './server.ts';
-import type { Principal } from './ports.ts';
+import type { Authorizer, Principal } from './ports.ts';
 
 export const Person: EntityDef<'crm.Person'> = defineEntity({
   name: 'crm.Person',
@@ -141,11 +142,35 @@ export interface EntityApp {
   readonly asked: string[];
 }
 
+/**
+ * An authorizer that allows everything but the permissions in `denied`, which a test may change between two requests. It answers for
+ * the rows and the fields of the account as the ability of `@bieberkit/auth` does, so the masks of its fields hold (AUTHZ-03).
+ */
+export function authorizerWithout(denied: ReadonlySet<string>): Authorizer {
+  const open = (kind: 'read' | 'update'): ReadonlySet<string> =>
+    new Set(
+      Object.keys(Account.fields).filter((name) => {
+        const mask = Account.permissions.fields?.[name]?.[kind];
+        return mask === undefined || !denied.has(mask);
+      }),
+    );
+  return {
+    can: async (_principal, permission) => !denied.has(permission),
+    access: async (_principal, entity, action) =>
+      entity !== Account.name
+        ? { allowed: true }
+        : action === 'read'
+          ? { allowed: !denied.has('crm.account.read'), readable: open('read') }
+          : { allowed: true, writable: open('update') },
+  };
+}
+
 /** A server whose user may do everything, over a fresh in-memory SQLite database that holds the sample entities. */
 export async function entityApp(
   options: HttpServerOptions = {},
   env?: HttpEnv,
   extra: readonly EntityDef<string>[] = [],
+  bulk?: BulkQueue,
 ): Promise<EntityApp> {
   const schemas = compileEntities([Person, Account, AccountNote, Note, Hidden, ...extra]);
   const queries: string[] = [];
@@ -164,7 +189,7 @@ export async function entityApp(
     },
     env,
   );
-  registerEntityRoutes(server, schemas, { db });
+  registerEntityRoutes(server, schemas, { db, ...(bulk === undefined ? {} : { bulk }) });
   return {
     server,
     db,

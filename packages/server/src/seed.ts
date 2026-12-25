@@ -28,6 +28,7 @@ import { transferSettings } from '@bieberkit/transfer';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createContainer, createLogger, loadEnv, registerModule } from '@bieberkit/core';
+import { queueSettings } from '@bieberkit/queue';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import type { EnvSource, ServiceRegistry, SettingDef } from '@bieberkit/core';
 import { createDatabase, compileEntities, setDefaultTenant } from '@bieberkit/data/orm';
@@ -97,6 +98,7 @@ export async function seed(options: SeedOptions = {}): Promise<Seeded> {
         ...securitySettings,
         ...transferSettings,
         ...documentsSettings,
+        ...queueSettings,
         ...contributed<SettingDef>(modules, 'settings'),
       ],
     });

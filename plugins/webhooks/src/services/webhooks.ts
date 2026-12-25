@@ -23,6 +23,7 @@
  */
 
 import { randomBytes } from 'node:crypto';
+import type { SettingReader } from '@bieberkit/core';
 import { isUuid, uuid7 } from '@bieberkit/data';
 import { currentTenantId, recordAudit, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
@@ -31,6 +32,7 @@ import type { HttpFetch } from '@bieberkit/http';
 import type { JobDef, Queue } from '@bieberkit/queue';
 import { Delivery } from '../entities/delivery.ts';
 import { Endpoint } from '../entities/endpoint.ts';
+import { retentionDays } from '../settings/deliveries.ts';
 import { isEventPattern, matchesEvent } from './patterns.ts';
 import { classOf, read } from './records.ts';
 import type { EntityManager, Row } from './records.ts';
@@ -41,6 +43,7 @@ import type {
   DeliveryPage,
   DeliveryView,
   EndpointChanges,
+  EndpointPage,
   EndpointView,
   EndpointWithSecret,
   NewEndpoint,
@@ -51,6 +54,8 @@ import type {
 const MAX_PATTERNS = 20;
 const PAGE = 50;
 const MAX_PAGE = 100;
+/** How many rows of the log one transaction deletes. A delete by the time alone would lock the whole table on MySQL. */
+const PRUNE_BATCH = 1000;
 
 const invalid = (message: string, fix: string): never => {
   throw new HttpError('WEBHOOK_INVALID', 400, message, fix);
@@ -144,6 +149,21 @@ function deliveryOf(row: unknown): DeliveryView {
   };
 }
 
+const sizeOf = (limit: number): number => Math.min(Math.max(Math.trunc(limit), 1), MAX_PAGE);
+
+/** The condition of the rows after a cursor, which is the id of the last row that was read. */
+function after(cursor: string | undefined): Row {
+  if (cursor === undefined) return {};
+  if (!isUuid(cursor)) return invalid('The cursor is not valid.', 'Use the nextCursor of the last page.');
+  return { id: { $lt: cursor } };
+}
+
+/** The page of `rows`, which were read with one row more than `size` to know whether there are more. */
+function pageOf<T extends { readonly id: string }>(rows: readonly unknown[], size: number, view: (row: unknown) => T) {
+  const data = rows.slice(0, size).map(view);
+  return { data, pageSize: size, nextCursor: rows.length > size ? (data.at(-1)?.id ?? null) : null };
+}
+
 async function find(em: EntityManager, id: string): Promise<Row> {
   if (!isUuid(id)) return notFound();
   const row: unknown = await em.findOne(classOf(em, Endpoint.name), { id });
@@ -162,11 +182,22 @@ export interface WebhooksOptions {
   readonly plainHosts: readonly string[];
   /** The job that makes the call, which the dispatch job queues. */
   readonly deliverJob: JobDef<DeliveryInput>;
+  readonly settings: SettingReader;
 }
 
 export function createWebhooksService(options: WebhooksOptions): WebhooksService {
   const { db, queue, deliverJob } = options;
   const listed = new Set(options.plainHosts.map((host) => host.toLowerCase()));
+
+  const endpointPage = (query: { limit?: number; cursor?: string } = {}): Promise<EndpointPage> =>
+    runInUnitOfWork(db, async (em) => {
+      const size = sizeOf(query.limit ?? MAX_PAGE);
+      const rows = await em.find(classOf(em, Endpoint.name), after(query.cursor), {
+        orderBy: { id: 'desc' },
+        limit: size + 1,
+      });
+      return pageOf(rows, size, viewOf);
+    });
 
   return {
     async create(input: NewEndpoint): Promise<EndpointWithSecret> {
@@ -193,10 +224,9 @@ export function createWebhooksService(options: WebhooksOptions): WebhooksService
       return { ...view, secret };
     },
 
-    list: () =>
-      runInUnitOfWork(db, async (em) =>
-        (await em.find(classOf(em, Endpoint.name), {}, { orderBy: { id: 'desc' }, limit: MAX_PAGE })).map(viewOf),
-      ),
+    endpoints: endpointPage,
+
+    list: async () => (await endpointPage()).data,
 
     get: (id) => runInUnitOfWork(db, async (em) => viewOf(await find(em, id))),
 
@@ -239,20 +269,17 @@ export function createWebhooksService(options: WebhooksOptions): WebhooksService
 
     deliveries: (query) =>
       runInUnitOfWork(db, async (em): Promise<DeliveryPage> => {
-        const size = Math.min(Math.max(Math.trunc(query.limit ?? PAGE), 1), MAX_PAGE);
+        const size = sizeOf(query.limit ?? PAGE);
         if (query.endpointId !== undefined && !isUuid(query.endpointId)) return notFound();
-        if (query.cursor !== undefined && !isUuid(query.cursor))
-          return invalid('The cursor is not valid.', 'Use the nextCursor of the last page.');
         const rows = await em.find(
           classOf(em, Delivery.name),
           {
             ...(query.endpointId === undefined ? {} : { endpointId: query.endpointId }),
-            ...(query.cursor === undefined ? {} : { id: { $lt: query.cursor } }),
+            ...after(query.cursor),
           },
           { orderBy: { id: 'desc' }, limit: size + 1 },
         );
-        const data = rows.slice(0, size).map(deliveryOf);
-        return { data, pageSize: size, nextCursor: rows.length > size ? (data.at(-1)?.id ?? null) : null };
+        return pageOf(rows, size, deliveryOf);
       }),
 
     async dispatch(event: WebhookEvent): Promise<number> {
@@ -316,6 +343,7 @@ export function createWebhooksService(options: WebhooksOptions): WebhooksService
             'x-bieberkit-signature': signBody({ secret: target.secret, body: input.body }),
           },
           body: input.body,
+          ...(run.signal === undefined ? {} : { signal: run.signal }),
         });
         statusCode = response.status;
         await response.body?.cancel();
@@ -348,6 +376,27 @@ export function createWebhooksService(options: WebhooksOptions): WebhooksService
           'The endpoint is called again after a wait, until the last attempt.',
         );
       }
+    },
+
+    async prune(signal): Promise<number> {
+      const before = new Date(Date.now() - (await options.settings.read(retentionDays)) * 86_400_000);
+      return db.asSystem('webhooks: delete the deliveries past their retention', async () => {
+        for (let deleted = 0; ;) {
+          signal?.throwIfAborted();
+          const batch = await runInTransaction(db, async (em) => {
+            const cls = classOf(em, Delivery.name);
+            const old: unknown[] = await em.find(
+              cls,
+              { createdAt: { $lt: before } },
+              { orderBy: { id: 'asc' }, limit: PRUNE_BATCH },
+            );
+            if (old.length > 0) await em.nativeDelete(cls, { id: { $in: old.map((row) => String(read(row, 'id'))) } });
+            return old.length;
+          });
+          deleted += batch;
+          if (batch < PRUNE_BATCH) return deleted;
+        }
+      });
     },
   };
 }

@@ -47,6 +47,7 @@ import {
   createSettingReader,
 } from '@bieberkit/core';
 import type { EnvSource, Role, SettingDef } from '@bieberkit/core';
+import { createCacheIdempotencyStore } from '@bieberkit/cache';
 import { compileEntities, createDatabase, runInUnitOfWork, setDefaultTenant } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import {
@@ -62,7 +63,7 @@ import {
   registerOpenApi,
 } from '@bieberkit/http';
 import type { Fragment, HttpServer, RouteDef } from '@bieberkit/http';
-import { createScheduler, createWorkerPool, registerOutbox, schedulesOf } from '@bieberkit/queue';
+import { createScheduler, createWorkerPool, queueSettings, registerOutbox, schedulesOf } from '@bieberkit/queue';
 import { MAX_UPLOAD_BYTES } from '@bieberkit/storage';
 import type { JobDef, QueueSubscription } from '@bieberkit/queue';
 import { createValkeyRealtime } from '@bieberkit/queue/redis';
@@ -93,6 +94,8 @@ import {
   permissionCatalog,
   registerRuntimeServices,
 } from './services.ts';
+import type { RuntimePlatform } from './services.ts';
+import { housekeepingJob, housekeepingSchedule } from './housekeeping.ts';
 import { migrateDevelopment, runMigrations } from './migrations.ts';
 import { allModules, contributed, contributedRecord, entitiesOf } from './modules.ts';
 import { observe } from './observe.ts';
@@ -279,7 +282,13 @@ export async function boot(options: BootOptions): Promise<Running> {
     const indexing = createSearchIndexing({ db, schemas, engine: search });
     // The runs of the workflows that the modules declare live in the database, and these jobs carry them out (WF-02, WF-04).
     const workflows = createWorkflows({ db, workflows: contributed<WorkflowDef<never>>(modules, 'workflows'), logger });
-    const platform = await createRuntimePlatform(env, {
+    // The rows that the framework writes down and never reads again (MOD-18).
+    const housekeeping = housekeepingJob({
+      db,
+      queue: () => platform.queue,
+      settings: createSettingReader(() => container.services),
+    });
+    const platform: RuntimePlatform = await createRuntimePlatform(env, {
       jobs: [
         ...contributed<JobDef>(modules, 'jobs'),
         bulk.job,
@@ -287,6 +296,7 @@ export async function boot(options: BootOptions): Promise<Running> {
         ...documents.jobs,
         indexing.job,
         ...workflows.jobs,
+        housekeeping,
       ],
       subscriptions: [
         ...contributed<QueueSubscription>(modules, 'subscriptions'),
@@ -324,6 +334,7 @@ export async function boot(options: BootOptions): Promise<Running> {
         ...securitySettings,
         ...transferSettings,
         ...documentsSettings,
+        ...queueSettings,
         ...contributed<SettingDef>(modules, 'settings'),
       ],
     });
@@ -360,6 +371,8 @@ export async function boot(options: BootOptions): Promise<Running> {
         ...(limiters === undefined ? {} : { ipLimiter: limiters.address, userLimiter: limiters.principal }),
         authenticator,
         tenantResolver: createTenantResolver({ db }),
+        // One store for every web process, so a retry that reaches another replica is not run again (section 13.1).
+        idempotencyStore: createCacheIdempotencyStore(platform.cache),
         // The token of SEC-03 is bound to the session, and its secret is derived from the key of the project.
         csrf: createCsrf(createHmac('sha256', env.APP_KEY).update('bk-csrf').digest('base64url')),
       });
@@ -462,7 +475,13 @@ export async function boot(options: BootOptions): Promise<Running> {
       // The schedules of the modules, ticked under the lock of Q-07, so only one scheduler runs each tick.
       const scheduler = await createScheduler(
         queue,
-        [...schedulesOf(modules), ...transfers.schedules, ...documents.schedules, ...workflows.schedules],
+        [
+          ...schedulesOf(modules),
+          ...transfers.schedules,
+          ...documents.schedules,
+          ...workflows.schedules,
+          housekeepingSchedule(housekeeping),
+        ],
         {
           db,
           onError: (error) =>

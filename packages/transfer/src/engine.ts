@@ -155,6 +155,7 @@ async function rowsOf(
   context: TransferContext,
   row: TransferRow,
   most: number,
+  signal: AbortSignal,
 ): Promise<Readonly<Record<string, unknown>>[]> {
   const ids = idsOf(row);
   const parts: (string[] | undefined)[] = ids === undefined ? [undefined] : [];
@@ -163,6 +164,7 @@ async function rowsOf(
   for (const part of parts) {
     let cursor: string | undefined;
     do {
+      signal.throwIfAborted();
       const page = await def.read(
         {
           query: queryOf(row),
@@ -259,7 +261,7 @@ async function produce(options: EngineOptions, row: TransferRow, job: JobContext
   if (options.active !== undefined && !(await options.active(principal))) throw new Stop('TRANSFER_FORBIDDEN');
   if (!(await mayExport(def, context))) throw new Stop('TRANSFER_FORBIDDEN');
   const columns = await columnsFor(found, context);
-  const rows = await rowsOf(def, context, row, await limitOf(options.maxRows, DEFAULT_MAX_ROWS));
+  const rows = await rowsOf(def, context, row, await limitOf(options.maxRows, DEFAULT_MAX_ROWS), job.signal);
   const reach = await def.reach?.(context);
   const headers = columns.map((column) => wordIn(column.label, row.language) ?? column.key);
   const values = rows.map((item) => columns.map((column) => item[column.key]));
@@ -271,6 +273,8 @@ async function produce(options: EngineOptions, row: TransferRow, job: JobContext
           rows: values,
         })
       : csvFile(headers, values);
+  // After its time the next delivery makes the file, so this one leaves none behind (Q-16).
+  job.signal.throwIfAborted();
   // The name cannot be guessed, and is not the id of the transfer, which the caller knows.
   const path = `transfers/${randomUUID()}/${fileNameOf(row.definition, row.createdAt, row.format)}`;
   // The path is kept before the file is written, so that the prune finds the file of a job that died.

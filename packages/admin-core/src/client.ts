@@ -152,7 +152,7 @@ function userOf(body: unknown): SessionUser | undefined {
   };
 }
 
-function outcomeOf(value: Record<string, unknown>): BulkOutcome {
+export function outcomeOf(value: Record<string, unknown>): BulkOutcome {
   const error = isRecord(value['error']) ? value['error'] : undefined;
   return {
     id: text(value['id'], ''),

@@ -25,6 +25,59 @@
 
 # @bieberkit/plugin-webhooks
 
+## 1.2.0
+
+### Minor Changes
+
+- c90fc40: The list of webhook endpoints has pages (WH-01). Before, it stopped at 100 and did not say that there were more. `GET /api/v1/webhooks/endpoints` takes `pageSize` (1 to 100, 100 when it is left out) and `cursor`, and answers `meta.nextCursor`; the service has `endpoints({ limit, cursor })`, and the screen of the admin shows every endpoint. `WebhooksService.list()` still answers the first 100 and is deprecated.
+- b0e8364: Dead jobs and the log of webhook deliveries are deleted after 30 days (Q-04, WH-05). Before, they stayed for ever. Each has a setting, `queue.dead-retention-days` and `webhooks.retention-days`, which starts from `QUEUE_DEAD_RETENTION_DAYS` and `WEBHOOKS_RETENTION_DAYS`. **The first run after the upgrade deletes what is older than 30 days**: set a longer time before you upgrade if you need older ones. `queue.purge` takes `deadOlderThanMs`; without it dead jobs stay, as before.
+
+### Patch Changes
+
+- bb75a3a: A job that passes its `timeoutMs` is told to stop (Q-16, ADR 0071). Before, it went on while its retry started. The handler gets `context.signal`, which is aborted at the timeout, and the next delivery waits until the handler has ended, at most 10 seconds. `http.fetch` takes a `signal`. A bulk call, an export and the delivery of a webhook listen to it: a bulk call that runs out of time now changes no row. A handler needs no change; a test that builds a `JobContext` by hand has to add a `signal`.
+- Updated dependencies [a1fb2bb]
+- Updated dependencies [1efa345]
+- Updated dependencies [ff40d94]
+- Updated dependencies [a8d429d]
+- Updated dependencies [17f5b46]
+- Updated dependencies [7235f5f]
+- Updated dependencies [3176dd9]
+- Updated dependencies [05adaf5]
+- Updated dependencies [5d4fafa]
+- Updated dependencies [9785c73]
+- Updated dependencies [7b8d864]
+- Updated dependencies [439fa00]
+- Updated dependencies [23b8f4d]
+- Updated dependencies [49ddcc2]
+- Updated dependencies [2a77760]
+- Updated dependencies [4b08e5e]
+- Updated dependencies [6e4ac5b]
+- Updated dependencies [b0e8364]
+- Updated dependencies [b817333]
+- Updated dependencies [e352e8c]
+- Updated dependencies [38c2462]
+- Updated dependencies [53399cd]
+- Updated dependencies [16b1d49]
+- Updated dependencies [2b0b1c1]
+- Updated dependencies [e7b6be5]
+- Updated dependencies [f6eb111]
+- Updated dependencies [2b15f3a]
+- Updated dependencies [b28de5a]
+- Updated dependencies [b703703]
+- Updated dependencies [467167c]
+- Updated dependencies [b2f4f76]
+- Updated dependencies [6e592e4]
+- Updated dependencies [21fdcd2]
+- Updated dependencies [6266928]
+- Updated dependencies [bb75a3a]
+  - @bieberkit/http@1.2.0
+  - @bieberkit/admin-core@1.2.0
+  - @bieberkit/admin-antd@1.2.0
+  - @bieberkit/auth@1.2.0
+  - @bieberkit/data@1.2.0
+  - @bieberkit/core@1.2.0
+  - @bieberkit/queue@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

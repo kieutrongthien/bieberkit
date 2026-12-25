@@ -27,7 +27,7 @@ import type { PluginIndex } from './templates.ts';
 
 export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
   '@bieberkit/plugin-audit-log': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -69,7 +69,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-categories': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -91,7 +91,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-custom-fields': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -112,7 +112,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-media': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -214,7 +214,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-menus': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -228,7 +228,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-notifications': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -261,7 +261,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-pages': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -291,7 +291,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-privacy': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -314,7 +314,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-redirects': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -333,7 +333,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-roles': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -358,7 +358,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-seo': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -374,7 +374,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-settings': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -401,7 +401,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-tags': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -423,7 +423,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-theme': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -437,7 +437,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     },
   },
   '@bieberkit/plugin-users': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
@@ -510,13 +510,13 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
     ],
   },
   '@bieberkit/plugin-webhooks': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],
       requires: {},
       conflicts: [],
-      env: ['WEBHOOKS_ALLOW_HOSTS', 'WEBHOOKS_TIMEOUT_MS'],
+      env: ['WEBHOOKS_ALLOW_HOSTS', 'WEBHOOKS_RETENTION_DAYS', 'WEBHOOKS_TIMEOUT_MS'],
       tables: ['bk_webhook_deliveries', 'bk_webhook_endpoints'],
       routes: [
         'DELETE /api/v1/webhooks/endpoints/:id',
@@ -549,10 +549,18 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         secret: false,
         description: 'Milliseconds that one call to an endpoint may take, before it is a failed attempt (WH-04)',
       },
+      {
+        key: 'WEBHOOKS_RETENTION_DAYS',
+        type: 'int',
+        required: false,
+        default: '30',
+        secret: false,
+        description: 'Days that the log of deliveries is kept before the prune job deletes it (WH-05)',
+      },
     ],
   },
   '@bieberkit/plugin-workflows': {
-    version: '1.1.0',
+    version: '1.2.0',
     manifest: {
       core: '*',
       dialects: ['mysql', 'postgres', 'sqlite'],

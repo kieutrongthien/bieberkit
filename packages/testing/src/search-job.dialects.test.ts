@@ -75,7 +75,13 @@ async function make(client: Client, url: string, body: object): Promise<{ id: st
 
 const job = (app: TestApp, engine: SearchEngine = app.search) =>
   createSearchIndexing({ db: app.db, schemas: app.schemas, engine });
-const context = (app: TestApp): JobContext => ({ jobId: 'j-1', attempt: 1, requestId: 'r-1', log: app.logger });
+const context = (app: TestApp): JobContext => ({
+  jobId: 'j-1',
+  attempt: 1,
+  requestId: 'r-1',
+  log: app.logger,
+  signal: new AbortController().signal,
+});
 const found = async (app: TestApp, text: string, entities?: string[]): Promise<string[]> =>
   (await app.search.query({ text, tenantId: app.tenant, ...(entities === undefined ? {} : { entities }) })).map(
     (hit) => `${hit.entity}:${hit.id}`,

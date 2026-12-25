@@ -24,13 +24,13 @@
 
 import { describe, expect, it } from 'vitest';
 import { createMemoryIdempotencyStore } from './idempotency.ts';
-import { okRoute, testServer } from './testing.ts';
+import { okRoute, OTHER_TENANT, TENANT, testServer } from './testing.ts';
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 function counting(extra: Record<string, unknown> = {}) {
   const calls = { n: 0 };
-  const { server } = testServer({
+  const { server, logger } = testServer({
     authenticator: { authenticate: async () => ({ id: 'u-1', kind: 'user', via: 'token' }) },
     ...extra,
   });
@@ -48,7 +48,7 @@ function counting(extra: Record<string, unknown> = {}) {
       return { n: calls.n };
     },
   });
-  return { server, calls };
+  return { server, calls, logger };
 }
 
 const post = (
@@ -110,6 +110,31 @@ describe('13.1 Idempotency-Key', () => {
     who = 'u-2';
     await post(server, 'key-4');
     expect(calls.n).toBe(2);
+  });
+
+  it('13.1 DATA-19 a key belongs to one tenant: the same person with the same key in another tenant runs the request', async () => {
+    let tenant = TENANT;
+    const { server, calls } = counting({ tenantResolver: { resolve: async () => tenant } });
+    const first = await post(server, 'key-6');
+    tenant = OTHER_TENANT;
+    const second = await post(server, 'key-6');
+    expect(second.headers['idempotency-replayed']).toBeUndefined();
+    expect(second.body).not.toBe(first.body);
+    expect(calls.n).toBe(2);
+    tenant = TENANT;
+    expect((await post(server, 'key-6')).body).toBe(first.body);
+    expect(calls.n).toBe(2);
+  });
+
+  it('13.1 an answer that cannot be kept is still the answer: the request did its work', async () => {
+    const store = createMemoryIdempotencyStore();
+    const { server, calls, logger } = counting({
+      idempotencyStore: { ...store, complete: async () => Promise.reject(new Error('the cache is away')) },
+    });
+    const response = await post(server, 'key-7');
+    expect(response.statusCode).toBe(201);
+    expect(calls.n).toBe(1);
+    expect(logger.lines.some((line) => line.level === 'error' && line.message.includes('Idempotency-Key'))).toBe(true);
   });
 
   it('13.1 a key belongs to one route', async () => {
@@ -228,5 +253,17 @@ describe('13.1 the memory store', () => {
     await store.begin('k', 'f');
     now = 51;
     expect(await store.begin('k', 'f')).toEqual({ state: 'new' });
+  });
+});
+
+describe('13.1 the memory store', () => {
+  it('13.1 the memory store drops the keys that expired', async () => {
+    let now = 0;
+    const store = createMemoryIdempotencyStore({ ttlMs: 60_000, now: () => now });
+    for (let n = 0; n < 1000; n += 1) await store.begin(`key-${String(n)}`, 'x');
+    expect(store.size).toBe(1000);
+    now = 61_000;
+    await store.begin('one-more', 'x');
+    expect(store.size).toBe(1);
   });
 });

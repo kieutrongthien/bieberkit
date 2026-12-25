@@ -124,7 +124,7 @@ describeDialects('API-13 version', ({ open }) => {
 describe('API-13 expectVersion', () => {
   const row = { version: 3 };
 
-  it.each([[3], ['3'], ['"3"'], ['W/"3"'], [' 3 ']])('accepts %j for version 3', (expected) => {
+  it.each([[3], ['3'], ['"3"'], ['W/"3"'], ['W/"3-a_B-9"'], [' 3 ']])('accepts %j for version 3', (expected) => {
     expect(() => expectVersion(row, expected)).not.toThrow();
   });
 

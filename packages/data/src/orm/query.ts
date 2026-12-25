@@ -24,10 +24,11 @@
 
 import { readConnection } from './read-your-writes.ts';
 import type { EntityManager } from '@mikro-orm/core';
-import { QueryOrder, ReferenceKind, wrap } from '@mikro-orm/core';
-import { dataError } from '../errors.ts';
+import { QueryOrder, raw, ReferenceKind, wrap } from '@mikro-orm/core';
+import { DataError, dataError } from '../errors.ts';
 import { decodeCursor, encodeCursor, pageSize } from '../query/page.ts';
 import type { CursorValue } from '../query/page.ts';
+import { snake } from '../schema/define-entity.ts';
 import { fold } from '../text/fold.ts';
 import { entityOfSchema } from './compile.ts';
 import type { OrmSchema } from './compile.ts';
@@ -82,10 +83,22 @@ interface Known {
   readonly compared: boolean;
   readonly text: boolean;
   readonly instant: boolean;
+  readonly kind: string;
 }
 
-const OPERATORS: readonly string[] = ['$eq', '$ne', '$in', '$nin', '$gt', '$gte', '$lt', '$lte', '$like'];
-const COMPARED_OPERATORS: readonly string[] = ['$eq', '$ne', '$in', '$nin', '$like'];
+const OPERATORS: readonly string[] = [
+  '$eq',
+  '$ne',
+  '$in',
+  '$nin',
+  '$gt',
+  '$gte',
+  '$lt',
+  '$lte',
+  '$like',
+  '$startsWith',
+];
+const COMPARED_OPERATORS: readonly string[] = ['$eq', '$ne', '$in', '$nin', '$like', '$startsWith'];
 const FILTERABLE_KINDS: readonly string[] = [
   'string',
   'email',
@@ -121,6 +134,7 @@ export function knownFields(schema: OrmSchema): Map<string, Known> {
       compared: false,
       text: false,
       instant,
+      kind: name,
     });
   standard('id', false);
   standard('createdAt', true);
@@ -144,6 +158,7 @@ export function knownFields(schema: OrmSchema): Map<string, Known> {
       compared,
       text: field.kind === 'string' || field.kind === 'email',
       instant: field.kind === 'dateTime',
+      kind: field.kind,
     });
   }
   return known;
@@ -172,9 +187,30 @@ function lookupOf(known: ReadonlyMap<string, Known>, name: string): Known {
 function toInstant(value: unknown): unknown {
   if (typeof value !== 'string') return value;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime()))
+  // The years that a column of every dialect takes.
+  const year = date.getUTCFullYear();
+  if (Number.isNaN(year) || year < 1 || year > 9999)
     return queryInvalid('A date in the query is not valid.', 'Write an instant as ISO 8601 text in UTC.');
   return date;
+}
+
+/** A day of the calendar as `2026-01-31`, of a year that a column of every dialect takes. */
+function isDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || text.startsWith('0000')) return false;
+  const date = new Date(`${text}T00:00:00.000Z`);
+  // JavaScript reads February 30 as a day of March.
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
+}
+
+/** A value to compare a field with. One that no column can hold is refused here, because the database would answer it with an error. */
+function operandOf(field: Known, value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => operandOf(field, item));
+  if (field.instant) return toInstant(value);
+  if (field.kind === 'date' && typeof value === 'string' && !isDay(value))
+    return queryInvalid(`${field.name} is compared with a day that does not exist.`, 'Write a day as 2026-01-31.');
+  if (typeof value === 'number' && !Number.isFinite(value))
+    return queryInvalid(`${field.name} is compared with a number that is too large.`, 'Give a smaller number.');
+  return value;
 }
 
 function foldedText(field: Known, value: unknown, mode: 'ci' | 'ci_ai'): string {
@@ -213,32 +249,63 @@ function valueOf(field: Known, mode: 'ci' | 'ci_ai' | undefined, value: unknown)
         return queryInvalid(`${operator} is not an operator.`, `Use ${OPERATORS.join(', ')}.`);
       if (operator === '$like' && !field.text)
         return queryInvalid(`$like needs a text field, and ${field.name} is not.`, 'Use $eq or $in.');
-      out[operator] = field.instant ? (Array.isArray(operand) ? operand.map(toInstant) : toInstant(operand)) : operand;
+      out[operator] = operandOf(field, operand);
     }
     return out;
   }
-  return field.instant ? toInstant(value) : value;
+  return operandOf(field, value);
+}
+
+/** Writes the name of a column as the dialect quotes it: `quoteIdentifier` of the platform of the ORM. */
+type Quote = (name: string) => string;
+
+/**
+ * The rows whose text starts with `text`, where a sign of a pattern is a character like any other. `!` is an escape that every dialect
+ * takes, and the condition still reads the index of the column, as a `like` with a fixed start does.
+ */
+function startsWith(field: Known, mode: 'ci' | 'ci_ai' | undefined, text: unknown, quote: Quote): Row {
+  if (!field.text || typeof text !== 'string')
+    return queryInvalid(`$startsWith needs a text and a text field, for ${field.name}.`, 'Give text, or use $eq.');
+  const start = field.compared && mode !== undefined ? fold(mode, text) : text;
+  const pattern = `${start.replaceAll(/[!%_]/g, (sign) => `!${sign}`)}%`;
+  // The names of the compiler: a field is a column in snake case, and its folded text is the column beside it.
+  // It is written into the statement and not given as a `??`, which the query log would show as it stands.
+  const column = quote(`${snake(field.name)}${field.compared ? '_cmp' : ''}`);
+  return { [raw((alias) => `${alias}.${column} like ? escape '!'`, [pattern])]: [] };
 }
 
 /** Checks every field of a filter against the index rule, and turns compared fields into lookups on their shadow column. */
-export function translateWhere(schema: OrmSchema, known: ReadonlyMap<string, Known>, where: unknown): Row {
+export function translateWhere(
+  schema: OrmSchema,
+  known: ReadonlyMap<string, Known>,
+  where: unknown,
+  quote: Quote,
+): Row {
   if (!isPlain(where)) return queryInvalid('A filter must be an object.', 'Write the filter as { field: value }.');
   const def = entityOfSchema(schema);
   const out: Row = {};
+  const started: Row[] = [];
   for (const [key, value] of Object.entries(where)) {
     if (key === '$and' || key === '$or') {
       if (!Array.isArray(value))
         return queryInvalid(`${key} needs a list of filters.`, 'Write { $or: [{ ... }, { ... }] }.');
-      out[key] = value.map((item) => translateWhere(schema, known, item));
-    } else if (key === '$not') out[key] = translateWhere(schema, known, value);
+      out[key] = value.map((item) => translateWhere(schema, known, item, quote));
+    } else if (key === '$not') out[key] = translateWhere(schema, known, value, quote);
     else if (key.startsWith('$'))
       return queryInvalid(`${key} is not an operator of a filter.`, 'Use $and, $or or $not at the top.');
     else {
       const field = lookupOf(known, key);
       const mode = def.fields[key]?.compare ?? 'exact';
-      out[field.lookup] = valueOf(field, mode === 'exact' ? undefined : mode, value);
+      const folding = mode === 'exact' ? undefined : mode;
+      if (isPlain(value) && '$startsWith' in value) {
+        const { $startsWith: text, ...rest } = value;
+        started.push(startsWith(field, folding, text, quote));
+        if (Object.keys(rest).length > 0) out[field.lookup] = valueOf(field, folding, rest);
+      } else out[field.lookup] = valueOf(field, folding, value);
     }
   }
+  // The key of a raw condition is a symbol, which a reader of the names of a filter does not see, so it goes under `$and`.
+  if (started.length > 0) out['$and'] = [...(Array.isArray(out['$and']) ? out['$and'] : []), ...started];
   return out;
 }
 
@@ -376,7 +443,10 @@ export async function listPage(em: EntityManager, schema: OrmSchema, options: Li
     if (options.cursor !== undefined)
       return queryInvalid('An offset and a cursor cannot be used together.', 'Use a page number or a cursor.');
   }
-  const where = options.where === undefined ? {} : translateWhere(schema, known, options.where);
+  const where =
+    options.where === undefined
+      ? {}
+      : translateWhere(schema, known, options.where, (name) => em.getPlatform().quoteIdentifier(name));
   const scope = options.scope === undefined ? {} : translateScope(schema, known, options.scope);
   const base: Row = Object.keys(scope).length === 0 ? where : { $and: [where, scope] };
   const order = orderOf(known, options.sort);
@@ -445,10 +515,17 @@ export async function listPage(em: EntityManager, schema: OrmSchema, options: Li
 
   const shown = entities.slice(0, limit);
   const last = shown.at(-1);
-  const nextCursor =
-    entities.length > limit && last !== undefined
-      ? encodeCursor([signature, ...order.map((item) => cursorValue(last[item.field.lookup]))])
-      : null;
+  const position = (row: Row): string | null => {
+    try {
+      return encodeCursor([signature, ...order.map((item) => cursorValue(row[item.field.lookup]))]);
+    } catch (error) {
+      // A page that was asked for by its number goes on by the next number, so it does without the position.
+      if (options.offset !== undefined && error instanceof DataError && error.code === 'DATA_CURSOR_INVALID')
+        return null;
+      throw error;
+    }
+  };
+  const nextCursor = entities.length > limit && last !== undefined ? position(last) : null;
   const wanted = options.select === undefined ? undefined : new Set([...options.select, 'id']);
   const plainRows = shown.map((entity): Row => wrap(entity).toObject());
   hideDeleted(meta.properties, options.populate ?? [], plainRows);

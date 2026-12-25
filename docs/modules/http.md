@@ -240,36 +240,37 @@ entityRoutes(schema: OrmSchema, context: EntityRoutesContext): RouteDef[]     //
 
 An entity gets the routes that its `api` options turn on. `<module>` is the part of the name before the dot, and `<resource>` is the table without the `<module>_` prefix, with hyphens: `crm.Customer` on `crm_customers` is `/api/v1/crm/customers`.
 
-| Option   | Route                    | Permission | Answer                                      |
-| -------- | ------------------------ | ---------- | ------------------------------------------- |
-| `list`   | `GET /<resource>`        | read       | 200 `{ data: [row], meta }`                 |
-| `get`    | `GET /<resource>/:id`    | read       | 200 `{ data: row }`, `ETag: W/"<version>"`  |
-| `create` | `POST /<resource>`       | create     | 201 `{ data: row }`, `Location`             |
-| `update` | `PATCH /<resource>/:id`  | update     | 200 `{ data: row }`. `If-Match` is required |
-| `delete` | `DELETE /<resource>/:id` | delete     | 204. `If-Match` is required                 |
+| Option   | Route                    | Permission | Answer                                              |
+| -------- | ------------------------ | ---------- | --------------------------------------------------- |
+| `list`   | `GET /<resource>`        | read       | 200 `{ data: [row], meta }`                         |
+| `get`    | `GET /<resource>/:id`    | read       | 200 `{ data: row }`, `ETag: W/"<version>-<digest>"` |
+| `create` | `POST /<resource>`       | create     | 201 `{ data: row }`, `Location`                     |
+| `update` | `PATCH /<resource>/:id`  | update     | 200 `{ data: row }`. `If-Match` is required         |
+| `delete` | `DELETE /<resource>/:id` | delete     | 204. `If-Match` is required                         |
 
 The permission is `permissions.<action>` of the entity, and when it is missing `<module>.<entity in snake case>.<action>`, such as `crm.customer.read`. List and get share `read`. An `api` without options has no routes.
 
 ### Rules
 
 - **Writes use the data layer and write like §7.5.** A create, update or delete runs in `runInUnitOfWork`. The service loads the row, checks `If-Match` with `expectVersion`, changes it with `toOrmData`, adds an outbox event (`crm.customer.created`, `.updated`, `.deleted`) and an audit entry (`crm.Customer.create`, `.update`, `.delete`), and flushes once. So the data, the event and the audit entry are one transaction, and a stale row fails the flush as 412 (API-13).
-- **`If-Match` is required on update and delete.** A request without it is 428 `HTTP_PRECONDITION_REQUIRED`. A value that is not a version is 400. A stale version is 412 `DATA_VERSION_STALE` with the current row in the problem as `current`, so the client can show the conflict (API-13).
+- **`If-Match` is required on update and delete.** A request without it is 428 `HTTP_PRECONDITION_REQUIRED`. A value that is not a version is 400. A stale version is 412 `DATA_VERSION_STALE` with the current row in the problem as `current`, so the client can show the conflict (API-13). That row is read as the get route reads it: without the fields that the caller may not read, with the audit of personal data, and as `{ id, version }` only for a caller who may not read the row (AUTHZ-02, AUTHZ-03).
 - **A delete is a soft delete when the entity has `softDelete`**, and a removal of the row otherwise.
-- **The body is normalized to NFC before it is validated**, for every route, so lengths and uniqueness count composed text (SCH-05). The create and update schemas of the entity are the body schemas, and an unknown field is refused (SEC-04).
+- **The body is normalized to NFC before it is validated**, for every route, so lengths and uniqueness count composed text (SCH-05). The create and update schemas of the entity are the body schemas, and an unknown field is refused (SEC-04). A NUL character in the query, the parameters or the body is a 400 that names the value, because no database keeps it as text; a mounted handler reads its own request.
 - **Lists (§13.1).** Query parameters: `pageSize` (25, at most 100), `page` or `cursor`, `sort=-createdAt,name`, `filter[field][op]=value`, `include=owner`, `fields=code,name`, `locale=vi`, `withTotal=true`. Any other parameter is a validation error. `page` is an offset (`page` times `pageSize` is at most 10 000, and a deeper page is 400 `HTTP_PAGE_TOO_DEEP` that says to use a cursor), and `cursor` is the keyset of DATA-06. Both together are refused. The answer is `{ data, meta: { pageSize, page?, nextCursor, total? } }`.
 - **Filters and sorts are only on indexed fields** (DATA-07): the data layer decides and answers `DATA_FIELD_NOT_INDEXED`. Operators are `eq`, `ne`, `in` (comma separated), `lt`, `lte`, `gt`, `gte` and `null` (`true` or `false`). A value is read as the type of the field: a number for `int`, `true` or `false` for `boolean`, and text otherwise. A field of a kind that cannot be filtered (money, decimal) is a validation error. A relation is filtered by `ownerId`.
 - **`fields` and `include`.** `fields` lists the keys of the answer besides `id` and `version`, which are always there. A key that is not in the read shape is 400 `HTTP_FIELDS_INVALID`. `include` names to-one relations. Each is loaded with one extra query for the whole page, and the answer has the related row under the relation name (`owner`), as its own read shape without its relations. The row shape in a response schema has no `required` list, so a row with fewer fields is valid, and the schema still names every field that may leave the server (API-01).
 - **One query per relation, never per row (PERF-04).** The list route reads through `listPage`, which uses `select-in`. A test counts the queries for 5 rows and for 30 and they are equal.
-- **ETag (API-08), stage 11.** A `GET` that answers 200 and has no ETag gets a weak one made from the body, and `If-None-Match` that matches answers 304 with no body. The get route sets `W/"<version>"` itself, which is what a client sends back as `If-Match`. Every GET has `Cache-Control: private, no-cache` unless the route set one (public caching is slice 3).
+- **ETag (API-08), stage 11.** A `GET` that answers 200 and has no ETag gets a weak one made from the body, and `If-None-Match` that matches answers 304 with no body. The get route sets `W/"<version>-<digest>"` itself, which is what a client sends back as `If-Match`: `expectVersion` reads the version and leaves the rest. The digest is of the answer, so a caller who lost or got the right to a field does not get a 304 for a copy with other fields (AUTHZ-03). Every GET has `Cache-Control: private, no-cache` unless the route set one (public caching is slice 3).
 - **Tenants, soft delete and field masks are the data layer's and the ability's.** The routes add nothing: a row of another tenant is a 404, and field masks arrive with CASL in M1.4.
 
 ### Errors of slice 2
 
-| Code                         | Status | Fix                                                            |
-| ---------------------------- | ------ | -------------------------------------------------------------- |
-| `HTTP_PRECONDITION_REQUIRED` | 428    | Send `If-Match` with the version that you read                 |
-| `HTTP_PAGE_TOO_DEEP`         | 400    | Use `cursor` to go deeper than 10 000 rows                     |
-| `HTTP_FIELDS_INVALID`        | 400    | `fields` and `include` name fields and relations of the entity |
+| Code                         | Status | Fix                                                               |
+| ---------------------------- | ------ | ----------------------------------------------------------------- |
+| `HTTP_PRECONDITION_REQUIRED` | 428    | Send `If-Match` with the version that you read                    |
+| `HTTP_PAGE_TOO_DEEP`         | 400    | Use `cursor` to go deeper than 10 000 rows                        |
+| `HTTP_FIELDS_INVALID`        | 400    | `fields` and `include` name fields and relations of the entity    |
+| `HTTP_INLINE_TOO_MANY`       | 409    | A record with more than 200 lines: save it without the collection |
 
 ### Found while implementing slice 2
 
@@ -302,7 +303,7 @@ cache?: { sMaxAge: number; staleWhileRevalidate?: number; tags?: readonly string
 // RouteContext gains
 can(permission: string): Promise<boolean>                      // the authorizer, for a check that depends on the request
 // HttpServerOptions gains
-idempotencyStore?: IdempotencyStore                            // defaults to a memory store, for one process
+idempotencyStore?: IdempotencyStore                            // defaults to a memory store, for one process; `boot` gives the cache of the project
 
 interface IdempotencyStore {
   begin(key: string, fingerprint: string): Promise<{ state: 'new' } | { state: 'replay'; response: StoredResponse } | { state: 'mismatch' } | { state: 'busy' }>
@@ -317,7 +318,7 @@ createMemoryIdempotencyStore(options?: { ttlMs?: number; now?: () => number }): 
 - **Transition routes (MOD-06).** An entity with a state field gets `POST /<resource>/:id/actions/<transition>` for each transition, when its `api` has any operation on. The permission is the one of the transition, and `update` of the entity when the transition has none. `If-Match` is required, as for an update (API-13). The body is the input of the transition, checked by the schema that the transition declares (422 `DATA_TRANSITION_INPUT_INVALID`), and an empty body is no input. The answer is the row after the transition. The event, the audit entry and the timeline entry are the ones of `transition` in the data layer, written in the same transaction.
 - **Bulk (API-14, API-17).** `POST /<resource>/bulk` takes `{ operation: 'update' | 'delete' | 'transition', items: [{ id, version }], data?, transition?, input? }`. It has up to 500 items (400 above that, and an id twice is 400). The route needs `read`, and the handler asks `ctx.can` for what the operation needs (`update`, `delete`, or the permission of the transition), so a user may bulk delete without being allowed to update. Every item carries the version that the client read. The answer is 200 `{ data: [{ id, status, version?, error? }], meta: { requested, succeeded, failed } }`, with `status` one of `ok`, `conflict` (a stale version, with the current version), `not_found` and `invalid` (a transition that does not start from the state of the row, or a bad input). The rows that are `ok` are saved in one transaction with their events and audit entries, so a failure of the database stops the whole request and nothing is saved.
 - **More than 100 rows are refused for now.** The spec runs them as a queued job (API-14, PERF-05). The queue is M1.5, so 101 to 500 items are 422 `HTTP_BULK_TOO_LARGE`, which says so. Running them inline would break the rule that a web request does not do long work.
-- **`Idempotency-Key` (§13.1).** A POST route with `idempotent: true` honors the header when it is sent (1 to 255 visible characters, else 400). The key is kept per principal, method, url and key. The first request runs. A later one with the same key and the same body gets the stored answer with `Idempotency-Replayed: true`. The same key with another body is 422 `HTTP_IDEMPOTENCY_KEY_REUSED`, and the same key while the first request is still running is 409 `HTTP_IDEMPOTENCY_IN_PROGRESS`. Only a 2xx answer is stored: a request that failed can be sent again with the same key. The create route of every entity is idempotent. The memory store is for one process, and a shared store arrives with the cache of M1.5.
+- **`Idempotency-Key` (§13.1).** A POST route with `idempotent: true` honors the header when it is sent (1 to 255 visible characters, else 400). The key is kept per tenant, principal, method, url and key. The first request runs. A later one with the same key and the same body gets the stored answer with `Idempotency-Replayed: true`. The same key with another body is 422 `HTTP_IDEMPOTENCY_KEY_REUSED`, and the same key while the first request is still running is 409 `HTTP_IDEMPOTENCY_IN_PROGRESS`. Only a 2xx answer is stored: a request that failed can be sent again with the same key. The create route of every entity is idempotent. The memory store is for one process, and a shared store arrives with the cache of M1.5.
 - **Deprecation (API-16).** A deprecated route sends `Deprecation: @<unix seconds of since>` (RFC 9745), `Sunset: <HTTP date>` (RFC 8594) and `Link: <link>; rel="deprecation"`, for the fields that are set, on every answer. The OpenAPI document of slice 4 lists the route as deprecated.
 - **Cache headers (API-09).** A public GET with `cache` answers `Cache-Control: public, s-maxage=<n>, stale-while-revalidate=<m>` and `Cache-Tag: a,b`, instead of `private, no-cache`. A route that has `cache` and is not public, or is not a GET, is refused at registration, because a shared cache must never hold an answer that depends on who asked.
 
@@ -495,8 +496,8 @@ An outbound `fetch` that webhooks and integrations use.
 - **Addresses that are blocked.** The host is resolved, and every address must be public. Blocked are loopback, private (`10/8`, `172.16/12`, `192.168/16`), link-local and the cloud metadata address (`169.254/16`), shared address space (`100.64/10`), unspecified, multicast, reserved and benchmarking ranges, and for IPv6 `::1`, `::`, unique local (`fc00::/7`), link-local (`fe80::/10`), multicast and documentation ranges. An IPv4 address inside an IPv6 one (`::ffff:10.0.0.1`) is read as the IPv4 address. A host with one blocked address among several is blocked.
 - **No DNS rebinding.** The connection goes to the address that was checked, not to a second lookup: the check is in the `lookup` of the socket.
 - **The allowlist.** `allow` takes host names and addresses or ranges (`internal.example.com`, `10.1.2.3`, `10.0.0.0/8`). A host name in it may resolve to a blocked range. An address or range in it is allowed even when it is blocked.
-- **Redirects.** At most 3, each checked as a new request. A redirect to another scheme than http and https is refused.
-- **Timeouts and size.** 5 s to connect and 30 s in all (WH-04), and a response of more than 10 MiB is cut off.
+- **Redirects.** At most 3, each checked as a new request. A redirect to another scheme than http and https is refused. One that leaves the origin (the scheme, the host or the port) goes on without `authorization`, `cookie` and `proxy-authorization`; a header of another name, such as `x-api-key`, is sent again, so use `redirect: 'manual'` or `'error'` with one that is secret.
+- **Timeouts and size.** 5 s to connect and 30 s in all (WH-04), and a response of more than 10 MiB is cut off. The `signal` of a call ends it, its body and the wait before a retry; the call throws the reason of the signal, and the circuit of the host does not count it (Q-16).
 - **Retries.** Only a request that is idempotent: GET, HEAD, PUT, DELETE and OPTIONS, and a POST that sends `Idempotency-Key`. Two retries after a network error or a 502, 503 or 504, with a wait that doubles from 200 ms.
 - **A circuit breaker for each host.** After 5 failures in a row (a network error, a timeout or a 5xx) the host is open for 30 s, and calls fail at once with `HTTP_FETCH_CIRCUIT_OPEN`. After that one trial goes through: a success closes the circuit, and a failure opens it again.
 
@@ -523,7 +524,7 @@ An outbound `fetch` that webhooks and integrations use.
 
 ## The aggregate route (API-15)
 
-`GET /<resource>/aggregate?groupBy=tier&sum=visits,credit&count=true&filter[...]` answers `{ data: [{ group, count?, sum? }], meta: { groupBy, sum, count } }`. It exists for an entity that has `api.list` and at least one field declared `.aggregatable()`, and it needs the `read` permission. It uses the keys of the API (`ownerId` for a relation) and the filters of a list, and the data layer applies the tenant filter and the soft delete. A field that has a read mask (`permissions.fields.<name>.read`) can be grouped or summed only by a caller who may read it, as in a list, and the answer is 403 otherwise. `_meta` marks such a field with `aggregatable: true`. Conditions of the ability on rows (CASL) arrive with M1.4, and apply to this route as they do to a list. See the section "API-15" of `docs/modules/data.md` for the rules of the aggregation.
+`GET /<resource>/aggregate?groupBy=tier&sum=visits,credit&count=true&filter[...]` answers `{ data: [{ group, count?, sum? }], meta: { groupBy, sum, count } }`. It exists for an entity that has `api.list` and at least one field declared `.aggregatable()`, and it needs the `read` permission. It uses the keys of the API (`ownerId` for a relation) and the filters of a list, and the data layer applies the tenant filter and the soft delete. A field that has a read mask (`permissions.fields.<name>.read`) can be grouped, summed or filtered only by a caller who may read it, as in a list, and the answer is 403 otherwise. `_meta` marks such a field with `aggregatable: true`. Conditions of the ability on rows (CASL) arrive with M1.4, and apply to this route as they do to a list. See the section "API-15" of `docs/modules/data.md` for the rules of the aggregation.
 
 ## The access port (AUTHZ-02 to AUTHZ-05, M1.4)
 
@@ -544,7 +545,7 @@ The route permission says whether a caller may call a route. The access port say
 
 ## mount (AUTH-09, AUTH-10, M1.4)
 
-`server.mount({ prefix, handler })` hands every request under `prefix` to a web handler, `(request: Request) => Promise<Response>`, such as `auth.handler` of Better Auth. It is not a route: it has no schema and no permission, and it is not in `routes()` nor in the OpenAPI document.
+`server.mount({ prefix, handler })` hands every request under `prefix` to a web handler, `(request: Request) => Promise<Response>`, such as `auth.handler` of Better Auth. It is not a route: it has no schema and no permission, and it is not in `routes()` nor in the OpenAPI document. Every request under it counts for the limit of its address, but the GET and HEAD that `uncounted({ method, url })` leaves out: `serveStatic` leaves out the hashed files that are there (SEC-10).
 
 - It goes through the stages of the pipeline: the request id, the limit by address, authentication, the tenant and CSRF (so a sign out with a cookie from another site is 403 like any change). The body limit applies.
 - The handler gets a web `Request` with an absolute URL, the headers of the request, and a body that is the JSON of the parsed body (or the text). `x-bk-client-ip` is removed from what the client sent and set from the address that `TRUST_PROXY` resolved, and a handler may trust only that header.
@@ -591,7 +592,7 @@ The generated routes read the effective entity (`entityOfSchema`), so the fields
 
 ## The search of a list, and a relation that is included (UI-11)
 
-`GET <list>?q=text` is there for an entity that has a field that is `searchable()` and indexed (`searchableOf`, `search.ts`); for another it is an unknown parameter, `400`. The text has its spaces made one and the signs of a pattern (`%`, `_`, `\`) taken out, and a row matches when one of the fields starts with it once both are folded: `nguyen l` finds `Nguyễn Lan`. It goes with the filters, the sort, the page and the total, and a person who may not read a field may not search it. It is a prefix of the whole text and not of a word: a match by word and a ranked answer are for the search contract (SR-01). On MySQL and SQLite the prefix reads the index of the shadow column; PostgreSQL serves `LIKE 'x%'` from a btree only for the C collation or a pattern operator class, and the columns of the framework have neither (ADR 0008), so there it scans a column that the filter already needs. A follow-up can give the shadow column of a searchable field `text_pattern_ops`.
+`GET <list>?q=text` is there for an entity that has a field that is `searchable()` and indexed (`searchableOf`, `search.ts`); for another it is an unknown parameter, `400`. The text has its spaces made one, a sign of a pattern (`%`, `_`, `\`) is a character like any other (`$startsWith` of the data layer), and a row matches when one of the fields starts with it once both are folded: `nguyen l` finds `Nguyễn Lan`. It goes with the filters, the sort, the page and the total, and a person who may not read a field may not search it. It is a prefix of the whole text and not of a word: a match by word and a ranked answer are for the search contract (SR-01). On MySQL and SQLite the prefix reads the index of the shadow column; PostgreSQL serves `LIKE 'x%'` from a btree only for the C collation or a pattern operator class, and the columns of the framework have neither (ADR 0008), so there it scans a column that the filter already needs. A follow-up can give the shadow column of a searchable field `text_pattern_ops`.
 
 `_meta` says which fields a `q` looks in (`entity.searchable`, by the keys of the API) and which field names a row of a relation (`fields[].target.title`). `include=` with `fields=` now gives the included row whole: the list asked the ORM for only the fields of the page, and the relation came with its key and nothing else, which the response schema refused (a `500`).
 

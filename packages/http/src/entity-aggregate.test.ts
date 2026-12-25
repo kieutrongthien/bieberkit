@@ -23,7 +23,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { entityApp, USER } from './entity-app.ts';
+import { authorizerWithout, entityApp, USER } from './entity-app.ts';
 import type { EntityApp } from './entity-app.ts';
 import { createHttpServer } from './server.ts';
 import { registerEntityRoutes } from './entity-routes.ts';
@@ -205,6 +205,21 @@ describe('API-15 the aggregate route', () => {
     );
     const names = (doc.paths[`${BASE}/aggregate`]?.['get']?.parameters ?? []).map((parameter) => parameter.name);
     expect(names).toEqual(expect.arrayContaining(['groupBy', 'sum', 'count', 'filter']));
+  });
+});
+
+describe('AUTHZ-03 the filters of an aggregate', () => {
+  it('AUTHZ-03 a filter by a field that the caller may not read is refused, as the list refuses it', async () => {
+    const denied = new Set<string>();
+    const app = await entityApp({ authorizer: authorizerWithout(denied) });
+    await seeded(app, [{ visits: 71 }, { visits: 3 }]);
+    const filter = 'filter[visits][gt]=70';
+    expect(json((await get(app, `count=true&${filter}`)).body).data).toEqual([{ group: {}, count: 1 }]);
+
+    denied.add('crm.account.read-visits');
+    expect((await app.server.inject({ method: 'GET', url: `${BASE}?${filter}` })).statusCode).toBe(403);
+    expect((await get(app, `count=true&${filter}`)).statusCode).toBe(403);
+    expect((await get(app, 'count=true')).statusCode).toBe(200);
   });
 });
 

@@ -53,6 +53,8 @@ import type { ApiField, EntityDef, JsonSchema } from '@bieberkit/data/schema';
 import * as z from 'zod/mini';
 import { enforceConditions } from './conditions.ts';
 import { auditPiiRead } from './entity-pii-audit.ts';
+import { recordEtag } from './etag.ts';
+import { nulIssues } from './nul.ts';
 import { checkFiles } from './files.ts';
 import { inlineLinksOf, readInline, takeInline, withInline, writeInline } from './inline.ts';
 import { searchableOf, searchWhere } from './search.ts';
@@ -92,6 +94,8 @@ export interface EntityRoutesContext {
   readonly bulk?: BulkQueue;
   /** True for the routes that a queued job runs: a bulk call is then run whatever its size, as the principal that queued it. */
   readonly background?: true;
+  /** The signal of the job that runs the routes: a bulk call that is told to stop writes nothing (Q-16). */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -361,21 +365,6 @@ function splitWrite(schema: OrmSchema, body: Row, mode: 'create' | 'update') {
   return { own, extensions, all };
 }
 
-/** A stale write is 412 with the row as it is now, so that the client can show what changed (API-13). */
-async function withCurrent<T>(db: Database, schema: OrmSchema, id: string, run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    if (!(error instanceof DataError) || error.code !== 'DATA_VERSION_STALE') throw error;
-    const current = await runInUnitOfWork(db, async (em) => {
-      const page = await listPage(em, schema, { where: { id }, limit: 1 });
-      const row = page.rows[0];
-      return row === undefined ? null : toApiRow(schema, row);
-    });
-    throw new HttpError(error.code, 412, error.safeMessage, error.fix, {}, error, { current });
-  }
-}
-
 function ifMatchOf(ctx: RouteContext): string {
   const header = ctx.headers['if-match'];
   const value = Array.isArray(header) ? header[0] : header;
@@ -503,6 +492,31 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
     if (!read.allowed) return { id: row['id'], version: row['version'] };
     return strip(closedOf(read.readable), row);
   };
+  /**
+   * A stale write is 412 with the row as it is now, so that the client can show what changed (API-13). It is a read of the row: the
+   * caller gets the fields that they may read, and only `id` and `version` of a row that they may change and not read (AUTHZ-03).
+   */
+  const withCurrent = async <T>(ctx: RouteContext, id: string, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (!(error instanceof DataError) || error.code !== 'DATA_VERSION_STALE') throw error;
+      const read = await ctx.access(def.name, 'read');
+      const current = await runInUnitOfWork(db, async (em): Promise<Row | null> => {
+        const rowIn = async (scope: AccessAnswer['scope']): Promise<Row | undefined> =>
+          (await listPage(em, schema, { where: { id }, ...(scope === undefined ? {} : { scope }), limit: 1 })).rows[0];
+        const seen = read.allowed ? await rowIn(read.scope) : undefined;
+        if (seen !== undefined) {
+          const data = strip(closedOf(read.readable), toApiRow(schema, seen));
+          await auditPiiRead(db, def, [data]);
+          return data;
+        }
+        const row = await rowIn(undefined);
+        return row === undefined ? null : { id: row['id'], version: row['version'] };
+      });
+      throw new HttpError(error.code, 412, error.safeMessage, error.fix, {}, error, { current });
+    }
+  };
   /** The lines of a record that a write answers: none to a caller who may not read the record itself. */
   const answeredLines = async (ctx: RouteContext, em: EntityManager, id: string): Promise<Row> =>
     (await ctx.access(def.name, 'read')).allowed ? readInline(em, links, id, ctx) : {};
@@ -598,7 +612,11 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       check = ajv.compile(withInline(toJsonSchema(def, mode), links, 'write'));
       checks.set(mode, check);
     }
-    if (check(body)) return;
+    if (check(body)) {
+      const nul = nulIssues(body, 'body');
+      if (nul.length > 0) throw new ValidationFailed(nul);
+      return;
+    }
     throw new ValidationFailed(
       issuesOf(check.errors).map((issue) => ({
         ...issue,
@@ -777,8 +795,10 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       handler: async (ctx) => {
         const groupKeys = namesOf(textOf(ctx.query['groupBy']));
         const sumKeys = namesOf(textOf(ctx.query['sum']));
-        // A field with a mask is read only by a caller who may read it, in a group and in a sum as in a list (AUTHZ-03).
-        for (const name of [...groupKeys, ...sumKeys].map(nameOfKey)) {
+        const where = whereOf(ctx.query, reader);
+        // A field with a mask is read only by a caller who may read it, in a group, a sum and a filter as in a list (AUTHZ-03): the
+        // count of a filter says what the field holds.
+        for (const name of new Set([...groupKeys.map(nameOfKey), ...sumKeys.map(nameOfKey), ...Object.keys(where)])) {
           const mask = def.permissions.fields?.[name]?.read;
           if (mask !== undefined && !(await ctx.can(mask))) {
             throw new HttpError(
@@ -795,7 +815,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           aggregate(em, schema, {
             groupBy: groupKeys.map(nameOfKey),
             sum: sumKeys.map(nameOfKey),
-            where: whereOf(ctx.query, reader),
+            where,
             ...(read.scope === undefined ? {} : { scope: read.scope }),
             ...(count === undefined ? {} : { count }),
           }),
@@ -837,8 +857,8 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           const data: Row = { ...strip(closed, shapeRow(schema, found, fields)), ...included(found) };
           // The lines of the record come with it, unless the caller asked for some fields only.
           if (fields.length === 0) Object.assign(data, await readInline(em, links, String(found['id']), ctx));
-          // The version names the record, so it is the tag that a client sends back as If-Match (API-13).
-          if (include.length === 0) ctx.header('etag', `W/"${String(data['version'])}"`);
+          // The tag holds the version, so a client sends it back as If-Match (API-13).
+          if (include.length === 0) ctx.header('etag', recordEtag(data['version'], data));
           await auditPiiRead(db, def, [data]);
           return { data };
         }),
@@ -886,7 +906,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
         const id = String(ctx.params['id']);
         const expected = ifMatchOf(ctx);
         await checkWriteFields(ctx, asRow(ctx.body));
-        return withCurrent(db, schema, id, () =>
+        return withCurrent(ctx, id, () =>
           runInUnitOfWork(db, async (em) => {
             const found = await updateIn(ctx, em, id, expected, asRow(ctx.body));
             return {
@@ -911,7 +931,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       handler: (ctx) => {
         const id = String(ctx.params['id']);
         const expected = ifMatchOf(ctx);
-        return withCurrent(db, schema, id, () =>
+        return withCurrent(ctx, id, () =>
           runInUnitOfWork(db, async (em) => {
             const write = await need(ctx, 'delete');
             const found = await findScoped(em, schema, id, write.scope);
@@ -957,7 +977,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           const empty =
             ctx.body === undefined ||
             (typeof ctx.body === 'object' && ctx.body !== null && Object.keys(ctx.body).length === 0);
-          return withCurrent(db, schema, id, () =>
+          return withCurrent(ctx, id, () =>
             runInUnitOfWork(db, async (em) => {
               const write = await need(ctx, declared.permission === undefined ? 'update' : `transition:${name}`);
               const found = await findScoped(em, schema, id, write.scope);
@@ -1093,6 +1113,8 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       const data = asRow(body['data']);
       checkWritable(write, data, 'update');
       await validateCustomFields(def, data, 'body.data');
+      // The request has the media service and a job does not, and the data is the same for every row, so it is asked here once.
+      if (context.background !== true) await checkFiles(def, ctx, data, 'body.data');
     }
     if (requested.length > MAX_BULK_INLINE && context.background !== true) {
       if (context.bulk === undefined) {
@@ -1116,6 +1138,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
         [];
       const saved: { id: string; row: Row }[] = [];
       for (const entry of requested) {
+        context.signal?.throwIfAborted();
         const id = String(entry['id']);
         const row = byId.get(id);
         if (row === undefined) {
@@ -1196,6 +1219,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
         saved.push({ id, row });
         outcomes.push({ id, status: 'ok' });
       }
+      context.signal?.throwIfAborted();
       await em.flush();
       for (const outcome of outcomes) {
         const row = saved.find((item) => item.id === outcome.id)?.row;

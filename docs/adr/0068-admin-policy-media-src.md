@@ -49,7 +49,7 @@ A. `media-src 'self'` is in the policy of the admin, and `policyFor(storage)` ad
 
 - A `<video>` or an `<audio>` plays a file of the local disk and of an S3 disk in the admin.
 - The browser test still fails on any violation of the policy.
-- Not changed: the local disk answers a file whole, without byte ranges, so a player may not seek in a long video. That is a follow-up of ADR 0044, not of the policy.
+- Not changed by this decision: the local disk answered a file whole, without byte ranges, so a player could not seek in a long video. S-07 gave it byte ranges.
 
 ## Spec changes
 
@@ -58,4 +58,4 @@ A. `media-src 'self'` is in the policy of the admin, and `policyFor(storage)` ad
 
 ## Follow-ups
 
-- Byte ranges (`206`) on the local disk, for seeking in a video.
+- Done: byte ranges (`206`) on the local disk, for seeking in a video (S-07).

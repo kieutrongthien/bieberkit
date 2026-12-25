@@ -92,7 +92,8 @@ export { keysOf, openSignals, openSignalsFor } from './realtime.ts';
 export type { Signal, SignalOptions, SignalStream, SignalStreamConstructor } from './realtime.ts';
 export { backoffMs, chunkReload, connection, isChunkError, isNetworkFailure, shouldRetry } from './resilience.ts';
 export type { Connection, ConnectionEvent } from './resilience.ts';
-export { clearDraft, draftKey, isDirty, loadDraft, reapply, saveDraft } from './drafts.ts';
+export { clearDraft, draftKey, isDirty, loadDraft, loadDraftRecord, reapply, saveDraft } from './drafts.ts';
+export type { DraftRecord } from './drafts.ts';
 export type { Conflict, DraftStorage } from './drafts.ts';
 export { shortcutOf } from './shortcuts.ts';
 export type { KeyPress, Shortcut } from './shortcuts.ts';
@@ -100,6 +101,9 @@ export { dedupe, errorReport, ratingOf, routeShape, sampled, vitalReport } from 
 export type { ErrorReport, Vital, VitalReport } from './reporting.ts';
 export { askDocument, cancelDocument, documentProblem, listDocuments, readDocument } from './documents.ts';
 export type { DocumentAnswer, PrintableDocument, PrintedFile } from './documents.ts';
+export { readBulkJob } from './bulk-job.ts';
+export type { BulkJobAnswer } from './bulk-job.ts';
+export { codeText, errorText } from './error-text.ts';
 export { askExport, cancelExport, exportProblem, MOST_CHOSEN, pollDelay, readExport } from './transfers.ts';
 export {
   checkImport,
@@ -128,11 +132,16 @@ export type { ExportAnswer, ExportAsked, ExportedFile, ExportFormat } from './tr
 export {
   bulkSummary,
   csvOf,
+  dayFilters,
   deleteView,
   exportPages,
   filterParams,
+  filterFault,
   filterProblem,
+  lastPage,
   loadViews,
+  MAX_DEPTH,
+  MAX_SEARCH,
   operatorsOf,
   PAGE_SIZES,
   sameView,
@@ -141,8 +150,9 @@ export {
   viewFromSearch,
   viewsKey,
   viewToSearch,
+  withFilters,
 } from './lists.ts';
-export type { BulkOutcome, CsvColumn, Filter, FilterOperator, SavedView } from './lists.ts';
+export type { BulkOutcome, CsvColumn, Filter, FilterFault, FilterOperator, SavedView } from './lists.ts';
 export {
   commonTransitions,
   inputFieldsOf,
@@ -157,8 +167,17 @@ export type { FieldStates } from './when.ts';
 export type { ValueProblem } from './validation.ts';
 export { prefillOf, readOnlyOf, relatedDefaults, relatedFilter, relatedOf } from './related.ts';
 export type { Related } from './related.ts';
-export { editableInline, initialLines, lineProblems, linesBody, linesChanged, MAX_LINES, newLine } from './inline.ts';
-export type { Line } from './inline.ts';
+export {
+  editableInline,
+  initialLines,
+  lineProblems,
+  linesBody,
+  linesChanged,
+  MAX_LINES,
+  newLine,
+  reapplyLines,
+} from './inline.ts';
+export type { Line, LineConflict } from './inline.ts';
 export { labelText } from './labels.ts';
 export { cursorOf, firstPage, listOf, nextPage, previousPage, queryOf } from './cursor.ts';
 export type { CursorPages, ListAnswer } from './cursor.ts';

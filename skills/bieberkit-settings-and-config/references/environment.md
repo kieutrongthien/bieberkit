@@ -63,6 +63,7 @@ All runtime configuration comes from environment variables, validated once at bo
 | `METRICS_PORT`                                                                                             | integer                               | `9464`                             | Prometheus, on its own port                                                                               |
 | `API_DOCS_PUBLIC`                                                                                          | boolean                               | `false`                            | Serves `openapi.json` publicly in production                                                              |
 | `TRANSFER_MAX_FILE_MB`, `TRANSFER_MAX_ROWS`, `TRANSFER_RETENTION_HOURS`, `DOCUMENTS_RETENTION_HOURS`       | integers                              | `10`, `50000`, `24`, `24`          | Imports, exports and PDFs                                                                                 |
+| `QUEUE_DEAD_RETENTION_DAYS`                                                                                | integer                               | `30`                               | Days that a job that failed for good is kept                                                              |
 
 The authoritative list is in `node_modules/@bieberkit/core/docs/core.md`; `bieberkit env:example` prints it for the plugins you installed.
 

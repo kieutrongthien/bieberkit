@@ -24,7 +24,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { runAsTenant } from '@bieberkit/data/orm';
 import { StorageError } from './contract.ts';
 import { createMemoryDisk } from './memory-disk.ts';
@@ -489,6 +489,17 @@ describe('S-01 confirmUpload', () => {
     await disk.put('private/run.exe', EXE, { contentType: 'application/octet-stream' });
     expect(await codeOf(storage.confirmUpload('run.exe'))).toBe('STORAGE_UPLOAD_REJECTED');
     expect([...disk.files.keys()]).toEqual([]);
+  });
+
+  it('S-02 a fault of the disk keeps the upload, so that it can be confirmed again', async () => {
+    const { storage, disk } = make({ signing: true });
+    await upload(storage, disk, 'a.png', FILES['png'] ?? new Uint8Array(), 'image/png');
+    const reset = new Error('ECONNRESET');
+    const stream = vi.spyOn(disk, 'stream').mockRejectedValueOnce(reset);
+    await expect(storage.confirmUpload('a.png')).rejects.toBe(reset);
+    expect(stream).toHaveBeenCalledOnce();
+    expect([...disk.files.keys()]).toEqual(['private/a.png']);
+    expect(await storage.confirmUpload('a.png')).toMatchObject({ path: 'a.png', visibility: 'private' });
   });
 
   it('S-01 an upload that never arrived is a 404, and confirming twice keeps the file', async () => {

@@ -25,6 +25,23 @@
 
 # @bieberkit/data
 
+## 1.2.0
+
+### Minor Changes
+
+- 53399cd: A required text refuses a value of white space only (SCH-09). Before, `{"name": "   "}` was stored for `f.string({ min: 1 })`. The routes, the imports and the forms of the admin now answer `required` at the field, also for a field that its `requiredWhen` asks for, a required custom field and the name of a person. Nothing is trimmed, an empty text is still for `min` to judge, and an optional field takes what it took. **A client that sends spaces to pass a required field now gets 400.** Stored rows stay as they are; an update that sends such a value again is refused. The OpenAPI document has a `pattern` for these fields.
+
+### Patch Changes
+
+- 05adaf5: A deadlock on MySQL or MariaDB no longer loses events of the outbox (MOD-18, ADR 0010). When the server ended the transaction of the dispatcher while it deleted the delivered rows, only the delete was tried again: the jobs of the batch were gone with the transaction, the row was deleted all the same, and the batch was counted as delivered. The whole batch now starts again from the claim, on every database, up to five times. A subscriber may get an event twice, as before (at least once).
+- 439fa00: A filter with a value that no column can hold is a 400 `DATA_QUERY_INVALID` (SEC-04): a day that does not exist, such as `filter[day][eq]=2026-02-31` or `yesterday`, an instant outside of the years 1 to 9999, and a number that is too large to be one. Before, PostgreSQL and MySQL answered most of them with an error, so the request was a 500, and SQLite answered an empty or a wrong list.
+- 38c2462: A list that is sorted by a long text goes on to its next page: a cursor may be 8,192 characters (`MAX_CURSOR_LENGTH`) in the place of 1,024 (DATA-11). Before, some 250 letters with Vietnamese marks were enough for a 500. A text that is longer still is a 400 `DATA_CURSOR_INVALID` that says to sort by a shorter field, and a page that is asked for by its number works.
+- b703703: `processOnce` throws a unique violation that comes from the handler, so the event is delivered again (MOD-18). Before, it took any unique violation for "this event was already handled": it answered `false`, rolled the handler back, and the event was lost.
+- 467167c: The ETag of one record is `W/"<version>-<digest of the answer>"` in the place of `W/"<version>"` (API-08). Before, a caller who lost the right to a field still got a 304 for the copy that had it. `If-Match` takes the new tag, the old one and a bare version, so a client that sends back what it read changes nothing. A client that cut the version out of the tag reads `version` of the record instead.
+- 21fdcd2: The search of a list (`q`) finds `_`, `%` and `\` as the characters that they are, so `nguyen_v` finds `nguyen_van` (UI-11). Before, the signs were left out of the text. A filter of the data layer has `$startsWith`, which takes a text as it is and reads the index as `$like` does.
+- Updated dependencies [b0e8364]
+  - @bieberkit/core@1.2.0
+
 ## 1.1.0
 
 ### Minor Changes

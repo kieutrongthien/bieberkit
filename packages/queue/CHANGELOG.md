@@ -25,6 +25,27 @@
 
 # @bieberkit/queue
 
+## 1.2.0
+
+### Minor Changes
+
+- b0e8364: Dead jobs and the log of webhook deliveries are deleted after 30 days (Q-04, WH-05). Before, they stayed for ever. Each has a setting, `queue.dead-retention-days` and `webhooks.retention-days`, which starts from `QUEUE_DEAD_RETENTION_DAYS` and `WEBHOOKS_RETENTION_DAYS`. **The first run after the upgrade deletes what is older than 30 days**: set a longer time before you upgrade if you need older ones. `queue.purge` takes `deadOlderThanMs`; without it dead jobs stay, as before.
+- bb75a3a: A job that passes its `timeoutMs` is told to stop (Q-16, ADR 0071). Before, it went on while its retry started. The handler gets `context.signal`, which is aborted at the timeout, and the next delivery waits until the handler has ended, at most 10 seconds. `http.fetch` takes a `signal`. A bulk call, an export and the delivery of a webhook listen to it: a bulk call that runs out of time now changes no row. A handler needs no change; a test that builds a `JobContext` by hand has to add a `signal`.
+
+### Patch Changes
+
+- 6e592e4: A schedule that cannot be dispatched does not stop the other schedules of the minute, and a tick that failed is tried again every second until its minute is over (Q-07). Before, one bad schedule stopped all that came after it, and a daily job was lost when the database was away for the second of its tick. `tick` throws `QUEUE_SCHEDULE_FAILED`, which names the schedules that failed, after it has tried them all.
+- Updated dependencies [05adaf5]
+- Updated dependencies [439fa00]
+- Updated dependencies [b0e8364]
+- Updated dependencies [38c2462]
+- Updated dependencies [53399cd]
+- Updated dependencies [b703703]
+- Updated dependencies [467167c]
+- Updated dependencies [21fdcd2]
+  - @bieberkit/data@1.2.0
+  - @bieberkit/core@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

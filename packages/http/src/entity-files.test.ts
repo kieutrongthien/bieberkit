@@ -117,6 +117,29 @@ describe('UI-11 a write that names a file', () => {
     ).toEqual(['body.contract', 'body.logo']);
   });
 
+  it('UI-11 a bulk update refuses a file that may not be used, before any row changes or a job is queued', async () => {
+    const queued: unknown[] = [];
+    const app = await entityApp({ services: await withMedia() }, undefined, [], {
+      enqueue: async (input) => (queued.push(input), { id: 'job-1', location: '/api/v1/_jobs/job-1' }),
+    });
+    const made = JSON.parse((await app.server.inject({ method: 'POST', url: BASE, payload: make({}) })).body).data;
+    const bulk = (items: { id: string; version: number }[], data: Record<string, unknown>) =>
+      app.server.inject({ method: 'POST', url: `${BASE}/bulk`, payload: { operation: 'update', items, data } });
+    const one = [{ id: String(made.id), version: 1 }];
+    const wrong = await bulk(one, { contract: OTHER });
+    expect([wrong.statusCode, errors(wrong.body)[0]?.path]).toEqual([400, 'body.data.contract']);
+    const many = Array.from({ length: 101 }, (_, n) => ({
+      id: `0190f6b2-7c4e-7000-8000-${String(n).padStart(12, '0')}`,
+      version: 1,
+    }));
+    const large = await bulk(many, { contract: PNG });
+    expect([large.statusCode, errors(large.body)[0]?.path]).toEqual([400, 'body.data.contract']);
+    expect(queued).toEqual([]);
+    expect((await bulk(one, { contract: PDF })).statusCode).toBe(200);
+    const after = await app.server.inject({ method: 'GET', url: `${BASE}/${String(made.id)}` });
+    expect(JSON.parse(after.body).data).toMatchObject({ contract: PDF, version: 2 });
+  });
+
   it('UI-11 a record with no file does not need the media plugin, and one that names a file without it is a server problem', async () => {
     const app = await entityApp();
     expect((await app.server.inject({ method: 'POST', url: BASE, payload: make({}) })).statusCode).toBe(201);

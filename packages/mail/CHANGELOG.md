@@ -25,6 +25,16 @@
 
 # @bieberkit/mail
 
+## 1.2.0
+
+### Patch Changes
+
+- Updated dependencies [b0e8364]
+- Updated dependencies [6e592e4]
+- Updated dependencies [bb75a3a]
+  - @bieberkit/core@1.2.0
+  - @bieberkit/queue@1.2.0
+
 ## 1.1.0
 
 ### Patch Changes

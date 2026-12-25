@@ -23,12 +23,24 @@
  */
 
 import { connection, isNetworkFailure } from '@bieberkit/admin-core';
-import type { Connection } from '@bieberkit/admin-core';
+import type { Connection, ConnectionEvent } from '@bieberkit/admin-core';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert } from 'antd';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { useT } from '../lib/language.tsx';
+
+/**
+ * What a step of a query says about the connection. Only the end of a request does: the state of a query is `success` as long as it holds
+ * data, also while a new request waits for a network. And an answer that was on its way when the network went does not bring it back.
+ */
+export function connectionEventOf(
+  action: { readonly type: string; readonly error?: unknown },
+  browserOnline: boolean,
+): ConnectionEvent | undefined {
+  if (action.type === 'error' && isNetworkFailure(action.error)) return 'request-failed';
+  return action.type === 'success' && browserOnline ? 'request-ok' : undefined;
+}
 
 /** Whether the admin can reach the server: the events of the browser, and the outcome of every query. */
 export function useConnection(): Connection {
@@ -41,9 +53,8 @@ export function useConnection(): Connection {
     window.addEventListener('online', online);
     const stop = queries.getQueryCache().subscribe((event) => {
       if (event.type !== 'updated') return;
-      const { status, error } = event.query.state;
-      if (status === 'error' && isNetworkFailure(error)) setState((now) => connection(now, 'request-failed'));
-      else if (status === 'success') setState((now) => connection(now, 'request-ok'));
+      const heard = connectionEventOf(event.action, navigator.onLine);
+      if (heard !== undefined) setState((now) => connection(now, heard));
     });
     return () => {
       window.removeEventListener('offline', offline);

@@ -22,7 +22,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { allows, columnsOf, labelOf, listFields, relatedDefaults, relatedFilter } from '@bieberkit/admin-core';
+import {
+  allows,
+  columnsOf,
+  errorText,
+  labelOf,
+  listFields,
+  relatedDefaults,
+  relatedFilter,
+} from '@bieberkit/admin-core';
 import type { Related as RelatedEntity, Row } from '@bieberkit/admin-core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -64,7 +72,7 @@ export function RelatedRows(props: { readonly related: RelatedEntity; readonly i
           words.value(field, value)
         ),
     }));
-  if (rows.isError) return <Result status="error" title={t('list.loadError')} subTitle={rows.error.message} />;
+  if (rows.isError) return <Result status="error" title={t('list.loadError')} subTitle={errorText(t, rows.error)} />;
   return (
     <>
       {allows(entity, 'create') ? (

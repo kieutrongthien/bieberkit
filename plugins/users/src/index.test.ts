@@ -349,6 +349,14 @@ describeDialects('USR the users plugin', ({ open }) => {
     await app.close();
   });
 
+  it('SCH-09 the name of a person is not white space only', async () => {
+    const { app } = await world();
+    const id = await make(app, 'blank@example.test');
+    const me = await app.actingAs(id);
+    expect((await me.patch('/api/v1/users/me', { name: '   ' }, 0)).status).toBe(400);
+    await app.close();
+  });
+
   it('USR-12 /users/me says whether a second factor is asked of the person: not by default', async () => {
     const { app } = await world();
     const id = await make(app, 'free@example.test');

@@ -28,7 +28,7 @@ import type { Database } from '@bieberkit/data/orm';
 import { parseCron } from './cron.ts';
 import type { Cron } from './cron.ts';
 import type { JobDef, Queue } from './contract.ts';
-import { queueError } from './contract.ts';
+import { QueueError, queueError } from './contract.ts';
 import { LOCKS_TABLE } from './tables.ts';
 
 export interface Schedule<Input = unknown> {
@@ -41,7 +41,11 @@ export interface Schedule<Input = unknown> {
 }
 
 export interface Scheduler {
-  /** Runs the ticks of the minute that holds `at`: takes the lock of each schedule that matches, and dispatches. It says which ones this scheduler won. */
+  /**
+   * Runs the ticks of the minute that holds `at`: takes the lock of each schedule that matches, and dispatches. It says which ones this
+   * scheduler won. A schedule that fails does not stop the others: they are all tried, and then it throws `QUEUE_SCHEDULE_FAILED`, which
+   * names the ones that failed. A second call for the same minute sends only what this scheduler did not send yet.
+   */
   tick(at?: Date): Promise<readonly string[]>;
   /** Looks at the clock every few seconds and ticks each new minute. */
   start(): void;
@@ -55,7 +59,10 @@ export interface SchedulerOptions {
   /** How long the lock of a tick is held, in milliseconds. It must be shorter than a minute. Defaults to 50 000. */
   readonly lockMs?: number;
   readonly now?: () => number;
-  /** Hears a tick that failed, for example because the database is down. The scheduler goes on with the next minute. Without it a failed tick is not told. */
+  /**
+   * Hears a tick that failed, for example because the database is down, once for each minute. The scheduler tries the minute again every
+   * second until it passes or the minute is over. Without it a failed tick is not told.
+   */
   readonly onError?: (error: unknown) => void;
 }
 
@@ -95,6 +102,9 @@ export async function createScheduler(
   }
   let timer: NodeJS.Timeout | undefined;
   let last = -1;
+  let told = -1;
+  /** The last minute that this scheduler sent, by schedule. A driver that runs a job at once keeps no id that would stop a second one. */
+  const sent = new Map<string, number>();
   let loop: Promise<unknown> = Promise.resolve();
 
   async function take(name: string, at: number): Promise<boolean> {
@@ -115,11 +125,29 @@ export async function createScheduler(
   async function tick(at: Date = new Date(clock())): Promise<readonly string[]> {
     const minute = Math.floor(at.getTime() / 60_000);
     const won: string[] = [];
+    const failed: { readonly name: string; readonly error: unknown }[] = [];
     for (const schedule of schedules) {
-      if (crons.get(schedule.name)?.matches(at) !== true) continue;
-      if (!(await take(schedule.name, at.getTime()))) continue;
-      await queue.dispatch(schedule.job, schedule.input, { jobId: `sched:${schedule.name}:${minute}` });
-      won.push(schedule.name);
+      const { name } = schedule;
+      if (crons.get(name)?.matches(at) !== true || sent.get(name) === minute) continue;
+      try {
+        if (!(await take(name, at.getTime()))) continue;
+        await queue.dispatch(schedule.job, schedule.input, { jobId: `sched:${name}:${minute}` });
+        sent.set(name, minute);
+        won.push(name);
+      } catch (error) {
+        failed.push({ name, error });
+      }
+    }
+    if (failed.length > 0) {
+      const why = failed.map(
+        ({ name, error }) => `${name} (${error instanceof Error ? error.message : String(error)})`,
+      );
+      throw new QueueError(`Schedules that were not dispatched: ${why.join(', ')}.`, {
+        code: 'QUEUE_SCHEDULE_FAILED',
+        status: 500,
+        fix: 'Check the database and the queue, and the input of the schedule.',
+        cause: new AggregateError(failed.map(({ error }) => error)),
+      });
     }
     return won;
   }
@@ -133,8 +161,12 @@ export async function createScheduler(
         if (minute === last) return;
         last = minute;
         loop = loop
-          .then(() => tick())
+          // The start of the minute and not the time now, so that the lock of a later try is over before the next minute.
+          .then(() => tick(new Date(minute * 60_000)))
           .catch((error: unknown) => {
+            if (last === minute) last = -1;
+            if (told === minute) return;
+            told = minute;
             try {
               options.onError?.(error);
             } catch {

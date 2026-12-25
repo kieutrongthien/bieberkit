@@ -35,6 +35,9 @@ import {
   newEndpointBody,
   noContent,
   one,
+  pageAnswer,
+  pageOf,
+  pageQuery,
 } from './shared.ts';
 
 const ENDPOINTS = `${BASE}/endpoints`;
@@ -45,11 +48,13 @@ export const endpointRoutes: readonly RouteDef[] = [
     url: ENDPOINTS,
     permission: 'webhooks.read',
     schema: {
-      response: {
-        200: { type: 'object', properties: { data: { type: 'array', items: endpoint } }, required: ['data'] },
-      },
+      query: { type: 'object', properties: pageQuery, additionalProperties: false },
+      response: { 200: pageAnswer(endpoint) },
     },
-    handler: async (ctx) => ({ data: await ctx.services.webhooks.list() }),
+    async handler(ctx) {
+      const page = await ctx.services.webhooks.endpoints(pageOf(ctx.query));
+      return { data: page.data, meta: { pageSize: page.pageSize, nextCursor: page.nextCursor } };
+    },
   }),
   defineRoute({
     method: 'POST',

@@ -153,7 +153,10 @@ export async function aggregate(
     return platform.quoteIdentifier(name);
   };
   const known = knownFields(schema);
-  const filter = options.where === undefined ? {} : translateWhere(schema, known, options.where);
+  const filter =
+    options.where === undefined
+      ? {}
+      : translateWhere(schema, known, options.where, (name) => platform.quoteIdentifier(name));
   const scope = options.scope === undefined ? {} : translateScope(schema, known, options.scope);
   const where = Object.keys(scope).length === 0 ? filter : { $and: [filter, scope] };
   // The filters of the entity (tenant, soft delete) are added the way a find adds them, and the guard against switching them off applies.

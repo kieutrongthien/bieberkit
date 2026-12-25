@@ -25,7 +25,8 @@
 import { dataError } from '../errors.ts';
 import type { DataError } from '../errors.ts';
 
-const ETAG = /^(?:W\/)?"?(\d+)"?$/;
+/** A version, or an ETag that starts with one: what follows the first `-` is of the answer that was read, not of the row (API-08). */
+const ETAG = /^(?:W\/)?"?(\d+)(?:-[\w-]+)?"?$/;
 
 /** The error for a write on top of a newer version. The error of the ORM is kept as its cause, for the logs. */
 export function staleVersion(cause?: unknown): DataError {
@@ -39,7 +40,7 @@ export function staleVersion(cause?: unknown): DataError {
 }
 
 /**
- * Compares the version the client saw (an `If-Match` value such as `3`, `"3"` or `W/"3"`) with the version of the row.
+ * Compares the version the client saw (an `If-Match` value such as `3`, `"3"` or the ETag `W/"3-Zk1c"`) with the version of the row.
  * A different version is `DATA_VERSION_STALE` (412). A value that is not a version number is `DATA_VERSION_INVALID` (400).
  */
 export function expectVersion(row: object, expected: number | string): void {

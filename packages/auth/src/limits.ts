@@ -179,6 +179,18 @@ export function createRateLimiter(db: Database): RateLimiter {
   };
 }
 
+/**
+ * Deletes the counters whose window began longer than `olderThanMs` ago, one day by default, and returns how many. The windows of the
+ * framework are minutes long; a project with a longer one calls this with more than its window.
+ */
+export async function purgeRateLimits(db: Database, olderThanMs = 86_400_000): Promise<number> {
+  const result = await requestKysely(db)
+    .deleteFrom('authRateLimit')
+    .where('lastRequest', '<', Date.now() - olderThanMs)
+    .executeTakeFirst();
+  return Number(result.numDeletedRows);
+}
+
 const actorLimiters = new WeakMap<object, RateLimiter>();
 
 /**

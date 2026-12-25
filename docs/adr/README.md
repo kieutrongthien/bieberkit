@@ -102,6 +102,7 @@ Status values: `Proposed`, `Accepted`, `Rejected`, `Superseded by NNNN`. Only th
 | [0068](0068-admin-policy-media-src.md)                   | The policy of the admin allows media from its own origin and from the bucket                                                       | Proposed           |
 | [0069](0069-dev-runs-the-migrations.md)                  | `bieberkit dev` applies the migrations of the project, as `migrate` does, and makes no tables from the entities                    | Proposed           |
 | [0070](0070-shipped-skills-with-references.md)           | The skills of a new project grow to fourteen, carry references and compiled examples, and are mirrored for Claude Code             | Proposed           |
+| [0071](0071-a-job-over-its-timeout-is-told-to-stop.md)   | A job over its timeout is told to stop by a signal, and its next delivery waits for it, at most 10 seconds                         | Accepted           |
 
 ## Needed for the Phase 0 gate
 

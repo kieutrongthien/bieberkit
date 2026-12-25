@@ -23,15 +23,17 @@
  */
 
 import { isUuid, pageSize, uuid7 } from '@bieberkit/data';
-import { emitEvent, recordAudit, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
+import { aggregate, emitEvent, recordAudit, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
+import { byteRangeOf } from '@bieberkit/storage';
 import type { Storage } from '@bieberkit/storage';
 import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 import { BkError } from '@bieberkit/core';
 import { HttpError } from '@bieberkit/http';
 import { raw } from '@mikro-orm/core';
 import { fail } from './errors.ts';
-import { classOf, keptOf, pathOfRow, read, removeWithObject, variantPath } from './records.ts';
+import { classOf, keptOf, pathOfRow, read, removeWithObject, schemaOf, variantPath } from './records.ts';
 import type { EntityManager, Row } from './records.ts';
 import { Media } from '../entities/media.ts';
 import { Folder, MAX_DEPTH } from '../entities/folder.ts';
@@ -85,12 +87,12 @@ function audit(em: EntityManager, action: string, entity: string, recordId: stri
 
 /** The bytes that the tenant holds in `pending` and `ready` files, without `except`. */
 async function usedBytes(em: EntityManager, except?: string): Promise<number> {
-  const rows: unknown[] = await em.find(
-    classOf(em, Media.name),
-    { status: { $in: ['pending', 'ready'] }, ...(except === undefined ? {} : { id: { $ne: except } }) },
-    { fields: ['id', 'size'] },
-  );
-  return rows.reduce<number>((sum, row) => sum + Number(read(row, 'size')), 0);
+  const { rows } = await aggregate(em, schemaOf(em, Media.name), {
+    sum: ['size'],
+    where: { status: { $in: ['pending', 'ready'] }, ...(except === undefined ? {} : { id: { $ne: except } }) },
+  });
+  // The sum of no file is null.
+  return Number(rows[0]?.sum?.['size'] ?? 0);
 }
 
 /** What the tenant holds, without `except`, plus `size` must fit the quota (MED-07). */
@@ -306,7 +308,9 @@ export function createMediaService(input: {
 
     async uploadUrl(id) {
       const { limits } = await options();
-      const row = await runInUnitOfWork(db, async (em) => {
+      // In a transaction, so on the primary database: of two records that were made at the same moment, the later one must see the
+      // other here, and a replica may not have it yet (MED-07).
+      const row = await runInTransaction(db, async (em) => {
         const found = await findMedia(em, id);
         if (read(found, 'status') === 'ready') {
           fail('MEDIA_ALREADY_READY', 409, 'The file was uploaded already.', 'Make a new record for a new file.');
@@ -423,14 +427,23 @@ export function createMediaService(input: {
       );
     },
 
-    async content(id, width) {
+    async content(id, width, header) {
       const row = await ready(id);
       const variant = width === undefined ? undefined : variantOf(row, width);
-      await auditDownload(row, 'content');
+      const path = variant?.path ?? pathOfRow(row);
+      const contentType = variant?.contentType ?? String(read(row, 'contentType'));
+      const filename = String(read(row, 'filename'));
+      const size = (await storage.stat(path))?.size ?? Number(read(row, 'size'));
+      const range = byteRangeOf(header ?? null, size);
+      // A part that starts after the first byte is a seek of a player that was audited at its start; one that has no byte is no read.
+      if (range === 'unsatisfiable') return { stream: Readable.from([]), contentType, filename, size, range };
+      if (range === undefined || range[0] === 0) await auditDownload(row, 'content');
       return {
-        stream: await storage.stream(variant?.path ?? pathOfRow(row)),
-        contentType: variant?.contentType ?? String(read(row, 'contentType')),
-        filename: String(read(row, 'filename')),
+        stream: await storage.stream(path, range === undefined ? {} : { range: { start: range[0], end: range[1] } }),
+        contentType,
+        filename,
+        size,
+        range,
       };
     },
 

@@ -23,6 +23,7 @@
  */
 
 import { sql } from 'kysely';
+import { UniqueConstraintViolationException } from '@mikro-orm/core';
 import type { EntityManager } from '@mikro-orm/core';
 import { SqlEntityManager } from '@mikro-orm/sql';
 import { requestContext } from '@bieberkit/core';
@@ -61,6 +62,21 @@ function collector(): { messages: OutboxMessage[]; publisher: OutboxPublisher } 
 function sqlOf(em: EntityManager): SqlEntityManager {
   if (!(em instanceof SqlEntityManager)) throw new Error('This test needs a SQL database.');
   return em;
+}
+
+async function insertTwiceAndGoOn(em: EntityManager): Promise<void> {
+  await sqlOf(em).execute('insert into handled (n) values (1)');
+  const error = await failureOf(() =>
+    em.transactional(async (inner) => {
+      await sqlOf(inner).execute('insert into handled (n) values (1)');
+    }),
+  );
+  expect(error).toBeInstanceOf(UniqueConstraintViolationException);
+}
+
+async function insertTwice(em: EntityManager): Promise<void> {
+  await sqlOf(em).execute('insert into handled (n) values (1)');
+  await sqlOf(em).execute('insert into handled (n) values (1)');
 }
 
 interface Deferred {
@@ -280,6 +296,76 @@ describeDialects('MOD-18 outbox dispatcher', ({ dialect, openFramework }) => {
     expect(await db.fork().count(OutboxEntry)).toBe(3);
   });
 
+  it('MOD-18 a deadlock starts the whole batch again, so what the publisher wrote is there and the row is no failed one', async () => {
+    const db = await openFramework();
+    await emitMany(db, 2);
+    await sqlOf(db.fork()).execute('create table published (id varchar(36) not null)');
+    const seen: string[] = [];
+    let broken = 0;
+    const publisher: OutboxPublisher = {
+      async publish(message, trx) {
+        seen.push(message.id);
+        await sql`insert into published (id) values (${message.id})`.execute(trx);
+        if (seen.length === 2) {
+          broken += 1;
+          throw Object.assign(new Error('deadlock'), { errno: 1213 });
+        }
+      },
+    };
+    const result = await createOutboxDispatcher(db, { publisher }).dispatchOnce();
+    expect(result).toEqual({ claimed: 2, delivered: 2, failed: 0 });
+    expect(broken).toBe(1);
+    expect(seen).toEqual([seen[0], seen[1], seen[0], seen[1]]);
+    const written = await sql<{ id: string }>`select id from published`.execute(await kyselyOf(db.orm.em));
+    expect(written.rows.map((row) => row.id)).toEqual([seen[0], seen[1]]);
+    expect(await db.fork().count(OutboxEntry)).toBe(0);
+  });
+
+  it.runIf(dialect === 'mysql')(
+    'MOD-18 a delete that MySQL ends for a deadlock does not lose the event',
+    { timeout: 30_000 },
+    async () => {
+      const db = await openFramework();
+      await emitMany(db, 1);
+      const kysely = await kyselyOf(db.orm.em);
+      await sql`create table published (id varchar(36) not null)`.execute(kysely);
+      await sql`create table busy (id int primary key, n int not null)`.execute(kysely);
+      await sql`insert into busy (id, n) values (0, 0)`.execute(kysely);
+      await sql`create table heavy (id int auto_increment primary key, n int not null)`.execute(kysely);
+      // The delete of a row needs a row that the other transaction holds. That is how two locks cross at this statement.
+      await sql`create trigger outbox_delete before delete on bk_outbox for each row update busy set n = n + 1 where id = 0`.execute(
+        kysely,
+      );
+      const claimed = deferred();
+      const held = deferred();
+      let published = 0;
+      const publisher: OutboxPublisher = {
+        async publish(message, trx) {
+          await sql`insert into published (id) values (${message.id})`.execute(trx);
+          published += 1;
+          claimed.resolve();
+          await held.promise;
+        },
+      };
+      const dispatching = createOutboxDispatcher(db, { publisher }).dispatchOnce();
+      await claimed.promise;
+      const other = kysely.transaction().execute(async (trx) => {
+        await sql`update busy set n = n + 1 where id = 0`.execute(trx);
+        // MySQL ends the transaction that changed fewer rows, so this one is the heavier.
+        await sql`insert into heavy (n) values ${sql.join(Array.from({ length: 200 }, () => sql`(1)`))}`.execute(trx);
+        const waiting = sql`select id from bk_outbox for update`.execute(trx);
+        held.resolve();
+        await waiting;
+      });
+      const [result] = await Promise.all([dispatching, other]);
+      expect(result).toEqual({ claimed: 1, delivered: 1, failed: 0 });
+      expect((await sql`select id from published`.execute(kysely)).rows).toHaveLength(1);
+      expect(await db.fork().count(OutboxEntry)).toBe(0);
+      // The transaction was ended once, or the locks never crossed and this proves nothing.
+      expect(published).toBe(2);
+    },
+  );
+
   it('MOD-18 two dispatchers at once never deliver a row twice', async () => {
     const db = await openFramework();
     await emitMany(db, 300);
@@ -438,6 +524,24 @@ describeDialects('MOD-18 outbox dispatcher', ({ dialect, openFramework }) => {
         throw new Error('late failure');
       }),
     );
+    expect((await sql`select n from handled`.execute(kysely)).rows).toHaveLength(1);
+  });
+
+  it('MOD-18 a unique violation of the handler is thrown, and the event is delivered again', async () => {
+    const db = await openFramework();
+    await sql`create table handled (n integer primary key)`.execute(await kyselyOf(db.orm.em));
+    const event = uuid7();
+    const error = await failureOf(() => processOnce(db, 'mail', event, insertTwice));
+    expect(error).toBeInstanceOf(UniqueConstraintViolationException);
+    expect(await db.fork().count(OutboxProcessed)).toBe(0);
+    expect(await processOnce(db, 'mail', event, async () => undefined)).toBe(true);
+  });
+
+  it('MOD-18 a handler that takes back a unique violation of its own has handled the event', async () => {
+    const db = await openFramework();
+    const kysely = await kyselyOf(db.orm.em);
+    await sql`create table handled (n integer primary key)`.execute(kysely);
+    expect(await processOnce(db, 'mail', uuid7(), insertTwiceAndGoOn)).toBe(true);
     expect((await sql`select n from handled`.execute(kysely)).rows).toHaveLength(1);
   });
 

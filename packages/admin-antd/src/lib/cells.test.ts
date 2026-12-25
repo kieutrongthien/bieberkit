@@ -31,6 +31,7 @@ const words: CellWords = {
   timeZone: 'UTC',
   yes: 'Yes',
   no: 'No',
+  money: (amount, currency) => `${currency} ${amount}`,
   choice: (value) => (value === 'in_progress' ? 'In progress' : value),
 };
 
@@ -47,7 +48,7 @@ describe('UI-39 a value of a field as a person reads it', () => {
     expect(cellText(words, { kind: 'boolean' }, false)).toBe('No');
     expect(cellText(words, { kind: 'oneOf' }, 'in_progress')).toBe('In progress');
     expect(cellText(words, { kind: 'state' }, 'in_progress')).toBe('In progress');
-    expect(cellText(words, { kind: 'money' }, { amount: '12.50', currency: 'EUR' })).toBe('12.50 EUR');
+    expect(cellText(words, { kind: 'money' }, { amount: '12.50', currency: 'EUR' })).toBe('EUR 12.50');
   });
 
   it('UI-39 writes nothing for no value, and anything else as its text', () => {

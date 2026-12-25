@@ -27,9 +27,9 @@ import type { MetaField } from '@bieberkit/admin-core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientContext } from '../lib/context.ts';
-import { Control, problemFields } from './controls.tsx';
+import { Control, fromControl, lineProblemsOf, problemFields, toControl } from './controls.tsx';
 import { RegistryContext } from '../slots/slots.tsx';
 import type { AdminComponent, Registry } from '../slots/slots.tsx';
 
@@ -43,7 +43,7 @@ const field: MetaField = {
   sortable: false,
 };
 
-const draw = (registry: Registry, currentField: MetaField = field): string =>
+const draw = (registry: Registry, currentField: MetaField = field, value: unknown = 'm-17'): string =>
   renderToStaticMarkup(
     createElement(
       ClientContext.Provider,
@@ -54,7 +54,7 @@ const draw = (registry: Registry, currentField: MetaField = field): string =>
         createElement(
           RegistryContext.Provider,
           { value: registry },
-          createElement(Control, { field: currentField, value: 'm-17' }),
+          createElement(Control, { field: currentField, value }),
         ),
       ),
     ),
@@ -102,5 +102,84 @@ describe('CF-03 UI-03 where a problem of the API is shown', () => {
       { name: 'title', errors: ['must not be empty'] },
       { name: 'elsewhere.deep', errors: ['x'] },
     ]);
+  });
+});
+
+describe('UI-11 the problems of the lines of a record', () => {
+  it('UI-11 a problem of a line names the collection, the line and the field, and one of the collection has no field', () => {
+    const problems = [
+      { path: 'body.notes.3.text', message: 'too long' },
+      { path: 'body.notes.0', message: 'not yours' },
+      { path: 'body.notes', message: 'too many' },
+      { path: 'body.title', message: 'of the record' },
+    ];
+    expect(lineProblemsOf(problems, ['notes'])).toEqual([
+      { collection: 'notes', index: 3, field: 'text', message: 'too long' },
+      { collection: 'notes', index: 0, field: undefined, message: 'not yours' },
+      { collection: 'notes', index: -1, field: undefined, message: 'too many' },
+    ]);
+  });
+});
+
+describe('UI-11 a date and time in the zone of the person', () => {
+  const meeting: MetaField = { ...field, key: 'meeting', kind: 'dateTime', widget: 'datetime' };
+  beforeEach(() => void vi.stubEnv('TZ', 'Asia/Ho_Chi_Minh'));
+  afterEach(() => void vi.unstubAllEnvs());
+
+  it('UI-11 the control shows the time of the person, and gives the same instant back', () => {
+    expect(toControl(meeting, '2026-06-01T10:00:00.000Z')).toBe('2026-06-01T17:00');
+    expect(toControl(meeting, '2026-06-01T20:30:00.000Z')).toBe('2026-06-02T03:30');
+    expect(fromControl(meeting, '2026-06-01T17:00')).toBe('2026-06-01T10:00:00.000Z');
+  });
+
+  it('UI-11 an instant that was not touched keeps its seconds', () => {
+    const before = '2026-06-01T10:00:42.123Z';
+    expect(fromControl(meeting, toControl(meeting, before), before)).toBe(before);
+    expect(fromControl(meeting, '2026-06-01T18:00', before)).toBe('2026-06-01T11:00:00.000Z');
+    expect(fromControl(meeting, '', before)).toBe('');
+  });
+
+  it('UI-11 an instant in the hour that the end of summer time repeats does not move', () => {
+    vi.stubEnv('TZ', 'Europe/Berlin');
+    // 02:30 is there twice on this night: at 00:30Z and at 01:30Z.
+    for (const before of ['2026-10-25T00:30:00.000Z', '2026-10-25T01:30:00.000Z']) {
+      expect(toControl(meeting, before)).toBe('2026-10-25T02:30');
+      expect(fromControl(meeting, '2026-10-25T02:30', before)).toBe(before);
+    }
+  });
+
+  it('UI-11 no value, and a value that is not an instant, stay as they are', () => {
+    expect(toControl(meeting, null)).toBe(null);
+    expect(toControl(meeting, undefined)).toBe(undefined);
+    expect(toControl(meeting, 'soon')).toBe('soon');
+  });
+});
+
+describe('UI-11 an amount of money', () => {
+  const price: MetaField = { ...field, key: 'price', kind: 'money', widget: 'money', currency: 'VND' };
+
+  it('UI-11 the control holds the amount as text, and gives the amount with its currency', () => {
+    expect(toControl(price, { amount: '1500000', currency: 'VND' })).toBe('1500000');
+    expect(toControl(price, null)).toBe(null);
+    expect(fromControl(price, '2000000')).toEqual({ amount: '2000000', currency: 'VND' });
+  });
+
+  it('UI-11 no number carries the digits of an amount', () => {
+    const eur: MetaField = { ...price, currency: 'EUR' };
+    const amount = '9007199254740993.10';
+    expect(fromControl(eur, toControl(eur, { amount, currency: 'EUR' }))).toEqual({ amount, currency: 'EUR' });
+  });
+
+  it('UI-11 an empty control is no value, and one that was not touched gives the value that it started from', () => {
+    const before = { amount: '12.50', currency: 'EUR' };
+    expect(fromControl(price, '')).toBe(null);
+    expect(fromControl(price, null, before)).toBe(null);
+    expect(fromControl(price, '12.50', before)).toBe(before);
+  });
+
+  it('UI-11 is drawn with its amount and the currency beside it', () => {
+    const markup = draw(composeAdmin<AdminComponent>([]).admin, price, '1500000');
+    expect(markup).toContain('value="1500000"');
+    expect(markup).toContain('VND');
   });
 });

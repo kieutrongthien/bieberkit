@@ -139,6 +139,8 @@ export function DataList<T>(props: {
   readonly empty: ReactNode;
   /** What the call of the list threw. It is shown over the rows that were read before, if there are some. */
   readonly error?: unknown;
+  /** What could not be done, above the text of the error. */
+  readonly errorTitle?: string;
   readonly onRetry?: () => void;
   /** Which columns show, in which order and how dense, as `useTableLayout` keeps it. */
   readonly layout?: TableLayout;
@@ -169,7 +171,7 @@ export function DataList<T>(props: {
   const failed =
     props.error === undefined ? null : (
       <div className="bk-list-error">
-        <Refusal error={props.error} />
+        <Refusal error={props.error} {...(props.errorTitle === undefined ? {} : { title: props.errorTitle })} />
         {props.onRetry === undefined ? null : <Button onClick={props.onRetry}>{t('error.retry')}</Button>}
       </div>
     );

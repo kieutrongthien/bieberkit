@@ -23,7 +23,7 @@
  */
 
 import { z } from 'zod';
-import { decodeCursor, encodeCursor, pageSize } from '@bieberkit/data';
+import { MAX_CURSOR_LENGTH, decodeCursor, encodeCursor, pageSize } from '@bieberkit/data';
 import { recordAudit, runInUnitOfWork } from '@bieberkit/data/orm';
 import { defineRoute } from '@bieberkit/http';
 import type { RouteContext, RouteDef } from '@bieberkit/http';
@@ -295,7 +295,7 @@ export function transferRoutes(options: RouteOptions): RouteDef[] {
         type: 'object',
         properties: {
           pageSize: { type: 'integer', minimum: 1 },
-          cursor: { type: 'string', maxLength: 1024 },
+          cursor: { type: 'string', maxLength: MAX_CURSOR_LENGTH },
           kind: { type: 'string', enum: ['export', 'import'] },
           definition: { type: 'string', maxLength: 200 },
         },

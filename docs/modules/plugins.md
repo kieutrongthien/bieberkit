@@ -91,7 +91,7 @@ The complete plugin behavior is tracked separately in [base-plugins-complete.md]
 
 - Other plugins send with `services.notifier.send(...)`, inside their own transaction, so a notification commits with the write it is about.
 - Give users a role with `notifications.read-own`, `.update-own` and `.delete-own` so they reach `/me`. Support needs `notifications.send` to send, and `notifications.manage` to delete.
-- The scheduler role runs `notifications.prune` daily at 03:17 UTC; the retention is `NOTIFICATIONS_RETENTION_DAYS`.
+- The scheduler role runs `notifications.prune` daily at 03:17 UTC; the retention is `NOTIFICATIONS_RETENTION_DAYS`. It runs `webhooks.prune` daily at 04:23 UTC; the retention is `WEBHOOKS_RETENTION_DAYS`.
 - Audit actions are `notifications.notification.sent`, `.read`, `.read-all`, `.deleted`, `.pruned`, and `notifications.preferences.updated`.
 
 ## Security policies (S6)

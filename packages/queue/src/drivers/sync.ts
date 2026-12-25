@@ -227,10 +227,11 @@ export function createSyncQueue(shared: Shared): Queue {
       for (const record of records.values()) out[record.queue][record.status] += 1;
       return out;
     },
-    async purge(): Promise<number> {
+    async purge(options = {}): Promise<number> {
+      const deadBefore = shared.now() - (options.deadOlderThanMs ?? Number.POSITIVE_INFINITY);
       let removed = 0;
       for (const [id, record] of records) {
-        if (record.status === 'done') {
+        if (record.status === 'done' || (record.status === 'dead' && record.diedAt < deadBefore)) {
           records.delete(id);
           removed += 1;
         }

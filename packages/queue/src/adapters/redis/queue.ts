@@ -337,6 +337,18 @@ export async function createRedisQueue(options: RedisQueueOptions): Promise<Queu
     return out;
   };
 
+  const remove = async (state: 'completed' | 'failed', grace: number): Promise<number> => {
+    let removed = 0;
+    for (const name of QUEUE_NAMES) {
+      for (;;) {
+        const batch = await queueOf(name).clean(grace, 1000, state);
+        removed += batch.length;
+        if (batch.length < 1000) break;
+      }
+    }
+    return removed;
+  };
+
   const redisQueue: Queue = {
     driver: 'redis',
     dispatch,
@@ -398,16 +410,9 @@ export async function createRedisQueue(options: RedisQueueOptions): Promise<Queu
     },
     stats: counts,
     async purge(purgeOptions = {}) {
-      const grace = purgeOptions.olderThanMs ?? SEVEN_DAYS_MS;
-      let removed = 0;
-      for (const name of QUEUE_NAMES) {
-        for (;;) {
-          const batch = await queueOf(name).clean(grace, 1000, 'completed');
-          removed += batch.length;
-          if (batch.length < 1000) break;
-        }
-      }
-      return removed;
+      const done = await remove('completed', purgeOptions.olderThanMs ?? SEVEN_DAYS_MS);
+      const { deadOlderThanMs } = purgeOptions;
+      return done + (deadOlderThanMs === undefined ? 0 : await remove('failed', deadOlderThanMs));
     },
     async settle() {
       // A job of the outbox is in Valkey, run by a worker: there is nothing to wait for here.

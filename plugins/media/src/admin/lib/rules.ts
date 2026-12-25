@@ -67,11 +67,20 @@ export function sizeText(bytes: number, locale: string): string {
 /** Whether a media record can be shown as a picture: it is an image that was uploaded. */
 export const isPicture = (file: MediaFile): boolean => file.status === 'ready' && file.contentType.startsWith('image/');
 
-/** The name that a file is sent under: the media routes take letters, digits, and `. _ -`, so a name from a disk is made fit. */
+const LONGEST_NAME = 200;
+
+/**
+ * The name that a file is sent under. The media routes take the letters of English, digits, `. _ -` and single spaces between words, so
+ * a letter loses its marks (`Báo cáo` is `Bao cao`) and what is none of these is a space. The extension stays.
+ */
 export function uploadName(name: string): string {
-  const cleaned = name
-    .normalize('NFKD')
-    .replaceAll(/[^\w.-]+/g, '_')
-    .replaceAll(/^[._]+|_+$/g, '');
-  return cleaned.length >= 3 ? cleaned.slice(0, 200) : `file_${cleaned}`.slice(0, 200);
+  const latin = name.normalize('NFKD').replaceAll(/\p{M}/gu, '').replaceAll('đ', 'd').replaceAll('Đ', 'D');
+  const extension = /\.[A-Za-z0-9]+$/.exec(latin)?.[0] ?? '';
+  const stem = latin
+    .slice(0, latin.length - extension.length)
+    .replaceAll(/[^\w.-]+/g, ' ')
+    .slice(0, LONGEST_NAME - extension.length)
+    .replaceAll(/^[ ._]+|[ _]+$/g, '');
+  const whole = `${stem === '' ? 'file' : stem}${extension}`;
+  return whole.length >= 3 ? whole : `file_${whole}`;
 }
