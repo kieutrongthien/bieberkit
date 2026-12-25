@@ -204,38 +204,34 @@ describe('13.1 create', () => {
 });
 
 describe('13.1 get', () => {
-  it('API-08 answers the row with an ETag that is its version', async () => {
+  it('API-08 answers the row with an ETag that holds its version', async () => {
     const app = await entityApp();
     const row = await create(app);
     const response = await app.server.inject({ method: 'GET', url: `${BASE}/${row.id}` });
     expect(response.statusCode).toBe(200);
-    expect(response.headers['etag']).toBe('W/"1"');
+    expect(response.headers['etag']).toMatch(/^W\/"1-[\w-]{16}"$/);
     expect(json(response.body).data).toMatchObject({ id: row.id, code: row['code'] });
   });
 
   it('API-08 answers 304 with no body when If-None-Match is the ETag, and a new body after a change', async () => {
     const app = await entityApp();
     const row = await create(app);
-    const cached = await app.server.inject({
-      method: 'GET',
-      url: `${BASE}/${row.id}`,
-      headers: { 'if-none-match': 'W/"1"' },
-    });
+    const read = (headers: Record<string, string> = {}) =>
+      app.server.inject({ method: 'GET', url: `${BASE}/${row.id}`, headers });
+    const etag = String((await read()).headers['etag']);
+    const cached = await read({ 'if-none-match': etag });
     expect(cached.statusCode).toBe(304);
     expect(cached.body).toBe('');
-    await app.server.inject({
+    const saved = await app.server.inject({
       method: 'PATCH',
       url: `${BASE}/${row.id}`,
-      headers: { 'if-match': 'W/"1"' },
+      headers: { 'if-match': etag },
       payload: { note: 'changed' },
     });
-    const fresh = await app.server.inject({
-      method: 'GET',
-      url: `${BASE}/${row.id}`,
-      headers: { 'if-none-match': 'W/"1"' },
-    });
+    expect(saved.statusCode).toBe(200);
+    const fresh = await read({ 'if-none-match': etag });
     expect(fresh.statusCode).toBe(200);
-    expect(fresh.headers['etag']).toBe('W/"2"');
+    expect(fresh.headers['etag']).toMatch(/^W\/"2-/);
   });
 
   it('13.1 a GET is not cached by shared caches unless the route says so', async () => {
@@ -432,6 +428,42 @@ describe('13.1 list', () => {
     const many = await queriesFor(40);
     expect(many).toBe(few);
     expect(many).toBeLessThanOrEqual(3);
+  });
+
+  it('API-08 AUTHZ-03 a caller who lost the right to a field does not get a 304 for the copy that has it', async () => {
+    const denied = new Set<string>();
+    const app = await entityApp({ authorizer: authorizerWithout(denied) });
+    const row = await create(app, { visits: 7 });
+    const read = (headers: Record<string, string> = {}) =>
+      app.server.inject({ method: 'GET', url: `${BASE}/${row.id}`, headers });
+    const etag = String((await read()).headers['etag']);
+    expect((await read({ 'if-none-match': etag })).statusCode).toBe(304);
+
+    denied.add('crm.account.read-visits');
+    const after = await read({ 'if-none-match': etag });
+    expect(after.statusCode).toBe(200);
+    expect(json(after.body).data).not.toHaveProperty('visits');
+    // The tag that a client read is still what it sends to save.
+    const saved = await app.server.inject({
+      method: 'PATCH',
+      url: `${BASE}/${row.id}`,
+      headers: { 'if-match': etag },
+      payload: { name: 'Saved' },
+    });
+    expect(saved.statusCode).toBe(200);
+  });
+
+  it('API-08 MOD-09 a line that was changed on its own, with the record at the same version, is not a 304', async () => {
+    const app = await entityApp();
+    const row = await create(app, { notes: [{ text: 'before' }] });
+    const read = (headers: Record<string, string> = {}) =>
+      app.server.inject({ method: 'GET', url: `${BASE}/${row.id}`, headers });
+    const etag = String((await read()).headers['etag']);
+    await app.db.fork().getConnection().execute("update crm_account_notes set text = 'after'");
+    const after = await read({ 'if-none-match': etag });
+    expect(after.statusCode).toBe(200);
+    expect(json(after.body).data?.['notes']).toMatchObject([{ text: 'after' }]);
+    expect(json(after.body).data?.['version']).toBe(1);
   });
 
   it('API-08 a list has an ETag too, and answers 304 when it did not change', async () => {

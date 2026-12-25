@@ -41,6 +41,7 @@ import { createAjv, issuesOf } from '@bieberkit/data/build';
 import { normalizeInput } from '@bieberkit/data/schema';
 import type { AjvError, AjvInstance } from '@bieberkit/data/build';
 import { authorizationFor } from './authorization.ts';
+import { weakEtag } from './etag.ts';
 import { createMemoryIdempotencyStore } from './idempotency.ts';
 import type { IdempotencyStore } from './idempotency.ts';
 import type { CsrfProtection } from './csrf.ts';
@@ -273,11 +274,6 @@ function optionProblem(route: RouteDef): string | undefined {
       return 'a cache tag is not blank and has no comma or space.';
   }
   return undefined;
-}
-
-/** A weak ETag made of the body: the same answer has the same tag (API-08). */
-function weakEtag(body: string): string {
-  return `W/"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`;
 }
 
 const bareTag = (tag: string): string => tag.trim().replace(/^W\//, '');

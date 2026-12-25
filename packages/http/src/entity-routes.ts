@@ -53,6 +53,7 @@ import type { ApiField, EntityDef, JsonSchema } from '@bieberkit/data/schema';
 import * as z from 'zod/mini';
 import { enforceConditions } from './conditions.ts';
 import { auditPiiRead } from './entity-pii-audit.ts';
+import { recordEtag } from './etag.ts';
 import { checkFiles } from './files.ts';
 import { inlineLinksOf, readInline, takeInline, withInline, writeInline } from './inline.ts';
 import { searchableOf, searchWhere } from './search.ts';
@@ -488,7 +489,6 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
     if (!read.allowed) return { id: row['id'], version: row['version'] };
     return strip(closedOf(read.readable), row);
   };
-  /** The lines of a record that a write answers: none to a caller who may not read the record itself. */
   /**
    * A stale write is 412 with the row as it is now, so that the client can show what changed (API-13). It is a read of the row: the
    * caller gets the fields that they may read, and only `id` and `version` of a row that they may change and not read (AUTHZ-03).
@@ -514,6 +514,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       throw new HttpError(error.code, 412, error.safeMessage, error.fix, {}, error, { current });
     }
   };
+  /** The lines of a record that a write answers: none to a caller who may not read the record itself. */
   const answeredLines = async (ctx: RouteContext, em: EntityManager, id: string): Promise<Row> =>
     (await ctx.access(def.name, 'read')).allowed ? readInline(em, links, id, ctx) : {};
   /** The write that the body asks for, checked against the fields that the caller may write. */
@@ -849,8 +850,8 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           const data: Row = { ...strip(closed, shapeRow(schema, found, fields)), ...included(found) };
           // The lines of the record come with it, unless the caller asked for some fields only.
           if (fields.length === 0) Object.assign(data, await readInline(em, links, String(found['id']), ctx));
-          // The version names the record, so it is the tag that a client sends back as If-Match (API-13).
-          if (include.length === 0) ctx.header('etag', `W/"${String(data['version'])}"`);
+          // The tag holds the version, so a client sends it back as If-Match (API-13).
+          if (include.length === 0) ctx.header('etag', recordEtag(data['version'], data));
           await auditPiiRead(db, def, [data]);
           return { data };
         }),
