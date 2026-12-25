@@ -24,7 +24,7 @@
 
 # Admin fixes after the review of 1.1.0: implementation plan
 
-- Status: In progress
+- Status: Done on 2026-12-25
 
 > **For agentic workers:** Use `superpowers:executing-plans` inline. Work in the current checkout. Steps use checkbox (`- [ ]`) syntax.
 
