@@ -63,7 +63,7 @@ export function permissionCatalog(project: Pick<Project, 'plugins'>, modules: re
   return [...all].toSorted((a, b) => a.localeCompare(b));
 }
 
-interface RuntimePlatform {
+export interface RuntimePlatform {
   readonly mail: Mail;
   readonly queue: Queue;
   readonly cache: Cache;

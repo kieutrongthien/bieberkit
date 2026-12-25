@@ -46,8 +46,8 @@ import {
   registerModule,
   createSettingReader,
 } from '@bieberkit/core';
-import { createCacheIdempotencyStore } from '@bieberkit/cache';
 import type { EnvSource, Role, SettingDef } from '@bieberkit/core';
+import { createCacheIdempotencyStore } from '@bieberkit/cache';
 import { compileEntities, createDatabase, runInUnitOfWork, setDefaultTenant } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
 import {
@@ -94,6 +94,8 @@ import {
   permissionCatalog,
   registerRuntimeServices,
 } from './services.ts';
+import type { RuntimePlatform } from './services.ts';
+import { housekeepingJob, housekeepingSchedule } from './housekeeping.ts';
 import { migrateDevelopment, runMigrations } from './migrations.ts';
 import { allModules, contributed, contributedRecord, entitiesOf } from './modules.ts';
 import { observe } from './observe.ts';
@@ -280,7 +282,9 @@ export async function boot(options: BootOptions): Promise<Running> {
     const indexing = createSearchIndexing({ db, schemas, engine: search });
     // The runs of the workflows that the modules declare live in the database, and these jobs carry them out (WF-02, WF-04).
     const workflows = createWorkflows({ db, workflows: contributed<WorkflowDef<never>>(modules, 'workflows'), logger });
-    const platform = await createRuntimePlatform(env, {
+    // The rows that the framework writes down and never reads again (MOD-18).
+    const housekeeping = housekeepingJob({ db, queue: () => platform.queue });
+    const platform: RuntimePlatform = await createRuntimePlatform(env, {
       jobs: [
         ...contributed<JobDef>(modules, 'jobs'),
         bulk.job,
@@ -288,6 +292,7 @@ export async function boot(options: BootOptions): Promise<Running> {
         ...documents.jobs,
         indexing.job,
         ...workflows.jobs,
+        housekeeping,
       ],
       subscriptions: [
         ...contributed<QueueSubscription>(modules, 'subscriptions'),
@@ -465,7 +470,13 @@ export async function boot(options: BootOptions): Promise<Running> {
       // The schedules of the modules, ticked under the lock of Q-07, so only one scheduler runs each tick.
       const scheduler = await createScheduler(
         queue,
-        [...schedulesOf(modules), ...transfers.schedules, ...documents.schedules, ...workflows.schedules],
+        [
+          ...schedulesOf(modules),
+          ...transfers.schedules,
+          ...documents.schedules,
+          ...workflows.schedules,
+          housekeepingSchedule(housekeeping),
+        ],
         {
           db,
           onError: (error) =>
