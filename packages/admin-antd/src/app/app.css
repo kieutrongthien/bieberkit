@@ -373,10 +373,22 @@ h1.bk-title.ant-typography {
   min-width: 0;
 }
 
-.bk-header-compact .bk-crumbs li {
+/* Each box down to the text may get narrower than its text, so that a long title ends in "…" inside the header. */
+.bk-header-compact .bk-crumbs ol {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.bk-header-compact .bk-crumbs li,
+.bk-header-compact .bk-crumbs a {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.bk-header-compact .bk-crumbs a {
+  display: block;
 }
 
 .bk-header-compact .bk-crumbs li:not(:last-child) {

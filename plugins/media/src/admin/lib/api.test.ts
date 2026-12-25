@@ -98,7 +98,7 @@ describe('UI-11 the media library', () => {
     ]);
     // A path that the plugin does not serve is a screen that cannot work: each call is one of its declared routes.
     for (const call of calls.filter((each) => each.url.startsWith('/'))) expect(call).toSatisfy(isRoute);
-    expect(calls[0]?.body).toEqual({ filename: 'Logo_new_.png', contentType: 'image/png', size: 4 });
+    expect(calls[0]?.body).toEqual({ filename: 'Logo new.png', contentType: 'image/png', size: 4 });
     expect(calls[2]?.headers['content-type']).toBe('image/png');
   });
 

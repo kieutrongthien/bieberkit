@@ -127,6 +127,21 @@ test('UI-16 at 360 px the header is one row with the account in it, and nothing 
   await page.setViewportSize({ width: 1280, height: 800 });
 });
 
+test('UI-16 a long title in the header of a phone ends inside the header', async () => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/admin/notifications/notifications');
+  const place = page.getByRole('navigation', { name: 'Where you are' });
+  const title = place.getByRole('link', { name: 'Sent notifications' });
+  await expect(title).toBeVisible();
+  await settle(page);
+  const [room, drawn] = [await place.boundingBox(), await title.boundingBox()];
+  expect((drawn?.x ?? 0) + (drawn?.width ?? 0)).toBeLessThanOrEqual((room?.x ?? 0) + (room?.width ?? 0) + 1);
+  // The link is the box that is cut, so the browser draws the "…" at its end.
+  expect(await title.evaluate((link) => getComputedStyle(link).textOverflow)).toBe('ellipsis');
+  expect(await title.evaluate((link) => link.scrollWidth > link.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+});
+
 test('UI-24 the menu of the base plugins is in the order of the blank template (section 12)', async () => {
   await page.goto('/admin/');
   await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
