@@ -30,7 +30,7 @@ Generated from the built declaration files by `pnpm api:update`. Do not edit by 
 ```ts
 import { DriverContract } from "flydrive/types";
 import { Logger } from "@bieberkit/core";
-import { c as StoragePolicy, t as Storage } from "./storage-Dtf6P7gQ.js";
+import { c as StoragePolicy, t as Storage } from "./storage-DiVnF6Yf.js";
 import { t as Disk } from "./contract-BmeHIf6u.js";
 import { t as StorageConfig } from "./config-DfRc-h_1.js";
 interface LocalUrlOptions {
