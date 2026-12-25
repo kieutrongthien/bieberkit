@@ -54,6 +54,7 @@ import * as z from 'zod/mini';
 import { enforceConditions } from './conditions.ts';
 import { auditPiiRead } from './entity-pii-audit.ts';
 import { recordEtag } from './etag.ts';
+import { nulIssues } from './nul.ts';
 import { checkFiles } from './files.ts';
 import { inlineLinksOf, readInline, takeInline, withInline, writeInline } from './inline.ts';
 import { searchableOf, searchWhere } from './search.ts';
@@ -609,7 +610,11 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       check = ajv.compile(withInline(toJsonSchema(def, mode), links, 'write'));
       checks.set(mode, check);
     }
-    if (check(body)) return;
+    if (check(body)) {
+      const nul = nulIssues(body, 'body');
+      if (nul.length > 0) throw new ValidationFailed(nul);
+      return;
+    }
     throw new ValidationFailed(
       issuesOf(check.errors).map((issue) => ({
         ...issue,

@@ -45,6 +45,7 @@ import { weakEtag } from './etag.ts';
 import { createMemoryIdempotencyStore } from './idempotency.ts';
 import type { IdempotencyStore } from './idempotency.ts';
 import type { CsrfProtection } from './csrf.ts';
+import { nulIssues } from './nul.ts';
 import { HttpError, ValidationFailed, describeError } from './problem.ts';
 import { CORS_EXPOSED, CORS_HEADERS, CORS_METHODS, securityConfig, securityHeaders } from './security.ts';
 import type { CorsOptions } from './security.ts';
@@ -718,7 +719,11 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       ['body', route.body, request.body],
     ] as const;
     for (const [place, validate, value] of parts) {
-      if (validate === undefined || validate(value)) continue;
+      if (validate === undefined || validate(value)) {
+        // A mounted handler reads its own request.
+        if (route.mounted !== true) issues.push(...nulIssues(value, place));
+        continue;
+      }
       const errors = (validate as Compiled).errors;
       for (const issue of issuesOf(errors)) {
         issues.push({ ...issue, path: issue.path === '' ? place : `${place}.${issue.path}` });

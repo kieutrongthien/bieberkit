@@ -273,6 +273,13 @@ async function entityAppOtherTenant(app: EntityApp) {
   return server;
 }
 
+/** The status, the code and the paths of a problem, and what a refusal of the value at `path` is. */
+function refusal(response: { statusCode: number; body: string }): unknown[] {
+  const body: { code?: string; errors?: { path: string }[] } = JSON.parse(response.body);
+  return [response.statusCode, body.code, body.errors?.map((issue) => issue.path)];
+}
+const refused = (path: string): unknown[] => [400, 'HTTP_VALIDATION_FAILED', [path]];
+
 async function seeded(count = 12) {
   const app = await entityApp();
   const created: Record<string, unknown>[] = [];
@@ -362,6 +369,20 @@ describe('13.1 list', () => {
     const second = await app.server.inject({ method: 'GET', url: `${url}?sort=text&pageSize=1&page=1` });
     expect(second.statusCode).toBe(200);
     expect(rows(json(second.body))).toHaveLength(1);
+  });
+
+  it('SEC-04 a NUL character is refused with 400, at the value that has it', async () => {
+    const app = await entityApp();
+    const list = (query: string) => app.server.inject({ method: 'GET', url: `${BASE}?${query}` });
+    expect(refusal(await list('q=a%00'))).toEqual(refused('query.q'));
+    expect(refusal(await list('filter[code][eq]=%00'))).toEqual(refused('query.filter[code][eq]'));
+    const send = (payload: Record<string, unknown>) =>
+      app.server.inject({ method: 'POST', url: BASE, payload: valid(payload) });
+    expect(refusal(await send({ name: 'a\u0000b' }))).toEqual(refused('body.name'));
+    expect(refusal(await send({ notes: [{ text: 'fine' }, { text: '\u0000' }] }))).toEqual(
+      refused('body.notes.1.text'),
+    );
+    expect((await send({ name: 'a\tb' })).statusCode).toBe(201);
   });
 
   it('13.1 takes a page number, and says which page it is', async () => {
