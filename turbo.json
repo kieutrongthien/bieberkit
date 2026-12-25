@@ -6,8 +6,12 @@
       "inputs": ["src/**", "tsdown.config.ts", "package.json", "tsconfig.json"],
       "outputs": ["dist/**"]
     },
+    "source": {
+      "dependsOn": ["^source"]
+    },
     "typecheck": {
-      "inputs": ["src/**", "tsconfig.json", "../../tsconfig.base.json"],
+      "dependsOn": ["^source"],
+      "inputs": ["$TURBO_DEFAULT$", "../../tsconfig.base.json"],
       "outputs": []
     }
   },
