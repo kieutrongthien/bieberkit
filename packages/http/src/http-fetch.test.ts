@@ -22,9 +22,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
-import { afterEach, describe, expect, it } from 'vitest';
+import https from 'node:https';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHttpFetch, isBlockedAddress } from './http-fetch.ts';
 import type { HttpFetchOptions } from './http-fetch.ts';
 
@@ -261,6 +262,17 @@ describe('WH-02 a call that works', () => {
   });
 });
 
+/** Redirects `/start` to `target`, and keeps the headers of every request. */
+async function redirecting(target: (own: string) => string) {
+  const seen: IncomingMessage['headers'][] = [];
+  const server = await listen((request, response) => {
+    seen.push(request.headers);
+    if (request.url === '/start') response.writeHead(302, { location: target(String(request.headers.host)) }).end();
+    else response.writeHead(200).end('x');
+  });
+  return { server, seen };
+}
+
 describe('SEC-06 redirects', () => {
   it('SEC-06 follows a redirect, checking the new address too', async () => {
     const target = await listen(ok);
@@ -293,6 +305,44 @@ describe('SEC-06 redirects', () => {
     const response = await createHttpFetch(LOCAL).fetch(first.url, { redirect: 'manual' });
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe('/elsewhere');
+  });
+
+  describe('SEC-06 the credentials of a call', () => {
+    const credentials = { authorization: 'Bearer k', cookie: 'session=s', 'proxy-authorization': 'Basic p' };
+    const without = (headers: IncomingMessage['headers'] | undefined): string[] =>
+      Object.keys(credentials).filter((name) => headers !== undefined && !(name in headers));
+
+    it('SEC-06 are sent again to the same origin', async () => {
+      const { server, seen } = await redirecting(() => '/final');
+      await createHttpFetch(LOCAL).fetch(new URL('/start', server.url), { headers: credentials });
+      expect(seen[1]).toMatchObject(credentials);
+    });
+
+    it('SEC-06 are not sent to another host or port, and the other headers are', async () => {
+      const other = await redirecting(() => '/unused');
+      const { server } = await redirecting(() => new URL('/final', other.server.url).href);
+      await createHttpFetch(LOCAL).fetch(new URL('/start', server.url), {
+        headers: { ...credentials, 'x-trace': 't' },
+      });
+      expect(without(other.seen[0])).toEqual(Object.keys(credentials));
+      expect(other.seen[0]).toMatchObject({ 'x-trace': 't' });
+    });
+
+    it('SEC-06 are not sent in clear text when https redirects to http on the same host', async () => {
+      const { server, seen } = await redirecting((own) => `http://${own}/final`);
+      // The first request is of https: here it is served without a certificate, by the same server as the second.
+      const secure = vi.spyOn(https, 'request').mockImplementation(httpRequest);
+      try {
+        const start = new URL('/start', server.url);
+        start.protocol = 'https:';
+        await createHttpFetch(LOCAL).fetch(start, { headers: credentials });
+        expect(secure).toHaveBeenCalledOnce();
+      } finally {
+        secure.mockRestore();
+      }
+      expect(seen[0]).toMatchObject(credentials);
+      expect(without(seen[1])).toEqual(Object.keys(credentials));
+    });
   });
 
   it('SEC-06 a 303 and a redirected POST become a GET', async () => {

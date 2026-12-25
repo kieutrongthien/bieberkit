@@ -189,6 +189,8 @@ interface Circuit {
 }
 
 const IDEMPOTENT = new Set(['GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS']);
+/** The headers that are meant for the origin that the caller named, and are left out when a redirect leaves it. */
+const CREDENTIALS = ['authorization', 'cookie', 'proxy-authorization'] as const;
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const NO_BODY = new Set([204, 205, 304]);
 /** Waits, and throws the reason of `signal` when it is aborted before or while it waits. */
@@ -413,7 +415,8 @@ export function createHttpFetch(options: HttpFetchOptions = {}): HttpFetch {
         );
       }
       const next = new URL(location, current);
-      if (next.host !== current.host) headers.delete('authorization');
+      // The origin and not the host: http on the same host sends in clear text what https kept secret (SEC-06).
+      if (next.origin !== current.origin) for (const name of CREDENTIALS) headers.delete(name);
       if (response.status === 303 || ((response.status === 301 || response.status === 302) && method === 'POST')) {
         method = 'GET';
         body = undefined;
