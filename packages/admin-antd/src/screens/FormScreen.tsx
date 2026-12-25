@@ -327,10 +327,7 @@ function Editor(props: {
       );
       if (base === undefined) await client.create(entity, body);
       else await client.update(entity, String(base['id']), body, Number(base['version']));
-      // The row that was cached is not the row any more, and a person who opens it again must not see the old values.
       await queries.invalidateQueries({ queryKey: ['list', entity.name] });
-      // A cached row is shown first when it is opened again, so it is dropped and not only marked stale.
-      queries.removeQueries({ queryKey: ['row', entity.name] });
       clearTimeout(timer.current);
       clearDraft(window.localStorage, key);
       leaving.current = true;
@@ -654,6 +651,8 @@ export function FormScreen(): JSX.Element {
     queryKey: ['row', entity?.name, id],
     queryFn: () => (entity === undefined || id === undefined ? Promise.resolve({}) : client.get(entity, id)),
     enabled: entity !== undefined && id !== undefined,
+    // The form starts from the row that it is given first, so a row from an earlier visit would be edited as if it were the row of now.
+    gcTime: 0,
   });
   // A query that is not enabled stays pending, so only a row that is being read is waited for.
   if (loading || (id !== undefined && row.isPending)) return <Card loading />;

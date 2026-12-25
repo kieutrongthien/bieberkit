@@ -243,3 +243,29 @@ test('UI-13 the lines stay after a move of the state, and so does what was not s
   expect(await readRow(page, TICKETS, id)).toMatchObject({ title: 'MOVE-1 renamed', status: 'closed' });
   expect((await notesOf(page, id)).map((note) => note['text'])).toEqual(['first']);
 });
+
+test('UI-18 a record that was opened before shows what it is now', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  const row = await makeRow(page, ACCOUNTS, { code: 'OLD-1', name: 'Before' });
+  const id = String(row['id']);
+  await page.goto('/admin/crm/accounts');
+  await page.getByRole('link', { name: 'OLD-1' }).click();
+  const name = page.getByRole('textbox', { name: 'name' });
+  await expect(name).toHaveValue('Before');
+  await page.goBack();
+  await expect(page.getByRole('link', { name: 'OLD-1' })).toBeVisible();
+  const other = await callApi(
+    page,
+    'PATCH',
+    `${ACCOUNTS}/${id}`,
+    { name: 'After' },
+    { 'if-match': String(row['version']) },
+  );
+  expect(other.status).toBe(200);
+  await page.getByRole('link', { name: 'OLD-1' }).click();
+  await expect(name).toHaveValue('After');
+  await page.getByRole('textbox', { name: 'note' }).fill('on top');
+  await saveForm(page, ACCOUNT_LIST);
+  expect(await readRow(page, ACCOUNTS, id)).toMatchObject({ name: 'After', note: 'on top' });
+});
