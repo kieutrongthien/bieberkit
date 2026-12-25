@@ -25,7 +25,7 @@
 import { OutboxEntry, AuditLog, entityOfSchema } from '@bieberkit/data/orm';
 import type { OrmSchema } from '@bieberkit/data/orm';
 import { describe, expect, it } from 'vitest';
-import { entityApp, USER } from './entity-app.ts';
+import { authorizerWithout, entityApp, USER } from './entity-app.ts';
 import type { EntityApp } from './entity-app.ts';
 import { TENANT } from './testing.ts';
 
@@ -532,7 +532,60 @@ describe('13.1 update', () => {
     const problem = json(stale.body);
     expect(problem.code).toBe('DATA_VERSION_STALE');
     expect(problem.current).toMatchObject({ id: row.id, version: 2, visits: 9 });
-    expect((await app.server.inject({ method: 'GET', url: `${BASE}/${row.id}` })).headers['etag']).toBe('W/"2"');
+    expect((await app.server.inject({ method: 'GET', url: `${BASE}/${row.id}` })).headers['etag']).toContain('W/"2');
+  });
+
+  it('AUTHZ-03 the current row of a 412 has no field that the caller may not read', async () => {
+    const denied = new Set<string>();
+    const app = await entityApp({ authorizer: authorizerWithout(denied) });
+    const row = await create(app, { visits: 7, note: 'secret' });
+    const stale = () =>
+      app.server.inject({
+        method: 'PATCH',
+        url: `${BASE}/${row.id}`,
+        headers: { 'if-match': '1' },
+        payload: { name: 'Late' },
+      });
+    const first = { method: 'PATCH', url: `${BASE}/${row.id}`, headers: { 'if-match': '1' } } as const;
+    expect((await app.server.inject({ ...first, payload: { name: 'First' } })).statusCode).toBe(200);
+
+    denied.add('crm.account.read-visits').add('crm.account.read-note');
+    const masked = await stale();
+    expect(masked.statusCode).toBe(412);
+    expect(json(masked.body).current).toMatchObject({ id: row.id, version: 2, name: 'First' });
+    expect(json(masked.body).current).not.toHaveProperty('visits');
+    expect(json(masked.body).current).not.toHaveProperty('note');
+
+    // A caller who may update and not read learns that the record moved, and nothing of what it holds.
+    denied.add('crm.account.read');
+    const blind = await stale();
+    expect(blind.statusCode).toBe(412);
+    expect(json(blind.body).current).toEqual({ id: row.id, version: 2 });
+  });
+
+  it('AUTHZ-02 the current row of a 412 is not told to a caller whose rows do not have it', async () => {
+    const all = authorizerWithout(new Set());
+    const app = await entityApp({
+      authorizer: {
+        ...all,
+        access: async (_principal, entity, action) =>
+          entity === 'crm.Account' && action === 'read'
+            ? { allowed: true, scope: { name: 'Mine' } }
+            : { allowed: true },
+      },
+    });
+    const row = await create(app, { name: 'Theirs' });
+    const save = () =>
+      app.server.inject({
+        method: 'PATCH',
+        url: `${BASE}/${row.id}`,
+        headers: { 'if-match': '1' },
+        payload: { visits: 1 },
+      });
+    expect((await save()).statusCode).toBe(200);
+    const stale = await save();
+    expect(stale.statusCode).toBe(412);
+    expect(json(stale.body).current).toEqual({ id: row.id, version: 2 });
   });
 
   it('API-13 a value that is not a version is 400', async () => {

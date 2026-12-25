@@ -361,21 +361,6 @@ function splitWrite(schema: OrmSchema, body: Row, mode: 'create' | 'update') {
   return { own, extensions, all };
 }
 
-/** A stale write is 412 with the row as it is now, so that the client can show what changed (API-13). */
-async function withCurrent<T>(db: Database, schema: OrmSchema, id: string, run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    if (!(error instanceof DataError) || error.code !== 'DATA_VERSION_STALE') throw error;
-    const current = await runInUnitOfWork(db, async (em) => {
-      const page = await listPage(em, schema, { where: { id }, limit: 1 });
-      const row = page.rows[0];
-      return row === undefined ? null : toApiRow(schema, row);
-    });
-    throw new HttpError(error.code, 412, error.safeMessage, error.fix, {}, error, { current });
-  }
-}
-
 function ifMatchOf(ctx: RouteContext): string {
   const header = ctx.headers['if-match'];
   const value = Array.isArray(header) ? header[0] : header;
@@ -504,6 +489,31 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
     return strip(closedOf(read.readable), row);
   };
   /** The lines of a record that a write answers: none to a caller who may not read the record itself. */
+  /**
+   * A stale write is 412 with the row as it is now, so that the client can show what changed (API-13). It is a read of the row: the
+   * caller gets the fields that they may read, and only `id` and `version` of a row that they may change and not read (AUTHZ-03).
+   */
+  const withCurrent = async <T>(ctx: RouteContext, id: string, run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if (!(error instanceof DataError) || error.code !== 'DATA_VERSION_STALE') throw error;
+      const read = await ctx.access(def.name, 'read');
+      const current = await runInUnitOfWork(db, async (em): Promise<Row | null> => {
+        const rowIn = async (scope: AccessAnswer['scope']): Promise<Row | undefined> =>
+          (await listPage(em, schema, { where: { id }, ...(scope === undefined ? {} : { scope }), limit: 1 })).rows[0];
+        const seen = read.allowed ? await rowIn(read.scope) : undefined;
+        if (seen !== undefined) {
+          const data = strip(closedOf(read.readable), toApiRow(schema, seen));
+          await auditPiiRead(db, def, [data]);
+          return data;
+        }
+        const row = await rowIn(undefined);
+        return row === undefined ? null : { id: row['id'], version: row['version'] };
+      });
+      throw new HttpError(error.code, 412, error.safeMessage, error.fix, {}, error, { current });
+    }
+  };
   const answeredLines = async (ctx: RouteContext, em: EntityManager, id: string): Promise<Row> =>
     (await ctx.access(def.name, 'read')).allowed ? readInline(em, links, id, ctx) : {};
   /** The write that the body asks for, checked against the fields that the caller may write. */
@@ -886,7 +896,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
         const id = String(ctx.params['id']);
         const expected = ifMatchOf(ctx);
         await checkWriteFields(ctx, asRow(ctx.body));
-        return withCurrent(db, schema, id, () =>
+        return withCurrent(ctx, id, () =>
           runInUnitOfWork(db, async (em) => {
             const found = await updateIn(ctx, em, id, expected, asRow(ctx.body));
             return {
@@ -911,7 +921,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       handler: (ctx) => {
         const id = String(ctx.params['id']);
         const expected = ifMatchOf(ctx);
-        return withCurrent(db, schema, id, () =>
+        return withCurrent(ctx, id, () =>
           runInUnitOfWork(db, async (em) => {
             const write = await need(ctx, 'delete');
             const found = await findScoped(em, schema, id, write.scope);
@@ -957,7 +967,7 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
           const empty =
             ctx.body === undefined ||
             (typeof ctx.body === 'object' && ctx.body !== null && Object.keys(ctx.body).length === 0);
-          return withCurrent(db, schema, id, () =>
+          return withCurrent(ctx, id, () =>
             runInUnitOfWork(db, async (em) => {
               const write = await need(ctx, declared.permission === undefined ? 'update' : `transition:${name}`);
               const found = await findScoped(em, schema, id, write.scope);

@@ -33,7 +33,7 @@ import type { HttpServerOptions } from './server.ts';
 import { testServer, TENANT } from './testing.ts';
 import type { MemoryLogger } from './testing.ts';
 import type { HttpEnv, HttpServer } from './server.ts';
-import type { Principal } from './ports.ts';
+import type { Authorizer, Principal } from './ports.ts';
 
 export const Person: EntityDef<'crm.Person'> = defineEntity({
   name: 'crm.Person',
@@ -139,6 +139,29 @@ export interface EntityApp {
   readonly queries: string[];
   /** The permissions that the authorizer was asked about. */
   readonly asked: string[];
+}
+
+/**
+ * An authorizer that allows everything but the permissions in `denied`, which a test may change between two requests. It answers for
+ * the rows and the fields of the account as the ability of `@bieberkit/auth` does, so the masks of its fields hold (AUTHZ-03).
+ */
+export function authorizerWithout(denied: ReadonlySet<string>): Authorizer {
+  const open = (kind: 'read' | 'update'): ReadonlySet<string> =>
+    new Set(
+      Object.keys(Account.fields).filter((name) => {
+        const mask = Account.permissions.fields?.[name]?.[kind];
+        return mask === undefined || !denied.has(mask);
+      }),
+    );
+  return {
+    can: async (_principal, permission) => !denied.has(permission),
+    access: async (_principal, entity, action) =>
+      entity !== Account.name
+        ? { allowed: true }
+        : action === 'read'
+          ? { allowed: !denied.has('crm.account.read'), readable: open('read') }
+          : { allowed: true, writable: open('update') },
+  };
 }
 
 /** A server whose user may do everything, over a fresh in-memory SQLite database that holds the sample entities. */
