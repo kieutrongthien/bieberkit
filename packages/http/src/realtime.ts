@@ -97,6 +97,8 @@ interface Stream {
   overflow: boolean;
   flushTimer: ReturnType<typeof setTimeout> | undefined;
   lastWrite: number;
+  /** When the authenticator was last asked about the session of the stream, or is being asked. */
+  checkedAt: number;
   strikes: number;
   closed: boolean;
 }
@@ -258,33 +260,38 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
     }
   };
 
-  const ping = async (stream: Stream): Promise<void> => {
-    if (options.authenticator !== undefined) {
-      let who: Principal | undefined;
-      try {
-        who = await options.authenticator.authenticate(stream.request);
-      } catch {
-        // The session store may be busy: the stream stays until the next ping.
-        who = stream.principal;
-      }
-      if (who === undefined || who.id !== stream.principal.id) {
-        if (!stream.closed) bye(stream);
-        return;
-      }
+  /** Whether the session of the stream still stands. It closes a stream whose session ended (RT-01). */
+  const stillSignedIn = async (stream: Stream): Promise<boolean> => {
+    if (options.authenticator === undefined) return true;
+    let who: Principal | undefined;
+    try {
+      who = await options.authenticator.authenticate(stream.request);
+    } catch {
+      // The session store may be busy: the stream stays until the next check.
+      return true;
     }
-    if (stream.closed) return;
+    if (who !== undefined && who.id === stream.principal.id) return true;
+    if (!stream.closed) bye(stream);
+    return false;
+  };
+
+  /** The session is asked for at every heartbeat, on a busy stream too. Only a quiet stream gets a ping. */
+  const beat = async (stream: Stream): Promise<void> => {
+    if (now() - stream.checkedAt >= limits.heartbeatMs) {
+      stream.checkedAt = now();
+      if (!(await stillSignedIn(stream))) return;
+    }
+    if (stream.closed || now() - stream.lastWrite < limits.heartbeatMs) return;
     if (!write(stream, ': ping\n\n')) stream.strikes += 1;
     if (stream.strikes >= MAX_STRIKES) drop(stream);
   };
 
   const ensureTick = (): void => {
     if (tick !== undefined) return;
-    // Quiet is measured against the heartbeat, and looked at often, so that a ping is at most a few seconds late.
+    // Both are measured against the heartbeat, and looked at often, so that a ping is at most a few seconds late.
     tick = setInterval(
       () => {
-        for (const stream of streams) {
-          if (now() - stream.lastWrite >= limits.heartbeatMs) void ping(stream);
-        }
+        for (const stream of streams) void beat(stream);
       },
       Math.min(limits.heartbeatMs, 5000),
     );
@@ -333,6 +340,7 @@ export function createRealtimeHub(options: RealtimeHubOptions): RealtimeHub {
       overflow: false,
       flushTimer: undefined,
       lastWrite: now(),
+      checkedAt: now(),
       strikes: 0,
       closed: false,
     };
