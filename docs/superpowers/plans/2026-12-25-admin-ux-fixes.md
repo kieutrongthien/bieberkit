@@ -90,32 +90,32 @@ Each task has the same steps, so they are written once: **(1)** write the tests 
 
 ### Task U1: a date and time keeps its instant
 
-**Files:** `packages/admin-antd/src/screens/controls.tsx` (`toControl`, `fromControl`), test `packages/admin-antd/src/screens/controls.test.ts`, `e2e/screens.spec.ts`, `e2e/fixtures/crm/index.js`.
+**Files:** `packages/admin-antd/src/screens/controls.tsx` (`toControl`, `fromControl`), test `packages/admin-antd/src/screens/controls.test.ts`, `e2e/forms.spec.ts` (new, for a person outside of UTC), `e2e/fixtures/crm/index.js`.
 
 **Interfaces:** `fromControl(field: MetaField, value: unknown, before?: unknown): unknown`, where `before` is the value of the API that the control started from.
 
-- [ ] Unit tests with `process.env.TZ = 'Asia/Ho_Chi_Minh'`, set in the project of vitest or in a child process: `toControl(datetime, '2026-06-01T10:00:00.000Z')` is `'2026-06-01T17:00'`; `fromControl(datetime, '2026-06-01T17:00')` is `'2026-06-01T10:00:00.000Z'`; with `before` `'2026-06-01T10:00:42.123Z'` and an unchanged control the value is `before`.
-- [ ] Browser test `UI-11 a date and time does not move when another field is saved`, with `timezoneId: 'Asia/Ho_Chi_Minh'`: open, change the note, save, twice; the API still answers `10:00:00.000Z`. The save bar is not shown on opening.
-- [ ] Change: `toControl` writes the local parts of the date. `fromControl` gives `before` back when `toControl(field, before) === value`. The callers in `FormScreen.tsx`, `Lines.tsx` and `moves.tsx` pass `before`.
-- [ ] The changeset says that the instants which were saved in the admin outside of UTC may be shifted, and that the audit log has the values before.
+- [x] Unit tests with `process.env.TZ = 'Asia/Ho_Chi_Minh'`, set in the project of vitest or in a child process: `toControl(datetime, '2026-06-01T10:00:00.000Z')` is `'2026-06-01T17:00'`; `fromControl(datetime, '2026-06-01T17:00')` is `'2026-06-01T10:00:00.000Z'`; with `before` `'2026-06-01T10:00:42.123Z'` and an unchanged control the value is `before`.
+- [x] Browser test `UI-11 a date and time does not move when another field is saved`, with `timezoneId: 'Asia/Ho_Chi_Minh'`: open, change the note, save, twice; the API still answers `10:00:00.000Z`. The save bar is not shown on opening.
+- [x] Change: `toControl` writes the local parts of the date. `fromControl` gives `before` back when `toControl(field, before) === value`. The callers in `FormScreen.tsx`, `Lines.tsx` and `moves.tsx` pass `before`.
+- [x] The changeset says that the instants which were saved in the admin outside of UTC may be shifted, and that the audit log has the values before.
 
 ### Task U2: a control for money
 
 **Files:** `packages/admin-antd/src/screens/controls.tsx`, `packages/admin-antd/src/lib/cells.ts`, tests beside them, `e2e/screens.spec.ts`.
 
-- [ ] Tests: `toControl(money, { amount: '1500000', currency: 'VND' })` is `'1500000'`; `fromControl(money, '2000000')` is `{ amount: '2000000' }` (the currency is optional in a write); an empty control is `null`; an unchanged one gives `before` back. A cell shows `formatMoney(locale, amount, currency)`.
-- [ ] Browser test `UI-11 an amount of money is shown and changed in the form`.
-- [ ] Change: `Control` draws the widget `money` as an `InputNumber` with `stringMode` and the currency as its suffix. No JavaScript number ever holds the amount.
+- [x] Tests: `toControl(money, { amount: '1500000', currency: 'VND' })` is `'1500000'`; `fromControl(money, '2000000')` is `{ amount: '2000000' }` (the currency is optional in a write); an empty control is `null`; an unchanged one gives `before` back. A cell shows `formatMoney(locale, amount, currency)`.
+- [x] Browser test `UI-11 an amount of money is shown and changed in the form`.
+- [x] Change: `Control` draws the widget `money` as an `InputNumber` with `stringMode` and the currency as its suffix. No JavaScript number ever holds the amount.
 
 ### Task U3: keeping my changes keeps the lines of others
 
 **Files:** `packages/admin-core/src/inline.ts`, test `inline.test.ts`; `packages/admin-antd/src/screens/FormScreen.tsx`; `e2e/screens.spec.ts`.
 
-**Interfaces:** `reapplyLines(base: readonly Line[], mine: readonly Line[], theirs: readonly Line[]): { lines: Line[]; conflicts: { id: string; field: string }[] }`
+**Interfaces:** `reapplyLines(inline: MetaInline, base: readonly Line[], mine: readonly Line[], theirs: readonly Line[]): { lines: Line[]; conflicts: LineConflict[] }`
 
-- [ ] Tests: a line that others added stays; one that I added stays; one that I removed goes, unless others changed it, which is a conflict; one that others removed and I did not touch goes; a field that both changed keeps mine and is in `conflicts`.
-- [ ] Browser test `UI-18 keeping my changes does not delete the line that another person added`: the API answers both lines after the save.
-- [ ] Change: on a 412 the form reads the record again, with its lines, before it shows the conflict. `keepMine` uses `reapply` for the fields and `reapplyLines` for the lines, against that read. The table of differences names the collections that differ.
+- [x] Tests: a line that others added stays; one that I added stays; one that I removed goes, unless others changed it, which is a conflict; one that others removed and I did not touch goes; a field that both changed keeps mine and is in `conflicts`.
+- [x] Browser test `UI-18 keeping my changes does not delete the line that another person added`: the API answers both lines after the save.
+- [x] Change: on a 412 the form reads the record again, with its lines, before it shows the conflict. `keepMine` uses `reapply` for the fields and `reapplyLines` for the lines, against that read. The table of differences names the collections that differ.
 
 ### Task U4: a move of the state keeps the lines
 
@@ -135,11 +135,11 @@ Each task has the same steps, so they are written once: **(1)** write the tests 
 
 **Files:** `packages/admin-core/src/drafts.ts`, test `drafts.test.ts`; `packages/admin-antd/src/screens/FormScreen.tsx`; `e2e/screens.spec.ts`.
 
-**Interfaces:** `interface Draft { values: Record<string, unknown>; base?: Record<string, unknown>; lines?: Record<string, readonly Line[]> }`; `saveDraft(storage, key, draft: Draft, now, skip)`; `loadDraft(...): Draft | undefined`. A draft of 1.1.0 loads with no `base`.
+**Interfaces:** `saveDraft(storage, key, values, now, skip, record?: DraftRecord)` and `loadDraftRecord(storage, key, now): DraftRecord`, with `DraftRecord = { base?, lines?, baseLines? }`. `saveDraft` and `loadDraft` keep their signatures, because the plugin `pages` uses them. A draft of 1.1.0 loads with no `base`.
 
-- [ ] Tests: `base` and `lines` come back; a field in `skip` is in none of the three parts; an old draft loads; one over 100,000 characters is not kept.
-- [ ] Browser test `UI-17 a restored draft keeps what others saved since`: the draft changes the name, another person changes `visits` and the note; after "Restore" and a save all three hold.
-- [ ] Change: "Restore" runs `reapply(draft.base, draft.values, initial)`, and `reapplyLines` for the lines, and shows the conflicts in the table of U3. With no `base` it says that the record may have changed since. A change of lines alone keeps a draft too. A collection with a field that is personal or encrypted is not kept.
+- [x] Tests: `base` and `lines` come back; a field in `skip` is in none of the three parts; an old draft loads; one over 100,000 characters is not kept.
+- [x] Browser test `UI-17 a restored draft keeps what others saved since`: the draft changes the name, another person changes `visits` and the note; after "Restore" and a save all three hold.
+- [x] Change: "Restore" runs `reapply(draft.base, draft.values, initial)`, and `reapplyLines` for the lines, and shows the conflicts in the table of U3. With no `base` it says that the record may have changed since. A change of lines alone keeps a draft too. A collection with a field that is personal or encrypted is not kept.
 
 ### Task U7: a problem of a line is shown at the line
 

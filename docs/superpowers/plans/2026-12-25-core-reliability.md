@@ -89,39 +89,39 @@ Each task has the same steps, so they are written once: **(1)** write the tests 
 
 **Files:** `packages/data/src/orm/outbox.ts` (`processOnce`), test `packages/data/src/orm/outbox.dialects.test.ts`.
 
-- [ ] Test `MOD-18 a unique violation of the handler is thrown, and the event is delivered again`: a handler inserts a duplicate key. `await expect(processOnce(db, 'sub', id, handler)).rejects.toBeInstanceOf(UniqueConstraintViolationException)`; `bk_outbox_processed` has no row for the event; a second call with a good handler answers `true`.
-- [ ] Test `MOD-18 a handler that catches its own violation is handled once`: the violation happens in a fork of its own, and the call answers `true`.
-- [ ] Change: only the violation of the `em.flush()` that writes the `OutboxProcessed` row means "already handled". Turn it into a private error class there, and catch that class outside of the transaction.
+- [x] Test `MOD-18 a unique violation of the handler is thrown, and the event is delivered again`: a handler inserts a duplicate key. `await expect(processOnce(db, 'sub', id, handler)).rejects.toBeInstanceOf(UniqueConstraintViolationException)`; `bk_outbox_processed` has no row for the event; a second call with a good handler answers `true`.
+- [x] Test `MOD-18 a handler that catches its own violation is handled once`: the violation happens in a fork of its own, and the call answers `true`.
+- [x] Change: only the violation of the `em.flush()` that writes the `OutboxProcessed` row means "already handled". Turn it into a private error class there, and catch that class outside of the transaction.
 
 ### Task A2: a schedule that fails does not stop the others
 
 **Files:** `packages/queue/src/scheduler.ts`, test `packages/queue/src/scheduler.dialects.test.ts`.
 
-- [ ] Test `Q-07 a schedule that cannot be dispatched does not stop the others`: three schedules on one minute, the first throws. `tick` rejects with an `AggregateError` of one error, and the jobs of the other two exist.
-- [ ] Test `Q-07 a tick that failed is tried again within its minute`: fake timers, `dispatch` fails once. After 2 seconds the job exists once, and `onError` was called once.
-- [ ] Change: `tick` tries every schedule, collects what failed and throws at its end. `start()` lets the minute be tried again when its tick failed, and reports the first failure of a minute only. The id `sched:<name>:<minute>` already makes the second try safe.
+- [x] Test `Q-07 a schedule that cannot be dispatched does not stop the others`: three schedules on one minute, the first throws. `tick` rejects with an `AggregateError` of one error, and the jobs of the other two exist.
+- [x] Test `Q-07 a tick that failed is tried again within its minute`: fake timers, `dispatch` fails once. After 2 seconds the job exists once, and `onError` was called once.
+- [x] Change: `tick` tries every schedule, collects what failed and throws at its end. `start()` lets the minute be tried again when its tick failed, and reports the first failure of a minute only. The id `sched:<name>:<minute>` already makes the second try safe.
 
 ### Task A3: a fault of the disk does not delete an upload
 
 **Files:** `packages/storage/src/storage.ts` (`confirmUpload`), test `packages/storage/src/storage.test.ts`.
 
-- [ ] Test `S-02 a fault of the disk keeps the upload, so that it can be confirmed again`: a disk whose `stream` throws `new Error('ECONNRESET')` once. The first call rejects with that error, `exists` is `true`, and the second call confirms.
-- [ ] Keep the test in which a file of the wrong content is deleted and answers `STORAGE_UPLOAD_REJECTED`.
-- [ ] Change: delete and reject only for `STORAGE_TOO_LARGE`, `STORAGE_CONTENT_MISMATCH` and `STORAGE_TYPE_NOT_ALLOWED`. Throw anything else as it came.
+- [x] Test `S-02 a fault of the disk keeps the upload, so that it can be confirmed again`: a disk whose `stream` throws `new Error('ECONNRESET')` once. The first call rejects with that error, `exists` is `true`, and the second call confirms.
+- [x] Keep the test in which a file of the wrong content is deleted and answers `STORAGE_UPLOAD_REJECTED`.
+- [x] Change: delete and reject only for `STORAGE_TOO_LARGE`, `STORAGE_CONTENT_MISMATCH` and `STORAGE_TYPE_NOT_ALLOWED`. Throw anything else as it came.
 
 ### Task A4: more lines than the limit are never deleted in silence
 
 **Files:** `packages/http/src/inline.ts` (`writeInline`), test `packages/http/src/entity-inline.test.ts`.
 
-- [ ] Test `MOD-09 a record with more lines than the limit refuses a save of its lines`: 200 lines by the API and one more by SQL. A PATCH with the 200 that were shown answers 409 `HTTP_INLINE_TOO_MANY`, and 201 rows remain. A PATCH without the collection answers 200.
-- [ ] Change: `childEntities` already reads one row above the limit. When `held.length > MAX_INLINE_ROWS`, throw before anything is written; the `fix` says to change the lines through their own entity.
+- [x] Test `MOD-09 a record with more lines than the limit refuses a save of its lines`: 200 lines by the API and one more by SQL. A PATCH with the 200 that were shown answers 409 `HTTP_INLINE_TOO_MANY`, and 201 rows remain. A PATCH without the collection answers 200.
+- [x] Change: `childEntities` already reads one row above the limit. When `held.length > MAX_INLINE_ROWS`, throw before anything is written; the `fix` says to change the lines through their own entity.
 
 ### Task A5: a circuit always leaves its trial
 
 **Files:** `packages/http/src/http-fetch.ts`, test `packages/http/src/http-fetch.test.ts`.
 
-- [ ] Test `WH-04 a trial that ends in a refusal of ours does not block the host for ever`: `failureThreshold: 2`, two answers of 500, then after `openMs` one answer over `maxResponseBytes`, then a good one. The last call answers 200. The same with a trial that ends in `HTTP_FETCH_BLOCKED`.
-- [ ] Change: `HTTP_FETCH_TOO_LARGE` is recorded as a success, because the host answered. `HTTP_FETCH_BLOCKED` puts `trial` back to `false` and changes no count.
+- [x] Test `WH-04 a trial that ends in a refusal of ours does not block the host for ever`: `failureThreshold: 2`, two answers of 500, then after `openMs` one answer over `maxResponseBytes`, then a good one. The last call answers 200. The same with a trial that ends in `HTTP_FETCH_BLOCKED`.
+- [x] Change: `HTTP_FETCH_TOO_LARGE` is recorded as a success, because the host answered. `HTTP_FETCH_BLOCKED` puts `trial` back to `false` and changes no count.
 
 ### Task A6: a long sort value has a cursor
 
@@ -187,16 +187,17 @@ These touch authorization, authentication and tenant isolation (AGENTS.md, Workf
 
 ## Part C: found by reading, to be shown or decided first
 
-| What                                                                                                                                                                                               | Why it waits                                           | Next step                                                                                                                              |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| On MySQL the outbox retries a delete **inside** its transaction. Error 1213 rolls back all of it, so the jobs that were inserted are gone while the retried deletes go through: events may be lost | No MySQL here, and ADR 0010 rule 4 asks for this retry | A test in `outbox-retry.test.ts` with `DATABASE_URL_MYSQL` that forces a deadlock. Then retry the whole transaction, and amend the ADR |
-| `filter[visits][eq]=` with 23 digits may answer 500 on PostgreSQL                                                                                                                                  | No PostgreSQL here                                     | A dialect test. Refuse an integer outside of the range of the column                                                                   |
-| A job that passes its `timeoutMs` goes on running while its retry starts                                                                                                                           | `JobContext` is a public contract                      | An ADR: an `AbortSignal` in `JobContext`                                                                                               |
-| Deliveries of webhooks and dead jobs have no retention                                                                                                                                             | How long is a choice of the product                    | A setting for each, then a line in A11                                                                                                 |
-| The media quota loads every file of the tenant into memory at each upload, and two uploads at once may pass it together                                                                            | Performance, not measured                              | `select sum(size)`, then a measure with 100,000 files                                                                                  |
-| A redirect from https to http on the same host keeps `authorization`                                                                                                                               | Read only                                              | A test in `http-fetch.test.ts`. Then compare the origin and not the host                                                               |
-| A required text takes a value of spaces only, such as `{"name":"   "}` (shown by a run)                                                                                                            | Whether to trim is a rule of `defineEntity`            | The maintainer decides                                                                                                                 |
-| The list of webhook endpoints stops at 100 with no next page                                                                                                                                       | Read only                                              | A test with 101 endpoints, then a cursor                                                                                               |
+| What                                                                                                                                                                                                                                                                       | Why it waits                                           | Next step                                                                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| On MySQL the outbox retries a delete **inside** its transaction. Error 1213 rolls back all of it, so the jobs that were inserted are gone while the retried deletes go through: events may be lost                                                                         | No MySQL here, and ADR 0010 rule 4 asks for this retry | A test in `outbox-retry.test.ts` with `DATABASE_URL_MYSQL` that forces a deadlock. Then retry the whole transaction, and amend the ADR                        |
+| `filter[visits][eq]=` with 23 digits may answer 500 on PostgreSQL                                                                                                                                                                                                          | No PostgreSQL here                                     | A dialect test. Refuse an integer outside of the range of the column                                                                                          |
+| A job that passes its `timeoutMs` goes on running while its retry starts                                                                                                                                                                                                   | `JobContext` is a public contract                      | An ADR: an `AbortSignal` in `JobContext`                                                                                                                      |
+| Deliveries of webhooks and dead jobs have no retention                                                                                                                                                                                                                     | How long is a choice of the product                    | A setting for each, then a line in A11                                                                                                                        |
+| The media quota loads every file of the tenant into memory at each upload, and two uploads at once may pass it together                                                                                                                                                    | Performance, not measured                              | `select sum(size)`, then a measure with 100,000 files                                                                                                         |
+| A redirect from https to http on the same host keeps `authorization`                                                                                                                                                                                                       | Read only                                              | A test in `http-fetch.test.ts`. Then compare the origin and not the host                                                                                      |
+| The files of the admin count for the 1,200 requests a minute of an address (SEC-10). An opened screen asks for some 40 files, so people behind one address, or a fast browser test, get 429 for a script and then a page of JSON (shown by a run of `e2e/screens.spec.ts`) | SEC-10 says that the files count                       | The maintainer decides. Recommended: do not count the files with a hash in their name, which a browser may keep for a year, or give them a limit of their own |
+| A required text takes a value of spaces only, such as `{"name":"   "}` (shown by a run)                                                                                                                                                                                    | Whether to trim is a rule of `defineEntity`            | The maintainer decides                                                                                                                                        |
+| The list of webhook endpoints stops at 100 with no next page                                                                                                                                                                                                               | Read only                                              | A test with 101 endpoints, then a cursor                                                                                                                      |
 
 ## Not reviewed
 
