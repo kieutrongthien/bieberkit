@@ -297,7 +297,7 @@ Unique constraints and indexes come from `tableConstraints(def)`, translated fro
 
 ### Other rules
 
-- **Version (API-13).** A stale flush is `DATA_VERSION_STALE` (412). `expectVersion` compares an `If-Match` value (a number, or text such as `3`, `"3"` and `W/"3"`) before the write, and a value that is not a version is `DATA_VERSION_INVALID` (400). A write bumps `version` by one.
+- **Version (API-13).** A stale flush is `DATA_VERSION_STALE` (412). `expectVersion` compares an `If-Match` value (a number, or text such as `3`, `"3"` and the ETag `W/"3-Zk1c"`, whose version it reads) before the write, and a value that is not a version is `DATA_VERSION_INVALID` (400). A write bumps `version` by one.
 - **Soft delete (DATA-16).** `softDelete` sets `deletedAt` and `deletedToken = id`. The filter `softDelete` hides deleted rows, and `filters: { softDelete: false }` stays allowed for trash views because it is not a security boundary.
 - **Shadow columns (DATA-21).** `bulkInsert` and `bulkUpdate` add the folded values. A direct `nativeUpdate` or `insert` that sets a compared field without its shadow value is `DATA_SHADOW_STALE`. `bieberkit check shadow-writes` finds the same write in the code before it runs: a call of `nativeUpdate`, `nativeInsert`, `nativeInsertMany`, `insert` or `insertMany` whose first argument names an entity with a compared field (its name, its table or its class) and whose data sets that field without `<field>Cmp` is `BK_DATA_SHADOW_NATIVE_WRITE` (an error). It reads only data written in the call itself: a row held in a variable is left to the guard of the run.
 - **Standard values.** `createdBy` and `updatedBy` come from `requestContext().userId`.
