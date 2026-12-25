@@ -825,7 +825,9 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       );
     }
     const state = stateOf(requests, request);
-    const scope = `${state.principal?.id ?? 'anonymous'}\u0000${route.def.method} ${route.def.url}\u0000${key}`;
+    // The tenant is a part of it: one person may work for two of them, and the answer of one is not told in the other (DATA-19).
+    const owner = `${state.tenantId ?? ''}\u0000${state.principal?.id ?? 'anonymous'}`;
+    const scope = `${owner}\u0000${route.def.method} ${route.def.url}\u0000${key}`;
     const fingerprint = createHash('sha256')
       .update(`${request.url}\n${JSON.stringify(request.body ?? null)}`)
       .digest('hex');

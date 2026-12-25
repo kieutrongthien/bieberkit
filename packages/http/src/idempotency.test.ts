@@ -24,7 +24,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { createMemoryIdempotencyStore } from './idempotency.ts';
-import { okRoute, testServer } from './testing.ts';
+import { okRoute, OTHER_TENANT, TENANT, testServer } from './testing.ts';
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -109,6 +109,20 @@ describe('13.1 Idempotency-Key', () => {
     await post(server, 'key-4');
     who = 'u-2';
     await post(server, 'key-4');
+    expect(calls.n).toBe(2);
+  });
+
+  it('13.1 DATA-19 a key belongs to one tenant: the same person with the same key in another tenant runs the request', async () => {
+    let tenant = TENANT;
+    const { server, calls } = counting({ tenantResolver: { resolve: async () => tenant } });
+    const first = await post(server, 'key-6');
+    tenant = OTHER_TENANT;
+    const second = await post(server, 'key-6');
+    expect(second.headers['idempotency-replayed']).toBeUndefined();
+    expect(second.body).not.toBe(first.body);
+    expect(calls.n).toBe(2);
+    tenant = TENANT;
+    expect((await post(server, 'key-6')).body).toBe(first.body);
     expect(calls.n).toBe(2);
   });
 
