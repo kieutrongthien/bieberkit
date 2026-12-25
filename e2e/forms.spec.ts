@@ -24,7 +24,7 @@
 
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { ACCOUNTS, callApi, makeRow, recordOf, signIn } from './support.ts';
+import { ACCOUNTS, callApi, makeRow, ownAddress, recordOf, signIn } from './support.ts';
 
 // One sign in for the file: the sign in route limits how often an address may try. The person is seven hours ahead of the server.
 test.describe.configure({ mode: 'serial' });
@@ -39,6 +39,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   await closeShared?.();
 });
+test.beforeEach(() => ownAddress(shared));
 
 /** The record as the API answers it now. */
 async function readRow(page: Page, path: string, id: string): Promise<Record<string, unknown>> {

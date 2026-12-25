@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { unpack } from '../packages/transfer/src/adapters/xlsx/unpack.ts';
-import { ACCOUNTS, callApi, exportFile, makeRow, recordOf, signIn } from './support.ts';
+import { ACCOUNTS, callApi, exportFile, makeRow, ownAddress, recordOf, signIn } from './support.ts';
 
 /** Opens an Ant Design select by its name and takes one option of it. */
 async function pick(page: Page, select: string | RegExp, option: string): Promise<void> {
@@ -64,6 +64,7 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   await closeShared?.();
 });
+test.beforeEach(() => ownAddress(shared));
 
 test('CNT-04 saves Vietnamese text as block JSON and reopens the shared preview', async () => {
   const page = shared;
