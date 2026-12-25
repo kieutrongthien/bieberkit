@@ -25,26 +25,35 @@
 import {
   AdminApiError,
   bulkSummary,
+  codeText,
   commonTransitions,
+  errorText,
   inputFieldsOf,
   patchRow,
+  readBulkJob,
   transitionPatch,
   transitionsFor,
 } from '@bieberkit/admin-core';
-import type { BulkOperation, MetaEntity, MetaField, MetaTransition, Page, Row } from '@bieberkit/admin-core';
+import type {
+  BulkOperation,
+  BulkOutcome,
+  MetaEntity,
+  MetaField,
+  MetaTransition,
+  Page,
+  Row,
+} from '@bieberkit/admin-core';
 import { useQueryClient } from '@tanstack/react-query';
 import { App, Button, Form, Modal, Select, Space } from 'antd';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import { Control, fromControl, rulesOf } from './controls.tsx';
 import { useClient } from '../lib/context.ts';
 import { useT } from '../lib/language.tsx';
 import { useEntityWords } from '../lib/useEntityWords.ts';
+import { waitFor } from '../lib/wait-for.ts';
 
 type Snapshot = readonly (readonly [readonly unknown[], Page | undefined])[];
-
-/** The message of an error that came from the API or from the network. */
-const wording = (error: unknown, fallback: string): string => (error instanceof Error ? error.message : fallback);
 
 /**
  * The calls that change rows from a list. A move shows its result in the list at once and takes it back when the server refuses, and a
@@ -75,6 +84,43 @@ export function useRowChanges(entity: MetaEntity): {
     for (const [queryKey, page] of before) queries.setQueryData(queryKey, page);
   };
 
+  /** What became of the rows: how many changed, and how many did not, with the reasons. */
+  const tell = (outcomes: readonly BulkOutcome[]): void => {
+    const { ok, failed } = bulkSummary(outcomes);
+    if (ok > 0) void message.success(t('list.bulkDone', { count: ok }));
+    if (failed.length > 0)
+      void message.warning(
+        t('list.bulkFailed', {
+          count: failed.length,
+          why: [...new Set(failed.map((one) => codeText(t, one)))].join(' '),
+        }),
+      );
+  };
+
+  // A change of many rows runs in the background. Leaving the list stops the asking and not the job.
+  const left = useRef<AbortController>(undefined);
+  useEffect(() => {
+    const abort = new AbortController();
+    left.current = abort;
+    return () => abort.abort();
+  }, []);
+  const follow = async (id: string): Promise<void> => {
+    const signal = left.current?.signal;
+    if (signal === undefined) return;
+    try {
+      const answer = await waitFor(async () => {
+        const read = await readBulkJob(client, id);
+        return read.state === 'running' ? undefined : read;
+      }, signal);
+      if (answer === undefined) return;
+      if (answer.state === 'done') tell(answer.outcomes);
+      else void message.error(t('list.bulkDead'));
+    } catch {
+      void message.warning(t('list.bulkLost'));
+    }
+    await queries.invalidateQueries({ queryKey: key });
+  };
+
   return {
     async move(row, transition, input) {
       await queries.cancelQueries({ queryKey: key });
@@ -86,9 +132,7 @@ export function useRowChanges(entity: MetaEntity): {
       } catch (error) {
         restore(before);
         void message.error(
-          error instanceof AdminApiError && error.status === 412
-            ? t('form.conflictTitle')
-            : wording(error, t('list.notMoved')),
+          error instanceof AdminApiError && error.status === 412 ? t('form.conflictTitle') : errorText(t, error),
         );
         return false;
       } finally {
@@ -117,21 +161,12 @@ export function useRowChanges(entity: MetaEntity): {
         );
         if (result.kind === 'queued') {
           void message.info(t('list.bulkQueued'));
-          return true;
-        }
-        const summary = bulkSummary(result.outcomes);
-        if (summary.ok > 0) void message.success(t('list.bulkDone', { count: summary.ok }));
-        if (summary.failed.length > 0)
-          void message.warning(
-            t('list.bulkFailed', {
-              count: summary.failed.length,
-              why: [...new Set(summary.failed.map((failed) => failed.message))].join(' '),
-            }),
-          );
+          void follow(result.jobId);
+        } else tell(result.outcomes);
         return true;
       } catch (error) {
         restore(before);
-        void message.error(wording(error, t('list.notChanged')));
+        void message.error(errorText(t, error));
         return false;
       } finally {
         await queries.invalidateQueries({ queryKey: key });

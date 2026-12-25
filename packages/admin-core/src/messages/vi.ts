@@ -90,6 +90,8 @@ export const vi: Dictionary = {
   'list.bulkDone': 'Đã xử lý {count} dòng',
   'list.bulkFailed': '{count} dòng chưa được thay đổi: {why}',
   'list.bulkQueued': 'Thay đổi này lớn nên được chạy nền.',
+  'list.bulkDead': 'Thay đổi chạy nền chưa hoàn tất. Hãy xem lại các dòng trước khi thử lại.',
+  'list.bulkLost': 'Không đọc được kết quả của thay đổi chạy nền. Hãy tải lại danh sách sau.',
   'filter.notOpen': 'Không thể lọc danh sách theo {field}.',
   'filter.condition': '{field} không dùng được điều kiện này.',
   'filter.wholeNumber': '{field} phải là số nguyên.',

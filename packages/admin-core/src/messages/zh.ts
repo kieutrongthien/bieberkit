@@ -90,6 +90,8 @@ export const zh: Dictionary = {
   'list.bulkDone': '已处理 {count} 行',
   'list.bulkFailed': '{count} 行未更改：{why}',
   'list.bulkQueued': '这是一项较大的更改，将在后台运行。',
+  'list.bulkDead': '后台更改未完成。请先查看这些行再重试。',
+  'list.bulkLost': '无法读取后台更改的结果。请稍后刷新列表。',
   'filter.notOpen': '无法按{field}筛选列表。',
   'filter.condition': '{field}不支持此条件。',
   'filter.wholeNumber': '{field}必须是整数。',

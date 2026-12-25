@@ -26,7 +26,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { ACCOUNTS, makeRow, ownAddress, recordOf, signIn } from './support.ts';
 
-test.describe.configure({ mode: 'default' });
+test.describe.configure({ mode: 'serial' });
 let shared: Page;
 let closeShared: (() => Promise<void>) | undefined;
 test.beforeAll(async ({ browser }) => {
@@ -301,4 +301,27 @@ test('UI-03 a day is taken from a picker, and a day of a date and time is the wh
   await page.getByRole('button', { name: 'Add filter' }).click();
   await expect(link(page, 'DAY-first')).toHaveCount(0);
   await expect(link(page, 'DAY-last')).toBeVisible();
+});
+
+test('API-14 a bulk change of 101 rows ends with its result', async () => {
+  test.setTimeout(60_000);
+  const page = shared;
+  await page.goto('/admin/');
+  await accounts(page, 'JOB', 101, 4106);
+  await page.goto(listAt(4106, '&pageSize=100'));
+  await page.getByRole('checkbox', { name: 'Choose every row of this page' }).check();
+  await toPage(page, 2);
+  await expect(link(page, 'JOB-99')).toBeVisible();
+  await rowOf(page, 'JOB-99').getByRole('checkbox').check();
+  await expect(page.getByText('101 selected')).toBeVisible();
+  await pick(page, 'Change a field', 'Tier');
+  await page.getByRole('dialog').getByRole('combobox').click();
+  await page
+    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
+    .getByTitle('Vip', { exact: true })
+    .click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
+  await expect(page.getByText('This is a large change. It runs in the background.')).toBeVisible();
+  await expect(page.getByText('101 rows done')).toBeVisible({ timeout: 30_000 });
+  await expect(rowOf(page, 'JOB-99').getByRole('cell', { name: 'Vip' })).toBeVisible();
 });

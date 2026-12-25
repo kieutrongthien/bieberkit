@@ -88,6 +88,8 @@ export const en = {
   'list.bulkDone': '{count} rows done',
   'list.bulkFailed': '{count} rows were not changed: {why}',
   'list.bulkQueued': 'This is a large change. It runs in the background.',
+  'list.bulkDead': 'The change in the background did not finish. Look at the rows before you try again.',
+  'list.bulkLost': 'The result of the change in the background could not be read. Reload the list later.',
   'filter.notOpen': 'The list cannot be filtered by {field}.',
   'filter.condition': '{field} does not take this condition.',
   'filter.wholeNumber': '{field} must be a whole number.',

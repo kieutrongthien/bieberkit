@@ -101,6 +101,8 @@ export { dedupe, errorReport, ratingOf, routeShape, sampled, vitalReport } from 
 export type { ErrorReport, Vital, VitalReport } from './reporting.ts';
 export { askDocument, cancelDocument, documentProblem, listDocuments, readDocument } from './documents.ts';
 export type { DocumentAnswer, PrintableDocument, PrintedFile } from './documents.ts';
+export { readBulkJob } from './bulk-job.ts';
+export type { BulkJobAnswer } from './bulk-job.ts';
 export { codeText, errorText } from './error-text.ts';
 export { askExport, cancelExport, exportProblem, MOST_CHOSEN, pollDelay, readExport } from './transfers.ts';
 export {
