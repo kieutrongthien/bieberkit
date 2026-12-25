@@ -329,6 +329,25 @@ describeDialects('DATA-21 filters on compared fields', ({ open }) => {
     expect(await codes(db, schemas, { name: { $like: 'ĐƯỜNG%' } })).toEqual([code(0), code(1), code(2)]);
   });
 
+  it('$startsWith folds the text, and takes the signs of a pattern as they are', async () => {
+    const { db, schemas } = await named();
+    expect(await codes(db, schemas, { name: { $startsWith: 'ĐƯỜNG' } })).toEqual([code(0), code(1), code(2)]);
+    expect(await codes(db, schemas, { name: { $startsWith: 'duong%' } })).toEqual([]);
+    expect(await codes(db, schemas, { name: { $startsWith: 'duon_' } })).toEqual([]);
+    expect(await codes(db, schemas, { name: { $startsWith: 'duong', $ne: 'duong le' } })).toEqual([code(2)]);
+    expect(await codes(db, schemas, { $not: { name: { $startsWith: 'duong' } } })).toEqual([code(3), code(4)]);
+  });
+
+  it('$startsWith needs text, and a text field', async () => {
+    const { db, schemas } = await named();
+    await expect(codes(db, schemas, { name: { $startsWith: 1 } })).rejects.toMatchObject({
+      code: 'DATA_QUERY_INVALID',
+    });
+    await expect(codes(db, schemas, { id: { $startsWith: 'a' } })).rejects.toMatchObject({
+      code: 'DATA_QUERY_INVALID',
+    });
+  });
+
   it('an email in another case is the same email', async () => {
     const { db, schemas } = await named();
     expect(await codes(db, schemas, { email: 'USER1@example.COM' })).toEqual([code(1)]);

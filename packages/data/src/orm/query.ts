@@ -24,10 +24,11 @@
 
 import { readConnection } from './read-your-writes.ts';
 import type { EntityManager } from '@mikro-orm/core';
-import { QueryOrder, ReferenceKind, wrap } from '@mikro-orm/core';
+import { QueryOrder, raw, ReferenceKind, wrap } from '@mikro-orm/core';
 import { DataError, dataError } from '../errors.ts';
 import { decodeCursor, encodeCursor, pageSize } from '../query/page.ts';
 import type { CursorValue } from '../query/page.ts';
+import { snake } from '../schema/define-entity.ts';
 import { fold } from '../text/fold.ts';
 import { entityOfSchema } from './compile.ts';
 import type { OrmSchema } from './compile.ts';
@@ -84,8 +85,19 @@ interface Known {
   readonly instant: boolean;
 }
 
-const OPERATORS: readonly string[] = ['$eq', '$ne', '$in', '$nin', '$gt', '$gte', '$lt', '$lte', '$like'];
-const COMPARED_OPERATORS: readonly string[] = ['$eq', '$ne', '$in', '$nin', '$like'];
+const OPERATORS: readonly string[] = [
+  '$eq',
+  '$ne',
+  '$in',
+  '$nin',
+  '$gt',
+  '$gte',
+  '$lt',
+  '$lte',
+  '$like',
+  '$startsWith',
+];
+const COMPARED_OPERATORS: readonly string[] = ['$eq', '$ne', '$in', '$nin', '$like', '$startsWith'];
 const FILTERABLE_KINDS: readonly string[] = [
   'string',
   'email',
@@ -220,11 +232,26 @@ function valueOf(field: Known, mode: 'ci' | 'ci_ai' | undefined, value: unknown)
   return field.instant ? toInstant(value) : value;
 }
 
+/**
+ * The rows whose text starts with `text`, where a sign of a pattern is a character like any other. `!` is an escape that every dialect
+ * takes, and the condition still reads the index of the column, as a `like` with a fixed start does.
+ */
+function startsWith(field: Known, mode: 'ci' | 'ci_ai' | undefined, text: unknown): Row {
+  if (!field.text || typeof text !== 'string')
+    return queryInvalid(`$startsWith needs a text and a text field, for ${field.name}.`, 'Give text, or use $eq.');
+  const start = field.compared && mode !== undefined ? fold(mode, text) : text;
+  const pattern = `${start.replaceAll(/[!%_]/g, (sign) => `!${sign}`)}%`;
+  // The names of the compiler: a field is a column in snake case, and its folded text is the column beside it.
+  const column = `${snake(field.name)}${field.compared ? '_cmp' : ''}`;
+  return { [raw((alias) => `${alias}.?? like ? escape '!'`, [column, pattern])]: [] };
+}
+
 /** Checks every field of a filter against the index rule, and turns compared fields into lookups on their shadow column. */
 export function translateWhere(schema: OrmSchema, known: ReadonlyMap<string, Known>, where: unknown): Row {
   if (!isPlain(where)) return queryInvalid('A filter must be an object.', 'Write the filter as { field: value }.');
   const def = entityOfSchema(schema);
   const out: Row = {};
+  const started: Row[] = [];
   for (const [key, value] of Object.entries(where)) {
     if (key === '$and' || key === '$or') {
       if (!Array.isArray(value))
@@ -236,9 +263,16 @@ export function translateWhere(schema: OrmSchema, known: ReadonlyMap<string, Kno
     else {
       const field = lookupOf(known, key);
       const mode = def.fields[key]?.compare ?? 'exact';
-      out[field.lookup] = valueOf(field, mode === 'exact' ? undefined : mode, value);
+      const folding = mode === 'exact' ? undefined : mode;
+      if (isPlain(value) && '$startsWith' in value) {
+        const { $startsWith: text, ...rest } = value;
+        started.push(startsWith(field, folding, text));
+        if (Object.keys(rest).length > 0) out[field.lookup] = valueOf(field, folding, rest);
+      } else out[field.lookup] = valueOf(field, folding, value);
     }
   }
+  // The key of a raw condition is a symbol, which a reader of the names of a filter does not see, so it goes under `$and`.
+  if (started.length > 0) out['$and'] = [...(Array.isArray(out['$and']) ? out['$and'] : []), ...started];
   return out;
 }
 

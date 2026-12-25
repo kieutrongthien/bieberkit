@@ -44,19 +44,14 @@ export function searchableOf(def: EntityDef<string>): readonly ApiField[] {
   );
 }
 
-/** What the signs of a pattern would do in a `LIKE`, taken out of the text, so that a person's `%` is a character that no row has. */
-const PATTERN_SIGNS = /[%_\\]/g;
-
 /**
- * The condition of a `q`, or `undefined` when there is nothing to look for. Spaces are made one, the signs of a pattern are left out,
- * and a row matches when one of the fields starts with the text once both are folded.
+ * The condition of a `q`, or `undefined` when there is nothing to look for. Spaces are made one, and a row matches when one of the fields starts with the text once both are folded.
  */
 export function searchWhere(def: EntityDef<string>, q: string | undefined): Row | undefined {
   const text = q?.trim();
   if (text === undefined || text === '') return undefined;
   // The data layer folds the text as the field does and looks it up in the shadow column, so the field is named and not its shadow.
-  const wanted = text.replaceAll(PATTERN_SIGNS, '').replaceAll(/\s+/g, ' ');
-  if (wanted === '') return undefined;
-  const alternatives = searchableOf(def).map((field) => ({ [field.name]: { $like: `${wanted}%` } }));
+  const wanted = text.replaceAll(/\s+/g, ' ');
+  const alternatives = searchableOf(def).map((field) => ({ [field.name]: { $startsWith: wanted } }));
   return alternatives.length === 0 ? undefined : { $or: alternatives };
 }
