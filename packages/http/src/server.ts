@@ -886,6 +886,17 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     return true;
   }
 
+  /** The request did its work, so a store that is away does not change its answer. The key stays claimed: a retry does not run it again. */
+  async function settled(store: () => Promise<void>): Promise<void> {
+    try {
+      await store();
+    } catch (error) {
+      options.logger?.error('the answer of a request with an Idempotency-Key could not be kept', {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   /** Keeps the answer of a request that succeeded, and forgets the key of one that did not. */
   async function finishIdempotent(request: FastifyRequest, reply: FastifyReply, payload: unknown): Promise<void> {
     const state = stateOf(requests, request);
@@ -900,9 +911,9 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
         const value = reply.getHeader(name);
         if (typeof value === 'string') headers[name] = value;
       }
-      await idempotency.complete(scope, { status: reply.statusCode, headers, body });
+      await settled(() => idempotency.complete(scope, { status: reply.statusCode, headers, body }));
     } else {
-      await idempotency.abandon(scope);
+      await settled(() => idempotency.abandon(scope));
     }
   }
 

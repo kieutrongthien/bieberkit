@@ -46,6 +46,7 @@ import {
   registerModule,
   createSettingReader,
 } from '@bieberkit/core';
+import { createCacheIdempotencyStore } from '@bieberkit/cache';
 import type { EnvSource, Role, SettingDef } from '@bieberkit/core';
 import { compileEntities, createDatabase, runInUnitOfWork, setDefaultTenant } from '@bieberkit/data/orm';
 import type { Database } from '@bieberkit/data/orm';
@@ -360,6 +361,8 @@ export async function boot(options: BootOptions): Promise<Running> {
         ...(limiters === undefined ? {} : { ipLimiter: limiters.address, userLimiter: limiters.principal }),
         authenticator,
         tenantResolver: createTenantResolver({ db }),
+        // One store for every web process, so a retry that reaches another replica is not run again (section 13.1).
+        idempotencyStore: createCacheIdempotencyStore(platform.cache),
         // The token of SEC-03 is bound to the session, and its secret is derived from the key of the project.
         csrf: createCsrf(createHmac('sha256', env.APP_KEY).update('bk-csrf').digest('base64url')),
       });

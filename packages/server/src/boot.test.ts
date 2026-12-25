@@ -464,6 +464,45 @@ describe('BPL-02 platform services on the web role', () => {
     expect(JSON.parse(response.body)).toEqual({ cache: 'ready', job: 'done' });
   });
 
+  it('13.1 the web role keeps the answers of an Idempotency-Key in the cache of the project, which its replicas share', async () => {
+    const { one } = await start(
+      'dev',
+      {},
+      {
+        'apps/server/src/modules/charge/module.ts': `
+import { defineModule } from '@bieberkit/core';
+let runs = 0;
+let claimed = 0;
+const answer = { type: 'object', properties: { runs: { type: 'integer' }, claimed: { type: 'integer' } } };
+const watch = {
+  method: 'GET', url: '/api/v1/charge/watch', public: true, schema: { response: { 200: answer } },
+  handler: ({ services }) => {
+    const { atomic } = services.cache;
+    const add = atomic.add.bind(atomic);
+    atomic.add = (...args) => { claimed += 1; return add(...args); };
+    return { runs, claimed };
+  },
+};
+const charge = {
+  method: 'POST', url: '/api/v1/charge', public: true, idempotent: true, schema: { response: { 200: answer } },
+  handler: () => { runs += 1; return { runs, claimed }; },
+};
+export default defineModule({ name: 'charge', routes: [watch, charge] });
+`,
+      },
+    );
+    expect((await get(one.port, '/api/v1/charge/watch')).status).toBe(200);
+    const send = async () => {
+      const response = await fetch(`http://127.0.0.1:${String(one.port)}/api/v1/charge`, {
+        method: 'POST',
+        headers: { 'idempotency-key': 'charge-1' },
+      });
+      return [response.status, response.headers.get('idempotency-replayed'), await response.json()];
+    };
+    expect(await send()).toEqual([200, null, { runs: 1, claimed: 1 }]);
+    expect(await send()).toEqual([200, 'true', { runs: 1, claimed: 1 }]);
+  });
+
   it('BPL-02 the web role starts, serves and stops with the database queue and runs no worker', async () => {
     const { one, marker, ran } = await startPlatform({ QUEUE_DRIVER: 'database' });
     const response = await get(one.port, '/api/v1/platform/services');

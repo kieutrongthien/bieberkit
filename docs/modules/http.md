@@ -303,7 +303,7 @@ cache?: { sMaxAge: number; staleWhileRevalidate?: number; tags?: readonly string
 // RouteContext gains
 can(permission: string): Promise<boolean>                      // the authorizer, for a check that depends on the request
 // HttpServerOptions gains
-idempotencyStore?: IdempotencyStore                            // defaults to a memory store, for one process
+idempotencyStore?: IdempotencyStore                            // defaults to a memory store, for one process; `boot` gives the cache of the project
 
 interface IdempotencyStore {
   begin(key: string, fingerprint: string): Promise<{ state: 'new' } | { state: 'replay'; response: StoredResponse } | { state: 'mismatch' } | { state: 'busy' }>
