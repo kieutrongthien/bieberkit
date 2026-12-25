@@ -230,13 +230,21 @@ export function createHttpFetch(options: HttpFetchOptions = {}): HttpFetch {
     return addresses;
   }
 
-  function open(host: string): void {
+  /** Lets a call through, and says whether it is the one trial of a circuit that is open. */
+  function open(host: string): boolean {
     const circuit = circuits.get(host);
-    if (circuit?.openedAt === undefined) return;
+    if (circuit?.openedAt === undefined) return false;
     if (now() - circuit.openedAt < openMs || circuit.trial) {
       throw fetchError('HTTP_FETCH_CIRCUIT_OPEN', 503, `${host} failed too often.`, `Try again after ${openMs} ms.`);
     }
     circuit.trial = true;
+    return true;
+  }
+
+  /** The trial ended with no word about the host, so the next call is the trial. */
+  function release(host: string): void {
+    const circuit = circuits.get(host);
+    if (circuit !== undefined) circuit.trial = false;
   }
 
   function record(host: string, failed: boolean): void {
@@ -414,14 +422,21 @@ export function createHttpFetch(options: HttpFetchOptions = {}): HttpFetch {
       const idempotent =
         IDEMPOTENT.has((init.method ?? 'GET').toUpperCase()) || new Headers(init.headers).has('idempotency-key');
       for (let n = 0; ; n += 1) {
-        open(url.host);
+        const trial = open(url.host);
         const last = n >= retries || !idempotent;
         let response: Response;
         try {
           response = await attempt(url, init);
         } catch (error) {
-          if (error instanceof HttpFetchError && error.code === 'HTTP_FETCH_BLOCKED') throw error;
-          if (error instanceof HttpFetchError && error.code === 'HTTP_FETCH_TOO_LARGE') throw error;
+          if (error instanceof HttpFetchError && error.code === 'HTTP_FETCH_BLOCKED') {
+            if (trial) release(url.host);
+            throw error;
+          }
+          if (error instanceof HttpFetchError && error.code === 'HTTP_FETCH_TOO_LARGE') {
+            // The host answered: it is our limit that refused the answer.
+            record(url.host, false);
+            throw error;
+          }
           record(url.host, true);
           // A network failure and a timeout may pass at the next try. A refusal of ours, such as too many redirects, will not.
           const again =

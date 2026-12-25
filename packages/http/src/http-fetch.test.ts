@@ -445,6 +445,8 @@ async function broken() {
   return { server, http, advance: (ms: number) => void (clock += ms), heal: () => void (healthy = true) };
 }
 
+const fail500 = (response: ServerResponse): void => void response.writeHead(500).end();
+
 describe('WH-04 the circuit breaker of a host', () => {
   it('WH-04 opens after repeated failures, and then fails at once without calling the host', async () => {
     const { server, http } = await broken();
@@ -471,6 +473,36 @@ describe('WH-04 the circuit breaker of a host', () => {
     expect((await http.fetch(server.url)).status).toBe(500);
     expect((await failureOf(() => http.fetch(server.url))).code).toBe('HTTP_FETCH_CIRCUIT_OPEN');
     expect(server.hits()).toBe(4);
+  });
+
+  it('WH-04 a trial that ends in a refusal of ours does not close the host for ever', async () => {
+    let answer = fail500;
+    const server = await listen((_request, response) => answer(response));
+    let clock = 0;
+    const http = createHttpFetch({
+      ...LOCAL,
+      retries: 0,
+      failureThreshold: 2,
+      openMs: 1000,
+      maxResponseBytes: 10,
+      now: () => clock,
+    });
+    const refusals: readonly [string, (response: ServerResponse) => void][] = [
+      [
+        'HTTP_FETCH_TOO_LARGE',
+        (response) => void response.writeHead(200, { 'content-length': '11' }).end('x'.repeat(11)),
+      ],
+      ['HTTP_FETCH_BLOCKED', (response) => void response.writeHead(302, { location: 'http://10.0.0.1/' }).end()],
+    ];
+    for (const [code, refusal] of refusals) {
+      answer = fail500;
+      for (let n = 0; n < 2; n += 1) await http.fetch(server.url);
+      clock += 1001;
+      answer = refusal;
+      expect((await failureOf(() => http.fetch(server.url))).code).toBe(code);
+      answer = (response) => void response.writeHead(200).end();
+      expect((await http.fetch(server.url)).status).toBe(200);
+    }
   });
 
   it('WH-04 a success in between starts the count again', async () => {
