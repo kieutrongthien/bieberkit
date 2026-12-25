@@ -1111,6 +1111,8 @@ function buildEntity(schema: OrmSchema, context: EntityRoutesContext): { routes:
       const data = asRow(body['data']);
       checkWritable(write, data, 'update');
       await validateCustomFields(def, data, 'body.data');
+      // The request has the media service and a job does not, and the data is the same for every row, so it is asked here once.
+      if (context.background !== true) await checkFiles(def, ctx, data, 'body.data');
     }
     if (requested.length > MAX_BULK_INLINE && context.background !== true) {
       if (context.bulk === undefined) {

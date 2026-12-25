@@ -28,6 +28,7 @@ import type { Database } from '@bieberkit/data/orm';
 import type { OrmSchema } from '@bieberkit/data/orm';
 import { defineEntity, f } from '@bieberkit/data';
 import type { EntityDef } from '@bieberkit/data';
+import type { BulkQueue } from './bulk.ts';
 import { registerEntityRoutes } from './entity-routes.ts';
 import type { HttpServerOptions } from './server.ts';
 import { testServer, TENANT } from './testing.ts';
@@ -169,6 +170,7 @@ export async function entityApp(
   options: HttpServerOptions = {},
   env?: HttpEnv,
   extra: readonly EntityDef<string>[] = [],
+  bulk?: BulkQueue,
 ): Promise<EntityApp> {
   const schemas = compileEntities([Person, Account, AccountNote, Note, Hidden, ...extra]);
   const queries: string[] = [];
@@ -187,7 +189,7 @@ export async function entityApp(
     },
     env,
   );
-  registerEntityRoutes(server, schemas, { db });
+  registerEntityRoutes(server, schemas, { db, ...(bulk === undefined ? {} : { bulk }) });
   return {
     server,
     db,
