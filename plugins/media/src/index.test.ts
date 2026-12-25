@@ -691,6 +691,37 @@ describeDialects('MED the media plugin', ({ open }) => {
     await app.close();
   });
 
+  it('MED-07 two records that were made at the same moment and pass the quota together get no upload URL', async () => {
+    const queries: string[] = [];
+    const { app, uploader, manager } = await world({
+      pluginEnv: { MEDIA_MAX_SIZE_MB: 2, MEDIA_TENANT_QUOTA_MB: 2 },
+      open: (schemas) => open(schemas, { queryLog: (text) => void queries.push(text) }),
+    });
+    const made: string[] = [];
+    for (const filename of ['a.png', 'b.png'])
+      made.push(
+        String(dataOf((await uploader.post(MEDIA, { filename, contentType: 'image/png', size: 1 })).body)['id']),
+      );
+    // What two requests leave that each counted before the other was committed: 3 MB of a quota of 2.
+    await app.db.orm.em.getConnection().execute(`update bk_media set size = ${String(1.5 * 1024 * 1024)}`);
+    for (const id of made) {
+      const refused = await uploader.post(`${MEDIA}/${id}/upload-url`, {});
+      expect([refused.status, refused.body['code']]).toEqual([422, 'MEDIA_QUOTA_EXCEEDED']);
+    }
+    // Once one of them is gone, the other fits.
+    expect((await manager.delete(`${MEDIA}/${String(made[0])}`, 1)).status).toBe(204);
+    queries.length = 0;
+    expect((await uploader.post(`${MEDIA}/${String(made[1])}/upload-url`, {})).status).toBe(200);
+    // The count is made in a transaction, so on the primary database: a replica that is behind may not have the other record.
+    const begin = queries.findIndex((text) => /^(begin|start transaction)/i.test(text));
+    const sum = queries.findIndex((text) => /\bsum\s*\(/i.test(text));
+    const end = queries.findIndex((text, index) => index > begin && /^commit/i.test(text));
+    expect(begin).toBeGreaterThanOrEqual(0);
+    expect(sum).toBeGreaterThan(begin);
+    expect(end).toBeGreaterThan(sum);
+    await app.close();
+  });
+
   it('MED-07 UI-31 the limits say the largest file, the types, the quota of the tenant and what it holds', async () => {
     const { app, uploader } = await world({
       pluginEnv: { MEDIA_MAX_SIZE_MB: 1, MEDIA_ALLOWED_TYPES: ['image/png', 'text/plain'], MEDIA_TENANT_QUOTA_MB: 2 },

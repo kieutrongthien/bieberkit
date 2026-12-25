@@ -48,7 +48,8 @@ export const Media: EntityDef<'media.Media'> = defineEntity({
     nameKey: f.string({ min: 1, max: 200 }).index(),
     contentType: f.string({ min: 3, max: 120 }),
     kind: f.oneOf(KINDS).default('other').index(),
-    size: f.int({ min: 1 }),
+    /** Summed by the database for the quota of the tenant (MED-07). */
+    size: f.int({ min: 1 }).aggregatable(),
     status: f.oneOf(STATUSES).default('pending').index(),
     visibility: f.oneOf(VISIBILITIES).default('private'),
     alt: f.string({ min: 1, max: 500 }).optional(),
