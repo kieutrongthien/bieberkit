@@ -186,7 +186,7 @@ test('UI-03 a filter that the API would refuse is not added, and the person is t
   await pick(page, 'Field', 'Visits');
   await page.getByRole('textbox', { name: 'Value' }).fill('many');
   await page.getByRole('button', { name: 'Add filter' }).click();
-  await expect(page.getByRole('alert')).toContainText('visits');
+  await expect(page.getByRole('alert')).toContainText('Visits must be a whole number');
   expect(decodeURIComponent(page.url())).not.toContain('filters');
 });
 

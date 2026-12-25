@@ -308,3 +308,51 @@ test('UI-11 a line that the server refuses says why, and what has no field on th
   await expect(cell.getByRole('alert')).toHaveCount(0);
   await saveForm(page, TICKET_LIST);
 });
+
+test('UI-18 a conflict names no id, and tells the time in the zone of the person', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  const row = await makeRow(page, ACCOUNTS, { code: 'WHO-1', name: 'Before' });
+  const id = String(row['id']);
+  await page.goto(`/admin/crm/accounts/${id}`);
+  const name = page.getByRole('textbox', { name: 'name' });
+  await expect(name).toHaveValue('Before');
+  const other = await callApi(
+    page,
+    'PATCH',
+    `${ACCOUNTS}/${id}`,
+    { name: 'Theirs' },
+    { 'if-match': String(row['version']) },
+  );
+  expect(other.status).toBe(200);
+  await name.fill('Mine');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const said = page.getByText(/^Changed by /);
+  await expect(said).toBeVisible();
+  const at = new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date(String((await readRow(page, ACCOUNTS, id))['updatedAt'])));
+  const text = ((await said.textContent()) ?? '').replaceAll(/\s+/g, ' ');
+  expect(text).toContain(at.replaceAll(/\s+/g, ' '));
+  expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+});
+
+test('UI-05 a refusal of the server is told in the language of the person', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  await makeRow(page, ACCOUNTS, { code: 'SAME-1', name: 'First' });
+  await page.evaluate(() => window.localStorage.setItem('bk-admin-language', 'vi'));
+  try {
+    await page.goto('/admin/crm/accounts/new');
+    await page.locator('#code').fill('SAME-1');
+    await page.locator('#name').fill('Second');
+    await page.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await expect(
+      page.getByText('Giá trị này đã có ở bản ghi khác, hoặc bản ghi đang được nơi khác dùng'),
+    ).toBeVisible();
+  } finally {
+    await page.evaluate(() => window.localStorage.setItem('bk-admin-language', 'en'));
+  }
+});

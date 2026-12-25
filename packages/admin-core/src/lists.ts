@@ -23,6 +23,8 @@
  */
 
 import type { DraftStorage } from './drafts.ts';
+import { fillText } from './i18n.ts';
+import { en } from './messages/en.ts';
 import type { MetaEntity } from './types.ts';
 
 export type FilterOperator = 'eq' | 'ne' | 'in' | 'lt' | 'lte' | 'gt' | 'gte' | 'null';
@@ -58,41 +60,51 @@ export function operatorsOf(kind: string): readonly FilterOperator[] {
   }
 }
 
-function valueProblem(kind: string, values: readonly string[] | undefined, text: string): string | undefined {
+/** Why the API would refuse a filter: a key of the messages of the admin, and what stands in its text. */
+export interface FilterFault {
+  readonly key: `filter.${'notOpen' | 'condition' | 'wholeNumber' | 'number' | 'yesOrNo' | 'day' | 'choice'}`;
+  /** `field` is the key of the field. A screen puts the name of the field in its place. */
+  readonly values: { readonly field: string };
+}
+
+function valueFault(kind: string, values: readonly string[] | undefined, text: string): FilterFault['key'] | undefined {
   switch (kind) {
     case 'int':
-      return /^-?\d+$/.test(text) ? undefined : 'a whole number';
+      return /^-?\d+$/.test(text) ? undefined : 'filter.wholeNumber';
     case 'decimal':
-      return NUMBER.test(text) ? undefined : 'a number';
+      return NUMBER.test(text) ? undefined : 'filter.number';
     case 'boolean':
-      return text === 'true' || text === 'false' ? undefined : 'true or false';
+      return text === 'true' || text === 'false' ? undefined : 'filter.yesOrNo';
     case 'date':
-      return DAY.test(text) && !Number.isNaN(Date.parse(text)) ? undefined : 'a date as 2026-03-05';
+      return DAY.test(text) && !Number.isNaN(Date.parse(text)) ? undefined : 'filter.day';
     case 'dateTime':
       return (DAY.test(text) || /^\d{4}-\d{2}-\d{2}T/.test(text)) && !Number.isNaN(Date.parse(text))
         ? undefined
-        : 'a date and time as 2026-03-05T10:00:00Z';
+        : 'filter.day';
     case 'oneOf':
-      return values === undefined || values.includes(text) ? undefined : `one of ${values.join(', ')}`;
+      return values === undefined || values.includes(text) ? undefined : 'filter.choice';
     default:
       return undefined;
   }
 }
 
 /** Why the API would refuse the filter, or `undefined` when it would not. A filter that is refused is not sent: the person is told first. */
-export function filterProblem(entity: MetaEntity, filter: Filter): string | undefined {
+export function filterFault(entity: MetaEntity, filter: Filter): FilterFault | undefined {
   const field = entity.fields.find((candidate) => candidate.key === filter.field);
-  if (field === undefined) return `${filter.field} is not a field of ${entity.name}.`;
-  if (!field.filterable) return `${filter.field} has no index, so a list cannot be filtered by it.`;
-  if (!operatorsOf(field.kind).includes(filter.op)) return `${filter.field} does not take the operator ${filter.op}.`;
-  if (filter.op === 'null')
-    return filter.value === 'true' || filter.value === 'false' ? undefined : `${filter.field}: null is true or false.`;
-  const items = filter.op === 'in' ? filter.value.split(',') : [filter.value];
-  for (const item of items) {
-    const wrong = valueProblem(field.kind, field.values, item);
-    if (wrong !== undefined) return `${filter.field}: ${item === '' ? 'an empty value' : item} is not ${wrong}.`;
-  }
-  return undefined;
+  const found = ((): FilterFault['key'] | undefined => {
+    if (field === undefined || !field.filterable) return 'filter.notOpen';
+    if (!operatorsOf(field.kind).includes(filter.op)) return 'filter.condition';
+    if (filter.op === 'null') return valueFault('boolean', undefined, filter.value);
+    const items = filter.op === 'in' ? filter.value.split(',') : [filter.value];
+    return items.map((item) => valueFault(field.kind, field.values, item)).find((one) => one !== undefined);
+  })();
+  return found === undefined ? undefined : { key: found, values: { field: filter.field } };
+}
+
+/** The refusal of `filterFault` as an English sentence, for a log or an error. A screen takes the key, for the language of the person. */
+export function filterProblem(entity: MetaEntity, filter: Filter): string | undefined {
+  const fault = filterFault(entity, filter);
+  return fault === undefined ? undefined : `${fillText(en[fault.key], fault.values)} (${filter.op}: ${filter.value})`;
 }
 
 /** The filters as the query of the API: `filter[field][op]=value`. A filter that the API would refuse throws, so the caller checks them first. */
@@ -331,11 +343,15 @@ export interface BulkOutcome {
 /** What worked and what did not, with the reason that the API gave for each row that failed. */
 export function bulkSummary(outcomes: readonly BulkOutcome[]): {
   ok: number;
-  failed: { id: string; message: string }[];
+  failed: { id: string; code: string; message: string }[];
 } {
   const failed = outcomes
     .filter((outcome) => outcome.status !== 'ok')
-    .map((outcome) => ({ id: outcome.id, message: outcome.error?.message ?? outcome.status }));
+    .map((outcome) => ({
+      id: outcome.id,
+      code: outcome.error?.code ?? '',
+      message: outcome.error?.message ?? outcome.status,
+    }));
   return { ok: outcomes.length - failed.length, failed };
 }
 

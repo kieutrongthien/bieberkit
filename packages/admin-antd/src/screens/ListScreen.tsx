@@ -26,8 +26,9 @@ import {
   allows,
   columnsOf,
   deleteView,
+  errorText,
   filterParams,
-  filterProblem,
+  filterFault,
   labelOf,
   includeOf,
   lastPage,
@@ -97,7 +98,7 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
   const where = entity.path.replace('/api/v1/', '');
   const session = queries.getQueryData(['session']);
   const storageKey = viewsKey(entity.name, isSession(session) ? session.id : 'anonymous');
-  const filters = view.filters.filter((filter) => filterProblem(entity, filter) === undefined);
+  const filters = view.filters.filter((filter) => filterFault(entity, filter) === undefined);
   const { sort } = view;
   // The API refuses a search of an entity that has no text to search.
   const q = (entity.searchable ?? []).length > 0 ? (view.q?.trim() ?? '') : '';
@@ -159,7 +160,7 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
       void message.success(t('list.deleted'));
       await queries.invalidateQueries({ queryKey: ['list', entity.name] });
     } catch (error) {
-      void message.error(error instanceof Error ? error.message : t('list.notDeleted'));
+      void message.error(errorText(t, error));
     }
   };
 

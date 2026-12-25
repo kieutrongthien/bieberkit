@@ -28,7 +28,7 @@ import {
   bodyOf,
   clearDraft,
   draftKey,
-  formatDateTime,
+  errorText,
   formFieldsOf,
   viewedOnly,
   editableInline,
@@ -385,11 +385,11 @@ function Editor(props: {
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 412) {
         // The row of a 412 has no lines, so the record is read again: what others did to its lines is a part of the conflict.
-        await client.get(entity, String(base?.['id'])).then(setConflict, () => message.error(error.message));
+        await client.get(entity, String(base?.['id'])).then(setConflict, () => message.error(errorText(t, error)));
       } else if (error instanceof AdminApiError && error.problems.length > 0) {
         showProblems(error.problems);
       } else {
-        void message.error(error instanceof Error ? error.message : t('form.notSaved'));
+        void message.error(errorText(t, error));
       }
     } finally {
       setBusy(false);
@@ -422,8 +422,10 @@ function Editor(props: {
         ...lineDifferences(inline, conflicts),
       ];
     });
-  const who = typeof conflict?.['updatedBy'] === 'string' ? conflict['updatedBy'] : t('conflict.unknownUser');
-  const when = typeof conflict?.['updatedAt'] === 'string' ? formatDateTime(locale, conflict['updatedAt']) : '';
+  // Who changed it is an id in the row: a plugin may give the name, and without one nobody is helped by the id (R2).
+  const editor = nameFor(entity.fields.find((field) => field.key === 'updatedBy') ?? {}, conflict?.['updatedBy']);
+  const who = editor === undefined || ['', '—', '…'].includes(editor) ? t('conflict.unknownUser') : editor;
+  const when = words.value({ kind: 'dateTime' }, conflict?.['updatedAt']);
 
   const takeTheirs = (): void => {
     if (conflict === undefined) return;
@@ -463,7 +465,7 @@ function Editor(props: {
       await queries.invalidateQueries({ queryKey: ['list', entity.name] });
       return true;
     } catch (error) {
-      void message.error(error instanceof Error ? error.message : t('list.notMoved'));
+      void message.error(errorText(t, error));
       return false;
     }
   };
@@ -705,7 +707,7 @@ export function FormScreen(): JSX.Element {
   // A query that is not enabled stays pending, so only a row that is being read is waited for.
   if (loading || (id !== undefined && row.isPending)) return <Card loading />;
   if (entity === undefined || !entity.can.read) return <Result status="404" title={t('form.missing')} />;
-  if (row.isError) return <Result status="error" title={t('form.rowLoadError')} subTitle={row.error.message} />;
+  if (row.isError) return <Result status="error" title={t('form.rowLoadError')} subTitle={errorText(t, row.error)} />;
   if (replacement !== undefined)
     return (
       <Slot

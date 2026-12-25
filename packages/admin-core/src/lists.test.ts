@@ -30,6 +30,7 @@ import {
   deleteView,
   exportPages,
   filterParams,
+  filterFault,
   filterProblem,
   lastPage,
   loadViews,
@@ -42,7 +43,7 @@ import {
   viewToSearch,
   withFilters,
 } from './lists.ts';
-import type { Filter, SavedView } from './lists.ts';
+import type { Filter, FilterFault, SavedView } from './lists.ts';
 import type { DraftStorage } from './drafts.ts';
 import type { MetaEntity, MetaField } from './types.ts';
 
@@ -90,6 +91,8 @@ const memory = (): DraftStorage & { readonly data: Map<string, string> } => {
 };
 
 const at = (op: Filter['op'], value: string): Filter => ({ field: 'seen', op, value });
+const fault = (key: string, op: Filter['op'], value: string): FilterFault | undefined =>
+  filterFault(ENTITY, { field: key, op, value });
 const problem = (filter: Filter): string | undefined => filterProblem(ENTITY, filter);
 
 describe('UI-03 the filters', () => {
@@ -132,6 +135,21 @@ describe('UI-03 the filters', () => {
     expect(problem({ field: 'seen', op: 'lt', value: '2026-03-05T10:00:00.000Z' })).toBeUndefined();
     expect(problem({ field: 'name', op: 'null', value: 'true' })).toBeUndefined();
     expect(() => filterParams(ENTITY, [{ field: 'nope', op: 'eq', value: 'x' }])).toThrow(/nope/);
+  });
+});
+
+describe('UI-05 why a filter is refused, for a screen in any language', () => {
+  it('UI-05 each refusal is a key of the messages with its values', () => {
+    expect(fault('visits', 'gt', 'many')).toEqual({ key: 'filter.wholeNumber', values: { field: 'visits' } });
+    expect(fault('active', 'eq', 'maybe')).toEqual({ key: 'filter.yesOrNo', values: { field: 'active' } });
+    expect(fault('name', 'null', '')).toEqual({ key: 'filter.yesOrNo', values: { field: 'name' } });
+    expect(fault('since', 'eq', '05/03/2026')).toEqual({ key: 'filter.day', values: { field: 'since' } });
+    expect(fault('seen', 'lt', 'soon')).toEqual({ key: 'filter.day', values: { field: 'seen' } });
+    expect(fault('tier', 'in', 'gold,platinum')).toEqual({ key: 'filter.choice', values: { field: 'tier' } });
+    expect(fault('note', 'eq', 'x')).toEqual({ key: 'filter.notOpen', values: { field: 'note' } });
+    expect(fault('nope', 'eq', 'x')).toEqual({ key: 'filter.notOpen', values: { field: 'nope' } });
+    expect(fault('name', 'gt', 'x')).toEqual({ key: 'filter.condition', values: { field: 'name' } });
+    expect(fault('visits', 'eq', '5')).toBeUndefined();
   });
 });
 
@@ -238,9 +256,9 @@ describe('UI-03 the outcome of a bulk call', () => {
     ]);
     expect(summary.ok).toBe(1);
     expect(summary.failed).toEqual([
-      { id: 'b', message: 'Changed by someone else.' },
-      { id: 'c', message: 'not_found' },
-      { id: 'd', message: 'Not yours.' },
+      { id: 'b', code: 'DATA_VERSION_STALE', message: 'Changed by someone else.' },
+      { id: 'c', code: '', message: 'not_found' },
+      { id: 'd', code: 'AUTHZ_DENIED', message: 'Not yours.' },
     ]);
   });
 });

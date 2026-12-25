@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { dayFilters, filterProblem, MAX_SEARCH, operatorsOf, withFilters } from '@bieberkit/admin-core';
+import { dayFilters, filterFault, MAX_SEARCH, operatorsOf, withFilters } from '@bieberkit/admin-core';
 import type { Filter, FilterOperator, MetaEntity, MetaField } from '@bieberkit/admin-core';
 import { Button, Flex, Input, Select, Space, Tag } from 'antd';
 import type { InputRef } from 'antd';
@@ -154,8 +154,8 @@ function ConditionForm(props: {
     if (field === undefined) return;
     const text = value.trim();
     const added = field.kind === 'dateTime' ? dayFilters(field.key, op, text) : [{ field: field.key, op, value: text }];
-    const found = added.map((filter) => filterProblem(entity, filter)).find((one) => one !== undefined);
-    setProblem(found);
+    const found = text === '' ? 'filter.empty' : added.map((one) => filterFault(entity, one)?.key).find(Boolean);
+    setProblem(found === undefined ? undefined : t(found, { field: words.field(entity.name, field) }));
     if (found !== undefined) return;
     onAdd(added);
     setValue('');

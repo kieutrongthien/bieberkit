@@ -101,6 +101,7 @@ export { dedupe, errorReport, ratingOf, routeShape, sampled, vitalReport } from 
 export type { ErrorReport, Vital, VitalReport } from './reporting.ts';
 export { askDocument, cancelDocument, documentProblem, listDocuments, readDocument } from './documents.ts';
 export type { DocumentAnswer, PrintableDocument, PrintedFile } from './documents.ts';
+export { codeText, errorText } from './error-text.ts';
 export { askExport, cancelExport, exportProblem, MOST_CHOSEN, pollDelay, readExport } from './transfers.ts';
 export {
   checkImport,
@@ -133,6 +134,7 @@ export {
   deleteView,
   exportPages,
   filterParams,
+  filterFault,
   filterProblem,
   lastPage,
   loadViews,
@@ -148,7 +150,7 @@ export {
   viewToSearch,
   withFilters,
 } from './lists.ts';
-export type { BulkOutcome, CsvColumn, Filter, FilterOperator, SavedView } from './lists.ts';
+export type { BulkOutcome, CsvColumn, Filter, FilterFault, FilterOperator, SavedView } from './lists.ts';
 export {
   commonTransitions,
   inputFieldsOf,
