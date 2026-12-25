@@ -106,10 +106,43 @@ export function filterParams(entity: MetaEntity, filters: readonly Filter[]): Re
   return params;
 }
 
+/** The filters with these added. One takes the place of the one with the same field and operator: the API takes one of each. */
+export function withFilters(filters: readonly Filter[], added: readonly Filter[]): Filter[] {
+  return [
+    ...filters.filter((filter) => !added.some((one) => one.field === filter.field && one.op === filter.op)),
+    ...added,
+  ];
+}
+
+/**
+ * What a condition on a day means for a field that holds a date and a time: the day of the person, from midnight to midnight in the zone
+ * of the browser. A value that is no day stays as it is.
+ */
+export function dayFilters(field: string, op: FilterOperator, day: string): Filter[] {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+  const midnight = (after: number): string => new Date(year, month - 1, date + after).toISOString();
+  if (!DAY.test(day) || Number.isNaN(Date.parse(day))) return [{ field, op, value: day }];
+  switch (op) {
+    case 'eq':
+      return [
+        { field, op: 'gte', value: midnight(0) },
+        { field, op: 'lt', value: midnight(1) },
+      ];
+    case 'gt':
+      return [{ field, op: 'gte', value: midnight(1) }];
+    case 'lte':
+      return [{ field, op: 'lt', value: midnight(1) }];
+    default:
+      return [{ field, op, value: midnight(0) }];
+  }
+}
+
 /** A named set of filters and a sort that a person keeps (UI-03). An address holds the page too, and a view that is kept does not. */
 export interface SavedView {
   readonly name: string;
   readonly filters: readonly Filter[];
+  /** What the list is searched by (UI-11). */
+  readonly q?: string;
   readonly sort?: string;
   /** The page of the list, from 1. Not set for the first. */
   readonly page?: number;
@@ -139,12 +172,26 @@ function filtersOf(value: unknown): Filter[] | undefined {
   return filters;
 }
 
+/** The longest text that the API searches by. */
+export const MAX_SEARCH = 100;
+
+/** The search of an address or of a saved view. A router reads `q=123` as a number. */
+function searchOf(value: unknown): { q?: string } {
+  const text = typeof value === 'number' ? String(value) : value;
+  return typeof text === 'string' && text !== '' ? { q: text.slice(0, MAX_SEARCH) } : {};
+}
+
 function viewOf(value: unknown): SavedView | undefined {
   if (!isRecord(value) || typeof value['name'] !== 'string') return undefined;
   const filters = filtersOf(value['filters']);
   if (filters === undefined) return undefined;
   const sort = value['sort'];
-  return { name: value['name'], filters, ...(typeof sort === 'string' && sort !== '' ? { sort } : {}) };
+  return {
+    name: value['name'],
+    filters,
+    ...searchOf(value['q']),
+    ...(typeof sort === 'string' && sort !== '' ? { sort } : {}),
+  };
 }
 
 /** The saved views. A storage that refuses, a text that is not JSON and an entry that is not a view give no view, never an error. */
@@ -186,9 +233,10 @@ export function deleteView(storage: DraftStorage, key: string, name: string): vo
   );
 }
 
-/** Whether two views hold the same filters, in the same order, and the same sort. The name and the page do not count. */
+/** Whether two views hold the same search, the same filters, in the same order, and the same sort. The name and the page do not count. */
 export const sameView = (a: SavedView, b: SavedView): boolean =>
   (a.sort ?? '') === (b.sort ?? '') &&
+  (a.q ?? '') === (b.q ?? '') &&
   a.filters.length === b.filters.length &&
   a.filters.every(
     (filter, at) =>
@@ -198,12 +246,14 @@ export const sameView = (a: SavedView, b: SavedView): boolean =>
 /** The search of the address for a view, so that a link opens the same list. A router writes the filters as JSON in the address. */
 export function viewToSearch(view: SavedView): {
   filters?: readonly Filter[];
+  q?: string;
   sort?: string;
   page?: number;
   pageSize?: number;
 } {
   return {
     ...(view.filters.length === 0 ? {} : { filters: view.filters }),
+    ...(view.q === undefined || view.q === '' ? {} : { q: view.q }),
     ...(view.sort === undefined || view.sort === '' ? {} : { sort: view.sort }),
     ...(view.page === undefined || view.page <= 1 ? {} : { page: view.page }),
     ...(view.pageSize === undefined || view.pageSize === PAGE_SIZES[0] ? {} : { pageSize: view.pageSize }),
@@ -230,6 +280,7 @@ export function viewFromSearch(search: Readonly<Record<string, unknown>>): Saved
   return {
     name: '',
     filters,
+    ...searchOf(search['q']),
     ...(typeof sort === 'string' && sort !== '' ? { sort } : {}),
     ...(Number.isSafeInteger(page) && page > 1 ? { page } : {}),
     ...(PAGE_SIZES.indexOf(pageSize) > 0 ? { pageSize } : {}),

@@ -26,6 +26,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bulkSummary,
   csvOf,
+  dayFilters,
   deleteView,
   exportPages,
   filterParams,
@@ -39,6 +40,7 @@ import {
   saveView,
   viewFromSearch,
   viewToSearch,
+  withFilters,
 } from './lists.ts';
 import type { Filter, SavedView } from './lists.ts';
 import type { DraftStorage } from './drafts.ts';
@@ -87,6 +89,7 @@ const memory = (): DraftStorage & { readonly data: Map<string, string> } => {
   };
 };
 
+const at = (op: Filter['op'], value: string): Filter => ({ field: 'seen', op, value });
 const problem = (filter: Filter): string | undefined => filterProblem(ENTITY, filter);
 
 describe('UI-03 the filters', () => {
@@ -280,5 +283,46 @@ describe('UI-03 the page of a list', () => {
     expect(lastPage(26, 25)).toBe(2);
     expect(lastPage(25, 25)).toBe(1);
     expect(lastPage(0, 25)).toBe(1);
+  });
+});
+
+describe('UI-03 what a person adds to the filters', () => {
+  it('UI-11 the search is a part of the view: in the address, in a saved one, and in the comparison', () => {
+    const view: SavedView = { name: 'a', filters: [], q: 'mai' };
+    expect(viewToSearch(view)).toEqual({ q: 'mai' });
+    expect(viewToSearch({ ...view, q: '' })).toEqual({});
+    expect(viewFromSearch({ q: 'mai' }).q).toBe('mai');
+    // A router reads a number in the address as a number.
+    expect(viewFromSearch({ q: 123 }).q).toBe('123');
+    expect(viewFromSearch({ q: {} })).toEqual({ name: '', filters: [] });
+    expect(viewFromSearch({ q: 'x'.repeat(200) }).q).toHaveLength(100);
+    expect(sameView(view, { ...view, q: 'an' })).toBe(false);
+    const storage = memory();
+    saveView(storage, 'k', view);
+    expect(loadViews(storage, 'k')).toEqual([view]);
+  });
+
+  it('UI-03 a filter takes the place of the one with the same field and operator', () => {
+    const old: Filter[] = [
+      { field: 'visits', op: 'gte', value: '1' },
+      { field: 'visits', op: 'lt', value: '9' },
+    ];
+    expect(withFilters(old, [{ field: 'visits', op: 'gte', value: '5' }])).toEqual([
+      { field: 'visits', op: 'lt', value: '9' },
+      { field: 'visits', op: 'gte', value: '5' },
+    ]);
+  });
+
+  it('UI-03 a day of a date and time is the whole day of the person', () => {
+    const start = new Date(2026, 2, 5).toISOString();
+    const next = new Date(2026, 2, 6).toISOString();
+    expect(dayFilters('seen', 'eq', '2026-03-05')).toEqual([at('gte', start), at('lt', next)]);
+    expect(dayFilters('seen', 'gte', '2026-03-05')).toEqual([at('gte', start)]);
+    expect(dayFilters('seen', 'gt', '2026-03-05')).toEqual([at('gte', next)]);
+    expect(dayFilters('seen', 'lt', '2026-03-05')).toEqual([at('lt', start)]);
+    expect(dayFilters('seen', 'lte', '2026-03-05')).toEqual([at('lt', next)]);
+    // What is no day stays as it is, and the check of the filter says why it is refused.
+    expect(dayFilters('seen', 'eq', '')).toEqual([at('eq', '')]);
+    expect(dayFilters('seen', 'null', 'true')).toEqual([at('null', 'true')]);
   });
 });

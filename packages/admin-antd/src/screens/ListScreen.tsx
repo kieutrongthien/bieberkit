@@ -34,8 +34,6 @@ import {
   listFields,
   loadViews,
   MAX_DEPTH,
-  sameView,
-  operatorsOf,
   PAGE_SIZES,
   relationLabel,
   saveView,
@@ -43,15 +41,14 @@ import {
   viewsKey,
   viewToSearch,
 } from '@bieberkit/admin-core';
-import type { Filter, FilterOperator, MetaEntity, MetaField, Row, SavedView } from '@bieberkit/admin-core';
+import type { MetaEntity, MetaField, Row, SavedView } from '@bieberkit/admin-core';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
-import { App, Button, Card, Flex, Grid, Input, Pagination, Result, Select, Space, Tag, Typography } from 'antd';
-import type { RefSelectProps } from 'antd/es/select';
-import { useEffect, useRef, useState } from 'react';
+import { App, Button, Card, Flex, Grid, Pagination, Result, Space, Typography } from 'antd';
+import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { useClient, useEntity, useMeta } from '../lib/context.ts';
-import { RelationSelect } from './RelationSelect.tsx';
+import { ListFilters } from './ListFilters.tsx';
 import { useLanguage, useT } from '../lib/language.tsx';
 import { BulkBar, RowMoves, useRowChanges } from './moves.tsx';
 import type { ScreenProps } from '../slots/slot-props.ts';
@@ -60,6 +57,7 @@ import { Slot, useAllowed, useRegistry } from '../slots/slots.tsx';
 import { useFieldNames } from '../slots/useFieldNames.ts';
 import { DataList } from '../components/DataList.tsx';
 import type { DataColumn } from '../components/DataList.tsx';
+import { ViewsMenu } from '../components/ViewsMenu.tsx';
 import { SelectionBar } from '../components/SelectionBar.tsx';
 import { ExportButton } from '../components/ExportButton.tsx';
 import { ImportButton } from '../components/ImportButton.tsx';
@@ -75,225 +73,6 @@ const idOf = (row: Row): string => String(row['id']);
 
 const isSession = (value: unknown): value is { readonly id: string } =>
   typeof value === 'object' && value !== null && 'id' in value && typeof value.id === 'string';
-
-/** The control for the value of a filter: the choices of a `oneOf` field and `true` or `false` are picked, the rest is typed. */
-function ValueInput(props: {
-  readonly field: MetaField;
-  readonly op: FilterOperator;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-}): JSX.Element {
-  const { field, op, value, onChange } = props;
-  const t = useT();
-  const words = useEntityWords();
-  if (op === 'null' || (field.kind === 'boolean' && op === 'eq')) {
-    return (
-      <Select
-        aria-label={t('list.filterValue')}
-        value={value === '' ? null : value}
-        onChange={onChange}
-        style={{ minWidth: 120 }}
-        options={[
-          { value: 'true', label: t('common.yes') },
-          { value: 'false', label: t('common.no') },
-        ]}
-      />
-    );
-  }
-  if (field.kind === 'belongsTo' && (op === 'eq' || op === 'ne')) {
-    return (
-      <RelationSelect
-        label={t('list.filterValue')}
-        field={field}
-        value={value === '' ? null : value}
-        onChange={(next) => onChange(typeof next === 'string' ? next : '')}
-      />
-    );
-  }
-  if (field.kind === 'oneOf' && field.values !== undefined && (op === 'eq' || op === 'ne')) {
-    return (
-      <Select
-        aria-label={t('list.filterValue')}
-        value={value === '' ? null : value}
-        onChange={onChange}
-        style={{ minWidth: 160 }}
-        options={field.values.map((choice) => ({ value: choice, label: words.choice(choice) }))}
-      />
-    );
-  }
-  return (
-    <Input
-      aria-label={t('list.filterValue')}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      style={{ minWidth: 180 }}
-    />
-  );
-}
-
-/** One condition at a time is built here and added to the list of filters. A condition that the API would refuse is not added (UI-03). */
-function FilterBar(props: {
-  readonly entity: MetaEntity;
-  readonly filters: readonly Filter[];
-  readonly onChange: (filters: readonly Filter[]) => void;
-  /** The select of the field, so that `/` can take the focus to it. */
-  readonly fieldRef: React.Ref<RefSelectProps>;
-}): JSX.Element {
-  const { entity, filters, onChange, fieldRef } = props;
-  const t = useT();
-  const words = useEntityWords();
-  const nameOf = (key: string): string => {
-    const found = entity.fields.find((candidate) => candidate.key === key);
-    return found === undefined ? key : words.field(entity.name, found);
-  };
-  /** The value of a filter as the list writes the same value in a cell. */
-  const written = (filter: Filter): string => {
-    if (filter.op === 'null') return filter.value === 'true' ? t('common.yes') : t('common.no');
-    const found = entity.fields.find((candidate) => candidate.key === filter.field);
-    return found?.kind === 'oneOf' || found?.kind === 'state' ? words.choice(filter.value) : filter.value;
-  };
-  const fields = entity.fields.filter((field) => field.filterable);
-  const [key, setKey] = useState<string | undefined>();
-  const [op, setOp] = useState<FilterOperator>('eq');
-  const [value, setValue] = useState('');
-  const [problem, setProblem] = useState<string | undefined>();
-  const field = fields.find((candidate) => candidate.key === key);
-  if (fields.length === 0) return <span />;
-  const add = (): void => {
-    if (key === undefined) return;
-    const filter: Filter = { field: key, op, value: value.trim() };
-    const found = filterProblem(entity, filter);
-    setProblem(found);
-    if (found !== undefined) return;
-    onChange([...filters, filter]);
-    setValue('');
-  };
-  return (
-    <Space orientation="vertical" size="small" style={{ width: '100%', marginBottom: 12 }}>
-      <Space wrap>
-        <Select
-          ref={fieldRef}
-          aria-label={t('list.filterField')}
-          placeholder={t('list.filterField')}
-          value={key ?? null}
-          onChange={(next: string) => {
-            setKey(next);
-            setOp('eq');
-            setValue('');
-            setProblem(undefined);
-          }}
-          style={{ minWidth: 160 }}
-          options={fields.map((candidate) => ({ value: candidate.key, label: nameOf(candidate.key) }))}
-        />
-        {field === undefined ? null : (
-          <>
-            <Select
-              aria-label={t('list.filterOp')}
-              value={op}
-              onChange={(next: FilterOperator) => {
-                setOp(next);
-                setValue('');
-              }}
-              style={{ minWidth: 140 }}
-              options={operatorsOf(field.kind).map((candidate) => ({
-                value: candidate,
-                label: t(`list.op.${candidate}`),
-              }))}
-            />
-            <ValueInput field={field} op={op} value={value} onChange={setValue} />
-            <Button onClick={add}>{t('list.filterAdd')}</Button>
-          </>
-        )}
-      </Space>
-      {problem === undefined ? null : (
-        <span role="alert" style={{ color: 'var(--ant-color-error, #cf1322)' }}>
-          {problem}
-        </span>
-      )}
-      {filters.length === 0 ? null : (
-        <Space wrap>
-          {filters.map((filter, at) => (
-            <Tag
-              key={`${filter.field}${filter.op}${filter.value}`}
-              closable
-              onClose={() => onChange(filters.filter((_, index) => index !== at))}
-            >
-              {nameOf(filter.field)} {t(`list.op.${filter.op}`)} {written(filter)}
-            </Tag>
-          ))}
-          <Button size="small" type="link" onClick={() => onChange([])}>
-            {t('list.filterClear')}
-          </Button>
-        </Space>
-      )}
-    </Space>
-  );
-}
-
-/** The views that a person keeps for this list. They rest in the browser, for this user and this entity. */
-function Views(props: {
-  readonly storageKey: string;
-  readonly current: SavedView;
-  readonly onPick: (view: SavedView) => void;
-}): JSX.Element {
-  const { storageKey, current, onPick } = props;
-  const t = useT();
-  const { message } = App.useApp();
-  const [views, setViews] = useState(() => loadViews(window.localStorage, storageKey));
-  const [name, setName] = useState('');
-  // The view that the list shows now, if it is one that was saved: it follows the filters, so a view can be picked again after a change.
-  const picked =
-    current.filters.length === 0 && current.sort === undefined
-      ? undefined
-      : views.find((view) => sameView(view, current))?.name;
-  return (
-    <Space wrap style={{ marginBottom: 12 }}>
-      <Select
-        allowClear
-        aria-label={t('list.views')}
-        placeholder={t('list.views')}
-        value={picked ?? null}
-        style={{ minWidth: 180 }}
-        options={views.map((view) => ({ value: view.name, label: view.name }))}
-        onChange={(next: string | undefined) => {
-          const view = views.find((candidate) => candidate.name === next);
-          if (view !== undefined) onPick(view);
-        }}
-      />
-      {picked === undefined ? null : (
-        <Button
-          size="small"
-          onClick={() => {
-            deleteView(window.localStorage, storageKey, picked);
-            setViews(loadViews(window.localStorage, storageKey));
-          }}
-        >
-          {t('list.viewDelete')}
-        </Button>
-      )}
-      <Space.Compact>
-        <Input
-          aria-label={t('list.viewName')}
-          placeholder={t('list.viewName')}
-          value={name}
-          maxLength={60}
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Button
-          disabled={name.trim() === ''}
-          onClick={() => {
-            saveView(window.localStorage, storageKey, { ...current, name: name.trim() });
-            setViews(loadViews(window.localStorage, storageKey));
-            setName('');
-            void message.success(t('list.viewSaved'));
-          }}
-        >
-          {t('list.viewSave')}
-        </Button>
-      </Space.Compact>
-    </Space>
-  );
-}
 
 function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
   const { entity } = props;
@@ -313,15 +92,26 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
   const pageSize = view.pageSize ?? PAGE_SIZES[0] ?? 25;
   // An address may ask for a page that the API refuses: the deepest one is shown for it.
   const page = Math.min(view.page ?? 1, lastPage(MAX_DEPTH, pageSize));
-  const searchField = useRef<RefSelectProps>(null);
   // Under 768 px a table does not fit, and the rows are cards (UI-16). The first answer of the browser has no width yet, and that is the wide layout.
   const compact = Grid.useBreakpoint().md === false;
   const where = entity.path.replace('/api/v1/', '');
   const session = queries.getQueryData(['session']);
   const storageKey = viewsKey(entity.name, isSession(session) ? session.id : 'anonymous');
   const filters = view.filters.filter((filter) => filterProblem(entity, filter) === undefined);
-  const sort = view.sort;
-  const wanted = JSON.stringify({ filters, sort });
+  const { sort } = view;
+  // The API refuses a search of an entity that has no text to search.
+  const q = (entity.searchable ?? []).length > 0 ? (view.q?.trim() ?? '') : '';
+  const wanted = JSON.stringify({ filters, q, sort });
+  /** The list as it is now, as an address or a saved view holds it. */
+  const now: SavedView = {
+    name: '',
+    filters,
+    ...(q === '' ? {} : { q }),
+    ...(sort === undefined ? {} : { sort }),
+    pageSize,
+  };
+  const [views, setViews] = useState(() => loadViews(window.localStorage, storageKey));
+  const readViews = (): void => setViews(loadViews(window.localStorage, storageKey));
   const list = useQuery({
     queryKey: ['list', entity.name, page, pageSize, wanted],
     queryFn: () =>
@@ -331,37 +121,32 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
         fields: listFields(entity),
         include: includeOf(entity),
         filters,
+        ...(q === '' ? {} : { q }),
         ...(sort === undefined ? {} : { sort }),
       }),
     // The rows stay while the next page or filter is read, and so does the pager, which holds the focus.
     placeholderData: keepPreviousData,
   });
-  const selection = useSelection<Row>(idOf, JSON.stringify(filters));
+  const selection = useSelection<Row>(idOf, JSON.stringify({ filters, q }));
   const selected = selection.rows;
 
-  /** Shows a page, or another size or order. The entry of the history is replaced, so that Back leaves the list and does not page through it. */
-  const turn = (to: Partial<Pick<SavedView, 'page' | 'pageSize' | 'sort'>>): void =>
-    void navigate({ to: '.', search: viewToSearch({ name: '', filters, pageSize, ...to }), replace: true });
-  /** Shows other filters, from page 1. Back undoes it. */
-  const applyView = (next: SavedView): void => void navigate({ to: '.', search: viewToSearch({ ...next, pageSize }) });
-
+  const show = (next: SavedView, replace: boolean): void =>
+    void navigate({ to: '.', search: viewToSearch(next), replace });
+  /** Shows other filters or another search, from page 1. Back undoes it. */
+  const filterBy = (next: Partial<SavedView>): void => show({ ...now, ...next }, false);
   // A page past the end, as after a delete of its last row, goes to the last one that there is.
   const total = list.data?.total;
   const past = !list.isPlaceholderData && list.data !== undefined && list.data.rows.length === 0 && page > 1;
   useEffect(() => {
     if (!past) return;
     const end = total === undefined ? 1 : Math.min(lastPage(total, pageSize), page - 1);
-    turn({ page: end, ...(sort === undefined ? {} : { sort }) });
+    show({ ...now, page: end }, true);
   });
-  const from = openedFrom({ to: `/${where}`, search: viewToSearch({ ...view, page }) });
+  const from = openedFrom({ to: `/${where}`, search: viewToSearch({ ...now, page }) });
 
   useShortcuts((shortcut) => {
     if (shortcut === 'new' && allows(entity, 'create')) {
       void navigate({ to: `/${where}/new`, state: from });
-      return true;
-    }
-    if (shortcut === 'search') {
-      searchField.current?.focus();
       return true;
     }
     return false;
@@ -472,7 +257,11 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
             ) : null}
             <ExportButton
               definition={entity.name}
-              query={{ ...filterParams(entity, filters), ...(sort === undefined ? {} : { sort }) }}
+              query={{
+                ...filterParams(entity, filters),
+                ...(q === '' ? {} : { q }),
+                ...(sort === undefined ? {} : { sort }),
+              }}
               chosen={selected.map((row) => String(row['id']))}
             />
             {newRecord}
@@ -480,16 +269,31 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
         }
       />
       <Card>
-        <Views
-          storageKey={storageKey}
-          current={{ name: '', filters, ...(sort === undefined ? {} : { sort }) }}
-          onPick={applyView}
-        />
-        <FilterBar
-          fieldRef={searchField}
+        <ListFilters
           entity={entity}
           filters={filters}
-          onChange={(next) => applyView({ name: '', filters: next, ...(sort === undefined ? {} : { sort }) })}
+          q={q}
+          onFilters={(next) => filterBy({ filters: next })}
+          // The first letters make an entry of the history and the next ones replace it, so that Back takes the search away at once.
+          onSearch={(text) => show({ ...now, q: text }, q !== '')}
+          onClear={() => filterBy({ filters: [], q: '' })}
+          extra={
+            <ViewsMenu
+              names={views.map((one) => one.name)}
+              onOpen={(name) => {
+                const chosen = views.find((one) => one.name === name);
+                if (chosen !== undefined) show({ ...chosen, pageSize }, false);
+              }}
+              onSave={(name) => {
+                saveView(window.localStorage, storageKey, { ...now, name });
+                readViews();
+              }}
+              onRemove={(name) => {
+                deleteView(window.localStorage, storageKey, name);
+                readViews();
+              }}
+            />
+          }
         />
         <SelectionBar count={selected.length} onClear={selection.clear}>
           {allows(entity, 'update') ? (
@@ -510,20 +314,19 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
           {...(hasActions ? { actions: rowActions } : {})}
           {...(canSelect ? { selection } : {})}
           {...(sort === undefined ? {} : { sort })}
-          onSort={(next) => turn(next === undefined ? {} : { sort: next })}
+          onSort={(next) => {
+            const { sort: _sort, ...rest } = now;
+            show(next === undefined ? rest : { ...rest, sort: next }, true);
+          }}
           loading={list.isPending || past}
           {...(list.error === null ? {} : { error: list.error, errorTitle: t('list.loadError') })}
           onRetry={() => void list.refetch()}
           empty={
-            filters.length > 0 ? (
+            filters.length > 0 || q !== '' ? (
               <EmptyState
                 title={t('list.noMatch')}
                 text={t('list.noMatchText')}
-                action={
-                  <Button onClick={() => applyView({ name: '', filters: [], ...(sort === undefined ? {} : { sort }) })}>
-                    {t('list.filterClear')}
-                  </Button>
-                }
+                action={<Button onClick={() => filterBy({ filters: [], q: '' })}>{t('list.filterClear')}</Button>}
               />
             ) : (
               <EmptyState title={t('list.none')} text={t('list.noneText')} action={newRecord} />
@@ -539,7 +342,7 @@ function Rows(props: { readonly entity: MetaEntity }): JSX.Element {
               total={Math.min(total, MAX_DEPTH)}
               showSizeChanger={!compact}
               pageSizeOptions={[...PAGE_SIZES]}
-              onChange={(next, size) => turn({ page: next, pageSize: size, ...(sort === undefined ? {} : { sort }) })}
+              onChange={(next, size) => show({ ...now, page: next, pageSize: size }, true)}
             />
             {total <= MAX_DEPTH ? null : (
               <Typography.Text type="secondary">

@@ -23,8 +23,8 @@
  */
 
 import { titleOf } from '@bieberkit/admin-core';
-import type { MetaField, Row } from '@bieberkit/admin-core';
-import { useQuery } from '@tanstack/react-query';
+import type { MetaEntity, MetaField, Row } from '@bieberkit/admin-core';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Input, Select } from 'antd';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
@@ -44,9 +44,33 @@ function useSettled(text: string): string {
   return settled;
 }
 
+/** The entity that a relation points at, when the person may read its rows. */
+function useTarget(field: MetaField | undefined): MetaEntity | undefined {
+  const meta = useMeta();
+  const target = meta.data?.entities.find((entity) => entity.name === field?.target?.entity);
+  return target?.can.read === true ? target : undefined;
+}
+
+/** Names rows that a relation points at, by their ids. An id that cannot be read is its own name. */
+export function useRelationNames(field: MetaField | undefined, ids: readonly string[]): (id: string) => string {
+  const client = useClient();
+  const target = useTarget(field);
+  const read = useQueries({
+    queries: (target?.operations.get === true ? ids : []).map((id) => ({
+      queryKey: ['relation-one', target?.name, id],
+      queryFn: () => (target === undefined ? Promise.resolve({}) : client.get(target, id)),
+      staleTime: 60_000,
+    })),
+  });
+  return (id) => {
+    const row = read[ids.indexOf(id)]?.data;
+    return row === undefined || target === undefined ? id : titleOf(target, row, field?.target?.title) || id;
+  };
+}
+
 /**
  * Picks the row that a relation points at. The target entity comes from the metadata: when the user may not read it, or it has no list,
- * the id is typed as text, as before. The value is the id.
+ * the id is typed as text, as before. The value is the id, and with `multiple` it is the ids, comma separated.
  */
 export function RelationSelect(props: {
   readonly field: MetaField;
@@ -55,15 +79,18 @@ export function RelationSelect(props: {
   readonly onChange?: ((value: unknown) => void) | undefined;
   /** The name that a screen reader gives the control, when no label points at it. */
   readonly label?: string;
+  readonly placeholder?: string;
+  readonly multiple?: boolean;
+  readonly className?: string;
 }): JSX.Element {
   const { field, id, onChange } = props;
   const client = useClient();
-  const meta = useMeta();
   const t = useT();
-  const target = meta.data?.entities.find((entity) => entity.name === field.target?.entity);
+  const target = useTarget(field);
   const [text, setText] = useState('');
   const wanted = useSettled(text);
-  const chosen = typeof props.value === 'string' && props.value !== '' ? props.value : undefined;
+  const given = typeof props.value === 'string' && props.value !== '' ? props.value : undefined;
+  const chosen = given === undefined ? [] : props.multiple === true ? given.split(',') : [given];
   const hint = field.target?.title;
   const searchable = (target?.searchable ?? []).length > 0;
 
@@ -73,43 +100,39 @@ export function RelationSelect(props: {
       if (target === undefined) return Promise.resolve({ rows: [] as readonly Row[], page: 1, pageSize: PAGE });
       return client.list(target, { pageSize: PAGE, ...(searchable && wanted !== '' ? { q: wanted } : {}) });
     },
-    enabled: target !== undefined && target.operations.list && target.can.read,
+    enabled: target?.operations.list === true,
   });
-  // The row that is chosen may not be among the first of the list, so it is read on its own to be named.
-  const named = options.data?.rows.find((row) => String(row['id']) === chosen);
-  const one = useQuery({
-    queryKey: ['relation-one', target?.name, chosen],
-    queryFn: () => (target === undefined || chosen === undefined ? Promise.resolve({}) : client.get(target, chosen)),
-    enabled: target !== undefined && chosen !== undefined && named === undefined && target.operations.get,
-  });
+  // A row that is chosen may not be among the first of the list, so it is read on its own to be named.
+  const rows = options.data?.rows ?? [];
+  const others = chosen.filter((one) => !rows.some((row) => String(row['id']) === one));
+  const nameOf = useRelationNames(field, others);
 
-  if (target === undefined || !target.operations.list || !target.can.read) {
+  if (target === undefined || !target.operations.list) {
     return (
       <Input
         {...(id === undefined ? {} : { id })}
-        value={chosen ?? ''}
+        {...(props.label === undefined ? {} : { 'aria-label': props.label })}
+        value={given ?? ''}
         onChange={(event) => onChange?.(event.target.value)}
       />
     );
   }
-  const labelOfRow = (row: Row): string => titleOf(target, row, hint);
-  const rows = options.data?.rows ?? [];
-  const list = rows.map((row) => ({ value: String(row['id']), label: labelOfRow(row) }));
-  if (chosen !== undefined && !list.some((item) => item.value === chosen)) {
-    const known = named ?? (one.data !== undefined && Object.keys(one.data).length > 0 ? one.data : undefined);
-    list.unshift({ value: chosen, label: known === undefined ? chosen : labelOfRow(known) });
-  }
+  const list = [
+    ...others.map((one) => ({ value: one, label: nameOf(one) })),
+    ...rows.map((row) => ({ value: String(row['id']), label: titleOf(target, row, hint) })),
+  ];
   return (
-    <Select
+    <Select<string | string[] | null>
       {...(id === undefined ? {} : { id })}
       {...(props.label === undefined ? {} : { 'aria-label': props.label })}
       showSearch={{ filterOption: false, onSearch: setText }}
       allowClear
       loading={options.isFetching}
-      value={chosen ?? null}
-      placeholder={t(searchable ? 'relation.search' : 'relation.pick')}
+      {...(props.className === undefined ? {} : { className: props.className })}
+      placeholder={props.placeholder ?? t(searchable ? 'relation.search' : 'relation.pick')}
       options={list}
-      onChange={(value: string | null | undefined) => onChange?.(value ?? null)}
+      {...(props.multiple === true ? { mode: 'multiple' as const, value: chosen } : { value: given ?? null })}
+      onChange={(value) => onChange?.(Array.isArray(value) ? value.join(',') : (value ?? null))}
       onOpenChange={(open) => {
         if (!open) setText('');
       }}

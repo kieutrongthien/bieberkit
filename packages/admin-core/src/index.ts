@@ -129,6 +129,7 @@ export type { ExportAnswer, ExportAsked, ExportedFile, ExportFormat } from './tr
 export {
   bulkSummary,
   csvOf,
+  dayFilters,
   deleteView,
   exportPages,
   filterParams,
@@ -136,6 +137,7 @@ export {
   lastPage,
   loadViews,
   MAX_DEPTH,
+  MAX_SEARCH,
   operatorsOf,
   PAGE_SIZES,
   sameView,
@@ -144,6 +146,7 @@ export {
   viewFromSearch,
   viewsKey,
   viewToSearch,
+  withFilters,
 } from './lists.ts';
 export type { BulkOutcome, CsvColumn, Filter, FilterOperator, SavedView } from './lists.ts';
 export {

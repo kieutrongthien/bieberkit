@@ -152,9 +152,7 @@ test('UI-03 a filter narrows the list, lives in the address, and a saved view br
   await expect(page.getByRole('link', { name: 'FLT-0' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'FLT-1' })).toBeVisible();
 
-  await pick(page, 'Field', 'Tier');
-  await pick(page, 'Value', 'Gold');
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await pick(page, 'Tier', 'Gold');
 
   await expect(page.getByRole('link', { name: 'FLT-0' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'FLT-2' })).toBeVisible();
@@ -167,12 +165,15 @@ test('UI-03 a filter narrows the list, lives in the address, and a saved view br
   await expect(page.getByRole('link', { name: 'FLT-1' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'FLT-2' })).toBeVisible();
 
+  await page.getByRole('button', { name: 'Views', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Save this view' }).click();
   await page.getByRole('textbox', { name: 'Name of the view' }).fill('Gold only');
-  await page.getByRole('button', { name: 'Save view' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page.getByRole('link', { name: 'FLT-1' })).toBeVisible();
 
-  await pick(page, 'Saved views', 'Gold only');
+  await page.getByRole('button', { name: 'Views', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Gold only', exact: true }).click();
   await expect(page.getByRole('link', { name: 'FLT-1' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'FLT-0' })).toBeVisible();
 });
@@ -181,6 +182,7 @@ test('UI-03 a filter that the API would refuse is not added, and the person is t
   const page = shared;
   await page.goto('/admin/');
   await page.goto('/admin/crm/accounts');
+  await page.getByText('More filters', { exact: true }).click();
   await pick(page, 'Field', 'Visits');
   await page.getByRole('textbox', { name: 'Value' }).fill('many');
   await page.getByRole('button', { name: 'Add filter' }).click();
@@ -210,9 +212,7 @@ test('UI-03, IO-01, IO-04 the export is a file of the filtered list, and a formu
   await page.goto('/admin/');
   await makeRow(page, ACCOUNTS, { code: 'CSV-1', name: '=HYPERLINK("http://x.test")', tier: 'vip' });
   await page.goto('/admin/crm/accounts');
-  await pick(page, 'Field', 'Tier');
-  await pick(page, 'Value', 'Vip');
-  await page.getByRole('button', { name: 'Add filter' }).click();
+  await pick(page, 'Tier', 'Vip');
   await expect(page.getByRole('link', { name: 'CSV-1' })).toBeVisible();
 
   const asked = page.waitForRequest((request) => request.url().endsWith('/api/v1/transfers/exports'));
@@ -397,12 +397,12 @@ test('UI-03 selected rows take a move together, and one value for a field', asyn
   await expect(page.getByRole('link', { name: 'BLM-same' })).toHaveCount(2);
 });
 
-test('UI-17 n opens a new row and / goes to the filters, and neither takes a letter from a field', async () => {
+test('UI-17 n opens a new row and / goes to the search, and neither takes a letter from a field', async () => {
   const page = shared;
   await page.goto('/admin/crm/accounts');
   await expect(page.getByRole('button', { name: 'New' })).toBeVisible();
   await page.keyboard.press('/');
-  await expect(page.getByRole('combobox', { name: 'Field' })).toBeFocused();
+  await expect(page.getByRole('searchbox', { name: 'Search by Name' })).toBeFocused();
   // The focus is in a field now, so `n` is a letter.
   await page.keyboard.press('n');
   await expect(page).toHaveURL(/\/admin\/crm\/accounts$/);
@@ -592,6 +592,7 @@ test('UI-11 a relation is picked by typing, the picker asks the server to search
   await expect(row.getByRole('cell', { name: 'Relation Beta' })).toBeVisible();
 
   // The same picker is the filter of the list.
+  await page.getByText('More filters', { exact: true }).click();
   await pick(page, 'Field', 'Account');
   await page.getByRole('combobox', { name: 'Value' }).fill('relation b');
   await page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)').getByTitle('Relation Beta').click();

@@ -26,7 +26,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { ACCOUNTS, makeRow, ownAddress, recordOf, signIn } from './support.ts';
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'default' });
 let shared: Page;
 let closeShared: (() => Promise<void>) | undefined;
 test.beforeAll(async ({ browser }) => {
@@ -55,6 +55,26 @@ async function accounts(page: Page, prefix: string, count: number, visits: numbe
     const code = `${prefix}-${String(at).padStart(2, '0')}`;
     await makeRow(page, ACCOUNTS, { code, name: `Name of ${code}`, visits });
   }
+}
+
+const TICKETS = '/api/v1/crm/tickets';
+
+async function pick(page: Page, select: string, ...options: string[]): Promise<void> {
+  await page.getByRole('combobox', { name: select, exact: true }).click();
+  for (const option of options)
+    await page
+      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
+      .getByTitle(option, { exact: true })
+      .click();
+  if (options.length > 1) await page.keyboard.press('Escape');
+}
+
+/** A condition under "More filters". */
+async function condition(page: Page, field: string, op: string): Promise<void> {
+  const more = page.getByText('More filters', { exact: true });
+  if (!(await page.getByRole('combobox', { name: 'Field' }).isVisible())) await more.click();
+  await pick(page, 'Field', field);
+  await pick(page, 'Condition', op);
 }
 
 test('UI-03 a record goes back to the page and the filters that it was opened from', async () => {
@@ -148,4 +168,137 @@ test('UI-12 the pager offers no page that the API refuses, and the list says to 
   await expect(page.getByText(/first 10,000 rows/)).toBeVisible();
   expect(new Set(asked)).toEqual(new Set(['400']));
   await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
+test('UI-11 a list is searched by the texts of its records, and / goes to the search', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  await makeRow(page, ACCOUNTS, { code: 'SR-1', name: 'Đặng Thị Mai', visits: 4105 });
+  await makeRow(page, ACCOUNTS, { code: 'SR-2', name: 'Someone else', visits: 4105 });
+  await page.goto(listAt(4105));
+  await expect(link(page, 'SR-2')).toBeVisible();
+  await page.keyboard.press('/');
+  const search = page.getByRole('searchbox', { name: 'Search by Name' });
+  await expect(search).toBeFocused();
+  await page.keyboard.type('dang thi', { delay: 20 });
+  await expect(link(page, 'SR-2')).toHaveCount(0);
+  await expect(link(page, 'SR-1')).toBeVisible();
+  await expect(search).toHaveValue('dang thi');
+  await expect(page).toHaveURL(/q=dang/);
+  await page.reload();
+  await expect(search).toHaveValue('dang thi');
+  await expect(link(page, 'SR-1')).toBeVisible();
+  await expect(link(page, 'SR-2')).toHaveCount(0);
+  // Back takes the search away and leaves the filter.
+  await page.goBack();
+  await expect(search).toHaveValue('');
+  await expect(link(page, 'SR-2')).toBeVisible();
+  await page.goForward();
+  await expect(search).toHaveValue('dang thi');
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await expect(search).toHaveValue('');
+  await expect(page).not.toHaveURL(/q=|filters=/);
+});
+
+test('UI-17 a list that has no text to search opens its filters with /', async () => {
+  const page = shared;
+  await page.goto('/admin/crm/tickets');
+  await expect(page.getByText('More filters', { exact: true })).toBeVisible();
+  await expect(page.getByRole('searchbox')).toHaveCount(0);
+  await page.keyboard.press('/');
+  await expect(page.getByRole('combobox', { name: 'Field' })).toBeFocused();
+});
+
+test('UI-03 the choices of a field are picked by name, one or many, and a condition takes the place of the one before', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  for (const tier of ['basic', 'gold', 'vip'])
+    await makeRow(page, ACCOUNTS, { code: `CH-${tier}`, name: tier, tier, visits: 4103 });
+  await page.goto(listAt(4103));
+  await pick(page, 'Tier', 'Gold');
+  await expect(link(page, 'CH-basic')).toHaveCount(0);
+  await expect(link(page, 'CH-gold')).toBeVisible();
+  // Two at once: Back undoes one of them.
+  await pick(page, 'Active', 'Active: Yes');
+  await expect(page).toHaveURL(/active/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/active/);
+  await expect(link(page, 'CH-gold')).toBeVisible();
+
+  await page.goto(listAt(4103));
+  await condition(page, 'Tier', 'is one of');
+  await pick(page, 'Value', 'Gold', 'Vip');
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await expect(link(page, 'CH-basic')).toHaveCount(0);
+  await expect(link(page, 'CH-vip')).toBeVisible();
+  await expect(page.getByText('Tier is one of Gold, Vip')).toBeVisible();
+
+  await condition(page, 'Visits', 'is');
+  await page.getByRole('textbox', { name: 'Value' }).fill('1');
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await expect(page.getByText('Visits is 1', { exact: true })).toBeVisible();
+  await expect(page.getByText('Visits is 4103', { exact: true })).toHaveCount(0);
+});
+
+test('UI-11 a filter by a relation names the record, also after a reload', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  const ids: string[] = [];
+  for (const name of ['Relation One', 'Relation Two', 'Relation Three']) {
+    const id = String((await makeRow(page, ACCOUNTS, { code: name.slice(9), name }))['id']);
+    ids.push(id);
+    await makeRow(page, TICKETS, { title: `of ${name}`, accountId: id });
+  }
+  await page.goto('/admin/crm/tickets');
+  await page.getByRole('combobox', { name: 'Account' }).fill('Relation One');
+  await page.locator('.ant-select-dropdown').getByTitle('Relation One', { exact: true }).click();
+  await expect(link(page, 'of Relation One')).toBeVisible();
+  await expect(link(page, 'of Relation Two')).toHaveCount(0);
+
+  await page.goto('/admin/crm/tickets');
+  await condition(page, 'Account', 'is one of');
+  const value = page.getByRole('combobox', { name: 'Value' });
+  for (const name of ['Relation One', 'Relation Two']) {
+    await value.fill(name);
+    await page.locator('.ant-select-dropdown').getByTitle(name, { exact: true }).click();
+  }
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await expect(link(page, 'of Relation Two')).toBeVisible();
+  await expect(link(page, 'of Relation Three')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Account is one of Relation One, Relation Two')).toBeVisible();
+  await expect(page.getByText(ids[0] ?? '')).toHaveCount(0);
+});
+
+test('UI-03 a day is taken from a picker, and a day of a date and time is the whole day of the person', async () => {
+  const page = shared;
+  await page.goto('/admin/');
+  // Midnight in Ho Chi Minh City is 17:00 UTC of the day before.
+  const meetings = {
+    'DAY-before': '2026-03-04T16:59:00.000Z',
+    'DAY-first': '2026-03-04T17:00:00.000Z',
+    'DAY-last': '2026-03-05T16:59:00.000Z',
+    'DAY-after': '2026-03-05T17:00:00.000Z',
+  };
+  for (const [code, meeting] of Object.entries(meetings))
+    await makeRow(page, ACCOUNTS, { code, name: code, visits: 4104, meeting, since: meeting.slice(0, 10) });
+  await page.goto(listAt(4104));
+  await condition(page, 'Meeting', 'is');
+  const value = page.getByLabel('Value', { exact: true });
+  await expect(value).toHaveAttribute('type', 'date');
+  await value.fill('2026-03-05');
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await expect(link(page, 'DAY-before')).toHaveCount(0);
+  await expect(link(page, 'DAY-after')).toHaveCount(0);
+  await expect(link(page, 'DAY-first')).toBeVisible();
+  await expect(link(page, 'DAY-last')).toBeVisible();
+
+  await page.goto(listAt(4104));
+  await condition(page, 'Since', 'is at least');
+  await expect(value).toHaveAttribute('type', 'date');
+  await value.fill('2026-03-05');
+  await page.getByRole('button', { name: 'Add filter' }).click();
+  await expect(link(page, 'DAY-first')).toHaveCount(0);
+  await expect(link(page, 'DAY-last')).toBeVisible();
 });
