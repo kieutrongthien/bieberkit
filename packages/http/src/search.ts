@@ -45,7 +45,8 @@ export function searchableOf(def: EntityDef<string>): readonly ApiField[] {
 }
 
 /**
- * The condition of a `q`, or `undefined` when there is nothing to look for. Spaces are made one, and a row matches when one of the fields starts with the text once both are folded.
+ * The condition of a `q`, or `undefined` when there is nothing to look for. Spaces are made one, and a row matches when one of the
+ * fields starts with the text once both are folded.
  */
 export function searchWhere(def: EntityDef<string>, q: string | undefined): Row | undefined {
   const text = q?.trim();
