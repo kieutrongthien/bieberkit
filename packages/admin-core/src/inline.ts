@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { same } from './drafts.ts';
 import { problemOf } from './validation.ts';
 import type { ValueProblem } from './validation.ts';
 import type { MetaEntity, MetaInline, Row } from './types.ts';
@@ -101,11 +102,66 @@ export function linesChanged(inline: MetaInline, start: readonly Line[], now: re
   return now.some((line, at) => {
     const before = start[at];
     if (before === undefined || before['id'] !== line['id']) return true;
-    return inline.fields.some(
-      (field) =>
-        (empty(before[field.key]) ? '' : before[field.key]) !== (empty(line[field.key]) ? '' : line[field.key]),
-    );
+    return inline.fields.some((field) => !same(before[field.key], line[field.key]));
   });
+}
+
+/** What both sides changed in the lines. Without a `field` it is the line itself: `undefined` is the side that removed it. */
+export interface LineConflict {
+  readonly id: string;
+  readonly field: string | undefined;
+  readonly mine: unknown;
+  readonly theirs: unknown;
+}
+
+/**
+ * The three-way merge of the lines of one collection after a 412 (UI-18), as `reapply` does it for the fields of the record. `base` is
+ * what the person opened, `mine` what the form holds and `theirs` the lines as they are now. The lines of the others stay, with their
+ * version, and a change of mine is put on top. Nothing that one side did goes in silence: a line that I removed and others changed stays,
+ * one that I changed and others removed comes back as a new line, and both are in `conflicts`.
+ */
+export function reapplyLines(
+  inline: MetaInline,
+  base: readonly Line[],
+  mine: readonly Line[],
+  theirs: readonly Line[],
+): { lines: Line[]; conflicts: LineConflict[] } {
+  const fields = inline.fields.filter((field) => !field.readOnly);
+  const byId = (lines: readonly Line[]): Map<unknown, Line> =>
+    new Map(lines.filter((line) => typeof line['id'] === 'string').map((line) => [line['id'], line]));
+  const [started, held, now] = [byId(base), byId(mine), byId(theirs)];
+  const changed = (from: Line, to: Line): boolean => fields.some((field) => !same(from[field.key], to[field.key]));
+  const lines: Line[] = [];
+  const conflicts: LineConflict[] = [];
+  for (const their of theirs) {
+    const id = String(their['id']);
+    const start = started.get(id);
+    const my = held.get(id);
+    if (start === undefined) lines.push(their);
+    else if (my === undefined) {
+      if (!changed(start, their)) continue;
+      lines.push(their);
+      conflicts.push({ id, field: undefined, mine: undefined, theirs: their });
+    } else {
+      const line: Line = { ...their };
+      for (const { key } of fields) {
+        if (same(my[key], start[key])) continue;
+        line[key] = my[key];
+        if (!same(their[key], start[key]) && !same(their[key], my[key]))
+          conflicts.push({ id, field: key, mine: my[key], theirs: their[key] });
+      }
+      lines.push(line);
+    }
+  }
+  for (const my of mine) {
+    const id = my['id'];
+    if (typeof id !== 'string') lines.push(my);
+    else if (!now.has(id) && changed(started.get(id) ?? {}, my)) {
+      lines.push(Object.fromEntries(fields.map((field) => [field.key, my[field.key]])));
+      conflicts.push({ id, field: undefined, mine: my, theirs: undefined });
+    }
+  }
+  return { lines, conflicts };
 }
 
 /** The defaults of a new line. */

@@ -23,6 +23,8 @@
  */
 
 import type { DraftStorage } from './drafts.ts';
+import { fillText } from './i18n.ts';
+import { en } from './messages/en.ts';
 import type { MetaEntity } from './types.ts';
 
 export type FilterOperator = 'eq' | 'ne' | 'in' | 'lt' | 'lte' | 'gt' | 'gte' | 'null';
@@ -58,41 +60,51 @@ export function operatorsOf(kind: string): readonly FilterOperator[] {
   }
 }
 
-function valueProblem(kind: string, values: readonly string[] | undefined, text: string): string | undefined {
+/** Why the API would refuse a filter: a key of the messages of the admin, and what stands in its text. */
+export interface FilterFault {
+  readonly key: `filter.${'notOpen' | 'condition' | 'wholeNumber' | 'number' | 'yesOrNo' | 'day' | 'choice'}`;
+  /** `field` is the key of the field. A screen puts the name of the field in its place. */
+  readonly values: { readonly field: string };
+}
+
+function valueFault(kind: string, values: readonly string[] | undefined, text: string): FilterFault['key'] | undefined {
   switch (kind) {
     case 'int':
-      return /^-?\d+$/.test(text) ? undefined : 'a whole number';
+      return /^-?\d+$/.test(text) ? undefined : 'filter.wholeNumber';
     case 'decimal':
-      return NUMBER.test(text) ? undefined : 'a number';
+      return NUMBER.test(text) ? undefined : 'filter.number';
     case 'boolean':
-      return text === 'true' || text === 'false' ? undefined : 'true or false';
+      return text === 'true' || text === 'false' ? undefined : 'filter.yesOrNo';
     case 'date':
-      return DAY.test(text) && !Number.isNaN(Date.parse(text)) ? undefined : 'a date as 2026-03-05';
+      return DAY.test(text) && !Number.isNaN(Date.parse(text)) ? undefined : 'filter.day';
     case 'dateTime':
       return (DAY.test(text) || /^\d{4}-\d{2}-\d{2}T/.test(text)) && !Number.isNaN(Date.parse(text))
         ? undefined
-        : 'a date and time as 2026-03-05T10:00:00Z';
+        : 'filter.day';
     case 'oneOf':
-      return values === undefined || values.includes(text) ? undefined : `one of ${values.join(', ')}`;
+      return values === undefined || values.includes(text) ? undefined : 'filter.choice';
     default:
       return undefined;
   }
 }
 
 /** Why the API would refuse the filter, or `undefined` when it would not. A filter that is refused is not sent: the person is told first. */
-export function filterProblem(entity: MetaEntity, filter: Filter): string | undefined {
+export function filterFault(entity: MetaEntity, filter: Filter): FilterFault | undefined {
   const field = entity.fields.find((candidate) => candidate.key === filter.field);
-  if (field === undefined) return `${filter.field} is not a field of ${entity.name}.`;
-  if (!field.filterable) return `${filter.field} has no index, so a list cannot be filtered by it.`;
-  if (!operatorsOf(field.kind).includes(filter.op)) return `${filter.field} does not take the operator ${filter.op}.`;
-  if (filter.op === 'null')
-    return filter.value === 'true' || filter.value === 'false' ? undefined : `${filter.field}: null is true or false.`;
-  const items = filter.op === 'in' ? filter.value.split(',') : [filter.value];
-  for (const item of items) {
-    const wrong = valueProblem(field.kind, field.values, item);
-    if (wrong !== undefined) return `${filter.field}: ${item === '' ? 'an empty value' : item} is not ${wrong}.`;
-  }
-  return undefined;
+  const found = ((): FilterFault['key'] | undefined => {
+    if (field === undefined || !field.filterable) return 'filter.notOpen';
+    if (!operatorsOf(field.kind).includes(filter.op)) return 'filter.condition';
+    if (filter.op === 'null') return valueFault('boolean', undefined, filter.value);
+    const items = filter.op === 'in' ? filter.value.split(',') : [filter.value];
+    return items.map((item) => valueFault(field.kind, field.values, item)).find((one) => one !== undefined);
+  })();
+  return found === undefined ? undefined : { key: found, values: { field: filter.field } };
+}
+
+/** The refusal of `filterFault` as an English sentence, for a log or an error. A screen takes the key, for the language of the person. */
+export function filterProblem(entity: MetaEntity, filter: Filter): string | undefined {
+  const fault = filterFault(entity, filter);
+  return fault === undefined ? undefined : `${fillText(en[fault.key], fault.values)} (${filter.op}: ${filter.value})`;
 }
 
 /** The filters as the query of the API: `filter[field][op]=value`. A filter that the API would refuse throws, so the caller checks them first. */
@@ -106,11 +118,48 @@ export function filterParams(entity: MetaEntity, filters: readonly Filter[]): Re
   return params;
 }
 
-/** A named set of filters and a sort that a person keeps (UI-03). */
+/** The filters with these added. One takes the place of the one with the same field and operator: the API takes one of each. */
+export function withFilters(filters: readonly Filter[], added: readonly Filter[]): Filter[] {
+  return [
+    ...filters.filter((filter) => !added.some((one) => one.field === filter.field && one.op === filter.op)),
+    ...added,
+  ];
+}
+
+/**
+ * What a condition on a day means for a field that holds a date and a time: the day of the person, from midnight to midnight in the zone
+ * of the browser. A value that is no day stays as it is.
+ */
+export function dayFilters(field: string, op: FilterOperator, day: string): Filter[] {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+  const midnight = (after: number): string => new Date(year, month - 1, date + after).toISOString();
+  if (!DAY.test(day) || Number.isNaN(Date.parse(day))) return [{ field, op, value: day }];
+  switch (op) {
+    case 'eq':
+      return [
+        { field, op: 'gte', value: midnight(0) },
+        { field, op: 'lt', value: midnight(1) },
+      ];
+    case 'gt':
+      return [{ field, op: 'gte', value: midnight(1) }];
+    case 'lte':
+      return [{ field, op: 'lt', value: midnight(1) }];
+    default:
+      return [{ field, op, value: midnight(0) }];
+  }
+}
+
+/** A named set of filters and a sort that a person keeps (UI-03). An address holds the page too, and a view that is kept does not. */
 export interface SavedView {
   readonly name: string;
   readonly filters: readonly Filter[];
+  /** What the list is searched by (UI-11). */
+  readonly q?: string;
   readonly sort?: string;
+  /** The page of the list, from 1. Not set for the first. */
+  readonly page?: number;
+  /** One of `PAGE_SIZES`. Not set for the first of them. */
+  readonly pageSize?: number;
 }
 
 const MAX_VIEWS = 20;
@@ -135,12 +184,26 @@ function filtersOf(value: unknown): Filter[] | undefined {
   return filters;
 }
 
+/** The longest text that the API searches by. */
+export const MAX_SEARCH = 100;
+
+/** The search of an address or of a saved view. A router reads `q=123` as a number. */
+function searchOf(value: unknown): { q?: string } {
+  const text = typeof value === 'number' ? String(value) : value;
+  return typeof text === 'string' && text !== '' ? { q: text.slice(0, MAX_SEARCH) } : {};
+}
+
 function viewOf(value: unknown): SavedView | undefined {
   if (!isRecord(value) || typeof value['name'] !== 'string') return undefined;
   const filters = filtersOf(value['filters']);
   if (filters === undefined) return undefined;
   const sort = value['sort'];
-  return { name: value['name'], filters, ...(typeof sort === 'string' && sort !== '' ? { sort } : {}) };
+  return {
+    name: value['name'],
+    filters,
+    ...searchOf(value['q']),
+    ...(typeof sort === 'string' && sort !== '' ? { sort } : {}),
+  };
 }
 
 /** The saved views. A storage that refuses, a text that is not JSON and an entry that is not a view give no view, never an error. */
@@ -164,8 +227,9 @@ function keep(storage: DraftStorage, key: string, views: readonly SavedView[]): 
   }
 }
 
-/** Saves a view. A view of the same name is replaced where it stands, and beyond twenty the oldest goes. */
-export function saveView(storage: DraftStorage, key: string, view: SavedView): void {
+/** Saves a view, without the page. A view of the same name is replaced where it stands, and beyond twenty the oldest goes. */
+export function saveView(storage: DraftStorage, key: string, kept: SavedView): void {
+  const { page: _page, pageSize: _pageSize, ...view } = kept;
   const views = loadViews(storage, key);
   const at = views.findIndex((candidate) => candidate.name === view.name);
   if (at === -1) views.push(view);
@@ -181,9 +245,10 @@ export function deleteView(storage: DraftStorage, key: string, name: string): vo
   );
 }
 
-/** Whether two views hold the same filters, in the same order, and the same sort. The name does not count. */
+/** Whether two views hold the same search, the same filters, in the same order, and the same sort. The name and the page do not count. */
 export const sameView = (a: SavedView, b: SavedView): boolean =>
   (a.sort ?? '') === (b.sort ?? '') &&
+  (a.q ?? '') === (b.q ?? '') &&
   a.filters.length === b.filters.length &&
   a.filters.every(
     (filter, at) =>
@@ -191,12 +256,24 @@ export const sameView = (a: SavedView, b: SavedView): boolean =>
   );
 
 /** The search of the address for a view, so that a link opens the same list. A router writes the filters as JSON in the address. */
-export function viewToSearch(view: SavedView): { filters?: readonly Filter[]; sort?: string } {
+export function viewToSearch(view: SavedView): {
+  filters?: readonly Filter[];
+  q?: string;
+  sort?: string;
+  page?: number;
+  pageSize?: number;
+} {
   return {
     ...(view.filters.length === 0 ? {} : { filters: view.filters }),
+    ...(view.q === undefined || view.q === '' ? {} : { q: view.q }),
     ...(view.sort === undefined || view.sort === '' ? {} : { sort: view.sort }),
+    ...(view.page === undefined || view.page <= 1 ? {} : { page: view.page }),
+    ...(view.pageSize === undefined || view.pageSize === PAGE_SIZES[0] ? {} : { pageSize: view.pageSize }),
   };
 }
+
+const countOf = (value: unknown): number =>
+  typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value)) ? Number(value) : 0;
 
 /** The view that an address holds. The filters may come as the JSON text or as the array that a router has already parsed. Anything else is no filter. */
 export function viewFromSearch(search: Readonly<Record<string, unknown>>): SavedView {
@@ -210,7 +287,16 @@ export function viewFromSearch(search: Readonly<Record<string, unknown>>): Saved
   }
   const filters = filtersOf(raw) ?? [];
   const sort = search['sort'];
-  return { name: '', filters, ...(typeof sort === 'string' && sort !== '' ? { sort } : {}) };
+  const page = countOf(search['page']);
+  const pageSize = countOf(search['pageSize']);
+  return {
+    name: '',
+    filters,
+    ...searchOf(search['q']),
+    ...(typeof sort === 'string' && sort !== '' ? { sort } : {}),
+    ...(Number.isSafeInteger(page) && page > 1 ? { page } : {}),
+    ...(PAGE_SIZES.indexOf(pageSize) > 0 ? { pageSize } : {}),
+  };
 }
 
 export interface CsvColumn {
@@ -257,16 +343,28 @@ export interface BulkOutcome {
 /** What worked and what did not, with the reason that the API gave for each row that failed. */
 export function bulkSummary(outcomes: readonly BulkOutcome[]): {
   ok: number;
-  failed: { id: string; message: string }[];
+  failed: { id: string; code: string; message: string }[];
 } {
   const failed = outcomes
     .filter((outcome) => outcome.status !== 'ok')
-    .map((outcome) => ({ id: outcome.id, message: outcome.error?.message ?? outcome.status }));
+    .map((outcome) => ({
+      id: outcome.id,
+      code: outcome.error?.code ?? '',
+      message: outcome.error?.message ?? outcome.status,
+    }));
   return { ok: outcomes.length - failed.length, failed };
 }
 
 /** The sizes of a page that a person may choose. The API takes up to 100 (API-14). */
 export const PAGE_SIZES: readonly number[] = [25, 50, 100];
+
+/** How many rows of a list can be reached by a page number. The API refuses a deeper page (API-14). */
+export const MAX_DEPTH = 10_000;
+
+/** The last page that a list of `total` rows can show: 1 when it is empty, and never one that the API refuses. */
+export function lastPage(total: number, pageSize: number): number {
+  return Math.max(1, Math.min(Math.ceil(total / pageSize), Math.floor(MAX_DEPTH / pageSize)));
+}
 
 /** The number of rows above which a table draws only the rows in view (UI-12). */
 export const VIRTUAL_ABOVE = 200;

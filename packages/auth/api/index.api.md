@@ -70,6 +70,7 @@ interface RateLimiter {
   }>;
   replay(consumed: readonly Consumption[]): Promise<void>;
 }
+export declare function purgeRateLimits(db: Database, olderThanMs?: number): Promise<number>;
 export declare function limitActor(db: Database, input: {
   readonly action: string;
   readonly actorId: string | null | undefined;

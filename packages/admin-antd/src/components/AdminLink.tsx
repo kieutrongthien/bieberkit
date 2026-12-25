@@ -28,7 +28,7 @@ import type { JSX, ReactNode } from 'react';
 export function AdminLink(props: {
   /** A route of the admin, such as `/crm/accounts`. */
   readonly to: string;
-  readonly search?: Readonly<Record<string, string>>;
+  readonly search?: Readonly<Record<string, unknown>>;
   readonly children: ReactNode;
 }): JSX.Element {
   return (

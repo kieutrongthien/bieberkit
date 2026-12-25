@@ -28,7 +28,7 @@ import {
   bodyOf,
   clearDraft,
   draftKey,
-  formatDateTime,
+  errorText,
   formFieldsOf,
   viewedOnly,
   editableInline,
@@ -40,23 +40,27 @@ import {
   linesBody,
   linesChanged,
   loadDraft,
+  loadDraftRecord,
   prefillOf,
   reapply,
+  reapplyLines,
   readOnlyOf,
   relatedOf,
   saveDraft,
   shortcutOf,
   statesOf,
 } from '@bieberkit/admin-core';
-import type { Line, MetaEntity, MetaTransition, Row } from '@bieberkit/admin-core';
+import type { Line, LineConflict, MetaEntity, MetaInline, MetaTransition, Row } from '@bieberkit/admin-core';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { PrintButton } from '../components/PrintButton.tsx';
+import { useOpenedFrom } from '../lib/opened-from.ts';
 import { useLeaveGuard } from '../lib/useLeaveGuard.ts';
 import { Alert, App, Button, Card, Descriptions, Form, Result, Space, Table, Tabs } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
-import { Control, fromControl, problemFields, rulesOf, toControl } from './controls.tsx';
+import { Control, fromControl, lineControlId, lineProblemsOf, problemFields, rulesOf, toControl } from './controls.tsx';
+import type { RefusedLine } from './controls.tsx';
 import { useClient, useEntity, useMeta } from '../lib/context.ts';
 import { RowMoves } from './moves.tsx';
 import { FormSection } from '../components/FormSection.tsx';
@@ -78,6 +82,31 @@ const isTyping = (target: EventTarget | null): boolean =>
 
 const isSession = (value: unknown): value is { readonly id: string } =>
   typeof value === 'object' && value !== null && typeof Reflect.get(value, 'id') === 'string';
+
+interface Difference {
+  readonly key: string;
+  readonly name: string;
+  readonly mine: string;
+  readonly theirs: string;
+}
+
+/** What differs between the form and the record as others left it. */
+function Differences(props: { readonly rows: readonly Difference[] }): JSX.Element {
+  const t = useT();
+  return (
+    <Table<Difference>
+      size="small"
+      pagination={false}
+      rowKey="key"
+      dataSource={[...props.rows]}
+      columns={[
+        { title: t('conflict.field'), dataIndex: 'name' },
+        { title: t('conflict.mine'), dataIndex: 'mine' },
+        { title: t('conflict.theirs'), dataIndex: 'theirs' },
+      ]}
+    />
+  );
+}
 
 function Editor(props: {
   readonly entity: MetaEntity;
@@ -111,11 +140,21 @@ function Editor(props: {
     const field = entity.fields.find((one) => one.key === key);
     return nameFor(field ?? {}, value) ?? words.value(field ?? { kind: 'string' }, value);
   };
+  /** A line in one text: its values, or that it was removed. */
+  const lineText = (inline: MetaInline, line: unknown): string =>
+    line === undefined
+      ? t('conflict.lineRemoved')
+      : inline.fields
+          .map((field) => words.value(field, Reflect.get(Object(line), field.key)))
+          .filter((value) => value !== '')
+          .join(', ');
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   // The lines that the form edits with the record, by collection, and whether a first try to save has shown what is wrong with them.
   const [lines, setLines] = useState<Record<string, readonly Line[]>>(() => initialLines(entity, props.row));
   const [tried, setTried] = useState(false);
+  /** What the server said about the lines at the last save. It goes from a line when the line changes. */
+  const [refused, setRefused] = useState<readonly RefusedLine[]>([]);
   const collections = editableInline(entity);
   const startLines = initialLines(entity, base);
   /** The collections whose lines are not what the form started from. */
@@ -128,6 +167,9 @@ function Editor(props: {
   const leaving = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const where = entity.path.replace('/api/v1/', '');
+  // Where a save and a cancel go: the address that the form was opened from, with the page and the filters of the list, else the list.
+  const list = `/${where}`;
+  const from = useOpenedFrom() ?? { to: list, search: {} };
   const updating = base !== undefined;
   const fields = formFieldsOf(entity);
   const canSave = updating ? allows(entity, 'update') : allows(entity, 'create');
@@ -137,6 +179,9 @@ function Editor(props: {
   const meta = useMeta();
   const controls = (values: Readonly<Record<string, unknown>>): Record<string, unknown> =>
     Object.fromEntries(fields.map((field) => [field.key, toControl(field, values[field.key])]));
+  /** What the controls hold, as the API takes it. A control that was not changed gives the value that it started from. */
+  const taken = (held: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+    Object.fromEntries(fields.map((field) => [field.key, fromControl(field, held[field.key], initial[field.key])]));
   const session = queries.getQueryData(['session']);
   const key = draftKey(
     entity.name,
@@ -147,37 +192,99 @@ function Editor(props: {
   const skip = new Set(
     fields.filter((field) => field.pii === true || field.encrypted === true).map((field) => field.key),
   );
-  const [draft, setDraft] = useState(() => loadDraft(window.localStorage, key, Date.now()));
-  const offered = draft !== undefined && isDirty(initial, draft) ? draft : undefined;
+  const [draft, setDraft] = useState(() => {
+    const values = loadDraft(window.localStorage, key, Date.now());
+    return values === undefined ? undefined : { ...loadDraftRecord(window.localStorage, key, Date.now()), values };
+  });
+  /** What others changed since the draft was kept and the draft changed too: told when it is restored. */
+  const [overlaps, setOverlaps] = useState<readonly Difference[]>([]);
+  const nameOfLines = (inline: MetaInline): string => labelOf({ ...entity, label: inline.label }, locale);
+  const lineDifferences = (inline: MetaInline, conflicts: readonly LineConflict[]): Difference[] =>
+    conflicts.map((item) => {
+      const field = inline.fields.find((one) => one.key === item.field);
+      const side = (value: unknown): string =>
+        field === undefined ? lineText(inline, value) : words.value(field, value);
+      return {
+        key: `${inline.name}.${item.id}.${item.field ?? ''}`,
+        name:
+          field === undefined ? nameOfLines(inline) : `${nameOfLines(inline)}: ${words.field(inline.entity, field)}`,
+        mine: side(item.mine),
+        theirs: side(item.theirs),
+      };
+    });
+  /** The draft on top of the record as it is now, or `undefined` when it would change nothing. */
+  const restored = ((): { values: Row; lines: Record<string, readonly Line[]>; overlaps: Difference[] } | undefined => {
+    if (draft === undefined) return undefined;
+    // A draft of an older version has no `base`, and then its values are taken as they are.
+    const merged =
+      draft.base === undefined
+        ? { values: { ...initial, ...draft.values }, conflicts: [] }
+        : reapply(draft.base, draft.values, initial);
+    const merges = collections.flatMap((inline) => {
+      const mine = draft.lines?.[inline.name];
+      const now = startLines[inline.name] ?? [];
+      return mine === undefined
+        ? []
+        : [{ inline, now, ...reapplyLines(inline, draft.baseLines?.[inline.name] ?? [], mine, now) }];
+    });
+    if (!isDirty(initial, merged.values) && !merges.some((one) => linesChanged(one.inline, one.now, one.lines)))
+      return undefined;
+    return {
+      values: merged.values,
+      lines: Object.fromEntries(merges.map((one) => [one.inline.name, one.lines])),
+      overlaps: [
+        ...merged.conflicts.map((item) => ({
+          key: item.key,
+          name: nameOf(item.key),
+          mine: shown(item.key, item.mine),
+          theirs: shown(item.key, item.theirs),
+        })),
+        ...merges.flatMap((one) => lineDifferences(one.inline, one.conflicts)),
+      ],
+    };
+  })();
 
   const current = (): Record<string, unknown> =>
-    Object.fromEntries(fields.map((field) => [field.key, fromControl(field, form.getFieldValue(field.key))]));
+    taken(Object.fromEntries(fields.map((field) => [field.key, form.getFieldValue(field.key)])));
   // What the form shows and asks for follows what it holds, so a change of one field can show or hide another (UI-11).
   const watched: Record<string, unknown> | undefined = Form.useWatch([], form);
-  const states = statesOf(
-    fields,
-    Object.fromEntries(
-      fields.map((field) => [field.key, fromControl(field, (watched ?? controls(initial))[field.key])]),
-    ),
-  );
+  const states = statesOf(fields, taken(watched ?? controls(initial)));
 
   const editLines = (name: string, next: readonly Line[]): void => {
     const all = { ...lines, [name]: next };
     setLines(all);
-    setDirty(isDirty(initial, current()) || changedLines(all).size > 0);
+    const before = lines[name] ?? [];
+    setRefused(
+      refused.filter((one) => one.collection !== name || (one.index >= 0 && before[one.index] === next[one.index])),
+    );
+    keepDraft(current(), all);
   };
 
-  const changed = (): void => {
-    const values = current();
-    const now = isDirty(initial, values);
-    setDirty(now || changedLines().size > 0);
+  /** A draft is kept a moment after the last key, and goes when the form is the same as the row again. */
+  const keepDraft = (values: Row, all: Readonly<Record<string, readonly Line[]>>): void => {
+    const touched = changedLines(all);
+    const now = isDirty(initial, values) || touched.size > 0;
+    setDirty(now);
+    // The lines of a collection with a personal or encrypted field do not rest in the browser either (PDP-01).
+    const kept = collections.filter(
+      ({ name, fields: held }) =>
+        touched.has(name) && !held.some((field) => field.pii === true || field.encrypted === true),
+    );
+    const linesFrom = (source: Readonly<Record<string, readonly Line[]>>): Record<string, readonly Line[]> =>
+      Object.fromEntries(kept.map(({ name }) => [name, source[name] ?? []]));
     clearTimeout(timer.current);
-    // A draft is kept a moment after the last key, and goes when the form is the same as the row again.
     timer.current = setTimeout(() => {
-      if (now) saveDraft(window.localStorage, key, values, Date.now(), skip);
+      if (now)
+        saveDraft(window.localStorage, key, values, Date.now(), skip, {
+          base: initial,
+          lines: linesFrom(all),
+          baseLines: linesFrom(startLines),
+        });
       else clearDraft(window.localStorage, key);
     }, 600);
   };
+
+  const changed = (): void => keepDraft(current(), lines);
 
   // Leaving with changes asks first, in the application and in the browser (UI-17).
   useLeaveGuard(dirty, leaving);
@@ -203,10 +310,44 @@ function Editor(props: {
   });
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  /** The focus goes to the first control that has a problem: a field of the record, else a field of a line. */
+  const focusProblem = (
+    name: string | undefined,
+    line: { collection: string; index: number; field: string } | undefined,
+  ): void => {
+    if (name !== undefined) form.scrollToField(name, { focus: true });
+    else if (line !== undefined)
+      document.getElementById(lineControlId(line.collection, line.index, line.field))?.focus();
+  };
+
+  /** Puts what the API refused where the person can see it: at the field, at the line, or in a message when it has neither. */
+  const showProblems = (problems: AdminApiError['problems']): void => {
+    const names = collections.map((inline) => inline.name);
+    const ofLines = lineProblemsOf(problems, names);
+    setRefused(ofLines);
+    const drawn = fields.map((field) => field.key).filter((name) => states.visible.has(name));
+    const named = problemFields(
+      problems.filter((problem) => lineProblemsOf([problem], names).length === 0),
+      fields.map((field) => field.key),
+    );
+    const atFields = named.filter((one) => drawn.includes(one.name));
+    form.setFields(atFields);
+    for (const one of named.filter((item) => !drawn.includes(item.name)))
+      void message.error(
+        ['', 'body'].includes(one.name) ? one.errors.join(' ') : `${nameOf(one.name)}: ${one.errors.join(' ')}`,
+      );
+    const line = ofLines.find((one) => one.index >= 0 && one.field !== undefined);
+    focusProblem(
+      drawn.find((name) => atFields.some((one) => one.name === name)),
+      line?.field === undefined ? undefined : { ...line, field: line.field },
+    );
+  };
+
   const save = async (values: Record<string, unknown>): Promise<void> => {
     setBusy(true);
     setConflict(undefined);
-    const converted = Object.fromEntries(fields.map((field) => [field.key, fromControl(field, values[field.key])]));
+    setRefused([]);
+    const converted = taken(values);
     try {
       // A field that its condition hides is not sent: the server would drop it, and a clear of a hidden field would be a write (UI-11).
       const { visible } = statesOf(fields, converted);
@@ -215,10 +356,14 @@ function Editor(props: {
       );
       // A line that the API would refuse is shown, and nothing is sent.
       setTried(true);
-      if (
-        collections.some((inline) => (lines[inline.name] ?? []).some((line) => lineProblems(inline, line).length > 0))
-      ) {
+      const invalid = collections.flatMap((inline) =>
+        (lines[inline.name] ?? []).flatMap((line, index) =>
+          lineProblems(inline, line).map((problem) => ({ collection: inline.name, index, field: problem.key })),
+        ),
+      );
+      if (invalid.length > 0) {
         void message.error(t('lines.invalid'));
+        focusProblem(undefined, invalid[0]);
         return;
       }
       Object.assign(
@@ -231,27 +376,20 @@ function Editor(props: {
       );
       if (base === undefined) await client.create(entity, body);
       else await client.update(entity, String(base['id']), body, Number(base['version']));
-      // The row that was cached is not the row any more, and a person who opens it again must not see the old values.
       await queries.invalidateQueries({ queryKey: ['list', entity.name] });
-      // A cached row is shown first when it is opened again, so it is dropped and not only marked stale.
-      queries.removeQueries({ queryKey: ['row', entity.name] });
       clearTimeout(timer.current);
       clearDraft(window.localStorage, key);
       leaving.current = true;
       void message.success(t('form.saved'));
-      await navigate({ to: `/${where}` });
+      await navigate(from);
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 412) {
-        setConflict(error.current ?? {});
+        // The row of a 412 has no lines, so the record is read again: what others did to its lines is a part of the conflict.
+        await client.get(entity, String(base?.['id'])).then(setConflict, () => message.error(errorText(t, error)));
       } else if (error instanceof AdminApiError && error.problems.length > 0) {
-        form.setFields(
-          problemFields(
-            error.problems,
-            fields.map((field) => field.key),
-          ),
-        );
+        showProblems(error.problems);
       } else {
-        void message.error(error instanceof Error ? error.message : t('form.notSaved'));
+        void message.error(errorText(t, error));
       }
     } finally {
       setBusy(false);
@@ -262,24 +400,51 @@ function Editor(props: {
   const merge = conflict === undefined ? undefined : reapply(initial, current(), theirs);
   const differing =
     merge === undefined ? [] : fields.filter((field) => isDirty({ v: current()[field.key] }, { v: theirs[field.key] }));
-  const who = typeof conflict?.['updatedBy'] === 'string' ? conflict['updatedBy'] : t('conflict.unknownUser');
-  const when = typeof conflict?.['updatedAt'] === 'string' ? formatDateTime(locale, conflict['updatedAt']) : '';
+  const theirLines = conflict === undefined ? {} : initialLines(entity, conflict);
+  const lineMerges =
+    conflict === undefined
+      ? []
+      : (entity.inline ?? []).map((inline) => {
+          const [mine, others] = [lines[inline.name] ?? [], theirLines[inline.name] ?? []];
+          return { inline, mine, others, ...reapplyLines(inline, startLines[inline.name] ?? [], mine, others) };
+        });
+  /** What the box says about the lines: the collections that differ, and in each what both sides changed. */
+  const lineRows = lineMerges
+    .filter(({ inline, mine, others }) => linesChanged(inline, others, mine))
+    .flatMap(({ inline, mine, others, conflicts }) => {
+      return [
+        {
+          key: inline.name,
+          name: nameOfLines(inline),
+          mine: t('conflict.lines', { count: mine.length }),
+          theirs: t('conflict.lines', { count: others.length }),
+        },
+        ...lineDifferences(inline, conflicts),
+      ];
+    });
+  // Who changed it is an id in the row: a plugin may give the name, and without one nobody is helped by the id (R2).
+  const editor = nameFor(entity.fields.find((field) => field.key === 'updatedBy') ?? {}, conflict?.['updatedBy']);
+  const who = editor === undefined || ['', '—', '…'].includes(editor) ? t('conflict.unknownUser') : editor;
+  const when = words.value({ kind: 'dateTime' }, conflict?.['updatedAt']);
 
   const takeTheirs = (): void => {
     if (conflict === undefined) return;
     setBase(conflict);
     form.setFieldsValue(controls(theirs));
+    setOverlaps([]);
+    clearTimeout(timer.current);
     clearDraft(window.localStorage, key);
     setDirty(false);
     setConflict(undefined);
-    // The answer of a 412 is the row without its lines, so the lines are read again.
-    if (collections.length > 0)
-      void client.get(entity, String(conflict['id'])).then((row) => setLines(initialLines(entity, row)));
+    setLines(theirLines);
+    setTried(false);
+    setRefused([]);
   };
   const keepMine = (): void => {
     if (conflict === undefined || merge === undefined) return;
     setBase(conflict);
     form.setFieldsValue(controls(merge.values));
+    setLines(Object.fromEntries(lineMerges.map((merged) => [merged.inline.name, merged.lines])));
     setConflict(undefined);
     setDirty(true);
   };
@@ -287,13 +452,20 @@ function Editor(props: {
   /** A move of the state field from the detail: the row of the answer is the row that the form is checked against from now on. */
   const moveHere = async (row: Row, transition: MetaTransition, input?: Row): Promise<boolean> => {
     try {
-      const saved = await client.transition(entity, String(row['id']), transition.name, Number(row['version']), input);
+      const answer = await client.transition(entity, String(row['id']), transition.name, Number(row['version']), input);
+      // The answer of a move holds the fields of the record and not its lines, which a move leaves as they were.
+      const kept = Object.fromEntries(
+        (entity.inline ?? []).flatMap(({ name }) => (base?.[name] === undefined ? [] : [[name, base[name]]])),
+      );
+      const saved: Row = { ...kept, ...answer };
+      // What was typed and not saved stays, and every other field takes what the move gave it.
+      form.setFieldsValue(controls(reapply(initial, current(), initialValues(entity, saved)).values));
       setBase(saved);
       void message.success(t('list.moved', { name: words.choice(transition.name) }));
       await queries.invalidateQueries({ queryKey: ['list', entity.name] });
       return true;
     } catch (error) {
-      void message.error(error instanceof Error ? error.message : t('list.notMoved'));
+      void message.error(errorText(t, error));
       return false;
     }
   };
@@ -334,21 +506,16 @@ function Editor(props: {
           description={
             <Space orientation="vertical" style={{ width: '100%' }}>
               {when === '' ? null : <span>{t('conflict.changedBy', { who, when })}</span>}
-              {differing.length === 0 ? null : (
-                <Table
-                  size="small"
-                  pagination={false}
-                  rowKey="key"
-                  dataSource={differing.map((field) => ({
-                    key: field.key,
-                    name: nameOf(field.key),
-                    mine: shown(field.key, current()[field.key]),
-                    theirs: shown(field.key, theirs[field.key]),
-                  }))}
-                  columns={[
-                    { title: t('conflict.field'), dataIndex: 'name' },
-                    { title: t('conflict.mine'), dataIndex: 'mine' },
-                    { title: t('conflict.theirs'), dataIndex: 'theirs' },
+              {differing.length + lineRows.length === 0 ? null : (
+                <Differences
+                  rows={[
+                    ...differing.map((field) => ({
+                      key: field.key,
+                      name: nameOf(field.key),
+                      mine: shown(field.key, current()[field.key]),
+                      theirs: shown(field.key, theirs[field.key]),
+                    })),
+                    ...lineRows,
                   ]}
                 />
               )}
@@ -362,19 +529,22 @@ function Editor(props: {
           }
         />
       )}
-      {offered === undefined ? null : (
+      {restored === undefined ? null : (
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
           message={t('form.draftFound')}
+          {...(updating && draft?.base === undefined ? { description: t('form.draftOld') } : {})}
           action={
             <Space>
               <Button
                 size="small"
                 type="primary"
                 onClick={() => {
-                  form.setFieldsValue(controls(offered));
+                  form.setFieldsValue(controls(restored.values));
+                  setLines({ ...lines, ...restored.lines });
+                  setOverlaps(restored.overlaps);
                   setDraft(undefined);
                   setDirty(true);
                 }}
@@ -394,10 +564,20 @@ function Editor(props: {
           }
         />
       )}
+      {overlaps.length === 0 ? null : (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={t('form.draftConflicts')}
+          description={<Differences rows={overlaps} />}
+        />
+      )}
       <Form<Record<string, unknown>>
         form={form}
         layout="vertical"
         initialValues={controls(initial)}
+        scrollToFirstError={{ focus: true }}
         onValuesChange={changed}
         onFinish={(values) => void save(values)}
       >
@@ -425,6 +605,7 @@ function Editor(props: {
               inline={inline}
               lines={lines[inline.name] ?? []}
               checked={tried}
+              refused={refused.filter((one) => one.collection === inline.name)}
               onChange={(next) => editLines(inline.name, next)}
             />
           </FormSection>
@@ -440,7 +621,7 @@ function Editor(props: {
                 {t('form.save')}
               </Button>
             ) : null}
-            <Button onClick={() => void navigate({ to: `/${where}` })}>{t('common.cancel')}</Button>
+            <Button onClick={() => void navigate(from)}>{t('common.cancel')}</Button>
           </Space>
         )}
       </Form>
@@ -453,6 +634,8 @@ function Editor(props: {
     form.setFieldsValue(controls(initial));
     setLines(startLines);
     setTried(false);
+    setRefused([]);
+    setOverlaps([]);
     clearTimeout(timer.current);
     clearDraft(window.localStorage, key);
     setDirty(false);
@@ -465,7 +648,7 @@ function Editor(props: {
             ? titled || labelOf(entity, locale)
             : t(updating ? 'form.edit' : 'form.new', { name: labelOf(entity, locale) })
         }
-        back={{ to: `/${where}`, label: labelOf(entity, locale) }}
+        back={{ to: list, ...(from.to === list ? { search: from.search } : {}), label: labelOf(entity, locale) }}
         {...(titled === '' || viewing ? {} : { description: titled })}
         {...(id === undefined ? {} : { actions: <PrintButton entity={entity.name} id={id} /> })}
       />
@@ -518,11 +701,13 @@ export function FormScreen(): JSX.Element {
     queryKey: ['row', entity?.name, id],
     queryFn: () => (entity === undefined || id === undefined ? Promise.resolve({}) : client.get(entity, id)),
     enabled: entity !== undefined && id !== undefined,
+    // The form starts from the row that it is given first, so a row from an earlier visit would be edited as if it were the row of now.
+    gcTime: 0,
   });
   // A query that is not enabled stays pending, so only a row that is being read is waited for.
   if (loading || (id !== undefined && row.isPending)) return <Card loading />;
   if (entity === undefined || !entity.can.read) return <Result status="404" title={t('form.missing')} />;
-  if (row.isError) return <Result status="error" title={t('form.rowLoadError')} subTitle={row.error.message} />;
+  if (row.isError) return <Result status="error" title={t('form.rowLoadError')} subTitle={errorText(t, row.error)} />;
   if (replacement !== undefined)
     return (
       <Slot

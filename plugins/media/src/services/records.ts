@@ -22,8 +22,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { emitEvent, recordAudit } from '@bieberkit/data/orm';
-import type { runInTransaction } from '@bieberkit/data/orm';
+import { emitEvent, entityOfSchema, recordAudit } from '@bieberkit/data/orm';
+import type { OrmSchema, runInTransaction } from '@bieberkit/data/orm';
 import { DELETED_EVENT } from '../events/names.ts';
 import { pathOf } from './content.ts';
 import type { ImageFormat } from '@bieberkit/storage';
@@ -35,6 +35,16 @@ export type Row = Record<string, unknown>;
 
 export const classOf = (em: EntityManager, name: string): abstract new (...args: never[]) => Record<string, unknown> =>
   em.getMetadata().getByClassName(name).class;
+
+/** The schema that an entity was compiled to, which `aggregate` reads by. */
+export function schemaOf(em: EntityManager, name: string): OrmSchema {
+  const found = em.config
+    .get('entities')
+    .flatMap((item) => (typeof item === 'string' || typeof item === 'function' ? [] : [item]))
+    .find((schema) => entityOfSchema(schema).name === name);
+  if (found === undefined) throw new Error(`${name} is not an entity of this database.`);
+  return found;
+}
 
 export const read = (row: unknown, name: string): unknown => Reflect.get(Object(row), name);
 

@@ -25,13 +25,14 @@
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
-import { emitEvent, runAsTenant, runInTransaction } from '@bieberkit/data/orm';
+import { emitEvent, runAsTenant, runInTransaction, runInUnitOfWork } from '@bieberkit/data/orm';
 import { createTestApp, describeDialects } from '@bieberkit/testing';
 import type { Client, TestApp, TestAppOptions } from '@bieberkit/testing';
-import plugin, { backoffMs, deliverJob, MAX_ATTEMPTS, verifySignature } from './index.ts';
+import plugin, { backoffMs, deliverJob, Delivery, MAX_ATTEMPTS, pruneJob, verifySignature } from './index.ts';
 
 const ENDPOINTS = '/api/v1/webhooks/endpoints';
 const DELIVERIES = '/api/v1/webhooks/deliveries';
+const OTHER_TENANT = '0190f6b2-7c4e-7000-8000-0000000000b2';
 
 interface Received {
   readonly headers: IncomingMessage['headers'];
@@ -209,7 +210,7 @@ describeDialects('WH the webhooks plugin', ({ open }) => {
 
   it('DATA-09 an event of one tenant does not reach the endpoint of another, and the log is of its own tenant', async () => {
     const { app, manager } = await world();
-    const other = app.withTenant('0190f6b2-7c4e-7000-8000-0000000000b2');
+    const other = app.withTenant(OTHER_TENANT);
     const otherManager = await other.actingAs(other.newUser(), ['manager']);
     const mine = await receiver();
     const theirs = await receiver();
@@ -266,6 +267,62 @@ describeDialects('WH the webhooks plugin', ({ open }) => {
     await app.close();
   });
 
+  it('WH-05 the log is kept for thirty days, or as long as the administrator says, in every tenant', async () => {
+    const settingValues: Record<string, unknown> = {};
+    const { app, manager } = await world({ settingValues });
+    const hook = await receiver();
+    const { id } = await make(manager, hook.url);
+    const other = app.withTenant(OTHER_TENANT);
+    const theirs = await other.actingAs(other.newUser(), ['manager']);
+    await make(theirs, hook.url);
+    const age = async (event: string, days: number): Promise<void> => {
+      await runInUnitOfWork(app.db, (em) =>
+        app.db.asSystem('test: age a delivery', () =>
+          em.nativeUpdate(
+            em.getMetadata().getByClassName(Delivery.name).class,
+            { event },
+            { createdAt: new Date(Date.now() - days * 86_400_000) },
+          ),
+        ),
+      );
+    };
+    for (const event of ['crm.old', 'crm.new']) await emit(app, event);
+    await emit(app, 'crm.theirs', {}, OTHER_TENANT);
+    await age('crm.old', 31);
+    await age('crm.new', 29);
+    await age('crm.theirs', 31);
+    await app.queue.dispatch(pruneJob, {});
+    expect((await rows(manager)).map((row) => row['event'])).toEqual(['crm.new']);
+    expect(await rows(theirs)).toEqual([]);
+
+    settingValues['webhooks.retention-days'] = 7;
+    await app.queue.dispatch(pruneJob, {});
+    expect(await rows(manager)).toEqual([]);
+    expect((await manager.get(`${ENDPOINTS}/${id}`)).status).toBe(200);
+    expect(plugin.module.contributions['schedules']).toEqual([{ job: pruneJob, cron: '23 4 * * *' }]);
+    await app.close();
+  });
+
+  it('Q-16 a delivery that is told to stop leaves the call, and is in the log as failed', async () => {
+    const { app, manager } = await world({
+      pluginEnv: { WEBHOOKS_ALLOW_HOSTS: ['127.0.0.1'], WEBHOOKS_TIMEOUT_MS: 5000 },
+    });
+    const hook = await receiver(() => 'hang');
+    const { id } = await make(manager, hook.url);
+    const started = performance.now();
+    await expect(
+      runAsTenant(app.tenant, async () =>
+        deliverJob.handler(
+          { endpointId: id, eventId: 'e-stop', event: 'crm.deal.won', body: '{}' },
+          { jobId: 'wh-stop', attempt: 1, requestId: 'r-1', log: app.logger, signal: AbortSignal.timeout(80) },
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'WEBHOOK_DELIVERY_FAILED' });
+    expect(performance.now() - started).toBeLessThan(2500);
+    expect(await rows(manager)).toMatchObject([{ status: 'failed', attempt: 1 }]);
+    await app.close();
+  });
+
   it('WH-01 the eighth failure is dead, in the log and in the dead letters', async () => {
     const { app, manager } = await world();
     const hook = await receiver(() => 503);
@@ -318,6 +375,29 @@ describeDialects('WH the webhooks plugin', ({ open }) => {
     expect((await log(manager))[0]).toMatchObject({ attempt: 1, status: 'failed', statusCode: null });
     expect(slow.received.length).toBeGreaterThanOrEqual(1);
     expect(await attempts(app)).toBe(MAX_ATTEMPTS);
+    await app.close();
+  });
+
+  it('WH-01 the endpoints past the first hundred are on the next page', async () => {
+    const { app, manager, reader } = await world();
+    const made: string[] = [];
+    for (let n = 0; n < 101; n += 1) made.push((await make(manager, 'https://example.com/hook')).id);
+    const first = await reader.get(ENDPOINTS);
+    expect(listOf(first.body)).toHaveLength(100);
+    const { nextCursor, ...meta }: Record<string, unknown> = Object(first.body['meta']);
+    expect(meta).toEqual({ pageSize: 100 });
+    const second = await reader.get(`${ENDPOINTS}?cursor=${String(nextCursor)}`);
+    expect(second.body['meta']).toEqual({ pageSize: 100, nextCursor: null });
+    const seen = [...listOf(first.body), ...listOf(second.body)].map((row) => row['id']);
+    // The newest first, each of them once.
+    expect(seen).toEqual(made.toReversed());
+
+    const small = await reader.get(`${ENDPOINTS}?pageSize=2`);
+    expect(listOf(small.body).map((row) => row['id'])).toEqual(seen.slice(0, 2));
+    expect(small.body['meta']).toEqual({ pageSize: 2, nextCursor: seen[1] });
+    const bad = await reader.get(`${ENDPOINTS}?cursor=nowhere`);
+    expect([bad.status, bad.body['code']]).toEqual([400, 'WEBHOOK_INVALID']);
+    expect((await reader.get(`${ENDPOINTS}?pageSize=101`)).status).toBe(400);
     await app.close();
   });
 

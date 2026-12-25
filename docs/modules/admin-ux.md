@@ -60,21 +60,21 @@ Chosen by the maintainer on 2026-11-28, with the identity of today ("A" of the v
 
 They go in `@bieberkit/admin-antd` and are exported, so that a plugin of a project looks the same (UI-38). All are additions: the props that exist keep their meaning. The exact signatures are fixed in the plan of the Users slice and tracked by the API report.
 
-| Part           | What it does                                                                                                         |
-| -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `PageHeader`   | A screen declares title, sentence, back link, state and actions; the shell draws them in place of its own title (R3) |
-| `DataList`     | Adds: a menu of the row, error with retry, a skeleton of a table, the empty state                                    |
-| `FilterBar`    | Search while typing, filters, "Clear", the count of active filters, a drawer on a phone                              |
-| `EmptyState`   | Picture, title, sentence, next action                                                                                |
-| `StatusBadge`  | A tone (neutral, info, success, warning, danger) with a dot and a text, so color is not the only sign                |
-| `PersonCell`   | Initials, name and a second line                                                                                     |
-| `FormSection`  | Title and help on the left, controls on the right; one column when narrow                                            |
-| `SaveBar`      | The bar of R5                                                                                                        |
-| `useConfirm`   | The question of R5                                                                                                   |
-| `Technical`    | The closed part of R2, with a button that copies                                                                     |
-| `When`         | "5 minutes ago", with the exact date and time on hover and for a screen reader                                       |
-| `FileDrop`     | Drop files or choose them, with the limits in words                                                                  |
-| `useCodeLabel` | The label of a code (below)                                                                                          |
+| Part           | What it does                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `PageHeader`   | A screen declares title, sentence, back link, state and actions; the shell draws them in place of its own title (R3)             |
+| `DataList`     | Adds: a menu of the row, error with retry, a skeleton of a table, the empty state                                                |
+| `FilterBar`    | Search while typing, filters, "Clear", the count of active filters, a drawer on a phone. A filter may bring a control of its own |
+| `EmptyState`   | Picture, title, sentence, next action                                                                                            |
+| `StatusBadge`  | A tone (neutral, info, success, warning, danger) with a dot and a text, so color is not the only sign                            |
+| `PersonCell`   | Initials, name and a second line                                                                                                 |
+| `FormSection`  | Title and help on the left, controls on the right; one column when narrow                                                        |
+| `SaveBar`      | The bar of R5                                                                                                                    |
+| `useConfirm`   | The question of R5                                                                                                               |
+| `Technical`    | The closed part of R2, with a button that copies                                                                                 |
+| `When`         | "5 minutes ago", with the exact date and time on hover and for a screen reader                                                   |
+| `FileDrop`     | Drop files or choose them, with the limits in words                                                                              |
+| `useCodeLabel` | The label of a code (below)                                                                                                      |
 
 ### Labels of codes
 
@@ -93,7 +93,12 @@ Chosen by the maintainer on 2026-11-28, after the first review of the Users pilo
 
 For Users: filters of state, role, verified email and when added; bulk disable, enable, invitation, a role and delete; export.
 
-The generic list takes this table with its slice, and keeps its own filters by field.
+The generic list takes the same table and the same bar:
+
+- **Search** by `q` when the entity has `searchable` fields, and `/` takes the focus to it. An entity without one opens "More filters" with `/`.
+- **Filters in the bar:** the first four fields that offer a choice (`oneOf`, a state, yes or no, a relation). Every field that the API filters by is under "More filters", with its conditions, and what is set there is a tag that names its values: a record by its title, a choice by its label. A condition takes the place of the one with the same field and operator. A day of a date and time is the whole day of the person, from midnight to midnight in the zone of the browser.
+- **Address:** the filters, the search, the sort and the page. Another filter is a new entry of the history, and another page replaces the entry. A form goes back to the address that the list opened it from.
+- **Depth:** pages reach the first 10,000 rows, as far as the API reads by page, and beyond them the list says to filter.
 
 ## The frame
 

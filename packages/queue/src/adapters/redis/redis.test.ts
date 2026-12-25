@@ -333,6 +333,28 @@ describeQueueRedis('Q-11 the redis driver', ({ url, prefix, clean }) => {
       await worker.stop();
       await queue.close();
     });
+
+    it('Q-04 purge removes the dead jobs only when it is told how old', async () => {
+      const bad = defineJob({
+        name: 'r.purge-dead',
+        input: empty,
+        attempts: 1,
+        handler: async () => {
+          throw new Error('x');
+        },
+      });
+      const queue = await make([bad]);
+      const worker = queue.createWorker({ pollMs: 20 });
+      worker.start();
+      await queue.dispatch(bad, {}, { jobId: 'dead' });
+      await waitFor(async () => (await queue.stats()).default.dead === 1);
+      expect(await queue.purge({ olderThanMs: 0 })).toBe(0);
+      expect(await queue.purge({ deadOlderThanMs: 60_000 })).toBe(0);
+      expect(await queue.purge({ deadOlderThanMs: 0 })).toBe(1);
+      expect((await queue.stats()).default.dead).toBe(0);
+      await worker.stop();
+      await queue.close();
+    });
   });
 
   describe('the prefix and the config', () => {

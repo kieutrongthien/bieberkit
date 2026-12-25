@@ -97,18 +97,21 @@ test('UI-07 a form that asks for the input of a move, and the filters that are s
   await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.goto('/admin/crm/accounts');
-  await page.getByRole('combobox', { name: 'Field' }).click();
-  await page
-    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
-    .getByTitle('Tier', { exact: true })
-    .click();
-  await page.getByRole('combobox', { name: 'Value' }).click();
-  await page
-    .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
-    .getByTitle('Gold', { exact: true })
-    .click();
+  await page.getByText('More filters', { exact: true }).click();
+  for (const [name, option] of [
+    ['Active', 'Active: Yes'],
+    ['Field', 'Tier'],
+    ['Condition', 'is not'],
+    ['Value', 'Gold'],
+  ] as const) {
+    await page.getByRole('combobox', { name, exact: true }).click();
+    await page
+      .locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')
+      .getByTitle(option, { exact: true })
+      .click();
+  }
   await page.getByRole('button', { name: 'Add filter' }).click();
-  await expect(page.getByText('Tier is Gold')).toBeVisible();
+  await expect(page.getByText('Tier is not Gold')).toBeVisible();
   await expect(page.locator('.ant-select-dropdown:not(.ant-select-dropdown-hidden)')).toHaveCount(0);
   expect(await violations(page)).toEqual([]);
 });

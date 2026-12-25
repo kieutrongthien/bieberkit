@@ -27,6 +27,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { requestContext } from '@bieberkit/core';
 import {
   applyPluginMigrations,
   AuditLog,
@@ -42,7 +43,7 @@ import { createBulkJob, JOBS_PATH, registerJobRoutes } from './bulk-job.ts';
 import { Account, AccountNote, Hidden, Note, Person } from './entity-app.ts';
 import { registerEntityRoutes } from './entity-routes.ts';
 import type { Authorizer, Principal } from './ports.ts';
-import { OTHER_TENANT, TENANT, testServer } from './testing.ts';
+import { memoryLogger, OTHER_TENANT, TENANT, testServer } from './testing.ts';
 
 const directory = mkdtempSync(join(tmpdir(), 'bk-bulk-'));
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
@@ -137,7 +138,7 @@ async function setup(options: { authorizer?: Authorizer; withQueue?: boolean } =
     });
     return last ?? {};
   };
-  return { db, queue, server, who, accounts, bulk, job, ended };
+  return { db, queue, bulkJob, server, who, accounts, bulk, job, ended };
 }
 
 const items = (ids: string[]) => ids.map((id) => ({ id, version: 1 }));
@@ -192,6 +193,37 @@ describe('API-14 a bulk call above 100 rows is a job', () => {
     expect(audits).toHaveLength(5);
     expect(JSON.stringify(audits)).toContain(ALICE.id);
     await worker.stop();
+  });
+
+  it('Q-16 a job that is told to stop before it ends changes no row', async () => {
+    const stop = new AbortController();
+    let updates = 0;
+    const authorizer: Authorizer = {
+      can: async () => true,
+      allows: async (_principal, _entity, action) => {
+        if (action === 'update' && (updates += 1) === 2) stop.abort(new Error('told to stop'));
+        return true;
+      },
+    };
+    const app = await setup({ authorizer });
+    const ids = await app.accounts(3);
+    await expect(
+      requestContext.run({ requestId: 'r-1', tenantId: TENANT, userId: ALICE.id }, async () =>
+        app.bulkJob.job.handler(
+          {
+            entity: 'crm.Account',
+            body: { operation: 'update', items: items(ids), data: { tier: 'gold' } },
+            principal: ALICE,
+          },
+          { jobId: 'j-1', attempt: 1, requestId: 'r-1', tenantId: TENANT, log: memoryLogger(), signal: stop.signal },
+        ),
+      ),
+    ).rejects.toThrow('told to stop');
+    expect(updates).toBe(2);
+    for (const id of ids) {
+      const row = json((await app.server.inject({ method: 'GET', url: `${BASE}/${id}` })).body).data;
+      expect(row).toMatchObject({ version: 1 });
+    }
   });
 
   it('API-14 a call that is sent again with the same Idempotency-Key is one job', async () => {

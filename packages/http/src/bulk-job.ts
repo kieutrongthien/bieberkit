@@ -85,9 +85,12 @@ export function createBulkJob(options: BulkJobOptions): BulkJob {
       const schema = options.schemas.find((candidate) => entityOfSchema(candidate).name === data.entity);
       if (schema === undefined) throw new Error(`The entity ${data.entity} is not served by this server.`);
       const url = `${pathOf(entityOfSchema(schema))}/bulk`;
-      const route = entityRoutes(schema, { db: options.db, schemas: options.schemas, background: true }).find(
-        (candidate) => candidate.method === 'POST' && candidate.url === url,
-      );
+      const route = entityRoutes(schema, {
+        db: options.db,
+        schemas: options.schemas,
+        background: true,
+        signal: context.signal,
+      }).find((candidate) => candidate.method === 'POST' && candidate.url === url);
       if (route === undefined) throw new Error(`The entity ${data.entity} has no bulk route.`);
       const info: RequestInfo = { method: 'POST', path: url, headers: {}, ip: '127.0.0.1' };
       const ctx: RouteContext = {

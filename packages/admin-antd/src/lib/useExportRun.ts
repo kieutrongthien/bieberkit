@@ -22,16 +22,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { askExport, cancelExport, exportProblem, pollDelay, readExport } from '@bieberkit/admin-core';
+import { askExport, cancelExport, exportProblem, readExport } from '@bieberkit/admin-core';
 import type { AdminClient, ExportAnswer, ExportAsked, MessageKey } from '@bieberkit/admin-core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useClient } from './context.ts';
 import { downloadFrom } from './download.ts';
-
-/** After this long the person is told that it takes longer than usual. */
-const SLOW_MS = 30_000;
-/** A call that gets no answer is tried this many times in a row before the wait ends: a connection drops for a moment. */
-const TRIES = 3;
+import { waitFor } from './wait-for.ts';
 
 export type ExportStep =
   | { readonly step: 'choose' }
@@ -48,37 +44,13 @@ export interface ExportRun {
   readonly reset: () => void;
 }
 
-const pause = (ms: number, signal: AbortSignal): Promise<void> =>
-  new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener('abort', () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
-
-/** Asks until the file is made or there will be none. It ends with nothing when the person stopped waiting. */
-async function wait(
+/** The answer when the file is made or there will be none, and nothing while the server works on it. */
+async function ended(
   client: AdminClient,
   id: string,
-  signal: AbortSignal,
-  onSlow: () => void,
-): Promise<ExportAnswer | undefined> {
-  const since = Date.now();
-  let missed = 0;
-  for (let asked = 0; ; asked += 1) {
-    await pause(pollDelay(asked), signal);
-    if (signal.aborted) return undefined;
-    try {
-      const answer = await readExport(client, id);
-      if (answer.state !== 'exporting') return answer;
-      missed = 0;
-    } catch (error) {
-      missed += 1;
-      if (missed >= TRIES) throw error;
-    }
-    if (Date.now() - since >= SLOW_MS) onSlow();
-  }
+): Promise<Exclude<ExportAnswer, { readonly state: 'exporting' }> | undefined> {
+  const answer = await readExport(client, id);
+  return answer.state === 'exporting' ? undefined : answer;
 }
 
 interface Running {
@@ -120,7 +92,11 @@ export function useExportRun(): ExportRun {
           await cancelExport(client, id);
           return;
         }
-        const answer = await wait(client, id, signal, () => show({ step: 'preparing', slow: true }));
+        const answer = await waitFor(
+          () => ended(client, id),
+          signal,
+          () => show({ step: 'preparing', slow: true }),
+        );
         if (answer === undefined) return;
         run.done = true;
         if (answer.state === 'done') {

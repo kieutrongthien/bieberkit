@@ -115,7 +115,7 @@ describe('13.4 the stages run in order', () => {
     expect(calls).toContain('ipLimiter');
   });
 
-  it('SEC-10 a file that the server serves besides its API, such as a script of the admin, counts for the address and not for the person', async () => {
+  it('SEC-10 what the server serves besides its API counts for the address and not for the person', async () => {
     const { server, calls } = recording();
     server.fallback(async () => new Response('file', { status: 200 }));
     server.mount({ prefix: '/admin', handler: async () => new Response('file', { status: 200 }) });

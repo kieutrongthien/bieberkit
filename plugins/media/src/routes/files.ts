@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { MAX_CURSOR_LENGTH } from '@bieberkit/data';
 import { defineRoute, ValidationFailed } from '@bieberkit/http';
 import { attachmentOf } from '@bieberkit/storage';
 import { SORTS } from '../services/listing.ts';
@@ -102,7 +103,7 @@ export const fileRoutes: readonly RouteDef[] = [
           createdFrom: { type: 'string', format: 'date-time' },
           createdTo: { type: 'string', format: 'date-time' },
           pageSize: { type: 'integer', minimum: 1 },
-          cursor: { type: 'string', maxLength: 1024 },
+          cursor: { type: 'string', maxLength: MAX_CURSOR_LENGTH },
           withTotal: { type: 'boolean' },
         },
         additionalProperties: false,
@@ -281,13 +282,29 @@ export const fileRoutes: readonly RouteDef[] = [
     method: 'GET',
     url: `${MEDIA}/:id/content`,
     permission: 'media.read',
-    schema: { params: byId, query: widthQuery, response: { 200: {} } },
+    schema: { params: byId, query: widthQuery, response: { 200: {}, 206: {}, 416: {} } },
     async handler(ctx) {
       // For a disk that cannot sign URLs (MED-02): the bytes, after the permission check, never shown as a page.
-      const found = await ctx.services.media.content(idOf(ctx), widthOf(ctx.query['width']));
+      // A Range is honored, so that a video can be sought (S-07), unless the request waits on a validator that a file has none of.
+      const asked = ctx.headers['if-range'] === undefined ? ctx.headers['range'] : undefined;
+      const found = await ctx.services.media.content(
+        idOf(ctx),
+        widthOf(ctx.query['width']),
+        typeof asked === 'string' ? asked : undefined,
+      );
       ctx.header('content-type', found.contentType);
       ctx.header('x-content-type-options', 'nosniff');
       ctx.header('content-disposition', attachmentOf(found.filename));
+      ctx.header('accept-ranges', 'bytes');
+      if (found.range === 'unsatisfiable') {
+        ctx.status(416);
+        ctx.header('content-range', `bytes */${String(found.size)}`);
+      } else if (found.range !== undefined) {
+        const [first, last] = found.range;
+        ctx.status(206);
+        ctx.header('content-range', `bytes ${String(first)}-${String(last)}/${String(found.size)}`);
+        ctx.header('content-length', String(last - first + 1));
+      }
       return found.stream;
     },
   }),

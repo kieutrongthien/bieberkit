@@ -24,8 +24,9 @@
 
 import { OutboxEntry, AuditLog, entityOfSchema } from '@bieberkit/data/orm';
 import type { OrmSchema } from '@bieberkit/data/orm';
+import { defineEntity, f } from '@bieberkit/data';
 import { describe, expect, it } from 'vitest';
-import { entityApp, USER } from './entity-app.ts';
+import { authorizerWithout, entityApp, USER } from './entity-app.ts';
 import type { EntityApp } from './entity-app.ts';
 import { TENANT } from './testing.ts';
 
@@ -152,6 +153,23 @@ describe('13.1 create', () => {
     expect(row?.['createdBy']).toBe(USER.id);
   });
 
+  it('SCH-09 a required text of white space only is refused at its field, on a create and on an update', async () => {
+    const app = await entityApp();
+    const problem = { path: 'body.name', message: 'must not be blank' };
+    const refused = await app.server.inject({ method: 'POST', url: BASE, payload: valid({ name: '   ' }) });
+    expect(refused.statusCode).toBe(400);
+    expect(JSON.parse(refused.body)).toMatchObject({ errors: [problem] });
+    const made = json((await app.server.inject({ method: 'POST', url: BASE, payload: valid() })).body).data;
+    const update = await app.server.inject({
+      method: 'PATCH',
+      url: `${BASE}/${String(made?.id)}`,
+      headers: { 'if-match': String(made?.['version']) },
+      payload: { name: '\u3000' },
+    });
+    expect(update.statusCode).toBe(400);
+    expect(JSON.parse(update.body)).toMatchObject({ errors: [problem] });
+  });
+
   it('13.1 never writes the tenant, the delete token or a shadow column', async () => {
     const app = await entityApp();
     const response = await app.server.inject({ method: 'POST', url: BASE, payload: valid() });
@@ -204,38 +222,34 @@ describe('13.1 create', () => {
 });
 
 describe('13.1 get', () => {
-  it('API-08 answers the row with an ETag that is its version', async () => {
+  it('API-08 answers the row with an ETag that holds its version', async () => {
     const app = await entityApp();
     const row = await create(app);
     const response = await app.server.inject({ method: 'GET', url: `${BASE}/${row.id}` });
     expect(response.statusCode).toBe(200);
-    expect(response.headers['etag']).toBe('W/"1"');
+    expect(response.headers['etag']).toMatch(/^W\/"1-[\w-]{16}"$/);
     expect(json(response.body).data).toMatchObject({ id: row.id, code: row['code'] });
   });
 
   it('API-08 answers 304 with no body when If-None-Match is the ETag, and a new body after a change', async () => {
     const app = await entityApp();
     const row = await create(app);
-    const cached = await app.server.inject({
-      method: 'GET',
-      url: `${BASE}/${row.id}`,
-      headers: { 'if-none-match': 'W/"1"' },
-    });
+    const read = (headers: Record<string, string> = {}) =>
+      app.server.inject({ method: 'GET', url: `${BASE}/${row.id}`, headers });
+    const etag = String((await read()).headers['etag']);
+    const cached = await read({ 'if-none-match': etag });
     expect(cached.statusCode).toBe(304);
     expect(cached.body).toBe('');
-    await app.server.inject({
+    const saved = await app.server.inject({
       method: 'PATCH',
       url: `${BASE}/${row.id}`,
-      headers: { 'if-match': 'W/"1"' },
+      headers: { 'if-match': etag },
       payload: { note: 'changed' },
     });
-    const fresh = await app.server.inject({
-      method: 'GET',
-      url: `${BASE}/${row.id}`,
-      headers: { 'if-none-match': 'W/"1"' },
-    });
+    expect(saved.statusCode).toBe(200);
+    const fresh = await read({ 'if-none-match': etag });
     expect(fresh.statusCode).toBe(200);
-    expect(fresh.headers['etag']).toBe('W/"2"');
+    expect(fresh.headers['etag']).toMatch(/^W\/"2-/);
   });
 
   it('13.1 a GET is not cached by shared caches unless the route says so', async () => {
@@ -275,6 +289,13 @@ async function entityAppOtherTenant(app: EntityApp) {
   registerEntityRoutes(server, app.schemas, { db: app.db });
   return server;
 }
+
+/** The status, the code and the paths of a problem, and what a refusal of the value at `path` is. */
+function refusal(response: { statusCode: number; body: string }): unknown[] {
+  const body: { code?: string; errors?: { path: string }[] } = JSON.parse(response.body);
+  return [response.statusCode, body.code, body.errors?.map((issue) => issue.path)];
+}
+const refused = (path: string): unknown[] => [400, 'HTTP_VALIDATION_FAILED', [path]];
 
 async function seeded(count = 12) {
   const app = await entityApp();
@@ -317,6 +338,68 @@ describe('13.1 list', () => {
     expect(rows(second).map((row) => row['code'])).toEqual(['K05', 'K06', 'K07', 'K08', 'K09']);
     const big = json((await app.server.inject({ method: 'GET', url: `${BASE}?pageSize=500` })).body);
     expect(big.meta?.['pageSize']).toBe(100);
+  });
+
+  it('DATA-11 a list sorted by a long text goes on to its next page', async () => {
+    const Title = defineEntity({
+      name: 'crm.Title',
+      table: 'crm_titles',
+      api: { list: true, create: true },
+      fields: { id: f.id(), text: f.string({ max: 255 }).index() },
+    });
+    const app = await entityApp({}, undefined, [Title]);
+    const url = '/api/v1/crm/titles';
+    for (const letter of ['a', 'b', 'c']) {
+      const made = await app.server.inject({ method: 'POST', url, payload: { text: letter + 'ế'.repeat(254) } });
+      expect(made.statusCode).toBe(201);
+    }
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const after = cursor === undefined ? '' : `&cursor=${cursor}`;
+      const page = await app.server.inject({ method: 'GET', url: `${url}?sort=text&pageSize=1${after}` });
+      expect(page.statusCode).toBe(200);
+      const body = json(page.body);
+      seen.push(...rows(body).map((row) => String(row['text']).slice(0, 1)));
+      const next = body.meta?.['nextCursor'];
+      cursor = typeof next === 'string' ? next : undefined;
+    } while (cursor !== undefined && seen.length < 5);
+    expect(seen).toEqual(['a', 'b', 'c']);
+    expect((await app.server.inject({ method: 'GET', url: `${url}?sort=text&pageSize=1&page=1` })).statusCode).toBe(
+      200,
+    );
+  });
+
+  it('DATA-11 a text that is too long for a cursor is no failure of the server, and page numbers still work', async () => {
+    const Essay = defineEntity({
+      name: 'crm.Essay',
+      table: 'crm_essays',
+      api: { list: true, create: true },
+      fields: { id: f.id(), text: f.string({ max: 3000 }).index() },
+    });
+    const app = await entityApp({}, undefined, [Essay]);
+    const url = '/api/v1/crm/essays';
+    for (const letter of ['a', 'b'])
+      await app.server.inject({ method: 'POST', url, payload: { text: letter + 'ế'.repeat(2999) } });
+    const first = await app.server.inject({ method: 'GET', url: `${url}?sort=text&pageSize=1` });
+    expect([first.statusCode, json(first.body).code]).toEqual([400, 'DATA_CURSOR_INVALID']);
+    const second = await app.server.inject({ method: 'GET', url: `${url}?sort=text&pageSize=1&page=1` });
+    expect(second.statusCode).toBe(200);
+    expect(rows(json(second.body))).toHaveLength(1);
+  });
+
+  it('SEC-04 a NUL character is refused with 400, at the value that has it', async () => {
+    const app = await entityApp();
+    const list = (query: string) => app.server.inject({ method: 'GET', url: `${BASE}?${query}` });
+    expect(refusal(await list('q=a%00'))).toEqual(refused('query.q'));
+    expect(refusal(await list('filter[code][eq]=%00'))).toEqual(refused('query.filter[code][eq]'));
+    const send = (payload: Record<string, unknown>) =>
+      app.server.inject({ method: 'POST', url: BASE, payload: valid(payload) });
+    expect(refusal(await send({ name: 'a\u0000b' }))).toEqual(refused('body.name'));
+    expect(refusal(await send({ notes: [{ text: 'fine' }, { text: '\u0000' }] }))).toEqual(
+      refused('body.notes.1.text'),
+    );
+    expect((await send({ name: 'a\tb' })).statusCode).toBe(201);
   });
 
   it('13.1 takes a page number, and says which page it is', async () => {
@@ -434,6 +517,42 @@ describe('13.1 list', () => {
     expect(many).toBeLessThanOrEqual(3);
   });
 
+  it('API-08 AUTHZ-03 a caller who lost the right to a field does not get a 304 for the copy that has it', async () => {
+    const denied = new Set<string>();
+    const app = await entityApp({ authorizer: authorizerWithout(denied) });
+    const row = await create(app, { visits: 7 });
+    const read = (headers: Record<string, string> = {}) =>
+      app.server.inject({ method: 'GET', url: `${BASE}/${row.id}`, headers });
+    const etag = String((await read()).headers['etag']);
+    expect((await read({ 'if-none-match': etag })).statusCode).toBe(304);
+
+    denied.add('crm.account.read-visits');
+    const after = await read({ 'if-none-match': etag });
+    expect(after.statusCode).toBe(200);
+    expect(json(after.body).data).not.toHaveProperty('visits');
+    // The tag that a client read is still what it sends to save.
+    const saved = await app.server.inject({
+      method: 'PATCH',
+      url: `${BASE}/${row.id}`,
+      headers: { 'if-match': etag },
+      payload: { name: 'Saved' },
+    });
+    expect(saved.statusCode).toBe(200);
+  });
+
+  it('API-08 MOD-09 a line that was changed on its own, with the record at the same version, is not a 304', async () => {
+    const app = await entityApp();
+    const row = await create(app, { notes: [{ text: 'before' }] });
+    const read = (headers: Record<string, string> = {}) =>
+      app.server.inject({ method: 'GET', url: `${BASE}/${row.id}`, headers });
+    const etag = String((await read()).headers['etag']);
+    await app.db.fork().getConnection().execute("update crm_account_notes set text = 'after'");
+    const after = await read({ 'if-none-match': etag });
+    expect(after.statusCode).toBe(200);
+    expect(json(after.body).data?.['notes']).toMatchObject([{ text: 'after' }]);
+    expect(json(after.body).data?.['version']).toBe(1);
+  });
+
   it('API-08 a list has an ETag too, and answers 304 when it did not change', async () => {
     const { app } = await seeded(3);
     const first = await app.server.inject({ method: 'GET', url: BASE });
@@ -532,7 +651,60 @@ describe('13.1 update', () => {
     const problem = json(stale.body);
     expect(problem.code).toBe('DATA_VERSION_STALE');
     expect(problem.current).toMatchObject({ id: row.id, version: 2, visits: 9 });
-    expect((await app.server.inject({ method: 'GET', url: `${BASE}/${row.id}` })).headers['etag']).toBe('W/"2"');
+    expect((await app.server.inject({ method: 'GET', url: `${BASE}/${row.id}` })).headers['etag']).toContain('W/"2');
+  });
+
+  it('AUTHZ-03 the current row of a 412 has no field that the caller may not read', async () => {
+    const denied = new Set<string>();
+    const app = await entityApp({ authorizer: authorizerWithout(denied) });
+    const row = await create(app, { visits: 7, note: 'secret' });
+    const stale = () =>
+      app.server.inject({
+        method: 'PATCH',
+        url: `${BASE}/${row.id}`,
+        headers: { 'if-match': '1' },
+        payload: { name: 'Late' },
+      });
+    const first = { method: 'PATCH', url: `${BASE}/${row.id}`, headers: { 'if-match': '1' } } as const;
+    expect((await app.server.inject({ ...first, payload: { name: 'First' } })).statusCode).toBe(200);
+
+    denied.add('crm.account.read-visits').add('crm.account.read-note');
+    const masked = await stale();
+    expect(masked.statusCode).toBe(412);
+    expect(json(masked.body).current).toMatchObject({ id: row.id, version: 2, name: 'First' });
+    expect(json(masked.body).current).not.toHaveProperty('visits');
+    expect(json(masked.body).current).not.toHaveProperty('note');
+
+    // A caller who may update and not read learns that the record moved, and nothing of what it holds.
+    denied.add('crm.account.read');
+    const blind = await stale();
+    expect(blind.statusCode).toBe(412);
+    expect(json(blind.body).current).toEqual({ id: row.id, version: 2 });
+  });
+
+  it('AUTHZ-02 the current row of a 412 is not told to a caller whose rows do not have it', async () => {
+    const all = authorizerWithout(new Set());
+    const app = await entityApp({
+      authorizer: {
+        ...all,
+        access: async (_principal, entity, action) =>
+          entity === 'crm.Account' && action === 'read'
+            ? { allowed: true, scope: { name: 'Mine' } }
+            : { allowed: true },
+      },
+    });
+    const row = await create(app, { name: 'Theirs' });
+    const save = () =>
+      app.server.inject({
+        method: 'PATCH',
+        url: `${BASE}/${row.id}`,
+        headers: { 'if-match': '1' },
+        payload: { visits: 1 },
+      });
+    expect((await save()).statusCode).toBe(200);
+    const stale = await save();
+    expect(stale.statusCode).toBe(412);
+    expect(json(stale.body).current).toEqual({ id: row.id, version: 2 });
   });
 
   it('API-13 a value that is not a version is 400', async () => {

@@ -45,7 +45,7 @@ interface Queue {
   publisher: OutboxPublisher                         // for the dispatcher of the outbox
   createWorker({ queues?, concurrency?, pollMs?, leaseMs?, heartbeatMs?, stopTimeoutMs? }): Worker
   deadLetters({ queue?, limit?, cursor? }): Promise<{ jobs, nextCursor }>
-  retry(jobId); discard(jobId); stats(); purge({ olderThanMs? }); close()
+  retry(jobId); discard(jobId); stats(); purge({ olderThanMs?, deadOlderThanMs? }); close()
 }
 registerOutbox(db, queue, options?): OutboxDispatcher   // the dispatcher of the outbox with the publisher of the queue
 createScheduler(queue, schedules, { db, owner?, lockMs?, now? }): Promise<Scheduler>     // tick(at?), start(), stop()
@@ -66,25 +66,28 @@ queueContractSuite(name, make, { skip? })            // the nine cases of ADR 00
 5. **The database driver** keeps jobs in `bk_jobs` (`status` `waiting`, `active`, `done`, `dead`). A claim is one short transaction: `FOR UPDATE SKIP LOCKED` on PostgreSQL and MySQL, and the one writer of SQLite. A claimed job is the worker's for a lease that a heartbeat renews. A job whose lease ran out is claimed again, and one that has no delivery left is dead. A failed delivery goes back to `waiting` after the backoff, and the last one is `dead` with its error. Times are epoch milliseconds, and ids are text, so the same statements work on every dialect and with the transaction that the outbox dispatcher hands to the publisher.
 6. **The worker has slots for each queue (Q-03).** Each queue has its own loop and its own number of slots (`concurrency` is one number for every queue, or a number for each), so a busy `reports` never keeps `critical` waiting. `stop()` waits for the jobs that run, up to `stopTimeoutMs`. `crash()` is for tests: it leaves what runs unfinished and the lease unreleased.
 7. **The outbox glue (Q-06, MOD-18).** `queue.subscribe(event, job)` says that an event is a job. The publisher inserts the job with the transaction that claimed the outbox row, with `job_id = ob-<id>`, so the move is one commit and a redelivered row cannot run twice. An input that the job refuses keeps the row. An event may have several jobs, and `queue.subscribe('*', job)` gives a job every event; a job that is on the event and on `*` runs once. With one job the id stays `ob-<id>`; with several each job has `ob-<id>:<job name>`, so that the deliveries are deduplicated apart. An event that no job asked for is not delivered by this dispatcher and is removed with its batch.
-8. **The scheduler (Q-07).** Schedules are five field cron expressions in UTC. The lock of a schedule is a row of `bk_locks`, taken by `update ... where until < now` and a read of the owner, held for 50 s, and the job id names the tick (`sched:<name>:<minute>`). A tick that was missed is skipped. The table is made for every driver, not only `database`, and a tick that fails goes to `onError` (the server logs it) and the next minute is ticked again.
-9. **Dead letters (Q-04).** `deadLetters` pages by a cursor, newest first. `retry` puts a job back with its deliveries counted from zero, `discard` deletes it, and both refuse a job that is not dead (`QUEUE_JOB_NOT_DEAD`, 409) or does not exist (`QUEUE_JOB_NOT_FOUND`, 404). The routes and the screen are M1.8.
+8. **The scheduler (Q-07).** Schedules are five field cron expressions in UTC. The lock of a schedule is a row of `bk_locks`, taken by `update ... where until < now` and a read of the owner, held for 50 s, and the job id names the tick (`sched:<name>:<minute>`). A tick that was missed is skipped. The table is made for every driver, not only `database`, and a schedule that fails does not stop the others of its minute: the tick goes to `onError` once (the server logs it) and is tried again every second until it passes or the minute is over.
+9. **Dead letters (Q-04).** `deadLetters` pages by a cursor, newest first. `retry` puts a job back with its deliveries counted from zero, `discard` deletes it, and both refuse a job that is not dead (`QUEUE_JOB_NOT_DEAD`, 409) or does not exist (`QUEUE_JOB_NOT_FOUND`, 404). The routes and the screen are M1.8. `purge({ deadOlderThanMs })` deletes the ones that died longer ago; without the option dead jobs stay. The job `server.housekeeping` calls it every day with the setting `queue.dead-retention-days` (30, from `QUEUE_DEAD_RETENTION_DAYS`).
 10. **The `sync` driver** runs the job in the process that dispatches it, with the same checks, the same context and the same backoff, and answers when the job is finished or dead. It has no crash and no second worker.
+11. **The timeout (Q-16, ADR 0071).** `context.signal` is aborted when a delivery passes `timeoutMs`, with a `QUEUE_JOB_TIMEOUT` as its reason. Give it to what can be cancelled (`http.fetch`, a task of the pool) and call `signal.throwIfAborted()` between the parts of a long job. The delivery ends when the handler has, or after a grace as long as the timeout and at most 10 s, and the lease is kept until then, so a handler that listens never runs beside its own retry. One that does not listen is left behind with a warning. What a handler returns after its timeout is not kept.
 
 ## Errors
 
-| Code                       | Status  | Fix                                                             |
-| -------------------------- | ------- | --------------------------------------------------------------- |
-| `QUEUE_INPUT_INVALID`      | 400     | Send the input that the job declares                            |
-| `QUEUE_JOB_INVALID`        | 500/400 | The name, the queue, the attempts, the id or the delay of a job |
-| `QUEUE_JOB_UNKNOWN`        | 500     | Give the job to `createQueue`                                   |
-| `QUEUE_DRIVER_UNSUPPORTED` | 500     | Use `sync` or `database` (`redis` comes with slice Q2)          |
-| `QUEUE_JOB_NOT_FOUND`      | 404     | Check the id of the job                                         |
-| `QUEUE_JOB_NOT_DEAD`       | 409     | Only a dead job can be retried or discarded                     |
-| `QUEUE_CRON_INVALID`       | 500     | Write five fields: minute hour day month weekday                |
+| Code                       | Status  | Fix                                                                                                           |
+| -------------------------- | ------- | ------------------------------------------------------------------------------------------------------------- |
+| `QUEUE_INPUT_INVALID`      | 400     | Send the input that the job declares                                                                          |
+| `QUEUE_JOB_INVALID`        | 500/400 | The name, the queue, the attempts, the id or the delay of a job                                               |
+| `QUEUE_SCHEDULE_FAILED`    | 500     | Schedules of a minute that were not dispatched, by name. The others were, and the minute is tried again       |
+| `QUEUE_JOB_UNKNOWN`        | 500     | Give the job to `createQueue`                                                                                 |
+| `QUEUE_DRIVER_UNSUPPORTED` | 500     | Use `sync` or `database` (`redis` comes with slice Q2)                                                        |
+| `QUEUE_JOB_NOT_FOUND`      | 404     | Check the id of the job                                                                                       |
+| `QUEUE_JOB_TIMEOUT`        | 504     | Raise `timeoutMs` of the job, or split its work. It is the error of the delivery and the reason of its signal |
+| `QUEUE_JOB_NOT_DEAD`       | 409     | Only a dead job can be retried or discarded                                                                   |
+| `QUEUE_CRON_INVALID`       | 500     | Write five fields: minute hour day month weekday                                                              |
 
 ## Tests
 
-`define-job`, `cron`, `sync`, `database.dialects` (the nine cases of ADR 0010 and the rules of this driver), `worker.dialects`, `outbox.dialects`, `scheduler.dialects`. The contract suite is `queueContractSuite` and the `sync` driver skips the cases that need a crash, a second worker or queues that run beside each other (6, 7 and 8).
+`define-job`, `cron`, `sync`, `database.dialects` (the eleven cases of the contract suite and the rules of this driver), `worker.dialects`, `outbox.dialects`, `scheduler.dialects`. The contract suite is `queueContractSuite` and the `sync` driver skips the cases that need a crash, a second worker or queues that run beside each other (6, 7 and 8).
 
 ## Left out of slice Q1
 

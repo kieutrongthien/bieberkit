@@ -128,8 +128,12 @@ describe('create', () => {
   });
 
   it('strings count code points and omit a minimum of 0', () => {
-    expect(props(create)['code']).toEqual({ type: 'string', maxLength: 32 });
-    expect(props(create)['name']).toEqual({ type: 'string', minLength: 1, maxLength: 200 });
+    expect(props(create)['code']).toEqual({ type: 'string', maxLength: 32, pattern: '^$|\\S' });
+    expect(props(create)['name']).toEqual({ type: 'string', minLength: 1, maxLength: 200, pattern: '^$|\\S' });
+  });
+
+  it('SCH-09 what is read has no pattern: a stored value of white space is still an answer', () => {
+    expect(props(toJsonSchema(Customer, 'read'))['name']).not.toHaveProperty('pattern');
   });
 
   it('an optional field accepts null, meaning no value', () => {
@@ -230,7 +234,7 @@ describe('update', () => {
   });
 
   it('a required field cannot be set to null, an optional one can (null clears it)', () => {
-    expect(props(update)['code']).toEqual({ type: 'string', maxLength: 32 });
+    expect(props(update)['code']).toEqual({ type: 'string', maxLength: 32, pattern: '^$|\\S' });
     expect(props(update)['email']).toEqual({ type: ['string', 'null'], pattern: EMAIL_PATTERN, maxLength: 254 });
   });
 

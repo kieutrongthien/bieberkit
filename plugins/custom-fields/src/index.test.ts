@@ -398,6 +398,15 @@ describeDialects('MOD-10 custom fields', ({ open }) => {
     await app.close();
   });
 
+  it('SCH-09 white space is no value of a required key, and is left alone in one that is not', async () => {
+    const { app, made, invoice } = await world();
+    await made({ key: 'region', type: 'text', required: true });
+    await made({ key: 'note', type: 'text' });
+    expect(errorPaths(await invoice('N-1', { region: '  ' }))).toEqual(['body.customFields.region']);
+    expect((await invoice('N-2', { region: 'north', note: '  ' })).status).toBe(201);
+    await app.close();
+  });
+
   it('CF-03 a create that leaves customFields out is not checked, which is a known limit: the check runs on a field that is sent', async () => {
     const { app, made, invoice } = await world();
     await made({ key: 'region', type: 'text', required: true });

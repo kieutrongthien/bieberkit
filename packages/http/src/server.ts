@@ -41,9 +41,11 @@ import { createAjv, issuesOf } from '@bieberkit/data/build';
 import { normalizeInput } from '@bieberkit/data/schema';
 import type { AjvError, AjvInstance } from '@bieberkit/data/build';
 import { authorizationFor } from './authorization.ts';
+import { weakEtag } from './etag.ts';
 import { createMemoryIdempotencyStore } from './idempotency.ts';
 import type { IdempotencyStore } from './idempotency.ts';
 import type { CsrfProtection } from './csrf.ts';
+import { nulIssues } from './nul.ts';
 import { HttpError, ValidationFailed, describeError } from './problem.ts';
 import { CORS_EXPOSED, CORS_HEADERS, CORS_METHODS, securityConfig, securityHeaders } from './security.ts';
 import type { CorsOptions } from './security.ts';
@@ -85,6 +87,12 @@ export interface StageContext {
 
 export type StageHook = (context: StageContext) => void | Promise<void>;
 
+/**
+ * Whether a GET or a HEAD is left out of the limit of its address (SEC-10): for a file that a browser keeps under a name that never
+ * changes, of which one page loads dozens. It is asked before anything else of the request is done, so it must be cheap.
+ */
+export type Uncounted = (request: { readonly method: string; readonly url: URL }) => Promise<boolean>;
+
 export interface MountDef {
   /** A path that starts with a slash and has no slash at its end, such as `/api/auth`. */
   readonly prefix: string;
@@ -97,6 +105,8 @@ export interface MountDef {
     /** Milliseconds that a body has to arrive, in the place of the `requestTimeoutMs` of the API. 600 000 by default. */
     readonly timeoutMs?: number;
   };
+  /** Without it, every request under the prefix counts for its address. */
+  readonly uncounted?: Uncounted;
   readonly handler: (request: Request) => Promise<Response>;
 }
 
@@ -164,9 +174,9 @@ export interface HttpServer {
   /**
    * Answers a GET or a HEAD that no route matched, before the 404: a page that lives at the root of a host, such as an admin on its own
    * subdomain, and has no prefix to mount. The handler answers `undefined` for a request that is not its own, and the 404 follows.
-   * One handler only, and before the server starts.
+   * One handler only, and before the server starts. Every request counts for its address, but those that `uncounted` leaves out.
    */
-  fallback(handler: (request: Request) => Promise<Response | undefined>): void;
+  fallback(handler: (request: Request) => Promise<Response | undefined>, uncounted?: Uncounted): void;
   /** Adds a hook at one of the four stages that a plugin may use (REQ-01). */
   stage(name: StageName, hook: StageHook): void;
   inject(request: InjectOptions): Promise<InjectResponse>;
@@ -194,6 +204,8 @@ interface RouteState {
   readonly internal: boolean;
   /** A route of a mounted handler: it has no schema, and its answers are the handler's own, so no ETag is made for them. */
   readonly mounted?: true;
+  /** Which requests of a mounted handler the limit of the address leaves out (SEC-10). */
+  readonly uncounted?: Uncounted;
   /** A mount that takes bytes: its body is a stream that nothing reads or changes before the handler, with a time of its own. */
   readonly bytes?: { readonly timeoutMs: number };
   readonly params: ((data: unknown) => boolean) | undefined;
@@ -273,11 +285,6 @@ function optionProblem(route: RouteDef): string | undefined {
       return 'a cache tag is not blank and has no comma or space.';
   }
   return undefined;
-}
-
-/** A weak ETag made of the body: the same answer has the same tag (API-08). */
-function weakEtag(body: string): string {
-  return `W/"${createHash('sha1').update(body).digest('base64url').slice(0, 16)}"`;
 }
 
 const bareTag = (tag: string): string => tag.trim().replace(/^W\//, '');
@@ -626,6 +633,15 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     return reply;
   });
 
+  /** Whether the handler that gets the request says that it does not count for the address. A request that is no address counts. */
+  async function isUncounted(request: FastifyRequest): Promise<boolean> {
+    if (request.method !== 'GET' && request.method !== 'HEAD') return false;
+    const route = routeStateOf(request);
+    const uncounted = route === undefined ? fallbackUncounted : route.uncounted;
+    const url = urlOfRequest(request);
+    return uncounted !== undefined && URL.canParse(url) && uncounted({ method: request.method, url: new URL(url) });
+  }
+
   // Stages 2 to 6, for every route except the probes of the server itself.
   app.addHook('onRequest', async (request) => {
     if (routeStateOf(request)?.internal === true) return;
@@ -633,7 +649,9 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     const forwarded = takeSiteVisitorIp(request, siteToken);
     state.ip = forwarded ?? request.ip;
     const info = pickInfo(request, state.ip);
-    if (options.ipLimiter !== undefined) refuseLimit(await options.ipLimiter.hit(state.ip));
+    if (options.ipLimiter !== undefined && !(await isUncounted(request))) {
+      refuseLimit(await options.ipLimiter.hit(state.ip));
+    }
     state.principal = await options.authenticator?.authenticate(info);
     // A route that needs a permission needs someone to be signed in, and that is known here, before the body is read (stage 3).
     if (state.principal === undefined && routeStateOf(request)?.def.permission !== undefined) {
@@ -701,7 +719,11 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       ['body', route.body, request.body],
     ] as const;
     for (const [place, validate, value] of parts) {
-      if (validate === undefined || validate(value)) continue;
+      if (validate === undefined || validate(value)) {
+        // A mounted handler reads its own request.
+        if (route.mounted !== true) issues.push(...nulIssues(value, place));
+        continue;
+      }
       const errors = (validate as Compiled).errors;
       for (const issue of issuesOf(errors)) {
         issues.push({ ...issue, path: issue.path === '' ? place : `${place}.${issue.path}` });
@@ -829,7 +851,9 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       );
     }
     const state = stateOf(requests, request);
-    const scope = `${state.principal?.id ?? 'anonymous'}\u0000${route.def.method} ${route.def.url}\u0000${key}`;
+    // The tenant is a part of it: one person may work for two of them, and the answer of one is not told in the other (DATA-19).
+    const owner = `${state.tenantId ?? ''}\u0000${state.principal?.id ?? 'anonymous'}`;
+    const scope = `${owner}\u0000${route.def.method} ${route.def.url}\u0000${key}`;
     const fingerprint = createHash('sha256')
       .update(`${request.url}\n${JSON.stringify(request.body ?? null)}`)
       .digest('hex');
@@ -862,6 +886,17 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     return true;
   }
 
+  /** The request did its work, so a store that is away does not change its answer. The key stays claimed: a retry does not run it again. */
+  async function settled(store: () => Promise<void>): Promise<void> {
+    try {
+      await store();
+    } catch (error) {
+      options.logger?.error('the answer of a request with an Idempotency-Key could not be kept', {
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   /** Keeps the answer of a request that succeeded, and forgets the key of one that did not. */
   async function finishIdempotent(request: FastifyRequest, reply: FastifyReply, payload: unknown): Promise<void> {
     const state = stateOf(requests, request);
@@ -876,9 +911,9 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
         const value = reply.getHeader(name);
         if (typeof value === 'string') headers[name] = value;
       }
-      await idempotency.complete(scope, { status: reply.statusCode, headers, body });
+      await settled(() => idempotency.complete(scope, { status: reply.statusCode, headers, body }));
     } else {
-      await idempotency.abandon(scope);
+      await settled(() => idempotency.abandon(scope));
     }
   }
 
@@ -958,6 +993,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
   };
   app.setErrorHandler((error, request, reply) => answer(error, request, reply));
   let fallbackHandler: ((request: Request) => Promise<Response | undefined>) | undefined;
+  let fallbackUncounted: Uncounted | undefined;
   app.setNotFoundHandler(async (request, reply) => {
     if (fallbackHandler !== undefined && (request.method === 'GET' || request.method === 'HEAD')) {
       const response = await fallbackHandler(toWebRequest(request, stateOf(requests, request).ip));
@@ -1152,6 +1188,7 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
       def: { ...stub, public: true, schema: { response: {} }, handler: () => undefined },
       internal: false,
       mounted: true,
+      ...(mount.uncounted === undefined ? {} : { uncounted: mount.uncounted }),
       params: undefined,
       query: undefined,
       body: undefined,
@@ -1227,10 +1264,11 @@ export function createHttpServer(env: HttpEnv, options: HttpServerOptions = {}):
     route: (route) => register(route, false),
     mount: mountPrefix,
     stream: registerStream,
-    fallback: (handler) => {
+    fallback: (handler, uncounted) => {
       if (started) invalidRoute({ method: 'GET', url: '/*' }, 'the fallback was set after the server started.');
       if (fallbackHandler !== undefined) invalidRoute({ method: 'GET', url: '/*' }, 'a fallback is set already.');
       fallbackHandler = handler;
+      fallbackUncounted = uncounted;
     },
     stage(name, hook) {
       if (!STAGE_NAMES.includes(name)) {

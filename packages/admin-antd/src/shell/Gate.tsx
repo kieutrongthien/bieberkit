@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { currentEntry, gatesFor, labelText } from '@bieberkit/admin-core';
+import { currentEntry, errorText, gatesFor, labelText } from '@bieberkit/admin-core';
 import type { GateState, MenuGroup, MessageKey } from '@bieberkit/admin-core';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -300,7 +300,7 @@ function Frame(props: { readonly email: string }): JSX.Element {
           </Header>
           <Content className="bk-content">
             {meta.isError ? (
-              <Result status="error" title={t('gate.menuError')} subTitle={meta.error.message} />
+              <Result status="error" title={t('gate.menuError')} subTitle={errorText(t, meta.error)} />
             ) : (
               <Suspense fallback={<Skeleton active />}>
                 <Outlet />

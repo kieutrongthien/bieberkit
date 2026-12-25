@@ -23,6 +23,7 @@
  */
 
 import type { UserListQuery, UserSort, UserStatus } from '@bieberkit/auth';
+import { MAX_CURSOR_LENGTH } from '@bieberkit/data';
 import { defineRoute, HttpError } from '@bieberkit/http';
 import type { RouteContext, RouteDef } from '@bieberkit/http';
 import {
@@ -93,7 +94,7 @@ export const userRoutes: readonly RouteDef[] = [
           createdTo: { type: 'string', format: 'date-time' },
           sort: { type: 'string', enum: [...SORTS] },
           pageSize: { type: 'integer', minimum: 1 },
-          cursor: { type: 'string', maxLength: 1024 },
+          cursor: { type: 'string', maxLength: MAX_CURSOR_LENGTH },
           withTotal: { type: 'boolean' },
         },
         additionalProperties: false,

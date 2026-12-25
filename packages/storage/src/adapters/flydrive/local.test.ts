@@ -176,6 +176,88 @@ describe('S-05 reading from the local disk', () => {
     expect(await codeOf(await send(url, { method: 'PUT', body: PNG }))).toEqual([403, 'STORAGE_URL_INVALID']);
   });
 
+  it('S-07 answers a Range of a file with 206 and only those bytes, so a video can be sought', async () => {
+    const { send, storage } = local();
+    await storage.put('a/dot.png', PNG);
+    const url = await storage.signedUrl('a/dot.png');
+    const size = PNG.length;
+    const whole = await send(url);
+    expect(whole.headers.get('accept-ranges')).toBe('bytes');
+    const part = async (range: string, method = 'GET'): Promise<[number, string | null, string | null, Buffer]> => {
+      const answer = await send(url, { method, headers: { range } });
+      return [
+        answer.status,
+        answer.headers.get('content-range'),
+        answer.headers.get('content-length'),
+        Buffer.from(await answer.arrayBuffer()),
+      ];
+    };
+    const bytes = Buffer.from(PNG);
+    expect(await part('bytes=2-9')).toEqual([206, `bytes 2-9/${String(size)}`, '8', bytes.subarray(2, 10)]);
+    expect(await part('bytes=5-')).toEqual([
+      206,
+      `bytes 5-${String(size - 1)}/${String(size)}`,
+      String(size - 5),
+      bytes.subarray(5),
+    ]);
+    expect(await part('bytes=-4')).toEqual([
+      206,
+      `bytes ${String(size - 4)}-${String(size - 1)}/${String(size)}`,
+      '4',
+      bytes.subarray(size - 4),
+    ]);
+    // An end past the file is the end of the file, and a suffix longer than the file is the whole file.
+    expect((await part(`bytes=3-${String(size + 500)}`))[1]).toBe(`bytes 3-${String(size - 1)}/${String(size)}`);
+    expect((await part(`bytes=-${String(size + 500)}`))[1]).toBe(`bytes 0-${String(size - 1)}/${String(size)}`);
+    // The headers of a whole answer stay on a part.
+    const answer = await send(url, { headers: { range: 'bytes=0-3' } });
+    expect(Object.fromEntries(answer.headers)).toMatchObject({
+      'content-type': 'image/png',
+      'content-disposition': 'inline',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "sandbox; default-src 'none'",
+      'cache-control': 'private, no-store',
+      'accept-ranges': 'bytes',
+    });
+    // HEAD says what GET would say, with no body.
+    expect(await part('bytes=2-9', 'HEAD')).toEqual([206, `bytes 2-9/${String(size)}`, '8', Buffer.alloc(0)]);
+  });
+
+  it('S-07 refuses a Range that starts past the file with 416, and serves the whole file for one it cannot read', async () => {
+    const { send, storage } = local();
+    await storage.put('a/dot.png', PNG);
+    const url = await storage.signedUrl('a/dot.png');
+    const size = PNG.length;
+    for (const range of [`bytes=${String(size)}-`, `bytes=${String(size + 10)}-${String(size + 20)}`, 'bytes=-0']) {
+      const answer = await send(url, { headers: { range } });
+      expect([range, answer.status, answer.headers.get('content-range')]).toEqual([
+        range,
+        416,
+        `bytes */${String(size)}`,
+      ]);
+    }
+    // Another unit, a bad number, an end before the start, several ranges and a Range that waits on a validator: no partial answer.
+    for (const range of ['items=0-1', 'bytes=a-b', 'bytes=9-2', 'bytes=0-1,4-5', 'bytes=', 'bytes=-', 'bytes=1-2-3']) {
+      const answer = await send(url, { headers: { range } });
+      expect([range, answer.status, answer.headers.get('content-length')]).toEqual([range, 200, String(size)]);
+    }
+    const guarded = await send(url, { headers: { range: 'bytes=0-1', 'if-range': '"x"' } });
+    expect([guarded.status, guarded.headers.get('content-length')]).toEqual([200, String(size)]);
+    // A signature still holds for a Range.
+    expect((await send(`${PREFIX}/private/a/dot.png`, { headers: { range: 'bytes=0-1' } })).status).toBe(403);
+  });
+
+  it('S-07 serves a Range of a public file too, with the cache time of a public file', async () => {
+    const { send, storage } = local();
+    await storage.put('a/open.png', PNG, { visibility: 'public' });
+    const answer = await send(await storage.url('a/open.png'), { headers: { range: 'bytes=0-7' } });
+    expect([answer.status, answer.headers.get('content-range'), answer.headers.get('cache-control')]).toEqual([
+      206,
+      `bytes 0-7/${String(PNG.length)}`,
+      'public, max-age=300',
+    ]);
+  });
+
   it('S-05 gives a public file at an address with no signature, and no private file through public/', async () => {
     const { send, storage } = local();
     await storage.put('a/open.png', PNG, { visibility: 'public' });

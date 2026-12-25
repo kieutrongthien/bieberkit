@@ -516,7 +516,7 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
       dialects: ['mysql', 'postgres', 'sqlite'],
       requires: {},
       conflicts: [],
-      env: ['WEBHOOKS_ALLOW_HOSTS', 'WEBHOOKS_TIMEOUT_MS'],
+      env: ['WEBHOOKS_ALLOW_HOSTS', 'WEBHOOKS_RETENTION_DAYS', 'WEBHOOKS_TIMEOUT_MS'],
       tables: ['bk_webhook_deliveries', 'bk_webhook_endpoints'],
       routes: [
         'DELETE /api/v1/webhooks/endpoints/:id',
@@ -548,6 +548,14 @@ export const BUILTIN_PLUGIN_INDEX: PluginIndex = {
         default: '15000',
         secret: false,
         description: 'Milliseconds that one call to an endpoint may take, before it is a failed attempt (WH-04)',
+      },
+      {
+        key: 'WEBHOOKS_RETENTION_DAYS',
+        type: 'int',
+        required: false,
+        default: '30',
+        secret: false,
+        description: 'Days that the log of deliveries is kept before the prune job deletes it (WH-05)',
       },
     ],
   },

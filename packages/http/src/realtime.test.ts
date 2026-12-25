@@ -455,6 +455,21 @@ describe('RT-01 who gets which signal', () => {
     expect(h.hub.streams).toBe(0);
   });
 
+  it('RT-01 an ended session closes a stream that is busy too', async () => {
+    const h = await harness();
+    h.rights.set(keyOf(ALICE, T1, DEAL), ALLOWED);
+    const alice = await h.open(ALICE, T1);
+    h.sessions.delete(ALICE);
+    // A signal every ten seconds, so the stream is never quiet for the 25 seconds of a heartbeat.
+    for (let n = 1; n <= 3; n += 1) {
+      h.emit(record(`d${String(n)}`, n));
+      await flush(10_000);
+    }
+    expect(alice.writer.ended).toBe(true);
+    expect(alice.frames().at(-1)?.event).toBe('bye');
+    expect(h.hub.streams).toBe(0);
+  });
+
   it('RT-01 no principal is 401, and a machine key is refused', async () => {
     const h = await harness();
     expect(await h.attempt(undefined, T1)).toMatchObject({ status: 401 });

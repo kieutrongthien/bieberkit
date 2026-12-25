@@ -50,6 +50,9 @@ export function problemOf(
   if (empty(value)) return required && field.widget !== 'switch' ? { code: 'required', values: {} } : undefined;
   const schema = field.validation ?? {};
   if (typeof value === 'string') {
+    // White space only is no value of a required field (SCH-09).
+    const blank = value.trim() === '';
+    if (blank && required) return { code: 'required', values: {} };
     const min = numberOf(schema, 'minLength');
     const max = numberOf(schema, 'maxLength');
     if (min !== undefined && value.length < min) return { code: 'tooShort', values: { min } };
@@ -57,7 +60,7 @@ export function problemOf(
     const pattern = schema['pattern'];
     if (typeof pattern === 'string') {
       try {
-        if (!new RegExp(pattern, 'u').test(value)) return { code: 'pattern', values: {} };
+        if (!new RegExp(pattern, 'u').test(value)) return { code: blank ? 'required' : 'pattern', values: {} };
       } catch {
         // A pattern that this browser cannot read is left to the server.
       }

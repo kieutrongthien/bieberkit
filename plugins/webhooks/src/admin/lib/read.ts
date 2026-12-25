@@ -22,6 +22,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { listOf, queryOf } from '@bieberkit/admin-core';
+import type { AdminClient, ListAnswer } from '@bieberkit/admin-core';
+
+/** The endpoints in the API. */
+export const ENDPOINTS_PATH = '/api/v1/webhooks/endpoints';
+
 export interface EndpointRow {
   readonly id: string;
   readonly name: string;
@@ -47,60 +53,57 @@ const text = (row: unknown, key: string): string | undefined => {
   return typeof value === 'string' ? value : undefined;
 };
 
-const listOf = (input: unknown): unknown[] => {
-  const data: unknown = Reflect.get(Object(input), 'data');
-  return Array.isArray(data) ? data : [];
-};
+function endpointOf(row: Record<string, unknown>): EndpointRow | undefined {
+  const [id, name, url, events] = [text(row, 'id'), text(row, 'name'), text(row, 'url'), row['events']];
+  if (id === undefined || name === undefined || url === undefined) return undefined;
+  return {
+    id,
+    name,
+    url,
+    events: Array.isArray(events) ? events.filter((event): event is string => typeof event === 'string') : [],
+    enabled: row['enabled'] === true,
+  };
+}
 
-/** The endpoints of an answer of the API, without the rows that are not endpoints. */
-export function readEndpoints(input: unknown): EndpointRow[] {
-  return listOf(input).flatMap((row) => {
-    const [id, name, url] = [text(row, 'id'), text(row, 'name'), text(row, 'url')];
-    const events: unknown = Reflect.get(Object(row), 'events');
-    if (id === undefined || name === undefined || url === undefined) return [];
-    return [
-      {
-        id,
-        name,
-        url,
-        events: Array.isArray(events) ? events.filter((event): event is string => typeof event === 'string') : [],
-        enabled: Reflect.get(Object(row), 'enabled') === true,
-      },
-    ];
-  });
+/** Every endpoint of the tenant, read page by page: the log names the endpoint of each delivery, and is filtered by any of them. */
+export async function allEndpoints(client: Pick<AdminClient, 'request'>): Promise<EndpointRow[]> {
+  const found: EndpointRow[] = [];
+  let cursor: string | undefined;
+  do {
+    const page: ListAnswer<EndpointRow> = listOf(
+      await client.request('GET', `${ENDPOINTS_PATH}${queryOf({ pageSize: 100, cursor })}`),
+      endpointOf,
+    );
+    found.push(...page.rows);
+    cursor = page.nextCursor;
+  } while (cursor !== undefined);
+  return found;
+}
+
+function deliveryOf(row: Record<string, unknown>): DeliveryRow | undefined {
+  const [id, endpointId, event, status] = [
+    text(row, 'id'),
+    text(row, 'endpointId'),
+    text(row, 'event'),
+    text(row, 'status'),
+  ];
+  if (id === undefined || endpointId === undefined || event === undefined || status === undefined) return undefined;
+  const { statusCode, error, attempt, durationMs } = row;
+  return {
+    id,
+    endpointId,
+    event,
+    attempt: typeof attempt === 'number' ? attempt : 1,
+    status,
+    statusCode: typeof statusCode === 'number' ? statusCode : null,
+    durationMs: typeof durationMs === 'number' ? durationMs : 0,
+    error: typeof error === 'string' ? error : null,
+    createdAt: text(row, 'createdAt') ?? '',
+  };
 }
 
 /** One page of the log, and where the next one starts. */
-export function readDeliveries(input: unknown): { rows: DeliveryRow[]; next: string | undefined } {
-  const next: unknown = Reflect.get(Object(Reflect.get(Object(input), 'meta')), 'nextCursor');
-  const rows = listOf(input).flatMap((row) => {
-    const [id, endpointId, event, status, createdAt] = [
-      text(row, 'id'),
-      text(row, 'endpointId'),
-      text(row, 'event'),
-      text(row, 'status'),
-      text(row, 'createdAt'),
-    ];
-    if (id === undefined || endpointId === undefined || event === undefined || status === undefined) return [];
-    const [code, error, attempt, duration]: unknown[] = [
-      Reflect.get(Object(row), 'statusCode'),
-      Reflect.get(Object(row), 'error'),
-      Reflect.get(Object(row), 'attempt'),
-      Reflect.get(Object(row), 'durationMs'),
-    ];
-    return [
-      {
-        id,
-        endpointId,
-        event,
-        attempt: typeof attempt === 'number' ? attempt : 1,
-        status,
-        statusCode: typeof code === 'number' ? code : null,
-        durationMs: typeof duration === 'number' ? duration : 0,
-        error: typeof error === 'string' ? error : null,
-        createdAt: createdAt ?? '',
-      },
-    ];
-  });
-  return { rows, next: typeof next === 'string' ? next : undefined };
+export function readDeliveries(input: unknown): { rows: readonly DeliveryRow[]; next: string | undefined } {
+  const page = listOf(input, deliveryOf);
+  return { rows: page.rows, next: page.nextCursor };
 }

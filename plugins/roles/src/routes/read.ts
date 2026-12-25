@@ -22,6 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { MAX_CURSOR_LENGTH } from '@bieberkit/data';
 import { defineRoute } from '@bieberkit/http';
 import type { RouteDef } from '@bieberkit/http';
 import { getRole, listMembers } from '@bieberkit/auth';
@@ -70,7 +71,10 @@ export const readRoutes: readonly RouteDef[] = [
       params: byId,
       query: {
         type: 'object',
-        properties: { pageSize: { type: 'integer', minimum: 1 }, cursor: { type: 'string', maxLength: 1024 } },
+        properties: {
+          pageSize: { type: 'integer', minimum: 1 },
+          cursor: { type: 'string', maxLength: MAX_CURSOR_LENGTH },
+        },
         additionalProperties: false,
       },
       response: {

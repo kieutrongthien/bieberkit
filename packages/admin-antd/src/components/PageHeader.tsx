@@ -32,7 +32,7 @@ import { Icon } from './icons.tsx';
 export interface BackLink {
   /** A route of the admin, such as `/users`. */
   readonly to: string;
-  readonly search?: Readonly<Record<string, string>>;
+  readonly search?: Readonly<Record<string, unknown>>;
   readonly label: string;
 }
 

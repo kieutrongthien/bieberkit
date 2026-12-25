@@ -45,7 +45,8 @@ matchesEvent(patterns, event): boolean;  isEventPattern(pattern): boolean
 backoffMs(attempt): number;  MAX_ATTEMPTS = 8
 // routes
 POST   /api/v1/webhooks/endpoints                  webhooks.manage   201, answers the secret once
-GET    /api/v1/webhooks/endpoints[/:id]            webhooks.read
+GET    /api/v1/webhooks/endpoints?pageSize&cursor  webhooks.read, newest first, 100 on a page unless pageSize says fewer
+GET    /api/v1/webhooks/endpoints/:id              webhooks.read
 PATCH  /api/v1/webhooks/endpoints/:id              webhooks.manage   name, url, events, enabled
 POST   /api/v1/webhooks/endpoints/:id/rotate-secret  webhooks.manage   answers the new secret once
 DELETE /api/v1/webhooks/endpoints/:id              webhooks.manage   204
@@ -55,13 +56,15 @@ GET    /api/v1/webhooks/deliveries?endpointId&pageSize&cursor   webhooks.read, n
 ## Behavior
 
 1. **WH-01 Match.** The plugin subscribes the job `webhooks.dispatch` to `*` (Q-06). It reads the enabled endpoints of the tenant of the event and queues `webhooks.deliver` for each whose patterns match: `*`, a full name, or `x.*` for names that start with `x.`. The job id is `wh-<event id>-<endpoint id>`, so a repeated dispatch makes no second delivery. An event with no tenant has no endpoints.
-2. **WH-01 The call.** `POST` of `{ id, event, tenantId, createdAt, record, data }` with `X-BieberKit-Event`, `X-BieberKit-Delivery` (the job id, the same on every attempt: a receiver deduplicates by it) and `X-BieberKit-Signature: t=<unix seconds>,v1=<hex>`, the HMAC-SHA256 of `<t>.<body>` with the secret. A status of 200 to 299 is a success. Anything else, a timeout, a refused address or a redirect (not followed) is a failed attempt.
+2. **WH-01 The call.** `POST` of `{ id, event, tenantId, createdAt, record, data }` with `X-BieberKit-Event`, `X-BieberKit-Delivery` (the job id, the same on every attempt: a receiver deduplicates by it) and `X-BieberKit-Signature: t=<unix seconds>,v1=<hex>`, the HMAC-SHA256 of `<t>.<body>` with the secret. A status of 200 to 299 is a success. Anything else, a timeout, a refused address or a redirect (not followed) is a failed attempt. A job that passes its 60 s ends the call, and the attempt is in the log as failed (Q-16).
 3. **WH-01 Schedule.** 8 attempts. The wait after the nth failure is 10 s doubling, at most one hour. Each attempt writes a row `webhooks.Delivery` (`success`, `failed`, or `dead` for the eighth failure). The dead job stays in the dead letters of the queue.
-4. **WH-01 Secret.** `whsec_` and 32 random bytes in base64url, stored encrypted (SEC-08). It is in the answer of the call that makes the endpoint or rotates its secret, and in no read, audit entry or log line. The old secret stops at the rotation.
+4. **WH-01 Secret.** `whsec_` and 32 random bytes in base64url, stored encrypted (SEC-08). It is in the answer of the call that makes the endpoint or rotates its secret, and in no read, audit entry or log line. The old secret stops at the rotation. The list of endpoints answers a page and `meta.nextCursor`, `null` on the last one; the screen of the admin reads every page, because the log names the endpoint of each delivery. `WebhooksService.list()` gives the first 100 only and is deprecated: use `endpoints({ limit, cursor })`.
 5. **WH-01 Live state.** The job reads the endpoint again before it calls. A deleted or switched-off endpoint gets nothing from a job that was already waiting.
 6. **WH-02 / WH-04 The guard.** Calls go through `createHttpFetch` of `@bieberkit/http`: a private or loopback address is refused, 5 s to connect, a circuit per host that opens after five failures. A URL must be `https`, with no user name or password. `WEBHOOKS_ALLOW_HOSTS` lists the hosts that may be called although they are private, and the hosts that may be called over `http`.
 7. **WH-03 Verify.** `verifySignature` reads the header, refuses a time more than `toleranceSeconds` (300) from now, and compares every `v1` value in constant time. A plugin of a provider reads the raw body, verifies, and queues a job with the delivery id as the job id, and does nothing else in the request.
 8. **DATA-09 Tenants.** `Endpoint` and `Delivery` are tenant entities. An event reaches only the endpoints of its own tenant, and the log is read by that tenant only.
+
+9. **WH-05 Retention.** `webhooks.prune` runs daily at 04:23 UTC and deletes the attempts older than `webhooks.retention-days` in every tenant, 1000 rows in a transaction: a delete by the time alone would lock the whole table on MySQL, because `created_at` has no index.
 
 ## Errors
 
@@ -74,7 +77,7 @@ GET    /api/v1/webhooks/deliveries?endpointId&pageSize&cursor   webhooks.read, n
 
 ## Configuration
 
-`WEBHOOKS_ALLOW_HOSTS` (empty): host names, addresses and ranges that may be called although they are private, and hosts that may be called over http. `WEBHOOKS_TIMEOUT_MS` (15000): the time of one call. The tables `bk_webhook_endpoints` and `bk_webhook_deliveries` come with the schema of the entities. The permissions are `webhooks.read` and `webhooks.manage`.
+`WEBHOOKS_ALLOW_HOSTS` (empty): host names, addresses and ranges that may be called although they are private, and hosts that may be called over http. `WEBHOOKS_TIMEOUT_MS` (15000): the time of one call. `WEBHOOKS_RETENTION_DAYS` (30): the days that the log is kept, until an administrator stores the setting `webhooks.retention-days`. The tables `bk_webhook_endpoints` and `bk_webhook_deliveries` come with the schema of the entities. The permissions are `webhooks.read` and `webhooks.manage`.
 
 ## Tests
 
@@ -84,6 +87,6 @@ The retry cases cut the wait to one millisecond with a spy on the job, because t
 
 ## Open questions
 
-- Turning an endpoint off after many dead deliveries, and pruning the log.
+- Turning an endpoint off after many dead deliveries.
 - Several secrets at once during a rotation (the verify function already accepts several `v1` values).
 - A receiver that wants only the record id, and not the payload.

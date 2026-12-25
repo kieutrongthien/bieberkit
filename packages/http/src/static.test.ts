@@ -84,6 +84,62 @@ describe('UI-22 the hashed files of the release before', () => {
   });
 });
 
+/** The files at `prefix`, and the number of requests that the limit of the address counted. */
+function counted(prefix: string, host?: string) {
+  const { root } = app();
+  const kept = mkdtempSync(join(tmpdir(), 'bk-static-kept-'));
+  folders.push(kept);
+  mkdirSync(join(kept, 'assets'));
+  writeFileSync(join(kept, 'assets', 'old-111.js'), 'console.log("old")');
+  const hits = { n: 0 };
+  const server = createHttpServer(
+    { APP_ENV: 'test', APP_PORT: 0, TRUST_PROXY: false, API_DOCS_PUBLIC: false },
+    { ipLimiter: { hit: async () => ((hits.n += 1), { allowed: true }) } },
+  );
+  serveStatic(server, {
+    prefix,
+    directory: root,
+    policy: POLICY,
+    retained: kept,
+    ...(host === undefined ? {} : { host }),
+  });
+  const count = async (path: string, headers: Record<string, string> = {}, method: 'GET' | 'POST' = 'GET') => {
+    hits.n = 0;
+    const { statusCode } = await server.inject({ method, url: `${prefix}${path}`, headers });
+    return [statusCode, hits.n];
+  };
+  return count;
+}
+
+describe('SEC-10 the hashed files and the limit of an address', () => {
+  it.each([['/admin'], ['']])('SEC-10 under %j a hashed file is not counted, and the page is', async (prefix) => {
+    const count = counted(prefix);
+    expect(await count('/assets/main-abc123.js')).toEqual([200, 0]);
+    expect(await count('/assets/old-111.js')).toEqual([200, 0]);
+    expect(await count('/')).toEqual([200, 1]);
+    expect(await count('/orders')).toEqual([200, 1]);
+  });
+
+  it.each([['/admin'], ['']])('SEC-10 under %j only a file that is there is free', async (prefix) => {
+    const count = counted(prefix);
+    expect(await count('/assets/gone-999.js')).toEqual([404, 1]);
+    expect(await count('/assets/')).toEqual([200, 1]);
+    expect(await count('/assets/%2e%2e/index.html')).toEqual([200, 1]);
+    expect((await count('/assets/main-abc123.js', {}, 'POST'))[1]).toBe(1);
+  });
+
+  it('SEC-10 a path of the API with the name of a hashed file is counted', async () => {
+    const count = counted('');
+    expect((await count('/api/v1/assets/main-abc123.js'))[1]).toBe(1);
+  });
+
+  it('SEC-10 a request for another host than that of the files is counted', async () => {
+    const count = counted('', 'admin.example.com');
+    expect(await count('/assets/main-abc123.js', { host: 'admin.example.com' })).toEqual([200, 0]);
+    expect(await count('/assets/main-abc123.js', { host: 'www.example.com' })).toEqual([404, 1]);
+  });
+});
+
 describe('UI-14 static files under a prefix', () => {
   it('UI-08 serves a file with its type, and a file with a hash in a folder of assets is cached for a year', async () => {
     const { server } = app();

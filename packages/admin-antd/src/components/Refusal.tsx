@@ -22,7 +22,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { AdminApiError } from '@bieberkit/admin-core';
+import { AdminApiError, errorText } from '@bieberkit/admin-core';
 import { Alert } from 'antd';
 import type { JSX } from 'react';
 import { useT } from '../lib/language.tsx';
@@ -45,7 +45,8 @@ export function Refusal(props: {
   readonly title?: string;
 }): JSX.Element {
   const t = useT();
-  const { text, fix } = refusalOf(props.error, t('gate.noAnswer'));
+  const { fix } = refusalOf(props.error, '');
+  const text = errorText(t, props.error);
   const detail =
     fix === undefined
       ? props.title === undefined

@@ -22,9 +22,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
-import type { HttpServer } from './server.ts';
+import type { HttpServer, Uncounted } from './server.ts';
 
 export interface StaticOptions {
   /**
@@ -95,11 +95,22 @@ async function read(path: string): Promise<Buffer | undefined> {
   }
 }
 
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a path inside the folder is one of the files whose name carries a hash of their content (UI-08). */
+const isHashed = (file: string): boolean => file.startsWith(`assets${sep}`);
+
 /**
  * Serves `directory` under `prefix` (UI-14). A file is sent with its type, and one inside `assets/` is cached for a year, because its
  * name carries a hash of its content (UI-08). A path that has no file and no extension is a route of the application, so it gets the
  * page and the application reads the address (UI-02). Every answer carries `policy` and `nosniff`, and nothing outside `directory`
- * is ever read.
+ * is ever read. A hashed file does not count for the limit of an address (SEC-10): one screen asks for dozens, and a browser keeps them.
  */
 export function serveStatic(server: HttpServer, options: StaticOptions): void {
   const fallback = options.fallback ?? 'index.html';
@@ -124,7 +135,7 @@ export function serveStatic(server: HttpServer, options: StaticOptions): void {
     const wanted = relative === '' ? (fallback === false ? '\0' : fallback) : relative;
     let file = wanted;
     let bytes = await read(join(options.directory, wanted));
-    if (bytes === undefined && options.retained !== undefined && wanted.startsWith(`assets${sep}`)) {
+    if (bytes === undefined && options.retained !== undefined && isHashed(wanted)) {
       bytes = await read(join(options.retained, wanted));
     }
     if (bytes === undefined && extname(wanted) === '' && fallback !== false) {
@@ -134,7 +145,7 @@ export function serveStatic(server: HttpServer, options: StaticOptions): void {
     if (bytes === undefined) return new Response('Not found', { status: 404, headers });
     const extension = extname(file).toLowerCase();
     const type = TYPES[extension] ?? 'application/octet-stream';
-    const hashed = file.startsWith(`assets${sep}`);
+    const hashed = isHashed(file);
     const body =
       extension === '.html' && options.transformPage !== undefined
         ? Buffer.from(options.transformPage(bytes.toString('utf8')))
@@ -145,12 +156,22 @@ export function serveStatic(server: HttpServer, options: StaticOptions): void {
     });
   }
 
+  /** Only a file that is there: a name that is made up counts, as any other request. */
+  const uncounted: Uncounted = async ({ url }) => {
+    if (options.host !== undefined && url.host !== options.host) return false;
+    const file = relativeOf(url.pathname, options.prefix);
+    if (file === undefined || !isHashed(file)) return false;
+    if (await isFile(join(options.directory, file))) return true;
+    return options.retained !== undefined && isFile(join(options.retained, file));
+  };
+
   if (root) {
-    server.fallback(answer);
+    server.fallback(answer, uncounted);
     return;
   }
   server.mount({
     prefix: options.prefix,
+    uncounted,
     handler: async (request) => (await answer(request)) ?? new Response('Not found', { status: 404 }),
   });
 }

@@ -27,6 +27,8 @@ import { describe, expect, it } from 'vitest';
 import { checkContract } from '../testing/contract.ts';
 import type { Fixture } from '../testing/contract.ts';
 import { Asset, Customer } from '../testing/sample-entities.ts';
+import { defineEntity } from './define-entity.ts';
+import { f } from './fields.ts';
 import { toJsonSchema } from './json-schema.ts';
 import { toZodMini } from './zod-mini.ts';
 
@@ -62,6 +64,16 @@ const customer: Fixture[] = [
     },
     true,
   ),
+  // SCH-09: a required text is not white space only. How short it may be is for `min`, and an optional text is left as it is.
+  ...['   ', '\t\n', '\u00a0', '\u3000'].flatMap((blank) => [
+    create(`name of ${JSON.stringify(blank)}`, { name: blank }, false),
+    create(`code of ${JSON.stringify(blank)}`, { code: blank }, false),
+    update(`update of the name to ${JSON.stringify(blank)}`, { name: blank }, false),
+    create(`optional note of ${JSON.stringify(blank)}`, { note: blank }, true),
+  ]),
+  create('an empty code, which has no min', { code: '' }, true),
+  create('an empty name, which has a min of 1', { name: '' }, false),
+  create('a name with a space on each side', { name: ' Lê ' }, true),
   // lengths count code points
   create('code of 32 ASCII', { code: 'x'.repeat(32) }, true),
   create('code of 33 ASCII', { code: 'x'.repeat(33) }, false),
@@ -235,5 +247,20 @@ describe('SCH-03 the suite itself has power: a difference between the validators
     expect(found.map((item) => item.fixture)).toEqual(
       expect.arrayContaining(['code of 20 decomposed ế, 60 code points before NFC', 'code of 32 decomposed ế']),
     );
+  });
+
+  it('SCH-09 a field whose own default is white space takes it, sent or left out', () => {
+    const Line = defineEntity({
+      name: 'say.Line',
+      table: 'say_lines',
+      fields: { id: f.id(), glue: f.string({ max: 5 }).default(' '), mark: f.string({ max: 5 }).default('-') },
+    });
+    expect(
+      checkContract(Line, [
+        create('nothing sent', {}, true, {}),
+        create('its own default', { glue: ' ' }, true, {}),
+        create('white space for another default', { mark: ' ' }, false, {}),
+      ]),
+    ).toEqual([]);
   });
 });

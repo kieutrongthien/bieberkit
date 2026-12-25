@@ -46,6 +46,17 @@ describe('UI-03 the check of a form value', () => {
     expect(problemOf(field({ required: true }), false)).toBeUndefined();
   });
 
+  it('SCH-09 white space is no value of a required field, and is left alone in one that is not', () => {
+    expect(problemOf(field({ required: true }), ' \t ')).toEqual({ code: 'required', values: {} });
+    expect(problemOf(field({ required: true }), ' a ')).toBeUndefined();
+    expect(problemOf(field(), '   ')).toBeUndefined();
+    // A field with a default is not required of the person, and the server still refuses white space for it.
+    expect(problemOf(field({ validation: { type: 'string', pattern: '^$|\\S' } }), '   ')).toEqual({
+      code: 'required',
+      values: {},
+    });
+  });
+
   it('UI-03 a switch is never missing: off is an answer', () => {
     expect(problemOf(field({ required: true, widget: 'switch' }), undefined)).toBeUndefined();
   });
